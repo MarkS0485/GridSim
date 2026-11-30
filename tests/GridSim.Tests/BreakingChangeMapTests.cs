@@ -18,7 +18,7 @@ public sealed class BreakingChangeMapTests
 
     /// <summary>The SHA-256 of the map's bytes, as every validate report records it. A change to the map changes this pin
     /// in the same commit.</summary>
-    private const string MapSha256 = "088229ca6f0c4873920da4c310dfaec4a906f0eeaf60efc20b3bca19da3e7246";
+    private const string MapSha256 = "c09912272e90fe6c2861e53706dfb6192d6ac326fdb1b953a7569d8e6e30ff1a";
 
     [Fact]
     public void T8_the_map_is_embedded_byte_for_byte_has_no_carriage_return_and_its_hash_is_pinned()

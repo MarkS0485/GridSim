@@ -17,8 +17,8 @@ public sealed class BugHunt1130DroopDefaultTests
 
     private static double[] Run(AssetClass cls)
     {
-        // 100 MW on a 400 MW unit: 300 MW of headroom, so the default gain (full headroom at 300 / 800 = 0.375 Hz) and the
-        // old 0.5 Hz fallback differ. A 0.2 Hz dip for 2 s, 20 ms steps.
+        // 100 MW on a 400 MW unit, default headroom 20 % (80 MW): the default gain reaches it at 80 / 800 = 0.1 Hz, the
+        // old fallback at 0.5 Hz, so a 0.2 Hz dip tells them apart. 2 s, 20 ms steps.
         var gfl = new GridFollowingInverter(cls, bus: 1, pgMw: 100, ratedMw: 400);
         var p = new double[100];
         for (int k = 0; k < p.Length; k++)
@@ -32,7 +32,7 @@ public sealed class BugHunt1130DroopDefaultTests
         double[] zero = Run(Gfl(0.0)), dflt = Run(Gfl(2.0));
         for (int k = 0; k < zero.Length; k++)
             Assert.Equal(BitConverter.DoubleToInt64Bits(dflt[k]), BitConverter.DoubleToInt64Bits(zero[k]));
-        Assert.True(zero[^1] > 100.0, "the droop leg responds to the dip");
+        Assert.True(zero[^1] > 0.0, "the droop leg responds to the dip (ActivePowerMw is the response above the dispatch)");
     }
 
     [Fact]

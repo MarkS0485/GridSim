@@ -13460,9 +13460,6 @@ for bit (from 2.1.1xx)."
 - Tests: a `SparseInteriorPointLpTests` case: a bounded LP at 1e12 scale. The breaking-change map tests count B182.
 - Tests: `B183EditorLicenceWarningTests` (new). The case editor's licence exit-code test now expects a case over the
   licence to check and exit 0, as the editor needs no licence. The breaking-change map tests count B183.
-- Licensing: a key's bus cap is never below the free tier's 1,500 buses (no key is issued below it): a key capped lower
-  denied models an unlicensed install runs. A key above the free cap is unchanged.
-- Tests: `BugHunt1130LicenceCapTests` (new): a key capped below the free tier allows what the free tier allows.
 - Security: `rpc --listen` is local only. It listens on a loopback address, or with `--allow-non-loopback` on a private
   IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16); a public address, or every interface, is refused even with
   the flag. Over `--listen`, `run-verb` runs only an explicit allow-list of the batch study verbs (it was a deny-list).

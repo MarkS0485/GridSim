@@ -5135,9 +5135,7 @@
           "freq",
           "evidence"
         ],
-        "options": [
-          "--asset-dynamics"
-        ],
+        "options": [],
         "inputFormats": [],
         "condition": "a case folder whose asset-classes.json binds a grid-following class with droopGainMwPerHzPerMw 0 (the shipped gb-full and gb-synthetic classes) to a unit whose headroom differs from its rating, or with a negative droop gain"
       },

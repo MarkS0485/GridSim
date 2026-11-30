@@ -351,7 +351,7 @@ internal static partial class RpcCommand
         "nminus1", "n-1", "nminus2", "n-2", "n-1-1", "nminus1minus1", "sensitivity", "qv-curve", "pv-contingency", "dc-contingency",
         "iec60909", "g74", "ansi-sc", "sc-dc", "sc-61363", "fault", "fault-line", "fault-series", "fault-simultaneous", "fault-level-n1", "sc-trace",
         "protection-check", "protection-audit", "protection-eval", "protection-grade", "grade", "devices-check",
-        "modal-full", "freq", "cycle", "domains", "dist3ph", "dist3ph-mesh", "emt3", "line-constants",
+        "modal-full", "freq", "cycle", "domains", "dist3ph", "dist3ph-mesh", "emt", "emt3", "line-constants",
         "scuc", "scopf", "inertia-placement", "qsts", "hosting", "restore", "reconfig", "reduce", "substation-state",
         "physics-check", "experimental", "validate", "convert", "pmu-ingest", "pmu-estimate",
         "probabilistic", "reliability-network", "flicker", "filter-design", "harmonic-assess", "connection-assess", "grid-code",
