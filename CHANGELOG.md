@@ -13469,5 +13469,9 @@ for bit (from 2.1.1xx)."
   Exposing the endpoint further (a proxy) is the user's own set-up, which GridSim does not support or secure.
 - Tests: `BugHunt1130RpcLocalOnlyTests` (new): public and wildcard addresses refused with the flag; run-verb over
   `--listen` runs an allow-listed verb and refuses others.
+- EMT: `EmtResult` holds no wall-clock time (`EmtRunStats` loses `WallMs`), so two identical runs give equal results,
+  and `emt`'s `summary.md` no longer holds the wall time or steps per second; the console line still prints them.
+  Library callers that read `WallMs` time the call themselves. (A result never carries wall-clock time.)
+- Tests: `BugHunt1130EmtSummaryTests` (new): two identical emt runs write the same summary.md.
 - Tests: `BugHunt1130DroopDefaultTests` (new): a droop gain of 0 is the default gain bit for bit; a negative gain is
   refused. The breaking-change map tests count B184.

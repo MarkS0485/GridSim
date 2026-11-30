@@ -62,7 +62,6 @@ $ cat emt-fault/summary.md
 - source: bus 1, amp 1 pu, 50 Hz
 - refactorizations: 5
 - peak |probe|: 4.3636
-- wall: 15.9 ms (156,918 steps/s)
 - rule: Trapezoidal, CDA: True
 
 A forward model trajectory, not a claim about the real grid.
@@ -171,9 +170,11 @@ Every line of the file, in order:
 | `- source: bus 1, amp 1 pu, 50 Hz` | The one energising source: its bus, its amplitude in pu and its frequency. A DC source prints `DC` where the frequency would be. |
 | `- refactorizations: 5` | The same count as the console's factorisations. |
 | `- peak \|probe\|: 4.3636` | The peak over all probes and steps, to at most six significant figures (the console prints four). |
-| `- wall: 15.9 ms (156,918 steps/s)` | The integration wall time and the steps per second it implies. |
 | `- rule: Trapezoidal, CDA: on` | The base integration rule and whether CDA ran: `on`, `off (--no-cda)`, or `off (not used under backward Euler)` under `--rule be`, where CDA never acts. |
 | `A forward model trajectory...` | The standing reminder that the output describes the model. |
+
+`summary.md` is a result: two runs of the same case and build give the same file, byte for byte. The integration wall
+time and the steps per second it implies are not in it (they differ from run to run); the console line prints them.
 
 ### `timeseries.csv`
 

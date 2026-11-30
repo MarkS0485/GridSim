@@ -222,6 +222,9 @@ public sealed class LicenceGate
         return new LicenceGate(Entitlement.FreeDefault, null, buildMajor);
     }
 
+    /// <summary>#66: the bus cap a valid key applies: its own, but never below the free tier's.</summary>
+    internal static int EffectiveBusLimit(Entitlement e) => Math.Max(e.BusLimit, Entitlement.FreeDefault.BusLimit);
+
     /// <summary>
     /// May a model of <paramref name="busCount"/> buses be used? Bundled networks (the shipped IEEE/CIGRE
     /// test cases and the synthetic GB network, LICENSE.md §1) are always allowed and never count. For a
@@ -230,9 +233,6 @@ public sealed class LicenceGate
     /// worse off than an unlicensed user, so a model within the free cap is allowed, and one above it is denied with
     /// a message naming the expiry and the free cap.
     /// </summary>
-    /// <summary>#66: the bus cap a valid key applies: its own, but never below the free tier's.</summary>
-    internal static int EffectiveBusLimit(Entitlement e) => Math.Max(e.BusLimit, Entitlement.FreeDefault.BusLimit);
-
     public GateResult Check(int busCount, bool bundled)
     {
         if (bundled) return GateResult.Ok();

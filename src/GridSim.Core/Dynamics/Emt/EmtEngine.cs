@@ -1108,7 +1108,6 @@ public sealed class EmtEngine
         for (int j = 0; j < c.Probes.Count; j++) { p0[j] = Read(c.Probes[j]); RequireFiniteProbe(p0[j], c.Probes[j].Name, 0.0); }
         points.Add(new EmtPoint(0.0, p0));
 
-        var sw = Stopwatch.StartNew();
         using (GcScope.LowLatency())
         {
             for (int step = 1; step <= steps; step++)
@@ -1147,10 +1146,9 @@ public sealed class EmtEngine
                 points.Add(new EmtPoint(t, probe));
             }
         }
-        sw.Stop();
 
         var names = c.Probes.Select(p => p.Name).ToArray();
-        return new EmtResult(names, points, new EmtRunStats(steps, Refactorizations, maxAbs, sw.Elapsed.TotalMilliseconds));
+        return new EmtResult(names, points, new EmtRunStats(steps, Refactorizations, maxAbs));
     }
 
     // GR-570: a NaN or infinite probe value is a numerical failure, never a result. The single-phase engine used to

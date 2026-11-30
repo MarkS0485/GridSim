@@ -14,7 +14,7 @@ gridsim-script repl --base-dir . --record-dir sessions
 ```
 
 ```text
-gridsim-script 2.1.175, grammar 1; recording to W:\Claude\scratch\guides-run\base\sessions\session-20261129-205154.gss
+gridsim-script 2.1.175, grammar 1; recording to C:\work\sessions\session-20261129-205154.gss
 type statements, 'help' for the verbs, 'exit' to finish
 gss> loaded "case9": 9 buses, 9 branches, 3 generators, 3 loads, base 100 MVA, 60 Hz, sha256 db4af3785d6a
 gss> power flow converged in 4 iterations, largest mismatch 1.640E-014 pu, losses 4.6410 MW, solver sparse-newton
@@ -25,8 +25,8 @@ gss> ...> ...> P OF GENERATOR g = 72.3 MW
 P OF GENERATOR g = 163 MW
 P OF GENERATOR g = 85 MW
 gss> verbs: GRAMMAR, LOAD, SOLVE, TRIP, CLOSE, SET, REPORT, EXPORT, SELECT, STEP, AT, FAULT, CLEAR, FOR, IF, LET, PROC, CALL, PRINT; FOR, IF and PROC open a block closed by END; see the manual chapter "Scripting"
-gss> session recorded: W:\Claude\scratch\guides-run\base\sessions\session-20261129-205154.gss
-run record: W:\Claude\scratch\guides-run\base\sessions\session-20261129-205154.run.json
+gss> session recorded: C:\work\sessions\session-20261129-205154.gss
+run record: C:\work\sessions\session-20261129-205154.run.json
 ```
 
 The lines typed were `LOAD CASE`, `SOLVE POWERFLOW`, a `SET LOAD "L5" P 90 MVAR` with the wrong unit, `TRIP LINE

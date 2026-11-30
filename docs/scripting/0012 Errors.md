@@ -102,7 +102,7 @@ exit codes: 0 ok, 1 script refused, 2 usage or file error, 78 telemetry guard
 A missing script file:
 
 ```text
-error: Could not find file 'W:\Claude\scratch\guides-run\base\scripts\nope.gss'.
+error: Could not find file 'C:\work\scripts\nope.gss'.
 ```
 
 ## The run record of a failed run

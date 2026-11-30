@@ -5563,6 +5563,8 @@ void RunEmt(List<string> a, string root)
 
     EmtResult res;
     EmtEngine engine;
+    // #158: the engine's result carries no wall-clock time; the verb times the integration itself, for the console line.
+    var emtWall = new System.Diagnostics.Stopwatch();
     try
     {
         // D-DOC-024: the engine refuses a non-passive network (a negative series resistance or shunt conductance, which
@@ -5571,7 +5573,9 @@ void RunEmt(List<string> a, string root)
         if (engine.NonPassiveElements.Count > 0)
             Console.Error.WriteLine($"emt: warning: --allow-non-passive: running {engine.NonPassiveElements.Count} non-passive element(s) " +
                 $"(first: {engine.NonPassiveElements[0]}); the trajectory may grow without bound.");
+        emtWall.Start();
         res = engine.Simulate(new EmtCase(net, dt, duration, probes, emtEvents));
+        emtWall.Stop();
     }
     catch (InvalidOperationException ex) { Console.Error.WriteLine($"emt: {ex.Message}"); Environment.ExitCode = 3; return; }
     catch (EmtNonPassiveNetworkException ex)
@@ -5674,17 +5678,20 @@ void RunEmt(List<string> a, string root)
     }
 
     EmtRunStats st = res.Stats;
-    double sps = st.WallMs > 0 ? st.Steps / (st.WallMs / 1000.0) : 0;
+    // #158 dynamics-017: summary.md is a result file, identical from run to run, so the wall-clock time and steps per
+    // second are not in it; the console line below prints them (information, not a result).
+    double wallMs = emtWall.Elapsed.TotalMilliseconds;
+    double sps = wallMs > 0 ? st.Steps / (wallMs / 1000.0) : 0;
     string srcKind = freq > 0 ? $"{freq} Hz" : "DC";
     // D-DOC-123: "CDA" reports what ran. Under --rule be it is off whatever --no-cda says, and the line says why.
     string cdaText = cdaApplied ? "on" : noCda ? "off (--no-cda)" : "off (not used under backward Euler)";
     File.WriteAllText(CliFiles.Output(Path.Combine(outDir, "summary.md"), "summary.md"),
         $"# EMT run: {caseLabel}\n\n- steps: {st.Steps:N0} @ {dtUs} us (dur {duration}s)\n- source: bus {sourceBus}, amp {amp} pu, {srcKind}\n" +
-        $"- refactorizations: {st.Refactorizations}\n- peak |probe|: {st.MaxProbeAbs:G6}\n- wall: {st.WallMs:F1} ms ({sps:N0} steps/s)\n- rule: {rule}, CDA: {cdaText}\n" +
+        $"- refactorizations: {st.Refactorizations}\n- peak |probe|: {st.MaxProbeAbs:G6}\n- rule: {rule}, CDA: {cdaText}\n" +
         (piLines.Count > 0 ? $"- travelling-wave lines modelled as pi branches (shorter than the step): {piLines.Count:N0} (listed in pi-converted.csv)\n" : "") + "\n" +
         "A forward model trajectory, not a claim about the real grid.\n");
 
-    Console.WriteLine($"emt {caseLabel}: {st.Steps:N0} steps @ {dtUs}us, {st.Refactorizations} factorization(s), peak |probe| {st.MaxProbeAbs:G4}, {st.WallMs:F0} ms -> {outDir}");
+    Console.WriteLine($"emt {caseLabel}: {st.Steps:N0} steps @ {dtUs}us, {st.Refactorizations} factorization(s), peak |probe| {st.MaxProbeAbs:G4}, {wallMs:F0} ms ({sps:N0} steps/s) -> {outDir}");
 }
 
 // harmonics <case> [--dir <dir>] [--spectra <gridsim-harmonics/1.json> | --synth-sources | --converter-sources rated|dispatched]
