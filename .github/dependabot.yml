@@ -32,6 +32,7 @@ updates:
       - "/src/GridSim.Wpf"
       - "/src/GridSim.App"
       - "/src/GridSim.App.Desktop"
+      - "/src/GridSim.SchemaEditor.Gui"
       - "/src/GridSim.Scripting"
       - "/src/GridSim.Scripting.Console"
       - "/tests/GridSim.Tests"
