@@ -5122,6 +5122,34 @@
           "to": "0|3"
         }
       ]
+    },
+    {
+      "id": "B184",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A grid-following asset class with droop gain 0 uses the default gain; a negative gain is refused",
+      "scope": {
+        "verbs": [
+          "trip",
+          "freq",
+          "evidence"
+        ],
+        "options": [
+          "--asset-dynamics"
+        ],
+        "inputFormats": [],
+        "condition": "a case folder whose asset-classes.json binds a grid-following class with droopGainMwPerHzPerMw 0 (the shipped gb-full and gb-synthetic classes) to a unit whose headroom differs from its rating, or with a negative droop gain"
+      },
+      "magnitude": "the droop leg of such a unit reaches full headroom at headroom / (2.0 x rating) Hz (the default gain, 2.0 MW/Hz per MW) instead of at 0.5 Hz; the two agree only when the headroom equals the rating, and there no bit changes. A negative gain ran as the 0.5 Hz fallback; it is refused as an input error",
+      "claims": [
+        {
+          "field": "(grid-following droop response)",
+          "kind": "qualitative",
+          "from": "full output at 0.5 Hz",
+          "to": "the default gain, 2.0 MW/Hz per MW"
+        }
+      ]
     }
   ]
 }

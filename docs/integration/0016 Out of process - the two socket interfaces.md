@@ -29,7 +29,9 @@ gridsim rpc
 ```
 
 Over a socket, `--listen` serves the same lines on one TCP connection at a time. The host refuses any address that is not
-loopback unless `--allow-non-loopback` is given, because the token and the data travel unencrypted. Port 0 lets the
+loopback unless `--allow-non-loopback` is given, and then only a private IPv4 address (10.0.0.0/8, 172.16.0.0/12,
+192.168.0.0/16), because the token and the data travel unencrypted; a public address is always refused. Any exposure beyond
+that (a proxy of your own) is not supported, and GridSim gives no security guarantee for it. Port 0 lets the
 system choose:
 
 ```text

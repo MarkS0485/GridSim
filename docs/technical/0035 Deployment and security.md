@@ -440,7 +440,7 @@ page. Each is in one of three classes: (a) needed to start, run or stop; (b) a f
 | File | Feature | When it connects |
 |---|---|---|
 | `src/GridSim.Cli/InterposeTransport.cs` | `gridsim interpose` (the RTU interposer) | Listens on the address given with `--listen` or `--port`, only while the verb runs. `Dns` resolves that listen address |
-| `src/GridSim.Cli/RpcCommand.cs` | `gridsim rpc` | Listens on the address given (loopback unless `--allow-non-loopback`), only while the verb runs; every request must carry the session token from a user-only file, and every file a request names must lie inside the host's working folder |
+| `src/GridSim.Cli/RpcCommand.cs` | `gridsim rpc` | Listens on the address given (loopback, or a private IPv4 address with `--allow-non-loopback`; never a public address), only while the verb runs, and runs only the allow-listed batch study verbs; every request must carry the session token from a user-only file, and every file a request names must lie inside the host's working folder |
 | `src/GridSim.Core/Synchrophasor/C37118LiveTransport.cs` | `gridsim pmu-ingest --live` | Connects to, or listens for, the PMU the user names, only for that run |
 | `src/GridSim.Core/Net/GridBridgeClient.cs` | Bridge sessions in the desktop app and the web app | Only when a bridge endpoint is set by hand (`BridgeEndpoint` in the desktop `settings.json`, `GridSim:BridgeEndpoint` in the web host; both empty by default) and a bridge session is opened |
 | `src/GridSim.Web/Sessions/SimSession.cs` | A bridge session's time range (`/meta`) | One request to the same configured bridge endpoint when a raw bridge session opens |

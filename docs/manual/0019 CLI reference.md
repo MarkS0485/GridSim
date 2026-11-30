@@ -6707,9 +6707,14 @@ existing output stays the CLI's own. The licence gate is the one the CLI resolve
 
 Without `--listen` the requests are lines on standard input and the responses lines on standard output (anything an engine
 would print goes to standard error), so there is no network at all. With `--listen` the same lines travel over one TCP
-connection at a time, and the endpoint refuses (exit 2) any address that is not loopback (`127.0.0.1`, `::1`, `localhost`)
-unless `--allow-non-loopback` is also given: the token and the data travel unencrypted, so listening beyond loopback is
-an explicit choice, with a warning on standard error. The first standard output line in `--listen` mode is
+connection at a time, and the endpoint refuses (exit 2) any address that is not loopback (`127.0.0.0/8`, `::1`, `localhost`)
+unless `--allow-non-loopback` is also given, and then only a private IPv4 address (`10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`): the token and the data travel unencrypted, so listening beyond loopback is an explicit choice, with a
+warning on standard error. A public address, or every interface (`0.0.0.0`, `::`), is always refused. GridSim's endpoint
+is local only: exposing it any further (through a proxy of your own) is not supported, and GridSim gives no security
+guarantee for such a set-up. Over `--listen`, `run-verb` runs only the batch study verbs on the endpoint's allow-list
+(`pf`, `acopf`, `nminus1`, `iec60909`, `fault`, `modal-full`, `qsts` and the other study verbs that read a case and write
+one result document); any other verb is refused (exit 2). The first standard output line in `--listen` mode is
 `{"protocol":"gridsim-rpc/1","listening":"<address:port>","token_file":"<path>"}` (use port 0 to let the system choose).
 
 **The session token (`--listen` only).** When it starts listening the host draws a random token (64 hexadecimal
@@ -6824,8 +6829,8 @@ cannot be written.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--listen` | none (standard input and output) | `host:port`, `[IPv6]:port` or a bare port (host `127.0.0.1`), port 0 to 65535: serve over TCP on that address. Non-loopback hosts are refused unless `--allow-non-loopback`. |
-| `--allow-non-loopback` | off | Accept a `--listen` address beyond loopback (the token and the data travel unencrypted). Only with `--listen`. |
+| `--listen` | none (standard input and output) | `host:port`, `[IPv6]:port` or a bare port (host `127.0.0.1`), port 0 to 65535: serve over TCP on that address. Non-loopback hosts are refused unless `--allow-non-loopback`, and then only private IPv4 addresses; public addresses and `0.0.0.0` are always refused. |
+| `--allow-non-loopback` | off | Accept a private IPv4 `--listen` address (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) beyond loopback (the token and the data travel unencrypted). Only with `--listen`. |
 | `--idle-seconds` | 120 | Close a `--listen` connection after this many seconds without a request (0: never). Only with `--listen`. |
 | `--protocol` | 1 | `1` (`gridsim-rpc/1`) or `2` (`gridsim-rpc/2`, the object model operations). |
 

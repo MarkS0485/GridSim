@@ -66,7 +66,14 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
         _ratedMw = Math.Max(0.0, ratedMw);
 
         _deadbandHz = cls.Param(AssetParams.DeadbandHz, DefaultDeadbandHz);
-        _droopGain = cls.Param(AssetParams.DroopGainMwPerHzPerMw, DefaultDroopGainMwPerHzPerMw);
+        // #397 (owner's ruling 2026-11-30): a droop gain of 0 means "not set": the default gain applies (the shipped
+        // gb-full / gb-synthetic classes carry 0.0). It used to fall back to full output at 0.5 Hz, which is the default
+        // gain only when the unit's headroom equals its rating. A negative gain has no meaning and is refused.
+        double droopGain = cls.Param(AssetParams.DroopGainMwPerHzPerMw, DefaultDroopGainMwPerHzPerMw);
+        if (droopGain < 0 || double.IsNaN(droopGain))
+            throw new ArgumentException(FormattableString.Invariant(
+                $"asset class '{cls.Name}': {AssetParams.DroopGainMwPerHzPerMw} is {droopGain}; give 0 or more MW/Hz per MW (0 means the default, {DefaultDroopGainMwPerHzPerMw})."), nameof(cls));
+        _droopGain = droopGain == 0 ? DefaultDroopGainMwPerHzPerMw : droopGain;
         _rocofGain = cls.Param(AssetParams.RocofGainMwsPerHz, DefaultRocofGainMwsPerHz);
         _detectionLatencyS = cls.Param(AssetParams.DetectionLatencyS, DefaultDetectionLatencyS);
         _computeLatencyS = cls.Param(AssetParams.ComputeLatencyS, DefaultComputeLatencyS);

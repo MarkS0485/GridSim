@@ -166,6 +166,17 @@ internal static partial class RpcCommand
         if (address is null) return Usage($"--listen host '{host}' is not an IP address or localhost");
         if (!IPAddress.IsLoopback(address))
         {
+            // #277 (owner's ruling 2026-11-30): GridSim's endpoint is local only. Beyond loopback it listens only on a private
+            // IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), and only with --allow-non-loopback; never on a public
+            // address or on every interface (0.0.0.0, ::). Exposure beyond that is the user's own set-up (a proxy), which
+            // GridSim does not support or secure.
+            if (!IsPrivateIPv4(address))
+            {
+                Console.Error.WriteLine($"error: rpc: refusing to listen on {host}: it is not a loopback address (127.0.0.0/8, ::1) or a private " +
+                    "IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, with --allow-non-loopback). GridSim's endpoint is local only; any " +
+                    "wider exposure (a proxy) is your own set-up, which GridSim does not support or secure.");
+                return CliExit.Usage;
+            }
             if (!allowRemote)
             {
                 Console.Error.WriteLine($"error: rpc: refusing to listen on {host}: it is not a loopback address, and the endpoint's token and data travel unencrypted. " +
@@ -319,6 +330,33 @@ internal static partial class RpcCommand
         Console.Error.WriteLine("error: rpc: " + message);
         return CliExit.Usage;
     }
+
+    /// <summary>#277: a private IPv4 address (RFC 1918: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), also written as an
+    /// IPv4-mapped IPv6 address. 0.0.0.0, public addresses and every other IPv6 address are not.</summary>
+    internal static bool IsPrivateIPv4(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
+        byte[] b = address.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+    }
+
+    /// <summary>#277 (owner's ruling 2026-11-30): the verbs run-verb (and a level 2 study) may run over --listen: an explicit
+    /// allow-list of the batch study verbs that read a case and write one result document. Anything not named here is refused
+    /// over --listen (it used to be a deny-list: every verb but interpose, licence, rpc and serve). Over stdio the caller is the
+    /// local user's own process and the list does not apply.</summary>
+    internal static readonly IReadOnlySet<string> ListenVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "pf", "dcpf", "dcopf", "acopf", "acopf-full", "acopf-opt", "acscopf", "cpf", "taps", "ptdf", "lodf", "losses", "zonal",
+        "nminus1", "n-1", "nminus2", "n-2", "n-1-1", "nminus1minus1", "sensitivity", "qv-curve", "pv-contingency", "dc-contingency",
+        "iec60909", "g74", "ansi-sc", "sc-dc", "sc-61363", "fault", "fault-line", "fault-series", "fault-simultaneous", "fault-level-n1", "sc-trace",
+        "protection-check", "protection-audit", "protection-eval", "protection-grade", "grade", "devices-check",
+        "modal-full", "freq", "cycle", "domains", "dist3ph", "dist3ph-mesh", "emt3", "line-constants",
+        "scuc", "scopf", "inertia-placement", "qsts", "hosting", "restore", "reconfig", "reduce", "substation-state",
+        "physics-check", "experimental", "validate", "convert", "pmu-ingest", "pmu-estimate",
+        "probabilistic", "reliability-network", "flicker", "filter-design", "harmonic-assess", "connection-assess", "grid-code",
+        "cgmes-export", "cgmes-conform", "cgmes-shacl", "study-case", "case-diff", "result-diff", "report",
+    };
 
     /// <summary>host:port, [IPv6]:port or a bare port (host 127.0.0.1); the port 0 to 65535 (0 lets the system choose).</summary>
     internal static bool TryParseListen(string text, out string host, out int port)
@@ -796,6 +834,10 @@ internal static partial class RpcCommand
                     throw new RpcError("bad-argument", "pmu-ingest --live is not run over --listen (it connects out from the host); ingest a recorded capture instead.", CliExit.Usage);
                 if (args.Prepend(verb).Any(arg => Named(arg, "--importLicence")))
                     throw new RpcError("bad-argument", "--importLicence is not accepted over --listen (it changes the host's installed licence).", CliExit.Usage);
+                // #277 (owner's ruling 2026-11-30): over --listen only the allow-listed batch study verbs run; the named
+                // refusals above keep their own reasons.
+                if (!ListenVerbs.Contains(verb))
+                    throw new RpcError("bad-argument", $"'{verb}' is not run over --listen: only the batch study verbs on the endpoint's allow-list are (see the rpc chapter of the manual).", CliExit.Usage);
             }
             bool writer = CliOutput.WriterVerbs.Contains(verb);
             foreach (string flag in new[] { "--json", "--csv", "--out" })

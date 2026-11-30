@@ -230,6 +230,9 @@ public sealed class LicenceGate
     /// worse off than an unlicensed user, so a model within the free cap is allowed, and one above it is denied with
     /// a message naming the expiry and the free cap.
     /// </summary>
+    /// <summary>#66: the bus cap a valid key applies: its own, but never below the free tier's.</summary>
+    internal static int EffectiveBusLimit(Entitlement e) => Math.Max(e.BusLimit, Entitlement.FreeDefault.BusLimit);
+
     public GateResult Check(int busCount, bool bundled)
     {
         if (bundled) return GateResult.Ok();
@@ -272,10 +275,14 @@ public sealed class LicenceGate
             return GateResult.Ok();
         }
 
-        if (!Entitlement.IsUnlimited && busCount > Entitlement.BusLimit)
+        // #66 corerest-003 (owner's ruling 2026-11-30): no key is issued below the free cap, and a key never denies what the
+        // free tier allows: the cap is the larger of the key's and the free tier's (a key capped at 1 to 1,499 buses denied
+        // models an unlicensed install runs, and was worse off than its own expired state).
+        int keyCap = EffectiveBusLimit(Entitlement);
+        if (!Entitlement.IsUnlimited && busCount > keyCap)
             return GateResult.Deny(
                 FormattableString.Invariant($"This network has {busCount:N0} buses; your {Entitlement.Tier.DisplayName()} licence allows ") +
-                FormattableString.Invariant($"{Entitlement.BusLimit:N0}. A larger licence removes the limit. Licences are free at present: ask {ContactEmail}"));
+                FormattableString.Invariant($"{keyCap:N0}. A larger licence removes the limit. Licences are free at present: ask {ContactEmail}"));
 
         return GateResult.Ok();
     }
@@ -321,7 +328,7 @@ public sealed class LicenceGate
         // cultures group digits with a non-ASCII space).
         string limit = freeRulesApply
             ? FormattableString.Invariant($"{Entitlement.FreeDefault.BusLimit:N0} buses (the free tier applies)")
-            : e.IsUnlimited ? "unlimited buses" : FormattableString.Invariant($"{e.BusLimit:N0} buses");
+            : e.IsUnlimited ? "unlimited buses" : FormattableString.Invariant($"{EffectiveBusLimit(e):N0} buses");
         string expiry = IsNotYetValid ? FormattableString.Invariant($"NOT YET VALID (starts {e.Issued:yyyy-MM-dd})")
                       : e.Expires == DateOnly.MaxValue ? "no expiry"
                       : IsExpired ? FormattableString.Invariant($"EXPIRED {e.Expires:yyyy-MM-dd}") + (TrustedFloor > DateOnly.FromDateTime(DateTime.UtcNow) ? FormattableString.Invariant($" (clock behind {TrustedFloor:yyyy-MM-dd}, the latest date seen)") : string.Empty)

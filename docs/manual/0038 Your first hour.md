@@ -2330,7 +2330,8 @@ ok 4 4.641021474482841
 **How to read it.** The first line is the host's own announcement: protocol `gridsim-rpc/1` and the address it bound. Each
 request is one JSON object on one line, each answer likewise, and the token (written to a file only you can read) rides in
 every request. The answer to `solve` is step 3's: 4 iterations, 4.641021474482841 MW. The host refuses any address that
-is not loopback unless you pass `--allow-non-loopback`, because the token and the data travel unencrypted.
+is not loopback unless you pass `--allow-non-loopback` (and then only a private IPv4 address), because the token and the
+data travel unencrypted.
 
 **Why it matters.** A resident GridSim can serve a process that did not start it, such as a broker in front of many
 clients. This is the socket the integration guide's ASP.NET Core broker uses; it is not the `/ws/sim` WebSocket, which
