@@ -89,7 +89,7 @@ These come from the acceptance criteria in [`CONTRIBUTING.md`](../../CONTRIBUTIN
    Assert.Equal(BitConverter.DoubleToInt64Bits(before[i]), BitConverter.DoubleToInt64Bits(after[i]));
    ```
 
-   New numerics on a validated path need re-validation. GPU arithmetic is outside the contract, and the CPU solvers are
+   New numerics on a verified path need re-verification. GPU arithmetic is outside the contract, and the CPU solvers are
    the reference a GPU backend is compared with. The mechanisms that deliver bit-identity (one shared Newton step,
    fixed summation orders, bit-exact SIMD kernels, results written into pre-allocated slots by index, one private
    engine per worker) are listed in [Technical 1](<../technical/0001 Architecture.md>) and, with the test that
@@ -700,7 +700,7 @@ kind that is per-unit or an angle and is missing from them is silently mis-scale
 `h` independently. Add the kind to `tools/crossval/se_residual_check.py` (the `SUPPORTED_KINDS` tuple, the `h` evaluation and
 the Jacobian row) and, if pandapower can measure it, to `tools/crossval/crossval_estimation.py`. `crossval_estimation.py`
 refuses `IMagPu` and `IAngDeg` with exit 3 because pandapower's current measurements are in kA on its own base, and it
-refuses any kind it does not know, naming it; an export that contains such a kind cannot be cross-validated with
+refuses any kind it does not know, naming it; an export that contains such a kind cannot be cross-checked with
 pandapower (see [ch. 27, Validation tools](<0027 Validation tools.md>)). Add an item of the new kind to
 the export test: `EstimateExportContractTests` pins the field names of the `gridsim-estimate-export/1` document on a
 case9 export, but its measurement-item check reads only `VmPu` and `PFlowMw` items and it does not enumerate

@@ -14,7 +14,7 @@ The code is in `src/GridSim.Core/Events/`, `Replay/`, `Scenarios/`, `Fleet/`, `E
 equation, `DynamicsConfig`, the response-service curves and `FrequencyLimits` belong to
 [ch. 5, Frequency dynamics](<0005 Frequency dynamics.md>) and are used here as defined there. `ProvenanceTag` and
 the forward-inference rule belong to [ch. 8, Provenance and invariants](<0008 Provenance and invariants.md>). The
-Loss-of-Mains cascade that the H0 study uses is validated in
+Loss-of-Mains cascade that the H0 study uses is tested in
 [ch. 14, Cascade validation and blind prediction](<0014 Cascade validation and blind prediction.md>). Flags and
 exit codes per verb are in [ch. 19, `replay-event`](<../manual/0019 CLI reference.md#replay-event>); the task chapters are
 [ch. 18, Replaying recorded events](<../manual/0018 Replaying recorded events.md>) and

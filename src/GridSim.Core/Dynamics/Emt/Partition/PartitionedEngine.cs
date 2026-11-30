@@ -68,6 +68,14 @@ public static class PartitionedEngine
         {
             NodalProbe pr = probes[k];
             int found = -1;
+            // dynamics-002 (#81): ground is in every partition and reads 0 in each; it is probed in the first, as the
+            // single-partition solver accepts it (it was refused as 'in more than one partition').
+            if (pr.Kind == NodalProbeKind.NodeVoltage && nets.Count > 0 && nets[0].FindNode(pr.Target) == NodalNetwork.Ground)
+            {
+                owner[k] = 0;
+                runners[0].AddProbe(k, pr);
+                continue;
+            }
             for (int p = 0; p < runners.Length; p++)
             {
                 bool has = pr.Kind == NodalProbeKind.NodeVoltage ? nets[p].FindNode(pr.Target) != -2 : nets[p].Find(pr.Target) is not null;
@@ -298,6 +306,13 @@ public static class PartitionedEngine
                 var x = (double[])_rhs0.Clone();
                 _lu.Solve(x);
                 Array.Copy(x, _v, _n);
+                // #126: fail loud at the first non-finite node voltage, as NodalSolver does.
+                if (NodalSolver.FirstNonFinite(_v) is int bad)
+                {
+                    Status = NodalStatus.NonFinite; FailedAt = t;
+                    Message = FormattableString.Invariant($"node {bad} voltage is not a finite number at t = {t:R} s (step {s}): the run diverged");
+                    return;
+                }
                 foreach (NodalElement e in _els) e.Accept(t, _v);
                 Done = s;
                 if (s % options.SampleEvery == 0 || s == steps) Record(t, s);

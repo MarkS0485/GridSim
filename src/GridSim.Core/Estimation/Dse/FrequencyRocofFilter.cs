@@ -29,6 +29,9 @@ public sealed class FrequencyRocofFilter
     /// <summary>The reviewed method name.</summary>
     public const string MethodName = "FrequencyRocofKf";
 
+    /// <summary>CBH-007: below this ratio of measurement to prior variance the gain's complement is formed as r / s.</summary>
+    private static readonly double RatioFloor = Math.ScaleB(1.0, -30);
+
     private double _f, _r;                       // state [freq, rocof]
     private double _p00, _p01, _p10, _p11;       // covariance
     private readonly double _freqProcessVar, _rocofProcessVar;
@@ -99,10 +102,15 @@ public sealed class FrequencyRocofFilter
         _f += k0 * innov;
         _r += k1 * innov;
 
-        // P = (I - K H) P^-.
-        double n00 = (1 - k0) * _p00;
-        double n01 = (1 - k0) * _p01;
-        double n10 = _p10 - k1 * _p00;
+        // P = (I - K H) P^-. 1 - k0 equals r / s; when r is below 2^-30 of p00, 1 - k0 has cancelled away most of its bits
+        // (to exactly 0 once s rounds to p00: a 1e-8 Hz sigma on a unit prior gave a posterior sigma of 0, and every later
+        // measurement then got no weight). CBH-007 (bug hunt 2026-11-28): there the equal r / s is used; every other update
+        // keeps the form above bit for bit. (p10 - k1 p00 = p10 r / s cancels the same way.)
+        bool cancelled = r < RatioFloor * _p00;
+        double oneMinusK0 = cancelled ? r / s : 1 - k0;
+        double n00 = oneMinusK0 * _p00;
+        double n01 = oneMinusK0 * _p01;
+        double n10 = cancelled ? oneMinusK0 * _p10 : _p10 - k1 * _p00;
         double n11 = _p11 - k1 * _p01;
         _p00 = n00; _p01 = n01; _p10 = n10; _p11 = n11;
 

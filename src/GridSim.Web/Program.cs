@@ -145,7 +145,8 @@ if (string.IsNullOrWhiteSpace(authAppName)) authAppName = GridSim.Web.Site.SiteS
 var authKeysDir = builder.Configuration["Auth:KeysDirectory"];
 if (string.IsNullOrWhiteSpace(authKeysDir))
     authKeysDir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
-Directory.CreateDirectory(authKeysDir);
+// R5 (#422): a key folder created here is owner-only off Windows; an existing one keeps its mode (see below).
+GridSim.Web.Site.KeyRingProtection.EnsureKeysDirectory(authKeysDir);
 // D-DOC-064: the key ring is encrypted at rest with the platform's protector (DPAPI on Windows, a certificate where
 // Auth:KeyCertificatePath is set), chosen by Auth:KeyProtection and checked here, before anything else is built, so a
 // setting that cannot be honoured stops start-up naming itself. See Site/KeyRingProtection.cs for every mode.
@@ -158,6 +159,9 @@ GridSim.Web.Site.KeyRingProtection.Plan keyPlan =
     GridSim.Web.Site.KeyRingProtection.Resolve(builder.Configuration, OperatingSystem.IsWindows(), startupSecrets);
 GridSim.Web.Site.KeyRingProtection.RequireEncryptedIfAsked(builder.Configuration, keyPlan);   // Auth:RequireKeyProtection (opt-in)
 Console.Error.WriteLine(keyPlan.LogLine);
+// R5 (#422): an unencrypted ring in a folder other accounts can enter is named, with the fix.
+if (GridSim.Web.Site.KeyRingProtection.FolderAccessWarningFor(authKeysDir, keyPlan) is { } keyFolderWarning)
+    Console.Error.WriteLine(keyFolderWarning);
 IDataProtectionBuilder dataProtection = builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(authKeysDir))
     .SetApplicationName(authAppName);

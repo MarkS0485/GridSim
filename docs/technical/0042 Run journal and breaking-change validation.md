@@ -456,7 +456,7 @@ RC-5 checks possible now for anyone who kept their result files.
 ## Scope
 
 A re-run proves bit identity, or measures the difference, between two builds on this machine. It says nothing about
-how either result compares with the real grid. GridSim's core is verified to machine epsilon and validated against
+how either result compares with the real grid. GridSim's core is verified to machine epsilon and cross-checked against
 independent tools; it is not validated against the real grid. These runs cannot be re-run, and the report says why:
 console-only runs (no result file; add `--json`), runs whose inputs are gone with no snapshot, GPU runs (GPU arithmetic
 is outside the bit-identity contract), and the verbs on the never list. The files a dynamics study, model assignments

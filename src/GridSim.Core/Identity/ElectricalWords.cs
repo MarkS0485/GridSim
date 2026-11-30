@@ -32,6 +32,10 @@ namespace GridSim.Core.Identity;
 //   - no alarm states (alarm, warning, fault, critical, normal, alert): they are states, not names;
 //   - no words with an everyday electrical meaning that would mislead (current, charge, real, argument, factor, gear,
 //     governor) and no confusable pairs (lead / led).
+//   - two accepted exceptions (corerest-022, #195): 'hydrogen' (byte 102) is also a GridSim fuel kind and 'rectifier'
+//     (byte 192) a named model element (an LCC link's rectifier end). The list was frozen and its SHA-256 pinned before
+//     the rules were cross-checked against the model vocabulary, so both stay (changing a word would change every
+//     reference that holds its byte). Read in a reference they are words of the list, never a plant or asset class.
 // =====================================================================================================================
 
 /// <summary>

@@ -161,6 +161,16 @@ public sealed partial class CaseEditor
                 if (name == "type") ElementAttributes.BusTypeOf(v);
             }
             catch (ArgumentException ex) { throw new CaseEditException($"{ElementKinds.Name(kind)} '{key}': {ex.Message}; got {v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}."); }
+            // corerest-027 (#223): GridModel.Validate does not check these, so the editor does (a refused value changes nothing).
+            string? range = (kind, name) switch
+            {
+                (ElementKind.Branch, "tap") when v < 0 => "a tap ratio cannot be negative (0 means the nominal ratio)",
+                (ElementKind.Branch, "rate_a" or "rate_b" or "rate_c") when v < 0 => "a rating cannot be negative (0 means no limit)",
+                (ElementKind.Generator, "mbase") when !(v > 0) => "a machine base must be above 0 MVA",
+                _ => null,
+            };
+            if (range is not null)
+                throw new CaseEditException($"{ElementKinds.Name(kind)} '{key}': {range}; got {v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}.");
         }
 
         var buses = Model.Buses.ToArray();
@@ -259,6 +269,11 @@ public sealed partial class CaseEditor
             log.Add(new CaseEdit(Revision + 1, kind, k.Key, name, before, v));
         }
 
+        // corerest-027 (#223): an edit of pmin or pmax that leaves pmin above pmax is refused (judged after every value is
+        // applied, so one Set may move both).
+        if (kind == ElementKind.Generator && names.Overlaps(["pmin", "pmax"]) && fleet[k.Index].Pmin > fleet[k.Index].Pmax)
+            throw new CaseEditException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{ElementKinds.Name(kind)} '{key}': pmin {fleet[k.Index].Pmin:R} would be above pmax {fleet[k.Index].Pmax:R}; nothing was changed."));
         HashSet<string> all = Errors(view);
         var errors = new HashSet<string>(all, StringComparer.Ordinal);
         errors.ExceptWith(_originalErrors);

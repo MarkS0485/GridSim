@@ -167,7 +167,7 @@ ReadyToRun or native-AOT instruction-set setting in any project), and the .NET 1
 The x86-64-v2 baseline (SSE4.2 and POPCNT), which pre-Bulldozer AMD CPUs lack, arrives with .NET 11; a move to .NET 11
 would make this boundary a stated runtime requirement.
 
-The summary: not yet validated in every environment, but behaviour is broadly consistent, with machine-epsilon agreement,
+The summary: not yet verified in every environment, but behaviour is broadly consistent, with machine-epsilon agreement,
 across a very wide range of hardware so far. The Zen 1 result is the one open discrepancy.
 
 ## See also

@@ -205,6 +205,8 @@ The seams are enumerated in the seam table of technical ch. 31 and pinned by `Fo
 exact 169 h horizon with no clock-skew allowance (an earlier 15-minute allowance accepted frames 168 h 45 min old,
 weaker than every other ingester, and was removed).
 
+Design intent: the guard and its seams are deliberate and load-bearing. Removing a call to the guard from a seam, or the guard itself, fails those tests, so the removal is detected.
+
 ### 3.2 Why it is a security control, not just a policy
 
 - **It bounds impact (CAF Objective D by construction).** The harm is *timing* -
@@ -1268,7 +1270,7 @@ canonical step (`CanonicalWlsStep`, the sparse arithmetic) at every size, so the
 old 200-bus dense / sparse threshold (`CanonicalWlsParityTests`, section 10.4). The dense step that a GPU linear solver
 uses still agrees with the sparse step to solver tolerance rather than to the bit; GPU arithmetic is outside the
 bit-identity contract. Each backend is deterministic run to run and across the SIMD/CPU tiers (the forensic property
-that matters), and the estimator is cross-validated to pandapower at 5.6e-12 pu. It bears on no CAF or NIS outcome and
+that matters), and the estimator is cross-checked against pandapower at 5.6e-12 pu. It bears on no CAF or NIS outcome and
 is recorded here only so it is not mistaken for one.
 
 ---

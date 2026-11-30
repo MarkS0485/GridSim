@@ -155,7 +155,7 @@ public sealed class RmsEmtInterface
         var itf = new RmsEmtInterface(name, rms, options) { _held = rms.Equivalent };
         BoundaryEquivalent eq = itf._held;
         double w = itf._w;
-        if (!(eq.Impedance.Imaginary > 0) || eq.Impedance.Real < 0) throw Refuse($"{name}: the equivalent impedance {eq.Impedance} is not inductive (R >= 0, X > 0); a series R-L or parallel R-L cannot represent it.");
+        if (!(eq.Impedance.Imaginary > 0) || eq.Impedance.Real < 0) throw Refuse(FormattableString.Invariant($"{name}: the equivalent impedance {eq.Impedance} is not inductive (R >= 0, X > 0); a series R-L or parallel R-L cannot represent it."));
         var meas = new double[3][];
         var cur = new double[3][];
         for (int k = 0; k < 3; k++) { meas[k] = new double[n]; cur[k] = new double[n]; }

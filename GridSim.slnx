@@ -7,6 +7,7 @@
     <Project Path="src/GridSim.Gda/GridSim.Gda.csproj" />
     <Project Path="src/GridSim.Gpu/GridSim.Gpu.csproj" />
     <Project Path="src/GridSim.SchemaEditor/GridSim.SchemaEditor.csproj" />
+    <Project Path="src/GridSim.SchemaEditor.Gui/GridSim.SchemaEditor.Gui.csproj" />
     <Project Path="src/GridSim.Scripting/GridSim.Scripting.csproj" />
     <Project Path="src/GridSim.Scripting.Console/GridSim.Scripting.Console.csproj" />
     <Project Path="src/GridSim.Ui/GridSim.Ui.csproj" />

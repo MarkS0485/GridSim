@@ -346,11 +346,17 @@ internal static class DistOptCommand
         }
         if (!File.Exists(casePath)) throw new InvalidDataException($"case file not found: {casePath} (phase-balance reads a dist3ph-mesh case file).");
         Dist3phMeshCommand.ParsedCase parsed;
-        using (JsonDocument cd = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(casePath)), new JsonDocumentOptions { AllowTrailingCommas = false }))
+        // cli-c-029: the mesh case is held to the licence's bus limit exactly as dist3ph-mesh holds it (CLI-08): one bus per
+        // node ("nodes", or the two nodes of a "swer" case), bundled only by the content rule checked across the read.
+        byte[] caseBytes = GridSim.Core.Licensing.BundledNetworks.BundledAcrossLoad(casePath, () => File.ReadAllBytes(casePath), out bool meshBundled);
+        int meshBuses;
+        using (JsonDocument cd = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(caseBytes), new JsonDocumentOptions { AllowTrailingCommas = false }))
         {
             TransmissionSecurityCommand.CheckDuplicates(cd.RootElement);
             parsed = Dist3phMeshCommand.Parse(cd.RootElement);
+            meshBuses = cd.RootElement.TryGetProperty("nodes", out JsonElement nodeList) && nodeList.ValueKind == JsonValueKind.Array ? nodeList.GetArrayLength() : 2;
         }
+        Gated.AdmitCount(meshBuses, meshBundled);
         RegulatedFrame frame = parsed.Frame;
         PhaseFrameModel model = frame.Build(frame.InitialTaps());
         PhaseBalanceResult r = PhaseBalancing.Run(model, opt);

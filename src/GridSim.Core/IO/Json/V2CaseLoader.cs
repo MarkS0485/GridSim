@@ -545,11 +545,18 @@ public static class V2CaseLoader
         /// <summary>The asset-class name: NAME for a local gridsim.local.NAME@1 (the v1 projection's rule), else id@rev.</summary>
         public string ClassName => Local && Rev == 1 && Id.StartsWith(LocalIdPrefix, StringComparison.Ordinal) ? Id[LocalIdPrefix.Length..] : Ref;
 
+        /// <summary>io3-010 (#332): the schema's templateRev has no maximum, and a revision above 2^31 - 1 saturated in the int
+        /// cast, so distinct revisions collided and a pinned id@rev no longer resolved; it is refused, naming the template.</summary>
+        private static int RevOf(double rev, string where)
+            => rev >= int.MinValue && rev <= int.MaxValue ? (int)rev
+             : throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                 $"{where}: template revision {rev:R} is above the largest revision GridSim holds ({int.MaxValue})."));
+
         public static Template From(JsonElement t, string where, bool local) => new()
         {
             Id = t.GetProperty("id").GetString()!,
             // The schema's integer type also admits a written 1.0; the revision is its whole-number value.
-            Rev = (int)t.GetProperty("rev").GetDouble(),
+            Rev = RevOf(t.GetProperty("rev").GetDouble(), where),
             Kind = t.GetProperty("kind").GetString()!,
             Placeholder = t.GetProperty("status").GetString() == "placeholder",
             Local = local,

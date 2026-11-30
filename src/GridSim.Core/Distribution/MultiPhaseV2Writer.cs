@@ -352,7 +352,7 @@ public static class MultiPhaseV2Writer
             if ((x.SourceV is null) != (y.SourceV is null)) return $"bus {x.Id}: source voltage present on one side only";
             if (x.SourceV is not null)
                 for (int p = 0; p < 3; p++)
-                    if (!SameC(x.SourceV[p], y.SourceV![p])) return $"bus {x.Id}: source voltage phase {"abc"[p]} {x.SourceV[p]} vs {y.SourceV[p]}";
+                    if (!SameC(x.SourceV[p], y.SourceV![p])) return FormattableString.Invariant($"bus {x.Id}: source voltage phase {"abc"[p]} {x.SourceV[p]} vs {y.SourceV[p]}");
             if (!Same(a.BaseKvLLByBus[x.Id], b.BaseKvLLByBus[y.Id])) return $"bus {x.Id}: baseKvLL {R(a.BaseKvLLByBus[x.Id])} vs {R(b.BaseKvLLByBus[y.Id])}";
             a.BusNames.TryGetValue(x.Id, out string? na);
             b.BusNames.TryGetValue(y.Id, out string? nb);
@@ -374,7 +374,7 @@ public static class MultiPhaseV2Writer
             if (!Same(x.TransformerRatio, y.TransformerRatio)) return $"{at}: transformer ratio {R(x.TransformerRatio)} vs {R(y.TransformerRatio)}";
             for (int i = 0; i < 3; i++)
             for (int j = 0; j < 3; j++)
-                if (!SameC(x.Z[i, j], y.Z[i, j])) return $"{at}: Z[{i}][{j}] {x.Z[i, j]} vs {y.Z[i, j]}";
+                if (!SameC(x.Z[i, j], y.Z[i, j])) return FormattableString.Invariant($"{at}: Z[{i}][{j}] {x.Z[i, j]} vs {y.Z[i, j]}");
             if ((x.ShuntY is null) != (y.ShuntY is null)) return $"{at}: shunt present on one side only";
             if (x.ShuntY is not null)
                 for (int i = 0; i < 3; i++)
@@ -404,7 +404,7 @@ public static class MultiPhaseV2Writer
             if (!string.Equals(a.LoadIds[k], b.LoadIds[k], StringComparison.Ordinal) || x.Bus != y.Bus || x.Model != y.Model || x.Connection != y.Connection)
                 return $"load {k} ({a.LoadIds[k]}): id, bus, model or connection differs";
             for (int p = 0; p < 3; p++)
-                if (!SameC(x.SPerPhase[p], y.SPerPhase[p])) return $"load {a.LoadIds[k]}: phase {"abc"[p]} {x.SPerPhase[p]} vs {y.SPerPhase[p]}";
+                if (!SameC(x.SPerPhase[p], y.SPerPhase[p])) return FormattableString.Invariant($"load {a.LoadIds[k]}: phase {"abc"[p]} {x.SPerPhase[p]} vs {y.SPerPhase[p]}");
         }
 
         // N360 (CF6): the converter units, bit for bit (a feeder without converters on both sides compares as before).

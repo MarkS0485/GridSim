@@ -89,7 +89,7 @@ internal static class QvModalCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
             Console.Error.WriteLine("error: qv-modal: " + ex.Message);
-            return CliExit.InputError;
+            return CliExit.CaseLoadFailure(ex);   // #367: an unknown case name is a usage error (exit 2)
         }
 
         PowerFlowResult pf;

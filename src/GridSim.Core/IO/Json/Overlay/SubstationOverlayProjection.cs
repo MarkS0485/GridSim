@@ -160,6 +160,20 @@ public static class SubstationOverlayProjection
             }
         }
 
+        // io3-006 (#327): a bus no split touched whose in-service generators the projection all disconnected (every bay of
+        // their ends open) loses its voltage control as a split bus does: a slack or PV bus becomes PQ (a model left with no
+        // slack then fails loud). A slack kept its type and was solved as an infinite source at its stored voltage.
+        var splitTouched = new HashSet<int>(splits.Select(s => (int)s.AuthoredBus));
+        foreach (Bus b0 in baseModel.Buses)
+        {
+            if (b0.Type == BusType.Pq || splitTouched.Contains(b0.Id)) continue;
+            bool had = baseModel.AllGenerators.Any(g => g.InService && g.Bus == b0.Id);
+            bool has = gens.Any(g => g.InService && g.Bus == b0.Id);
+            if (!had || has) continue;
+            buses[busIndex[b0.Id]] = buses[busIndex[b0.Id]] with { Type = BusType.Pq };
+            dispositions.Add($"bus {b0.Id}: every in-service generator on it is disconnected, so it is no longer {(b0.Type == BusType.Slack ? "the slack" : "voltage-controlled")}; it is a PQ bus.");
+        }
+
         GridModel model = baseModel.CopyWith(buses: buses, generators: gens, branches: branches, generatorsAreWholeFleet: true);
         return new SubstationOverlayProjectionResult
         {

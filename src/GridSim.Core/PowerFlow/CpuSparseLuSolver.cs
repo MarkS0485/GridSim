@@ -34,8 +34,11 @@ public sealed class CpuSparseLuSolver : ISparseLinearSolver
         if (_q is null || !SamePattern(a))
         {
             _q = SparseLu.Ordering(a);
-            _rowPtr = a.RowPtr;
-            _colIdx = a.ColIdx;
+            // CBH-005 (bug hunt 2026-11-28): copies, as FixedPatternSparseLuSolver and the EMT engines keep. Holding the
+            // matrix's own arrays meant a caller that rewrote a CsrMatrix's structure in place changed the "old" pattern
+            // with it, the comparison passed and the stale ordering was reused (a one-ulp history dependence).
+            _rowPtr = (int[])a.RowPtr.Clone();
+            _colIdx = (int[])a.ColIdx.Clone();
         }
         SparseLuFactorization? f = SparseLu.FactorWithOrdering(a, _q);
         if (f is null) return null;   // singular: the caller's fallback, as before

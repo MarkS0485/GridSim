@@ -224,7 +224,7 @@ public static class RasFile
     public static RasSet ReadFile(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return Parse(File.ReadAllText(path));
+        return Parse(GridSim.Core.IO.InputFileLimits.ReadAllText(path));   // #366 studies-004: the input-size guard
     }
 
     /// <summary>Read the text of a file.</summary>

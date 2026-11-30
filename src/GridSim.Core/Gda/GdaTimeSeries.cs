@@ -31,7 +31,7 @@ public sealed record GdaTimeStep(
             if (!ids.Contains(kv.Key))
                 throw new InvalidDataException($"GDA time step {TimeUtc:O}: perBusFactor names bus {kv.Key}, which is not in the model.");
             if (!(double.IsFinite(kv.Value) && kv.Value >= 0))
-                throw new InvalidDataException($"GDA time step {TimeUtc:O}: perBusFactor for bus {kv.Key} is {kv.Value}; it must be a finite number, 0 or above.");
+                throw new InvalidDataException(FormattableString.Invariant($"GDA time step {TimeUtc:O}: perBusFactor for bus {kv.Key} is {kv.Value}; it must be a finite number, 0 or above."));
         }
 
         // Real per-bus path: scale each bus by its own recorded factor, then balance.

@@ -107,8 +107,11 @@ public sealed class LccBridgeEmt : IConverterModel
         ArgumentNullException.ThrowIfNull(alpha);
         static Exception Refuse(string m) => DomainRefusal.Mark(new ArgumentException(m));
         if (s.Pulses is not (6 or 12)) throw Refuse($"{name}: a bridge group has 6 or 12 pulses.");
-        if (!(s.LineToLineRmsVolts > 0) || !(s.FrequencyHz > 0) || !(s.CommutationLHenry > 0) || !(s.SourceROhm >= 0))
-            throw Refuse($"{name}: voltage, frequency and commutation inductance must be positive and the source resistance not negative.");
+        // #157 dynamics-016: the source resistance must be above 0, as the floating source it builds requires (0 passed here
+        // and then failed there as an unmarked ArgumentException).
+        if (!(s.LineToLineRmsVolts > 0) || !(s.FrequencyHz > 0) || !(s.CommutationLHenry > 0) || !(s.SourceROhm > 0)
+            || !double.IsFinite(s.LineToLineRmsVolts) || !double.IsFinite(s.FrequencyHz) || !double.IsFinite(s.CommutationLHenry) || !double.IsFinite(s.SourceROhm))
+            throw Refuse($"{name}: voltage, frequency, commutation inductance and source resistance must be finite and above 0.");
         if (dcPositive == dcNegative) throw Refuse($"{name}: the DC terminals must differ.");
         var g = new LccBridgeEmt(name, s);
         double w = 2.0 * Math.PI * s.FrequencyHz, vm = s.LineToLineRmsVolts * Math.Sqrt(2.0) / Math.Sqrt(3.0), twoPi = 2.0 * Math.PI;

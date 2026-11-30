@@ -79,13 +79,16 @@ public static class InductionMachines
         double dir = f0 < 0 ? 1.0 : -1.0;
         double lo = 0, flo = f0, hi = 0, fhi = f0, best = double.NaN;
         bool found = false;
-        for (double mag = 1e-9; mag <= 1.0; mag *= 2)
+        // numerics2-002 (#257): the doubling from 1e-9 never lands on 1 (its last value at or below 1 is 0.536870912), so the
+        // last step is clamped to |s| = 1, as the doc says; every slip bracketed before is bracketed by the same steps.
+        for (double mag = 1e-9; ; mag = Math.Min(mag * 2, 1.0))
         {
             double sk = dir * mag, fk = Scheduled(m, v, sk) - target;
             if (Math.Sign(fk) != Math.Sign(flo) || fk == 0) { hi = sk; fhi = fk; found = true; break; }
             // Past the peak: the quantity moves back towards (or away from) the schedule without reaching it.
             if (Math.Abs(fk) > Math.Abs(flo) && lo != 0) break;
             lo = sk; flo = fk;
+            if (mag >= 1.0) break;
         }
         if (!found)
             throw new InvalidOperationException($"induction machine {m.Name} at bus {m.Bus}: no slip on the stable branch meets its schedule of {F(m.ScheduledMw)} MW at {F(v)} pu; the {(dir > 0 ? "motor would stall" : "generator would run away")}.");

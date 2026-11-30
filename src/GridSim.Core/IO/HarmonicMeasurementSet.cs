@@ -44,7 +44,8 @@ public sealed record HarmonicMeasurementSet(DateTime TakenUtc, double BaseMva, I
     {
         string json = InputFileLimits.ReadAllText(path);
         JsonDocument doc;
-        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = false }); }
+        // io-018 (#224): a key given twice (a second 'sigma' or 're') is refused, not read last-one-wins.
+        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = false, AllowDuplicateProperties = false }); }
         catch (JsonException ex) { throw new InvalidDataException($"'{path}' is not valid JSON: {ex.Message}", ex); }
         using (doc) return Parse(doc.RootElement, path, utcNow);
     }
@@ -56,7 +57,9 @@ public sealed record HarmonicMeasurementSet(DateTime TakenUtc, double BaseMva, I
         string schema = Str(root, "schema", where);
         if (schema != SchemaId) throw new InvalidDataException($"{where}: schema must be \"{SchemaId}\" but is \"{schema}\".");
         string takenText = Str(root, "takenUtc", where);
-        if (!DateTime.TryParse(takenText, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime taken))
+        // io-018 (#224): ISO 8601 only, through the shared strict parser; the permissive DateTime.TryParse read '01/07/2026'
+        // as 7 January (and 1 July to a UK reader).
+        if (!GridSim.Core.Diagnostics.UtcTime.TryParseIso8601(takenText, out DateTime taken))
             throw new InvalidDataException($"{where}: takenUtc '{takenText}' is not a date and time (ISO 8601, UTC).");
         ForwardInferenceGuard.RejectFuture(taken, utcNow, "harmonic measurement set");
         double baseMva = Num(root, "baseMva", where);

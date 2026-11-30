@@ -119,6 +119,8 @@ nav:
           - Loading networks: "manual/0002 Loading networks.md"
           - Configuration: "manual/0003 Configuration.md"
           - Licensing and activation: "manual/0004 Licensing and activation.md"
+          - Your first hour: "manual/0038 Your first hour.md"
+          - Teaching exercises: "manual/0039 Teaching exercises.md"
       - Steady state:
           - Running power flows: "manual/0005 Running power flows.md"
           - "OPF, CPF, taps, distribution factors and losses": "manual/0006 OPF, CPF, taps, distribution factors and losses.md"
@@ -221,7 +223,84 @@ nav:
           - Three-phase distribution state estimation: technical/design/three-phase-dsse.md
           - EMT time domain: technical/design/emt-time-domain.md
           - Case editor: technical/design/case-editor.md
+          - Origin verifier: technical/design/origin-verifier.md
+          - Withdrawal record: technical/design/withdrawal-record.md
+          - Framework shim (x64 host for 32-bit callers): technical/design/framework-shim.md
+  - Integration guide:
+      - Contents: "integration/0000 Contents.md"
+      - Starting:
+          - Introduction: "integration/0001 Introduction.md"
+          - Getting started: "integration/0002 Getting started.md"
+          - "Runtimes, packages and licences": "integration/0003 Runtimes, packages and licences.md"
+      - The library:
+          - The object model: "integration/0004 The object model.md"
+          - The error contract: "integration/0005 The error contract.md"
+          - Dependency injection and lifetimes: "integration/0006 Dependency injection and lifetimes.md"
+      - Serving requests:
+          - "Requests, JSON and problem details": "integration/0007 Requests, JSON and problem details.md"
+          - Long-running studies: "integration/0008 Long-running studies.md"
+          - Uploads and imports: "integration/0009 Uploads and imports.md"
+          - Determinism in a web host: "integration/0010 Determinism in a web host.md"
+          - Provenance and reproducing a result: "integration/0011 Provenance and reproducing a result.md"
+      - Running it:
+          - Performance and memory: "integration/0012 Performance and memory.md"
+          - Security: "integration/0013 Security.md"
+          - Testing: "integration/0014 Testing.md"
+          - Deployment: "integration/0015 Deployment.md"
+      - Out of process:
+          - "Out of process: the two socket interfaces": "integration/0016 Out of process - the two socket interfaces.md"
+          - The rpc protocol reference: "integration/0017 The rpc protocol reference.md"
+          - Driving studies and streaming: "integration/0018 Driving studies and streaming.md"
+          - A broker in ASP.NET Core: "integration/0019 A broker in ASP.NET Core.md"
+          - Clients in other languages and older stacks: "integration/0020 Clients in other languages and older stacks.md"
+          - How the MCP server uses GridSim: "integration/0021 How the MCP server uses GridSim.md"
+          - Choosing in-process or out of process: "integration/0022 Choosing in-process or out of process.md"
+      - Change and extension:
+          - Versioning and breaking changes: "integration/0023 Versioning and breaking changes.md"
+          - Extending the core: "integration/0024 Extending the core.md"
+          - The GPU assembly: "integration/0025 The GPU assembly.md"
+      - Reference:
+          - Reference: "integration/0026 Reference.md"
+  - Scripting guide:
+      - Contents: "scripting/0000 Contents.md"
+      - Starting:
+          - "Introduction": "scripting/0001 Introduction.md"
+          - "Getting started": "scripting/0002 Getting started.md"
+      - The language and the model:
+          - "The language": "scripting/0003 The language.md"
+          - "The object model": "scripting/0004 The object model.md"
+          - "Recorded scripts and replay": "scripting/0005 Recorded scripts and replay.md"
+          - "Engines and stepping": "scripting/0006 Engines and stepping.md"
+          - "Python sessions and psspy": "scripting/0007 Python sessions and psspy.md"
+          - "The scripting console": "scripting/0008 The scripting console.md"
+      - Using it:
+          - "Worked examples": "scripting/0009 Worked examples.md"
+          - "Automation recipes": "scripting/0010 Automation recipes.md"
+          - "Determinism and evidence": "scripting/0011 Determinism and evidence.md"
+          - "Errors": "scripting/0012 Errors.md"
+      - Reference:
+          - "Reference": "scripting/0013 Reference.md"
+  - Case editor guide:
+      - Contents: "editor/0000 Contents.md"
+      - Starting:
+          - "Introduction": "editor/0001 Introduction.md"
+          - "Getting started": "editor/0002 Getting started.md"
+      - The two front ends:
+          - "The desktop editor": "editor/0003 The desktop editor.md"
+          - "The console editor": "editor/0004 The console editor.md"
+      - Editing:
+          - "Editing values": "editor/0005 Editing values.md"
+          - "Records": "editor/0006 Records.md"
+          - "The save gate": "editor/0007 The save gate.md"
+          - "v2 documents": "editor/0008 v2 documents.md"
+          - "The licence rule": "editor/0009 The licence rule.md"
+      - Automation and reference:
+          - "Checking from scripts and CI": "editor/0010 Checking from scripts and CI.md"
+          - "Keyboard shortcuts": "editor/0011 Keyboard shortcuts.md"
+          - "Worked examples": "editor/0012 Worked examples.md"
+          - "Limits and reference": "editor/0013 Limits and reference.md"
   - Validation:
+      - How GridSim is verified: validation/how-gridsim-is-verified.md
       - Distributed inertia: validation/distributed-inertia.md
       - "GB event dossier: 9 August 2019": validation/evidence-gb-2019-08-09.md
       - "GB event dossier: 22 December 2023": validation/evidence-gb-2023-12-22.md
@@ -232,6 +311,7 @@ nav:
           - Summer minimum voltage: validation/studies/summer-minimum-voltage.md
   - Developer:
       - Documentation style guide: developer/STYLE.md
+      - Writing about GridSim: developer/writing-about-gridsim.md
       - Case libraries: developer/case-libraries.md
       - Solve export format: developer/solve-export.md
       - Deterministic maths overview: developer/deterministic-maths.md

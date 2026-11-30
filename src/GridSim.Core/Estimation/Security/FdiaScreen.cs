@@ -155,10 +155,10 @@ public static class FdiaScreen
         bool suspected = consistent && (impossible || significant.Count > 0 || anchorInconsistent);
 
         string noiseNote = withinNoise > 0
-            ? $" {withinNoise} limit breach(es) lie within {significanceSigmas:G3} sigma of the estimate's uncertainty and are not counted."
+            ? FormattableString.Invariant($" {withinNoise} limit breach(es) lie within {significanceSigmas:G3} sigma of the estimate's uncertainty and are not counted.")
             : "";
         string anchorNote = anchorInconsistent
-            ? $" The state disagrees with {anchorViolations.Count} protected anchor(s) beyond {significanceSigmas:G3} sigma."
+            ? FormattableString.Invariant($" The state disagrees with {anchorViolations.Count} protected anchor(s) beyond {significanceSigmas:G3} sigma.")
             : "";
         string reason = impossible
             ? "physically impossible"
@@ -207,7 +207,7 @@ public static class FdiaScreen
             Measurement m = anchors[a];
             if (!double.IsFinite(m.Value) || !(m.Sigma > 0) || !double.IsFinite(m.Sigma))
                 throw new ArgumentException(
-                    $"Protected anchor #{a} ({m.Kind} @ {m.Describe()}) has value {m.Value} and sigma {m.Sigma}; an anchor needs a finite value and a finite sigma above 0.",
+                    FormattableString.Invariant($"Protected anchor #{a} ({m.Kind} @ {m.Describe()}) has value {m.Value} and sigma {m.Sigma}; an anchor needs a finite value and a finite sigma above 0."),
                     nameof(anchors));
         }
         var anchorSet = new MeasurementSet { BaseMva = model.BaseMva, Measurements = anchors };

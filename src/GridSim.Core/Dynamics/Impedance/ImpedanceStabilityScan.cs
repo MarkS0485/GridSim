@@ -116,6 +116,17 @@ public static class ImpedanceStabilityScan
         ArgumentNullException.ThrowIfNull(opt);
         ArgumentNullException.ThrowIfNull(conv);
         solver ??= new RealExpandedComplexSolver();
+        // dynamics2-015 (#289): the canonical Thevenin shape and the SCR sweep are judged here as the CLI judges its flags:
+        // ScrMin above ScrMax ran the sweep downwards (its 'critical SCR' then named a transition the wrong way round),
+        // ScrMin at or below 0 threw mid-sweep, and a negative or NaN X/R built a capacitive or NaN grid.
+        if (opt.UseCanonicalThevenin)
+        {
+            string Inv(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (!(opt.Scr > 0) || !double.IsFinite(opt.Scr)) throw new ArgumentException($"ImpedanceStabilityOptions.Scr must be a finite number above 0 (got {Inv(opt.Scr)}).", nameof(opt));
+            if (!(opt.XOverR >= 0) || !double.IsFinite(opt.XOverR)) throw new ArgumentException($"ImpedanceStabilityOptions.XOverR must be a finite number, 0 or more (got {Inv(opt.XOverR)}).", nameof(opt));
+            if (opt.ScrSteps >= 2 && (!(opt.ScrMin > 0) || !double.IsFinite(opt.ScrMax) || !(opt.ScrMax >= opt.ScrMin)))
+                throw new ArgumentException($"ImpedanceStabilityOptions SCR sweep [{Inv(opt.ScrMin)}, {Inv(opt.ScrMax)}] must be finite, above 0 and in order.", nameof(opt));
+        }
 
         // R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): a real-network
         // scan evaluates the model's branch reactances (given at the model's nominal frequency) at f / f0, so f0 must BE the

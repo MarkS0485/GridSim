@@ -153,7 +153,19 @@ public static class EventCatalog
                         || !(double.IsFinite(rs.TimeConstantS) && rs.TimeConstantS >= 0))
                         throw new InvalidDataException(FormattableString.Invariant(
                             $"Event '{e.Id}': response service {k} ('{rs.What}') needs MW and a dead band of 0 or more, a full-delivery deviation above 0 Hz and a time constant of 0 s or more, all finite (got {rs.Mw} MW, {rs.DeadbandHz} Hz, {rs.FullDeliveryDeviationHz} Hz, {rs.TimeConstantS} s)."));
+                    // protection-013 (#179): the knee too (0 = no knee); the curve's order is judged when the swing is built.
+                    if (!(double.IsFinite(rs.KneeDeviationHz) && rs.KneeDeviationHz >= 0) || !(double.IsFinite(rs.KneeFraction) && rs.KneeFraction >= 0 && rs.KneeFraction <= 1))
+                        throw new InvalidDataException(FormattableString.Invariant(
+                            $"Event '{e.Id}': response service {k} ('{rs.What}') needs a knee deviation of 0 Hz or more and a knee fraction from 0 to 1, both finite (got {rs.KneeDeviationHz} Hz, {rs.KneeFraction})."));
                 }
+            // protection-013 (#179): the outcome a replay is scored against.
+            RecordedOutcome o = e.Outcome;
+            if (!double.IsFinite(o.InitialRocofHzPerS) || !(double.IsFinite(o.NadirHz) && o.NadirHz > 0)
+                || (o.SettleHz is double settle && !(double.IsFinite(settle) && settle > 0))
+                || (o.NadirSeconds is double nadirAt && !(double.IsFinite(nadirAt) && nadirAt >= 0))
+                || !(double.IsFinite(o.LfddMwShed) && o.LfddMwShed >= 0))
+                throw new InvalidDataException(FormattableString.Invariant(
+                    $"Event '{e.Id}': the outcome needs a finite RoCoF, a nadir and a settle frequency above 0 Hz, a nadir time of 0 s or later and LFDD of 0 MW or more (got {o.InitialRocofHzPerS} Hz/s, {o.NadirHz} Hz, {o.SettleHz} Hz, {o.NadirSeconds} s, {o.LfddMwShed} MW)."));
             if (!(double.IsFinite(e.PreEventInertiaMwS) && e.PreEventInertiaMwS > 0))
                 throw new InvalidDataException(FormattableString.Invariant($"Event '{e.Id}': preEventInertiaMwS {e.PreEventInertiaMwS} must be a finite number above 0."));
             if (!(double.IsFinite(e.PreEventDemandMw) && e.PreEventDemandMw > 0))

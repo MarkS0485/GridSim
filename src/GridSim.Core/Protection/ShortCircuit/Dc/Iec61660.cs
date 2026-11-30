@@ -108,6 +108,20 @@ public static class Iec61660
             x0 = Lu.Factor(dc).Solve(rhs0);
         }
         catch (InvalidOperationException ex) { return Fail(DcStatus.Incomplete, new[] { "prefault state is singular: " + ex.Message }, times); }
+        // protection-007 (#148): at DC a charged capacitor carries no current. The prefault solve holds it as its uV behind R, so
+        // when other sources hold its node at another voltage it would carry a steady current, and the transient would start from
+        // a state that is not a DC equilibrium (its voltage is reset to uV). Refused, naming the capacitor and both voltages.
+        double sumSrc = 0.0;
+        for (int s = 0; s < nS; s++) sumSrc += Math.Abs(x0[iS + s]);
+        for (int s = 0; s < nS; s++)
+        {
+            DcSource src = net.Sources[s];
+            if (src.Kind != DcSourceKind.Capacitor || !(Math.Abs(x0[iS + s]) > 1e-9 * (1.0 + sumSrc))) continue;
+            double vNode = nodeIx.TryGetValue(src.Node, out int ci) ? x0[ci] : 0.0;
+            reasons.Add(FormattableString.Invariant(
+                $"capacitor {src.Name}: its uV {src.EVolt:R} V is not the voltage the other sources hold at node {src.Node} ({vNode:R} V), so it would carry {x0[iS + s]:R} A before the fault; a charged capacitor carries no DC current (give its uV as the node voltage)"));
+        }
+        if (reasons.Count > 0) return Fail(DcStatus.Incomplete, reasons, times);
         double prefaultV = nodeIx.TryGetValue(net.Fault.Node, out int fi) ? x0[fi] : 0.0;
         if (Math.Abs(prefaultV) < 1e-12) notes.Add("the fault node is at 0 V before the fault: nothing drives a short circuit current there");
 

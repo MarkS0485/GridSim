@@ -14,7 +14,10 @@ public static class GridScenario
 {
     public static GridModel AtLoad(GridModel baseModel, double factor)
     {
-        int slackBus = baseModel.Buses.First(b => b.Type == BusType.Slack).Id;
+        // corerest-023 (#200): a model with no slack bus threw "Sequence contains no matching element" with no context; it
+        // is refused by name (the scaled case is re-balanced on the slack).
+        int slackBus = baseModel.Buses.FirstOrDefault(b => b.Type == BusType.Slack)?.Id
+            ?? throw new InvalidOperationException($"Scaling case '{baseModel.Name}' by a load factor needs a slack bus to re-balance on, and it has none.");
         var buses = baseModel.Buses.Select(b => b with { Pd = b.Pd * factor, Qd = b.Qd * factor }).ToList();
         var gens = baseModel.Generators.Select(g => g.Bus == slackBus ? g : g with { Pg = g.Pg * factor }).ToList();
 

@@ -7,6 +7,7 @@ using GridSim.Core.Api;
 using GridSim.Core.IO.Cim;
 using GridSim.Core.IO.Cim.Profiles;
 using GridSim.Core.IO.Cim.Shacl;
+using GridSim.Core.IO.Cim.Zip;
 using GridSim.Core.IO.Psse;
 using GridSim.Core.Model;
 using GridSim.Core.Model.Substations;
@@ -206,6 +207,36 @@ public sealed class Rc5Wp24Cgmes30Tests
         Assert.Contains("<cim:IdentifiedObject.mRID>", dl, StringComparison.Ordinal);
         foreach (Match p in Regex.Matches(dl, "<cim:DiagramObjectPoint [^>]*>(.*?)</cim:DiagramObjectPoint>", RegexOptions.Singleline))
             Assert.DoesNotContain("IdentifiedObject.mRID", p.Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>io3-020 (#353) and io3-021 (#354): the 3.0 DL and GL documents name their own objects rdf:about="urn:uuid:..." (they
+    /// used the 2.4.15 rdf:ID form, which C06 refused), and the conformance check counts such an element of a DL / GL / DY document
+    /// as defining its object (C07 reported each as 'describes an object no document defines').</summary>
+    [Fact]
+    public void Io3_020_021_a_3_0_bundle_with_dl_gl_and_sc_passes_the_identifier_and_reference_checks()
+    {
+        GridModel m = Wp10Case();
+        CgmesBusBranch30Result w = CgmesBusBranch30Writer.Write(m);
+        CgmesExtraResult x = CgmesExtraProfiles.Write(m, w, new CgmesExtraOptions(new[] { CgmesProfileKind.DL, CgmesProfileKind.GL, CgmesProfileKind.SC }, CgmesVersion.V3_0, Geo()));
+        foreach (CgmesProfileFile f in x.Files)
+        {
+            Assert.DoesNotContain("rdf:ID=", f.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("rdf:resource=\"#", f.Text, StringComparison.Ordinal);
+        }
+        string d = TestTemp.Under("gridsim-wp24-conform-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(d);
+        try
+        {
+            foreach (CgmesProfileFile f in w.Files.Concat(x.Files)) File.WriteAllText(Path.Combine(d, f.FileName), f.Text);
+            CgmesConformanceResult c = CgmesConformance.Run(CgmesArchiveReader.ReadDirectory(d));
+            Assert.Equal("CGMES 3.0", c.Edition);
+            foreach (string id in new[] { "C06", "C07" })
+            {
+                CgmesCheck chk = c.Checks.Single(ck => ck.Id == id);
+                Assert.True(chk.Status == CgmesCheckStatus.Pass, id + ": " + string.Join(" / ", chk.Findings));
+            }
+        }
+        finally { Directory.Delete(d, true); }
     }
 
     [Fact]

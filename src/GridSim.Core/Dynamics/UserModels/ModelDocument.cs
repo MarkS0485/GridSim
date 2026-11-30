@@ -206,8 +206,8 @@ public sealed class ModelDocument
     private static double Num(JsonElement el, string path)
     {
         if (el.ValueKind != JsonValueKind.Number) throw Bad(path, "must be a number.");
-        double v = el.GetDouble();
-        if (!double.IsFinite(v)) throw Bad(path, "must be a finite number.");
+        // #197: TryGetDouble, as GetDouble throws a FormatException (not a refusal) for a number beyond the double range.
+        if (!el.TryGetDouble(out double v) || !double.IsFinite(v)) throw Bad(path, "must be a finite number.");
         return v;
     }
 

@@ -109,6 +109,12 @@ internal static class ProbabilisticCommand
             Request req = JsonSerializer.Deserialize<Request>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, TransmissionSecurityCommand.Json) ?? throw new InvalidDataException("Study is null.");
             if (req.SchemaVersion != 1) throw new InvalidDataException("schemaVersion must be 1.");
             if (req.Methods is null || req.Methods.Length == 0) throw new InvalidDataException("At least one method is required.");
+            // studies-011 (#373): the nullable annotations are not applied to array elements, so a [null] row reached a member
+            // access below and ended as an internal error (NullReferenceException); refused as the sibling study verbs do.
+            if (req.Methods.Any(m => m is null) || req.Inputs?.Any(i => i is null || i.Distribution.Atoms?.Any(a => a is null) == true) == true
+                || req.Correlation?.Any(c => c is null) == true
+                || req.Units?.Any(u => u is null || u.States?.Any(s => s is null) == true) == true)
+                throw new InvalidDataException("Array rows cannot be null.");
             string domain = req.Domain ?? req.Study;
             var methodResults = new List<object>();
             bool allComplete = true;
@@ -216,7 +222,7 @@ internal static class ProbabilisticCommand
         if (string.IsNullOrWhiteSpace(c.Sha256)) throw new InvalidDataException("case.sha256 is required.");
         if (c.Path is string relative)
         {
-            string path = Path.GetFullPath(relative, Path.GetDirectoryName(studyPath)!);
+            string path = GridSim.Core.Security.SideFile.Resolve(relative, Path.GetDirectoryName(studyPath)!, "case.path");
             var files = TransmissionSecurityCommand.Inputs(path, root);
             bool native = Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
             string identity = native

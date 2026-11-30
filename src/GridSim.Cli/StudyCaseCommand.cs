@@ -237,6 +237,7 @@ internal static class StudyCaseCommand
         if (a.Count < 2 || a[1].StartsWith('-')) return false;
         studyCase = a[1];
         string? o = null;
+        bool parallelSeen = false;   // #279 cli-c-017: 'parallel == 1' let '--parallel 1' be given again
         for (int i = 2; i < a.Count; i += 2)
         {
             if (i + 1 >= a.Count || a[i + 1].StartsWith('-')) return false;
@@ -244,8 +245,8 @@ internal static class StudyCaseCommand
             switch (a[i])
             {
                 case "--out" when o is null: o = value; break;
-                case "--parallel" when parallel == 1 && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) && p is >= 1 and <= 64:
-                    parallel = p; break;
+                case "--parallel" when !parallelSeen && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) && p is >= 1 and <= 64:
+                    parallel = p; parallelSeen = true; break;
                 case "--max-jobs" when maxJobs is null && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int m) && m >= 0:
                     maxJobs = m; break;
                 default: return false;

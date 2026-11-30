@@ -9,7 +9,7 @@ Checks, each reported as  file:line: CODE message
   HEDGE   hedge words and repair-history phrases outside code (warning unless --strict)
   LINK    relative link whose target file does not exist
   ANCHOR  #anchor into 0019 CLI reference.md that matches no heading there
-  NAME    chapter file not named "NNNN Chapter title.md" (manual/technical only)
+  NAME    chapter file not named "NNNN Chapter title.md" (manual, technical, integration, scripting and editor only)
   CLI     a verb from Program.cs --help that has no heading in 0019 CLI reference.md
 
 Exit code: 0 clean, 1 findings that fail, 2 usage error. It fails loud: an unreadable file is a failure.
@@ -38,7 +38,7 @@ FINDING_REF = re.compile(r"\b[RN]\d{3}\b")
 # A link target is either plain (no spaces) or in angle brackets, which is how a target with spaces is written.
 LINK = re.compile(r"\[[^\]]*\]\((<[^>\n]+>|[^)\s]+)\)")
 CHAPTER_NAME = re.compile(r'^\d{4} [^/\\:*?"<>|]+\.md$')
-CHAPTER_DIRS = ("docs/manual", "docs/technical")
+CHAPTER_DIRS = ("docs/manual", "docs/technical", "docs/integration", "docs/scripting", "docs/editor")
 NAME_EXEMPT = {"0019 CLI reference.md", "0000 Contents.md"}
 # Archived 2.1.030 assessments (7 November 2026), kept unedited as a record: no spelling check. ASCII and links still apply.
 SPELL_EXEMPT = {"docs/archive/GRIDSIM_TECHNICAL_REFERENCE.md", "docs/archive/GRIDSIM_COMPREHENSIVE_REPORT.md",

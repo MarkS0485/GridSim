@@ -68,6 +68,11 @@ public sealed class ModbusProtocol : IRtuProtocol, IRtuSessionState
         // A request carries no values: remember it so its response can be given absolute addresses.
         if (ModbusFrame.TryParseReadRequest(frame, out ModbusReadRequest request))
         {
+            // #395 final-008: Modbus reads 1..125 registers per request; a request outside that is a decode error, not a
+            // request remembered so that its response later fails as a quantity mismatch.
+            if (request.Quantity is < 1 or > 125)
+                throw new InvalidDataException(
+                    $"Modbus transaction {request.TransactionId}: a read request for {request.Quantity} register(s); Modbus reads 1 to 125 per request.");
             lock (_gate)
             {
                 // GR-801: a different request under an id still outstanding makes that id's next response ambiguous.
@@ -110,9 +115,12 @@ public sealed class ModbusProtocol : IRtuProtocol, IRtuSessionState
                     "which one this response answers cannot be known; it is refused rather than given the later request's " +
                     "addresses. The gateway reuses or pipelines transaction ids.");
             }
-            if (_pending.Remove(resp.TransactionId, out ModbusReadRequest? req)
+            // #396 final-009: the pending request is taken only when the response's unit and function code match it; a
+            // response from another unit under the same id (a multi-unit gateway) no longer consumes it.
+            if (_pending.TryGetValue(resp.TransactionId, out ModbusReadRequest? req)
                 && req.UnitId == resp.UnitId && req.FunctionCode == resp.FunctionCode)
             {
+                _pending.Remove(resp.TransactionId);
                 paired = req;
             }
             else

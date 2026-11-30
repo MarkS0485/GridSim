@@ -320,8 +320,12 @@ public static class C37118Decoder
         {
             // Integer (Table 5): FREQ = deviation from FNOM in millihertz, DFREQ = ROCOF x 100 (R293). 'pmu' is
             // never null here: the float-only overload refuses an integer FREQ format before calling Decode.
-            freq = pmu!.NominalHz + BinaryPrimitives.ReadInt16BigEndian(frame[off..]) / 1000.0;
-            dfreq = BinaryPrimitives.ReadInt16BigEndian(frame[(off + 2)..]) / 100.0;
+            // numerics-008 (#187): the 0x8000 no-data fill the phasor branch honours applies to these 16-bit fields too; it
+            // used to decode as FNOM - 32.768 Hz and -327.68 Hz/s with status Ok. A missing field is NaN, as a float one is.
+            short rawFreq = BinaryPrimitives.ReadInt16BigEndian(frame[off..]);
+            short rawDfreq = BinaryPrimitives.ReadInt16BigEndian(frame[(off + 2)..]);
+            freq = rawFreq == short.MinValue ? double.NaN : pmu!.NominalHz + rawFreq / 1000.0;
+            dfreq = rawDfreq == short.MinValue ? double.NaN : rawDfreq / 100.0;
             off += 4;
         }
 

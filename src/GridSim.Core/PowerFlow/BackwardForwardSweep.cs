@@ -143,6 +143,10 @@ public sealed class BackwardForwardSweep : IPowerFlowSolver
             // a unity-ratio branch) and the phase shift is ALWAYS kept. The old rule mapped ratio 0 to Complex.One,
             // dropping the shift of a phase shifter stored with ratio 0, and used a negative ratio raw. For any
             // positive ratio this is the same expression as before, so those results are unchanged.
+            // Sweep numerics-009: a negative or NaN ratio is refused by name, as AdmittanceStamp has done since GR-480 for every
+            // other engine (the sweep kept the older rule and solved it as an untapped branch). Ratios of 0 and above are unchanged.
+            if (e.TapRatio < 0 || double.IsNaN(e.TapRatio))
+                throw new ArgumentOutOfRangeException(nameof(model), e.TapRatio, $"Branch {bi} ({e.From}-{e.To}): a transformer tap ratio must be 0 (a line) or above.");
             double tapMag = e.TapRatio <= 0 ? 1.0 : e.TapRatio;
             Complex tap = DetMath.FromPolar(tapMag, e.PhaseShiftDeg * Math.PI / 180.0);
             Complex bsh = new(0, e.B / 2.0);

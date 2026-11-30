@@ -395,6 +395,14 @@ public sealed class WlsStateEstimator
         // before anything reads the set. Feature off (no option, or an empty control): this block does nothing and
         // 'measurements' is the caller's own instance, so the run is the one it always was.
         DistrustedSources? distrusted = ActiveDistrust(opt);
+        // leftovers-005 (#352): under the constrained and feasible methods the virtual-zero-injection rows are hard equalities
+        // whose sigma is never read, so distrusting them would change nothing in the fit while the run recorded them as
+        // demoted (and dropped them from the redundancy). Refused, as a reserved tag is refused: a containment that contains
+        // nothing. Under the other methods they are ordinary weighted rows and may be distrusted as before.
+        if (distrusted is not null && opt.Method is (EstimationMethod.Constrained or EstimationMethod.Feasible)
+            && distrusted.IsDistrusted(ConstrainedDenseWlsStep.ConstraintSource))
+            throw new ArgumentException(
+                $"The distrusted sources name '{ConstrainedDenseWlsStep.ConstraintSource}', whose rows the {opt.Method.ToString().ToLowerInvariant()} method holds as hard equalities (their sigma is not used), so they cannot be demoted; leave it out of the distrusted sources or use another method.");
         if (distrusted is not null)
         {
             // A row with no source tag cannot be judged trusted or distrusted; refuse it rather than guess (fail loud).
@@ -1215,7 +1223,20 @@ public sealed class WlsStateEstimator
         if (opt.ComputeStateCovariance && converged && mm.StateSize <= CovarianceStateLimit)
         {
             double[,] gain = FormDenseGainAt(mm, vm, va);
-            double[] diag = BadDataAnalysis.StateCovarianceDiagonal(gain, mm.StateSize);
+            double[] diag;
+            try
+            {
+                diag = BadDataAnalysis.StateCovarianceDiagonal(gain, mm.StateSize);
+            }
+            catch (InvalidOperationException)
+            {
+                // #433 (numerics-004 follow-up): the declared-weight gain of a converged estimate can still collapse
+                // under the whole-matrix pivot floor (a virtual zero-injection row behind a very short branch, which
+                // the constrained step holds through its KKT system and never factors as a plain gain). The estimate
+                // stands; the covariance has no meaning and every sigma reads NaN, never an exception out of Estimate.
+                diag = new double[mm.StateSize];
+                Array.Fill(diag, double.NaN);
+            }
             stateVmSigma = new double[n];
             var vaSigmaRad = new double[n];
             // diag(G^-1) of an SPD gain is positive. A negative value within round-off of zero (1e-12 of the largest

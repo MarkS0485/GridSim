@@ -57,11 +57,11 @@
             ? "unlimited buses"
             : $"up to {Licence.Entitlement.BusLimit:N0} buses";
 
-    private string ExpiryText => Licence.Entitlement.IsNotYetValid
+    private string ExpiryText => Licence.IsNotYetValid
         ? $"{GridSim.Core.Licensing.LicenceGate.Sep}NOT YET VALID (starts {Licence.Entitlement.Issued:yyyy-MM-dd})"
         : Licence.Entitlement.Expires == DateOnly.MaxValue
             ? string.Empty
-            : Licence.Entitlement.IsExpired
+            : Licence.IsExpired
                 ? $"{GridSim.Core.Licensing.LicenceGate.Sep}EXPIRED {Licence.Entitlement.Expires:yyyy-MM-dd}"
                 : $"{GridSim.Core.Licensing.LicenceGate.Sep}expires {Licence.Entitlement.Expires:yyyy-MM-dd}";
 }

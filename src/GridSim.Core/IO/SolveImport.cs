@@ -99,9 +99,31 @@ public static class SolveImport
         PowerFlowStatus status = solve.Converged.Value ? PowerFlowStatus.Converged : PowerFlowStatus.MaxIterations;
         if (!isEstimate && solve.Status is string st)
         {
-            if (!Enum.TryParse(st, ignoreCase: false, out status) || !Enum.IsDefined(status) || int.TryParse(st, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+            if (!EnumNames.TryParse(st, ignoreCase: false, out status))   // a name only: not a number or a comma list (#163)
                 throw new InvalidDataException(
                     $"Solve-export solve.status '{st}' is not a power-flow status (expected one of {string.Join(", ", Enum.GetNames<PowerFlowStatus>())}).");
+            // io-008 (#155): the status and the flag were restored separately, so "converged": false with "status":
+            // "Converged" (or the reverse) gave a result whose Status said solved while Converged said not, and a consumer
+            // that branches on the status read an unsolved state as solved. Every GridSim engine keeps the two in step
+            // (PowerFlowResult.Status follows Converged when an engine sets none), so only a hand-made document differs.
+            if ((status == PowerFlowStatus.Converged) != solve.Converged.Value)
+                throw new InvalidDataException(
+                    $"Solve-export solve.status '{st}' contradicts \"converged\": {(solve.Converged.Value ? "true" : "false")}; refusing a state whose status and convergence flag disagree.");
+        }
+
+        // io-008 (#155): the line-flow rows are index-aligned with the model's branches (every engine writes one row per
+        // branch, an out-of-service one included), as the bus rows are with its buses (IO-03). Rows of another count or
+        // with other ends were taken as written, so a view indexing flows by branch read the wrong branch or ran past
+        // the end. An empty list is read as before.
+        List<FlowDto> rf = r.LineFlows ?? new();
+        if (rf.Count > 0)
+        {
+            if (rf.Count != model.Branches.Count)
+                throw new InvalidDataException($"Solve export result has {rf.Count.ToString(CultureInfo.InvariantCulture)} line-flow row(s) but its model has {model.Branches.Count.ToString(CultureInfo.InvariantCulture)} branch(es).");
+            for (int i = 0; i < rf.Count; i++)
+                if (rf[i].From != model.Branches[i].From || rf[i].To != model.Branches[i].To)
+                    throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                        $"Solve export result line-flow row {i} runs {rf[i].From}-{rf[i].To}, but the model's branch {i} runs {model.Branches[i].From}-{model.Branches[i].To}; the line-flow rows must follow the model's branch order."));
         }
 
         // IO-03: the result block must hold a row for every bus of the model it came with, in the model's order, each

@@ -287,10 +287,18 @@ public sealed class SubstationModel
         {
             Id("transformer", x.Id); Node($"transformer '{x.Id}'", x.NodeHv); Node($"transformer '{x.Id}'", x.NodeLv);
             Finite($"transformer '{x.Id}'", x.R, x.X, x.B, x.TapRatio, x.PhaseShiftDeg, x.RateAMva);
+            // corerest-018 (#170): a negative ratio is no transformer; it passed here and failed in the first solve's admittance stamp.
+            if (double.IsFinite(x.TapRatio) && x.TapRatio < 0) p.Add($"transformer '{x.Id}' has a negative tap ratio ({x.TapRatio.ToString("R", Inv)}).");
             if (x.NodeHv == x.NodeLv) p.Add($"transformer '{x.Id}' has both windings on node '{x.NodeHv}'.");
         }
         foreach (NbLoad x in Loads) { Id("load", x.Id); Node($"load '{x.Id}'", x.Node); Finite($"load '{x.Id}'", x.Pd, x.Qd); }
-        foreach (NbGenerator x in Generators) { Id("generator", x.Id); Node($"generator '{x.Id}'", x.Node); Finite($"generator '{x.Id}'", x.Pg, x.Vg, x.Qg); }
+        foreach (NbGenerator x in Generators)
+        {
+            Id("generator", x.Id); Node($"generator '{x.Id}'", x.Node); Finite($"generator '{x.Id}'", x.Pg, x.Vg, x.Qg);
+            // corerest-018 (#170): a limit may be +/-Infinity (no limit) but not NaN, which makes every limit test false.
+            if (double.IsNaN(x.Qmin) || double.IsNaN(x.Qmax) || double.IsNaN(x.Pmin) || double.IsNaN(x.Pmax))
+                p.Add($"generator '{x.Id}' has a NaN limit (use +/-Infinity, or leave it out, for no limit).");
+        }
         foreach (NbShunt x in Shunts) { Id("shunt", x.Id); Node($"shunt '{x.Id}'", x.Node); Finite($"shunt '{x.Id}'", x.Gs, x.Bs); }
         foreach (NbTransformer3W x in Transformers3W)
         {

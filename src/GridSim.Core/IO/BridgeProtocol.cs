@@ -314,7 +314,7 @@ public static class BridgeProtocol
     private static WindingConnection? ParseWinding(string? value, BranchDto e, string field)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        if (Enum.TryParse(value, ignoreCase: true, out WindingConnection w) && Enum.IsDefined(w)) return w;
+        if (EnumNames.TryParse(value, ignoreCase: true, out WindingConnection w)) return w;   // a name only: not "1" or "Delta, WyeGrounded" (#163)
         throw new InvalidDataException(
             $"Branch {e.Name ?? $"{e.From}->{e.To}"}: {field} '{value}' is not a winding connection " +
             $"(expected one of {string.Join(", ", Enum.GetNames<WindingConnection>())}).");

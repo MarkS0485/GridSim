@@ -211,6 +211,11 @@ public static class JsonCaseWriter
                 }
                 w.WriteEndArray();
             });
+        // io-012 (#189): an OLTC's impedance correction table (PSS/E TAB) has no place in the v1 OLTC record; said, not dropped
+        // silently, so a convert whose tap loop then solves with a fixed R/X explains the difference.
+        int lostTables = model.Oltcs.Count(o => o.ImpedanceCorrection is not null);
+        if (lostTables > 0)
+            notes.Add($"{lostTables} OLTC(s) carry an impedance correction table, which JSON v1 cannot hold; the written case's tap loop keeps each transformer's R and X fixed as its tap moves, so it can solve differently.");
 
         if (model.Boundaries.Count > 0)
             Stage(pending, Path.Combine(dir, "boundaries.json"), w =>

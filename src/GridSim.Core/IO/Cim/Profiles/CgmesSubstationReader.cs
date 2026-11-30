@@ -57,8 +57,34 @@ public static class CgmesSubstationReader
             int semi = rest.IndexOf(';');
             return semi < 0 ? rest : rest[..semi];
         }
-        public double? D(string n) => P.TryGetValue(n, out string? s) && double.TryParse(s.Trim(), NumberStyles.Float, Inv, out double d) ? d : null;
+        // Sweep io-015: absent is null, but a value that is present and not a finite number (a decimal comma, 'n/a', NaN,
+        // Infinity) is refused naming the object, as CimImporter refuses it; it used to read as absent, so the default (0 ohm,
+        // 0 MW, an unlimited Q) applied with no word, and NaN or Infinity went straight into the model.
+        public double? D(string n)
+        {
+            if (!P.TryGetValue(n, out string? s)) return null;
+            if (double.TryParse(s.Trim(), NumberStyles.Float, Inv, out double d) && double.IsFinite(d)) return d;
+            throw new InvalidDataException($"CGMES {Class} '{Id}': {n} = '{s}' is not a finite number (invariant culture, '.' as the decimal point).");
+        }
         public bool? B(string n) => P.TryGetValue(n, out string? s) ? s.Trim().ToLowerInvariant() switch { "true" or "1" => true, "false" or "0" => false, _ => null } : null;
+    }
+
+    // Sweep io-015: the gridsim: description JSON, refused as data when it is malformed or not an object.
+    private static JsonDocument ParseDescription(string json)
+    {
+        JsonDocument j;
+        try { j = JsonDocument.Parse(json); }
+        catch (JsonException ex) { throw new InvalidDataException($"CGMES EQ Model.description: the gridsim: JSON is malformed ({ex.Message}).", ex); }
+        if (j.RootElement.ValueKind == JsonValueKind.Object) return j;
+        j.Dispose();
+        throw new InvalidDataException("CGMES EQ Model.description: the gridsim: JSON is not an object.");
+    }
+
+    // Sweep io-015: a description member that must be a finite number above 0.
+    private static double PositiveMember(JsonElement e, string name)
+    {
+        if (e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out double v) && double.IsFinite(v) && v > 0) return v;
+        throw new InvalidDataException($"CGMES EQ Model.description: '{name}' must be a finite number above 0 (it is {e.GetRawText()}).");
     }
 
     public static CgmesReadResult Read(CgmesArchive archive, CgmesReadOptions? options = null)
@@ -118,10 +144,17 @@ public static class CgmesSubstationReader
         bool baseGiven = options.BaseMva is not null;
         if (descriptionJson is not null)
         {
-            using JsonDocument j = JsonDocument.Parse(descriptionJson);
-            if (j.RootElement.TryGetProperty("name", out JsonElement n) && options.Name is null) modelName = n.GetString() ?? modelName;
-            if (j.RootElement.TryGetProperty("baseMva", out JsonElement b) && !baseGiven) { baseMva = b.GetDouble(); baseGiven = true; }
-            if (j.RootElement.TryGetProperty("frequencyHz", out JsonElement f)) frequency = f.GetDouble();
+            // Sweep io-015: the description is checked as data. Malformed JSON (a JsonException), a member of the wrong type (an
+            // InvalidOperationException from GetString / GetDouble) and a base or frequency that is not a finite number above 0 used
+            // to escape unconverted or be taken as read; each is an InvalidDataException naming the member now.
+            using JsonDocument j = ParseDescription(descriptionJson);
+            if (j.RootElement.TryGetProperty("name", out JsonElement n) && options.Name is null)
+            {
+                if (n.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)) throw new InvalidDataException("CGMES EQ Model.description: 'name' must be a string.");
+                modelName = n.GetString() ?? modelName;
+            }
+            if (j.RootElement.TryGetProperty("baseMva", out JsonElement b) && !baseGiven) { baseMva = PositiveMember(b, "baseMva"); baseGiven = true; }
+            if (j.RootElement.TryGetProperty("frequencyHz", out JsonElement f)) frequency = PositiveMember(f, "frequencyHz");
         }
         if (!baseGiven) notes.Add($"CGMES carries no system base: the model is read on {baseMva.ToString("R", Inv)} MVA (the default; pass a base to change it).");
 
@@ -249,7 +282,24 @@ public static class CgmesSubstationReader
             foreach (var (_, t) in list) if (ratingOfTerminal.TryGetValue(t.Mrid, out double r)) return r;
             return 0;
         }
-        string? SshMissing(string what, Obj o) { if (options.RequireSsh) refused.Add($"{what} '{o.Id}' has no SSH value (no SSH profile, or it does not describe it)."); return null; }
+        string? SshMissing(string what, Obj o)
+        {
+            if (options.RequireSsh) refused.Add($"{what} '{o.Id}' has no SSH value (no SSH profile, or it does not describe it).");
+            else notes.Add($"{what} '{o.Id}' has no SSH value (no SSH profile, or it does not describe it): left at 0 / its neutral step.");   // #216: as RequireSsh documents
+            return null;
+        }
+        // #216: a transformer end's node is the one its own TransformerEnd.Terminal names (as CimImporter reads it), not the
+        // transformer's terminal in sequence order; the sequence order is the fallback when the end names no terminal.
+        string? EndNode(Obj end, Obj equipment, int index)
+        {
+            if (Get(end.V("TransformerEnd.Terminal")) is Obj t && t.Class == "Terminal" && t.V("Terminal.ConductingEquipment") == equipment.Mrid)
+            {
+                string? cn = t.V("Terminal.ConnectivityNode");
+                if (cn is null || !nodeLevel.ContainsKey(cn)) { refused.Add($"terminal of transformer '{equipment.Id}' has no ConnectivityNode (an EQ with node-breaker detail is needed)."); return null; }
+                return cn;
+            }
+            return NodeOf(equipment, index, "transformer");
+        }
 
         foreach (Obj o in objects)
         {
@@ -272,9 +322,9 @@ public static class CgmesSubstationReader
                     var ends = objects.Where(e => e.Class == "PowerTransformerEnd" && e.V("PowerTransformerEnd.PowerTransformer") == o.Mrid)
                         .OrderBy(e => e.D("TransformerEnd.endNumber") ?? 99).ThenBy(e => e.Mrid, StringComparer.Ordinal).ToList();
                     if (ends.Count != 2) { refused.Add($"PowerTransformer '{o.Id}' has {ends.Count} winding(s); only two-winding transformers are read (no silent drop)."); break; }
-                    string? hv = NodeOf(o, 0, "transformer"), lv = NodeOf(o, 1, "transformer");
-                    if (hv is null || lv is null) break;
                     Obj e1 = ends[0], e2 = ends[1];
+                    string? hv = EndNode(e1, o, 0), lv = EndNode(e2, o, 1);
+                    if (hv is null || lv is null) break;
                     double u1 = e1.D("PowerTransformerEnd.ratedU") ?? KvOfNode(hv), u2 = e2.D("PowerTransformerEnd.ratedU") ?? KvOfNode(lv);
                     double zb = u1 * u1 / baseMva, k2 = (u1 / u2) * (u1 / u2);
                     double r = ((e1.D("PowerTransformerEnd.r") ?? 0) + (e2.D("PowerTransformerEnd.r") ?? 0) * k2) / zb;
@@ -289,6 +339,10 @@ public static class CgmesSubstationReader
                         if (step is null || neutral is null) { SshMissing("tap changer", tc); continue; }
                         if (tc.Class == "RatioTapChanger" && tc.D("RatioTapChanger.stepVoltageIncrement") is double inc) ratio = 1.0 + ((step.Value - neutral.Value) * inc) / 100.0;
                         else if (tc.Class == "PhaseTapChangerLinear" && tc.D("PhaseTapChangerLinear.stepPhaseShiftIncrement") is double ps) shift = (step.Value - neutral.Value) * ps;
+                        // #216: off its neutral step with no increment (a RatioTapChangerTable, or the increment missing) the
+                        // ratio or angle is not known here; it was left at nominal without a word.
+                        else if (step.Value != neutral.Value)
+                            refused.Add($"transformer '{o.Id}': its {tc.Class} '{tc.Id}' is off its neutral step but gives no step increment (a tap changer table is not read); the ratio or angle at that step is unknown.");
                     }
                     if (objects.Any(t => t.Class is "RatioTapChanger" or "PhaseTapChangerLinear" or "PhaseTapChangerTabular" or "PhaseTapChangerSymmetrical" or "PhaseTapChangerAsymmetrical"
                         && (t.V("RatioTapChanger.TransformerEnd") ?? t.V("PhaseTapChanger.TransformerEnd")) == e2.Mrid))

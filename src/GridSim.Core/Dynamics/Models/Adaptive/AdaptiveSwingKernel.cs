@@ -443,7 +443,8 @@ public static class AdaptiveSwingKernel
                 continue;
             }
             accepted++;
-            minUsed = Math.Min(minUsed, hTry); maxUsed = Math.Max(maxUsed, hTry);
+            // dynamics-022 (#184): the step statistics are those of the step that advanced the state; an interior relay event
+            // cuts it to first.Hi - now (recorded there), so they are updated only once that is decided.
 
             // Relay events strictly inside the step (RC5: and unit relay events, numbered after the devices).
             if (nd > 0 || nu > 0)
@@ -519,6 +520,8 @@ public static class AdaptiveSwingKernel
                 if (interior.Count > 0)
                 {
                     var first = interior[0];
+                    double taken = first.Hi - now;
+                    minUsed = Math.Min(minUsed, taken); maxUsed = Math.Max(maxUsed, taken);
                     ctl.Step(sys, now, y, first.Hi - now, yEvt);
                     Array.Copy(yEvt, y, dim);
                     now = first.Hi;
@@ -530,6 +533,7 @@ public static class AdaptiveSwingKernel
                 }
             }
 
+            minUsed = Math.Min(minUsed, hTry); maxUsed = Math.Max(maxUsed, hTry);
             now = landsOnBoundary ? boundary : now + hTry;
             Array.Copy(yNew, y, dim);
             if (stageIdx < sched.Count && now == sched[stageIdx])

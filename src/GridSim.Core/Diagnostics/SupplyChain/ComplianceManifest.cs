@@ -44,8 +44,9 @@ public sealed record ComplianceControl(
 /// when a shipped path (a CLI verb, the web host) exercises it and a test evidences that path; a primitive that no host
 /// uses yet is PartiallyAchieved with the gap in its description. The gate then refuses to call a build compliant until
 /// the gap is closed - the same doctrine the estimator applies when it reports <c>Unobservable</c> rather than a
-/// plausible lie. A release build is produced only after the full test matrix passed, so every named evidencing test
-/// was green for it (<see cref="ComplianceAttestation"/>); <c>ComplianceAttestationTests</c> checks every named test
+/// plausible lie. A release made through release.yml is produced only after the full test matrix passed, so every named
+/// evidencing test was green for it; a release build alone does not prove that (bug #196, see
+/// <see cref="ComplianceAttestation"/>). <c>ComplianceAttestationTests</c> checks every named test
 /// class exists and pins exactly which controls are not yet Achieved, so a status change is always deliberate.</para>
 /// </summary>
 public static class ComplianceManifest

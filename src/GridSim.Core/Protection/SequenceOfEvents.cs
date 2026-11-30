@@ -5,7 +5,10 @@ namespace GridSim.Core.Protection;
 /// cross-referencing. Non-branch alarms (bus voltage/frequency) can be logged with <see cref="From"/> =
 /// <see cref="To"/> = 0 and are not matched against the branch-trip cascade.</summary>
 /// <param name="AtSeconds">Time of the alarm, seconds from the event start (t=0).</param>
-/// <param name="Device">ANSI device id as logged, e.g. "51", "50", "21-Z1" (matched loosely).</param>
+/// <param name="Device">ANSI device id as logged, e.g. "51", "50", "21-Z1". Carried into the report only: a predicted
+/// trip and an alarm are matched by branch (the unordered end buses), whatever device either names, so any alarm on the
+/// branch agrees with a predicted trip of any device on it, and parallel circuits between the same buses are not told
+/// apart. (protection-005, #77: this said "matched loosely", but the device is never compared.)</param>
 /// <param name="From">Branch endpoint bus id (0 = not a branch alarm).</param>
 /// <param name="To">Branch endpoint bus id.</param>
 /// <param name="Description">Free-text alarm description (carried through to the report).</param>

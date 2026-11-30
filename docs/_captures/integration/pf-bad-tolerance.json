@@ -1,0 +1,7 @@
+{
+  "type": "https://gridsim.example/problems/invalid-options",
+  "title": "The study options are not valid.",
+  "status": 400,
+  "detail": "PowerFlowOptions.Tolerance must be a finite number above 0 and at most 0.01 pu. (Parameter 'Tolerance')\r\nActual value was 1.",
+  "traceId": "00-6aebc3758c1b3c2042e70235da280ad7-218542bf3a9d262e-00"
+}

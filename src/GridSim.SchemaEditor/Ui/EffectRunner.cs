@@ -24,7 +24,7 @@ internal static class EffectRunner
             {
                 SaveReport r = SaveGate.Run(editor.Session, new SaveOptions(CheckOnly: true));
                 editor.LastReport = r;
-                editor.Say(r.Headline + (r.NewWarnings.Count > 0 ? $" {r.NewWarnings.Count} new warning(s): {r.NewWarnings[0]}" : ""), r.Outcome != SaveOutcome.CheckPassed);
+                editor.Say(r.Headline + (r.NewWarnings.Count > 0 ? $" {r.NewWarnings.Count} new warning(s): {r.NewWarnings[0]}" : "") + LicenceSuffix(r), r.Outcome != SaveOutcome.CheckPassed);
                 if (r.Errors.Count > 0) editor.Push(ErrorList(editor.Session, r));
                 break;
             }
@@ -38,7 +38,7 @@ internal static class EffectRunner
         switch (r.Outcome)
         {
             case SaveOutcome.Saved:
-                editor.Say(r.Headline + (r.Notes.Count(n => n.StartsWith("changed: ", StringComparison.Ordinal)) is int n and > 0 ? $" {n} change(s)." : ""));
+                editor.Say(r.Headline + (r.Notes.Count(n => n.StartsWith("changed: ", StringComparison.Ordinal)) is int n and > 0 ? $" {n} change(s)." : "") + LicenceSuffix(r));
                 editor.AfterChange(null);
                 if (editor.QuitAfterSave) editor.Finished = true;
                 break;
@@ -63,6 +63,11 @@ internal static class EffectRunner
                 break;
         }
     }
+
+    /// <summary>B183: the licence WARNING note (over 1,500 buses), as a suffix for the message line; "" when there is none.
+    /// It is a warning only: the save went ahead, and the message is not shown as an error.</summary>
+    internal static string LicenceSuffix(SaveReport r) =>
+        r.Notes.FirstOrDefault(n => n.StartsWith(SaveGate.LicenceWarningPrefix, StringComparison.Ordinal)) is string w ? " " + w : "";
 
     /// <summary>The error list screen: one row per problem; Enter opens the record the problem's pointer is in.</summary>
     public static View ErrorList(CaseSession session, SaveReport report)

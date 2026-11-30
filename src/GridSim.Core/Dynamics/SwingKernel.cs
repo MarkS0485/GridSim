@@ -66,7 +66,7 @@ public static class SwingKernel
     // Kept out of line so the inlined hot path stays small.
     private static void ThrowBadGovernorTimeConstant(double governorTimeConstantS) =>
         throw new ArgumentOutOfRangeException(nameof(governorTimeConstantS),
-            $"The governor time constant (DynamicsConfig.GovernorTimeConstantS) must be zero or positive seconds (got {governorTimeConstantS}).");
+            FormattableString.Invariant($"The governor time constant (DynamicsConfig.GovernorTimeConstantS) must be zero or positive seconds (got {governorTimeConstantS})."));
 
     // ---- The engine-side helpers of the one swing kernel (R080, stream B1). The responder states live in
     // SwingResponders; these are the small pieces every engine of the family also repeated: the inertia it divides by,
@@ -106,7 +106,7 @@ public static class SwingKernel
         ArgumentNullException.ThrowIfNull(cfg);
         if (cfg.Forming == FormingMode.Droop && !(cfg.VirtualInertiaMwS == 0.0))
             throw new ArgumentException(
-                $"DynamicsConfig.VirtualInertiaMwS = {cfg.VirtualInertiaMwS:R} MW.s with Forming = Droop: a droop former is a pure "
+                FormattableString.Invariant($"DynamicsConfig.VirtualInertiaMwS = {cfg.VirtualInertiaMwS:R} MW.s with Forming = Droop: a droop former is a pure ")
                 + "P-f droop and carries no virtual inertia (N311). Set VirtualInertiaMwS = 0 for droop, or use Forming = Vsm "
                 + "(virtual inertia plus damping) if the former should carry inertia.", nameof(cfg));
     }
@@ -132,7 +132,7 @@ public static class SwingKernel
         if (config is null) return new DynamicsConfig { NominalHz = model.FrequencyHz };
         if (!config.NominalHz.Equals(model.FrequencyHz))
             throw new ArgumentException(
-                $"{entryPoint}: the config's nominal frequency ({config.NominalHz:R} Hz) is not the model's ({model.FrequencyHz:R} Hz, "
+                FormattableString.Invariant($"{entryPoint}: the config's nominal frequency ({config.NominalHz:R} Hz) is not the model's ({model.FrequencyHz:R} Hz, ")
                 + $"'{model.Name}'). A model-based study runs at the model's own nominal: set DynamicsConfig.NominalHz = "
                 + "model.FrequencyHz (or pass no config).", nameof(config));
         return config;
@@ -203,11 +203,11 @@ public static class SwingKernel
     {
         if (!double.IsFinite(dtSeconds) || !(dtSeconds > 0.0))
             throw new ArgumentOutOfRangeException(nameof(dtSeconds), dtSeconds,
-                $"{engine}.Step: the step must be a finite number of seconds above zero (got {dtSeconds:R} s). A NaN or "
+                FormattableString.Invariant($"{engine}.Step: the step must be a finite number of seconds above zero (got {dtSeconds:R} s). A NaN or ")
                 + "infinite step would make the frequency NaN for the rest of the run; a zero or negative step is not a step.");
         if (!double.IsFinite(eventMw))
             throw new ArgumentOutOfRangeException(nameof(eventMw), eventMw,
-                $"{engine}.Step: the event power must be a finite number of MW (got {eventMw:R} MW); a non-finite imbalance "
+                FormattableString.Invariant($"{engine}.Step: the event power must be a finite number of MW (got {eventMw:R} MW); a non-finite imbalance ")
                 + "would make the frequency NaN for the rest of the run.");
     }
 

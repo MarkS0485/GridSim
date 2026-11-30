@@ -49,13 +49,9 @@ public static class NelderMead
         }
         for (int i = 0; i <= n; i++) fval[i] = f(simplex[i]);
 
-        int iter = 0;
-        for (; iter < opt.MaxIterations; iter++)
+        // Convergence: both the simplex geometry and the objective have collapsed (on a sorted simplex).
+        bool Collapsed()
         {
-            // Order vertices by ascending value (insertion sort - n is tiny).
-            SortByValue(simplex, fval);
-
-            // Convergence: both the simplex geometry and the objective have collapsed.
             double fSpread = System.Math.Abs(fval[n] - fval[0]);
             double xSpread = 0.0;
             for (int i = 1; i <= n; i++)
@@ -64,7 +60,15 @@ public static class NelderMead
                 for (int j = 0; j < n; j++) { double e = simplex[i][j] - simplex[0][j]; d += e * e; }
                 xSpread = System.Math.Max(xSpread, System.Math.Sqrt(d));
             }
-            if (fSpread <= opt.FTolerance && xSpread <= opt.XTolerance)
+            return fSpread <= opt.FTolerance && xSpread <= opt.XTolerance;
+        }
+
+        int iter = 0;
+        for (; iter < opt.MaxIterations; iter++)
+        {
+            // Order vertices by ascending value (insertion sort - n is tiny).
+            SortByValue(simplex, fval);
+            if (Collapsed())
                 return new Result(simplex[0], fval[0], iter, true);
 
             // Centroid of all but the worst vertex.
@@ -104,8 +108,10 @@ public static class NelderMead
             }
         }
 
+        // #214 numerics-012: the simplex left by the last allowed iteration is judged too (it was reported not converged
+        // even when that iteration collapsed it), as NewtonShell judges the state after its last allowed step.
         SortByValue(simplex, fval);
-        return new Result(simplex[0], fval[0], iter, false);
+        return new Result(simplex[0], fval[0], iter, Collapsed());
     }
 
     // centroid + coeff * (point - centroid)

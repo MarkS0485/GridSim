@@ -70,14 +70,14 @@ internal static class ArcFlashCommand
         if ((c.Path is null) == (c.BuiltIn is null)) throw new InvalidDataException("boltedFault.iec60909.case must give exactly one of path or builtIn.");
         if (c.Path is string relative)
         {
-            string path = System.IO.Path.GetFullPath(relative, System.IO.Path.GetDirectoryName(studyPath)!);
+            string path = GridSim.Core.Security.SideFile.Resolve(relative, System.IO.Path.GetDirectoryName(studyPath)!, "boltedFault.iec60909.case.path");
             if (Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("boltedFault.iec60909.case.path: v1 takes a single case file (.m, .raw or .uct); a native JSON case is not supported.");
-            byte[] before = File.ReadAllBytes(path);
+            byte[] before = GridSim.Core.Security.SideFile.ReadAllBytes(path, GridSim.Core.Security.SideFile.CaseMaxBytes, "boltedFault.iec60909.case.path");
             string identity = SpecialistStudyCli.Hash(before);
             Require(c.Sha256, identity);
             GridModel model = load(path);
-            if (SpecialistStudyCli.Hash(File.ReadAllBytes(path)) != identity) throw new IOException("The case file changed during loading.");
+            if (SpecialistStudyCli.Hash(GridSim.Core.Security.SideFile.ReadAllBytes(path, GridSim.Core.Security.SideFile.CaseMaxBytes, "boltedFault.iec60909.case.path")) != identity) throw new IOException("The case file changed during loading.");
             return (model, identity, "file sha256");
         }
         string name = c.BuiltIn!;

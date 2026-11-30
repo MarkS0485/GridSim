@@ -67,7 +67,7 @@ public static class HarmonicKclCheck
         return new LawResult(PhysicsCheckRegistry.HarmonicKclLaw, PhysicsCheckRegistry.ExperimentalLaws[PhysicsCheckRegistry.HarmonicKclLaw],
             "harmonic penetration balances: Y(h) V(h) = I(h) at every order",
             holds ? LawStatus.Holds : LawStatus.Violated, maxRes, "pu", tol,
-            holds ? $"harmonic KCL balanced to {maxRes:E2} pu"
-                  : $"harmonic KCL residual {maxRes:E2} pu at order {worstOrder}");
+            holds ? FormattableString.Invariant($"harmonic KCL balanced to {maxRes:E2} pu")
+                  : FormattableString.Invariant($"harmonic KCL residual {maxRes:E2} pu at order {worstOrder}"));
     }
 }

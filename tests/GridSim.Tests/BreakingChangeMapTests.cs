@@ -18,7 +18,7 @@ public sealed class BreakingChangeMapTests
 
     /// <summary>The SHA-256 of the map's bytes, as every validate report records it. A change to the map changes this pin
     /// in the same commit.</summary>
-    private const string MapSha256 = "b44a70aa4c63ca0c7b91340c972ceaf6cfb6d61bed944f93c1a937da756c6f64";
+    private const string MapSha256 = "abe3e02600a61c77cb67d9c9b69fd9a97ef9aa867aef5d93264198f529817c09";
 
     [Fact]
     public void T8_the_map_is_embedded_byte_for_byte_has_no_carriage_return_and_its_hash_is_pinned()
@@ -34,7 +34,7 @@ public sealed class BreakingChangeMapTests
     public void T8_ids_run_in_order_and_versions_ascend_from_rc4()
     {
         IReadOnlyList<BreakingChange> map = BreakingChangeMap.Default.Entries;
-        Assert.Equal(60, map.Count);
+        Assert.Equal(183, map.Count);
         for (int i = 0; i < map.Count; i++)
         {
             Assert.Equal("B" + (i + 1), map[i].Id);
@@ -118,11 +118,11 @@ public sealed class BreakingChangeMapTests
         {
             CliProcess.Result all = JournalTestSupport.Run(d, "breaking-change", "list");
             Assert.True(all.ExitCode == 0, all.ToString());
-            for (int i = 1; i <= 60; i++) Assert.Contains($"  B{i} ", all.StdOut, StringComparison.Ordinal);
+            for (int i = 1; i <= 183; i++) Assert.Contains($"  B{i} ", all.StdOut, StringComparison.Ordinal);
             CliProcess.Result since = JournalTestSupport.Run(d, "breaking-change", "list", "--since", "2.1.100", "--json", "l.json");
             Assert.Equal(0, since.ExitCode);
             using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(d, "l.json")));
-            Assert.Equal(new[] { "B25", "B26", "B27", "B28", "B29", "B30", "B31", "B32", "B33", "B34", "B35", "B36", "B37", "B38", "B39", "B40", "B41", "B42", "B43", "B44", "B45", "B46", "B47", "B48", "B49", "B50", "B51", "B52", "B53", "B54", "B55", "B56", "B57", "B58", "B59", "B60" },
+            Assert.Equal(new[] { "B25", "B26", "B27", "B28", "B29", "B30", "B31", "B32", "B33", "B34", "B35", "B36", "B37", "B38", "B39", "B40", "B41", "B42", "B43", "B44", "B45", "B46", "B47", "B48", "B49", "B50", "B51", "B52", "B53", "B54", "B55", "B56", "B57", "B58", "B59", "B60", "B61", "B62", "B63", "B64", "B65", "B66", "B67", "B68", "B69", "B70", "B71", "B72", "B73", "B74", "B75", "B76", "B77", "B78", "B79", "B80", "B81", "B82", "B83", "B84", "B85", "B86", "B87", "B88", "B89", "B90", "B91", "B92", "B93", "B94", "B95", "B96", "B97", "B98", "B99", "B100", "B101", "B102", "B103", "B104", "B105", "B106", "B107", "B108", "B109", "B110", "B111", "B112", "B113", "B114", "B115", "B116", "B117", "B118", "B119", "B120", "B121", "B122", "B123", "B124", "B125", "B126", "B127", "B128", "B129", "B130", "B131", "B132", "B133", "B134", "B135", "B136", "B137", "B138", "B139", "B140", "B141", "B142", "B143", "B144", "B145", "B146", "B147", "B148", "B149", "B150", "B151", "B152", "B153", "B154", "B155", "B156", "B157", "B158", "B159", "B160", "B161", "B162", "B163", "B164", "B165", "B166", "B167", "B168", "B169", "B170", "B171", "B172", "B173", "B174", "B175", "B176", "B177", "B178", "B179", "B180", "B181", "B182", "B183" },
                 doc.RootElement.GetProperty("tables").GetProperty("breaking_changes").EnumerateArray().Select(r => r.GetProperty("id").GetString()));
             Assert.Equal(MapSha256, doc.RootElement.GetProperty("summary").GetProperty("map_sha256").GetString());
             Assert.Equal(2, JournalTestSupport.Run(d, "breaking-change", "list", "--since", "soon").ExitCode);

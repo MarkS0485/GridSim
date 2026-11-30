@@ -164,7 +164,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
                 // still wants more in the same direction, so a larger K places nothing more: the next pass would solve
                 // the same dispatch and find the same excess. The loop used to run all its passes, grow K by the
                 // shortfall each time and end with the generic note; it now stops here and says why.
-                LastNote = $"every participating unit is at a limit; {unplaced + e:R} MW of the imbalance could not be shared";
+                LastNote = FormattableString.Invariant($"every participating unit is at a limit; {unplaced + e:R} MW of the imbalance could not be shared");
                 return NotConverged(r);
             }
             k += e;
@@ -296,7 +296,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
                 foreach (int s in islands)
                     if (Math.Abs(unplaced[s]) > ToleranceMw)
                     {
-                        LastNote = $"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s]:R} MW of its imbalance could not be shared";
+                        LastNote = FormattableString.Invariant($"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s]:R} MW of its imbalance could not be shared");
                         return NotConverged(r);
                     }
                 return r;
@@ -305,7 +305,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
                 if (AtLimitAndShortInSameDirection(unplaced[s], excess[s]))
                 {
                     // GR-052: this island can never settle (see the single-reference path), so neither can the loop.
-                    LastNote = $"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s] + excess[s]:R} MW of its imbalance could not be shared";
+                    LastNote = FormattableString.Invariant($"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s] + excess[s]:R} MW of its imbalance could not be shared");
                     return NotConverged(r);
                 }
             foreach (int s in islands) k[s] += excess[s];
@@ -341,7 +341,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
             {
                 double f = _factors[i];
                 if (!double.IsFinite(f) || f < 0.0)
-                    throw new ArgumentException($"Distributed slack: participation factor {i} is {f}; each must be finite and 0 or more.");
+                    throw new ArgumentException(FormattableString.Invariant($"Distributed slack: participation factor {i} is {f}; each must be finite and 0 or more."));
                 a[i] = model.Generators[i].PowerFlowOnly ? 0.0 : f;
             }
         }
@@ -431,5 +431,21 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
         TotalLossMvar = r.TotalLossMvar,
         LineFlows = r.LineFlows,
         SolvedBusTypes = r.SolvedBusTypes,
+        // numerics-002 (#79): every other field of the engine's result describes the same reported state, so it is kept (the
+        // device results and notes, the sweep step and the Newton retry were dropped); only Converged and Status change.
+        SweepVoltageStepPu = r.SweepVoltageStepPu,
+        NewtonRetry = r.NewtonRetry,
+        NewtonRetryNote = r.NewtonRetryNote,
+        LccLinks = r.LccLinks,
+        LccNote = r.LccNote,
+        VscLinks = r.VscLinks,
+        VscNote = r.VscNote,
+        MtdcLinks = r.MtdcLinks,
+        MtdcNote = r.MtdcNote,
+        FactsDevices = r.FactsDevices,
+        StaticVarCompensators = r.StaticVarCompensators,
+        FactsNote = r.FactsNote,
+        InductionMachines = r.InductionMachines,
+        InductionNote = r.InductionNote,
     };
 }

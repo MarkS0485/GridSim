@@ -1,9 +1,7 @@
 # 36. Determinism and reproducibility
 
 GridSim gives the same answer to the same question. Run the same case with the same options on the same build and you
-get the same numbers to the last bit, on any thread count, any CPU instruction-set tier and any operating system. This
-chapter says what you can rely on, how to check it yourself, the three places where it does not hold, and how a release
-tells you when results move. The specification and the tests are in
+get the same numbers to the last bit, on any thread count, any CPU instruction-set tier and any operating system. This chapter says what you can rely on, how to check it yourself in two commands, where the exceptions are, and how a release tells you when results move. The specification and the tests are in
 [technical ch. 46](<../technical/0046 Determinism - specification and evidence.md>), and a short standalone summary for
 reviewers is [Understanding GridSim determinism](<../Understanding GridSim determinism.md>).
 

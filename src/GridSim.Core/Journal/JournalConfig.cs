@@ -85,7 +85,10 @@ public static class JournalConfig
             {
                 string given = p.GetString()!;
                 if (PathConfinement.IsNetworkOrDevice(given)) throw new InvalidDataException("its path is a network or device path");
-                path = System.IO.Path.GetFullPath(given);
+                // corerest-010 (#106): a relative path in the config file is resolved against the config file's folder, as a
+                // file named inside an input is; against the working folder, the one journal the user configured was
+                // scattered across every folder a run started in. An absolute path is unchanged.
+                path = System.IO.Path.GetFullPath(given, System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(configPath))!);
             }
             else if (r.TryGetProperty("path", out JsonElement pn) && pn.ValueKind != JsonValueKind.Null)
                 throw new InvalidDataException("its path is not a string or null");

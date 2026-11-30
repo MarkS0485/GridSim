@@ -171,7 +171,7 @@ public sealed class EmtEngine
                     RequireFiniteSeries(b.Id, "L", b.L);
                     if (b.L < 0)
                         throw new ArgumentException(
-                            $"EMT series branch {b.Id} ({b.From}->{b.To}) has negative inductance L = {b.L:R}. A capacitive " +
+                            FormattableString.Invariant($"EMT series branch {b.Id} ({b.From}->{b.To}) has negative inductance L = {b.L:R}. A capacitive ") +
                             "series arm (series compensation, X < 0) must be a SeriesCapacitorBranch.", nameof(network));
                     if (b.R == 0 && b.L == 0)
                         throw new ArgumentException(
@@ -187,7 +187,7 @@ public sealed class EmtEngine
                     RequireFiniteSeries(sc.Id, "C", sc.C);
                     if (!(sc.C > 0))
                         throw new ArgumentException(
-                            $"EMT series capacitor branch {sc.Id} ({sc.From}->{sc.To}) needs a positive capacitance; got C = {sc.C:R}.",
+                            FormattableString.Invariant($"EMT series capacitor branch {sc.Id} ({sc.From}->{sc.To}) needs a positive capacitance; got C = {sc.C:R}."),
                             nameof(network));
                     double capS = TapScale(sc.Id, sc.From, sc.To, sc.Tap);
                     branches.Add(new Br { K = sc.From, M = sc.To, Kind = Kind.SeriesRc, R = sc.R, C = sc.C, History = true, ElementId = sc.Id,
@@ -401,7 +401,7 @@ public sealed class EmtEngine
     private static void RequireFiniteSeries(int id, string what, double value)
     {
         if (!double.IsFinite(value))
-            throw new ArgumentException($"EMT series element {id} has a non-finite {what} ({value:R}).");
+            throw new ArgumentException(FormattableString.Invariant($"EMT series element {id} has a non-finite {what} ({value:R})."));
     }
 
     /// <summary>
@@ -414,7 +414,7 @@ public sealed class EmtEngine
     {
         if (!(tap > 0) || !double.IsFinite(tap))
             throw new ArgumentException(
-                $"EMT series element {id} ({from}->{to}) has tap ratio {tap:R}; an ideal transformer needs a positive finite ratio.");
+                FormattableString.Invariant($"EMT series element {id} ({from}->{to}) has tap ratio {tap:R}; an ideal transformer needs a positive finite ratio."));
         return 1.0 / tap;
     }
 
@@ -751,9 +751,9 @@ public sealed class EmtEngine
             // which step it is, and the run's own dt.
             if (!double.IsFinite(_comp[i].Geq))
                 throw new InvalidOperationException(
-                    $"EMT element {_branches[i].ElementId} ({_branches[i].K}->{_branches[i].M}) has a non-finite companion " +
-                    $"conductance ({_comp[i].Geq:R}) at dt = {_dt:R} s" +
-                    (_dt.Equals(_constructedDt) ? "" : $" (a Critical Damping Adjustment half-step of the run's dt = {_constructedDt:R} s)") +
+                    FormattableString.Invariant($"EMT element {_branches[i].ElementId} ({_branches[i].K}->{_branches[i].M}) has a non-finite companion ") +
+                    FormattableString.Invariant($"conductance ({_comp[i].Geq:R}) at dt = {_dt:R} s") +
+                    (_dt.Equals(_constructedDt) ? "" : FormattableString.Invariant($" (a Critical Damping Adjustment half-step of the run's dt = {_constructedDt:R} s)")) +
                     ": its resistance is zero or cancels its companion resistance.");
         }
 
@@ -918,9 +918,9 @@ public sealed class EmtEngine
         foreach (EmtEvent ev in events)
         {
             if (ev is not SwitchEvent se)
-                bad.Add($"{ev.GetType().Name} at {ev.AtSeconds} s (this engine applies only switch events)");
+                bad.Add(FormattableString.Invariant($"{ev.GetType().Name} at {ev.AtSeconds} s (this engine applies only switch events)"));
             else if (!_switchMap.ContainsKey(se.ElementId))
-                bad.Add($"switch event at {se.AtSeconds} s names element {se.ElementId}, which is not a switch");
+                bad.Add(FormattableString.Invariant($"switch event at {se.AtSeconds} s names element {se.ElementId}, which is not a switch"));
         }
         if (bad.Count > 0)
             throw new ArgumentException(
@@ -939,16 +939,16 @@ public sealed class EmtEngine
     {
         if (!double.IsFinite(duration) || !(duration > 0))
             throw new ArgumentException(
-                $"EmtCase.DurationSeconds = {duration:R} s; an EMT run needs a positive, finite duration.", nameof(duration));
+                FormattableString.Invariant($"EmtCase.DurationSeconds = {duration:R} s; an EMT run needs a positive, finite duration."), nameof(duration));
         double exact = Math.Round(duration / dt);
         if (exact < 1)
             throw new ArgumentException(
-                $"EmtCase.DurationSeconds = {duration:R} s is less than half of one timestep (dt = {dt:R} s), so the run " +
+                FormattableString.Invariant($"EmtCase.DurationSeconds = {duration:R} s is less than half of one timestep (dt = {dt:R} s), so the run ") +
                 "would take no step at all; use a longer duration or a smaller timestep.", nameof(duration));
         if (exact > int.MaxValue - 1)
             throw new ArgumentException(
-                $"EmtCase.DurationSeconds = {duration:R} s at dt = {dt:R} s is {exact:R} steps, more than one run can record " +
-                $"({int.MaxValue - 1}).", nameof(duration));
+                FormattableString.Invariant($"EmtCase.DurationSeconds = {duration:R} s at dt = {dt:R} s is {exact:R} steps, more than one run can record ") +
+                FormattableString.Invariant($"({int.MaxValue - 1})."), nameof(duration));
         return (int)exact;   // the same value (int)Math.Round(duration / dt) always gave
     }
 
@@ -968,9 +968,9 @@ public sealed class EmtEngine
             ArgumentNullException.ThrowIfNull(ev, nameof(events));
             string what = ev is SwitchEvent se ? $"switch event on element {se.ElementId}" : ev.GetType().Name;
             if (!double.IsFinite(ev.AtSeconds) || ev.AtSeconds < 0)
-                bad.Add($"{what} at {ev.AtSeconds:R} s (an event time must be a finite number of seconds, 0 or later)");
+                bad.Add(FormattableString.Invariant($"{what} at {ev.AtSeconds:R} s (an event time must be a finite number of seconds, 0 or later)"));
             else if (!(ev.AtSeconds <= lastFiringTime))
-                bad.Add($"{what} at {ev.AtSeconds:R} s (after the run's last step, so it would never be applied)");
+                bad.Add(FormattableString.Invariant($"{what} at {ev.AtSeconds:R} s (after the run's last step, so it would never be applied)"));
         }
         if (bad.Count > 0)
             throw new ArgumentException("EMT case has events at times the run cannot apply: " + string.Join("; ", bad) + ".", nameof(events));
@@ -1028,7 +1028,7 @@ public sealed class EmtEngine
     {
         if (!c.DtSeconds.Equals(_constructedDt))
             throw new ArgumentException(
-                $"EmtCase.DtSeconds = {c.DtSeconds:R} s but this engine was built with dt = {_constructedDt:R} s. The companions " +
+                FormattableString.Invariant($"EmtCase.DtSeconds = {c.DtSeconds:R} s but this engine was built with dt = {_constructedDt:R} s. The companions ") +
                 "and travelling-wave delays are fixed at construction; build the engine with the case's dt.", nameof(c));
         ArgumentNullException.ThrowIfNull(c.Network, "c.Network");
         string? diff = NetworkDifference(_network, c.Network);

@@ -70,7 +70,7 @@ internal static class HarmonicPfCommand
             or ForwardInferenceException or System.Text.Json.JsonException)
         {
             Console.Error.WriteLine("error: harmonic-pf: " + ex.Message);
-            return CliExit.InputError;
+            return CliExit.CaseLoadFailure(ex);   // #367: an unknown case name is a usage error (exit 2)
         }
         if (set.Sources.Count == 0)
         {
@@ -106,7 +106,7 @@ internal static class HarmonicPfCommand
 
         HarmonicPenetrationResult res = r.Result;
         Console.WriteLine($"Harmonic power flow - {model.Name} ({model.BusCount.ToString(Inv)} buses, {set.Sources.Count.ToString(Inv)} source(s), orders {string.Join(",", res.Orders)})   [EXPERIMENTAL]");
-        Console.WriteLine($"  Norton coupling at each source bus: g {R(g)} pu, b {R(b)} pu x order (coupling model: {r.CouplingProvenance})");
+        Console.WriteLine($"  Norton coupling per source: g {R(g)} pu, b {R(b)} pu x order (coupling model: {r.CouplingProvenance})");
         Console.WriteLine($"  fixed-point loop: {(r.Converged ? "converged" : "NOT CONVERGED")}, most iterations at one order {r.Iterations.ToString(Inv)}");
         for (int i = 0; i < res.BusIds.Count; i++)
             Console.WriteLine($"  bus {res.BusIds[i].ToString(Inv),-6} THD {thd.ThdVoltagePct[i].ToString("F4", Inv)} %");

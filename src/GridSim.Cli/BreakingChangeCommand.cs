@@ -251,7 +251,11 @@ internal static class BreakingChangeCommand
 
         string md = VerbHelp.LoadEmbedded();
         var prepared = new List<Prepared>();
-        for (int i = 0; i < selected.Count; i++) prepared.Add(Prepare(selected[i], i, scratch, journal, md, buildVersion, buildCommit, map, baseDir, loadCase));
+        // cli-b-009 (#121): two journal lines with one seq (an edited or merged journal) shared one scratch folder and ran in
+        // it at once; such lines get a folder of their own (seq-position). A seq given once keeps its folder name.
+        HashSet<long> sharedSeqs = selected.Where(l => l.Entry is not null && l.Error is null).GroupBy(l => l.Entry!.Seq)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        for (int i = 0; i < selected.Count; i++) prepared.Add(Prepare(selected[i], i, scratch, journal, md, buildVersion, buildCommit, map, baseDir, loadCase, sharedSeqs));
 
         var jobs = prepared.Where(p => p.Plan is not null)
             .Select(p => new ReplayJob(p.Position, p.Line.Entry!.Seq, p.Line.Entry.ElapsedMs, p.Line.Entry.PeakWorkingSetBytes)).ToList();
@@ -363,8 +367,28 @@ internal static class BreakingChangeCommand
         return current;
     }
 
+    // Sweep cli-b-006: the first network or device path a journal entry records (its tokens, the files its inputs name and
+    // its outputs), or null.
+    private static string? RecordedNetworkOrDevicePath(JournalEntry e)
+    {
+        static bool Remote(string p) => p.Length > 0 && SideFile.IsNetworkOrDevice(p);
+        foreach (JournalToken t in e.Tokens)
+        {
+            if (Remote(t.Abs)) return t.Abs;
+            if (Remote(t.Rel)) return t.Rel;
+        }
+        foreach (JournalCaseFile c in e.CaseFiles)
+        {
+            if (Remote(c.Abs)) return c.Abs;
+            if (Remote(c.Path)) return c.Path;
+        }
+        foreach (JournalOutput o in e.Outputs)
+            if (Remote(o.Abs)) return o.Abs;
+        return null;
+    }
+
     private static Prepared Prepare(JournalLine line, int position, string scratch, string journal, string md, string buildVersion, string buildCommit,
-        BreakingChangeMap map, string root, Func<string, GridSim.Core.Model.GridModel> loadCase)
+        BreakingChangeMap map, string root, Func<string, GridSim.Core.Model.GridModel> loadCase, HashSet<long> sharedSeqs)
     {
         JournalEntry? e = line.Entry;
         if (e is null || line.Error is not null)
@@ -392,8 +416,12 @@ internal static class BreakingChangeCommand
         if (e.Verb != "run" && VerbFlags.Accepted(md, e.Verb, writerVerb: false) is null) return Cannot("verb removed");
         if (ReplayPolicy.Refusal(e.Verb, e.Argv, JournalRecorder.CanonicalWriterVerbs) is string why) return Cannot("not replayable: " + why);
         if (e.Gpu || e.Backend.StartsWith("gpu/", StringComparison.Ordinal)) return Cannot("GPU backend (outside the bit-identity contract)");
+        // Sweep cli-b-006: every path below comes from the journal line, an editable file (or an imported document). A network
+        // path (a UNC path: Windows opens an SMB session to the host, sending the user's credentials) or a device path is
+        // refused before anything is opened, as --journal and --scratch already are.
+        if (RecordedNetworkOrDevicePath(e) is string remote) return Cannot($"refused: a recorded path is a network or device path ({remote})");
 
-        string dir = Path.Combine(scratch, e.Seq.ToString(Inv));
+        string dir = Path.Combine(scratch, sharedSeqs.Contains(e.Seq) ? string.Create(Inv, $"{e.Seq}-{position}") : e.Seq.ToString(Inv));
         string objects = JournalSnapshot.ObjectsDir(journal);
         string journalDir = Path.GetDirectoryName(journal)!;
         var plan = new Plan { Entry = e, Dir = dir, Argv = e.Argv.ToList(), TimeoutMs = Math.Max(10 * e.ElapsedMs, 60_000) };
@@ -586,10 +614,19 @@ internal static class BreakingChangeCommand
                     if (cp.StartsWith(inDir, StringComparison.Ordinal)) allThere = false;
                     else copies.Add((Path.Combine(inDir, c.Path), File.ReadAllBytes(cp)));
                 }
+                // cli-b-008 (#115): a v1 file added to the folder since the run was recorded (absence is not recorded) would
+                // be read by the re-run in place, so the change in input would be put down to the build. Such a folder is
+                // assembled from its recorded files instead, as the curves folder is checked by its listing (2.1.130).
+                if (allThere && Directory.Exists(t.Abs))
+                {
+                    var recordedNames = new HashSet<string>(e.CaseFiles.Where(c => c.Token == t.Index).Select(c => c.Path), StringComparer.Ordinal);
+                    foreach (string name in CaseIdentity.V1Names)
+                        if (!recordedNames.Contains(name) && File.Exists(Path.Combine(t.Abs, name))) { allThere = false; break; }
+                }
                 string folder = t.Abs;
                 if (!allThere || !Directory.Exists(t.Abs))
                 {
-                    // Mixed sources: the whole folder is assembled under the scratch folder.
+                    // Mixed sources, or a v1 file added since: the whole folder is assembled under the scratch folder.
                     materialise.AddRange(copies);
                     folder = inDir;
                 }
@@ -1001,31 +1038,60 @@ internal static class BreakingChangeCommand
         return imported > 0 ? CliExit.Ok : CliExit.InputError;
     }
 
+    // Sweep cli-b-006: a result document that names a network or device path is skipped, with the reason on stderr.
+    private static JournalEntry? RefusedImport(string file, string path)
+    {
+        Console.Error.WriteLine($"breaking-change import: {file}: skipped: its command line names a network or device path ('{path}'), which is never opened.");
+        return null;
+    }
+
     // An entry from a gridsim-cli-result/1 document: its verb, command line and exit code, with the inputs found at the
     // recorded paths hashed now. The working folder of the run is not recorded in the document; it is taken as the folder
     // that makes the document's own --json (or --out) path land on the document, else the document's folder.
     private static JournalEntry? FromResultFile(string file, string journal)
     {
         JsonDocument d;
+        // #112 cli-b-005: a document that cannot be read is skipped like one that is not JSON (an IOException or
+        // UnauthorizedAccessException ended the import mid-way as an internal error).
         try { d = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(file))); }
-        catch (JsonException) { return null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return null; }
         using (d)
         {
             JsonElement r = d.RootElement;
-            if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("schema", out JsonElement s) || s.GetString() != CliResultWriter.Schema) return null;
+            // #112: schema, tool and every args item must be strings; GetString threw InvalidOperationException otherwise.
+            if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("schema", out JsonElement s)
+                || s.ValueKind != JsonValueKind.String || s.GetString() != CliResultWriter.Schema) return null;
             if (!r.TryGetProperty("args", out JsonElement argsEl) || argsEl.ValueKind != JsonValueKind.Array) return null;
-            string tool = r.TryGetProperty("tool", out JsonElement te) ? te.GetString() ?? "" : "";
+            if (argsEl.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String)) return null;
+            if (r.TryGetProperty("tool", out JsonElement te) && te.ValueKind != JsonValueKind.String) return null;
+            string tool = r.TryGetProperty("tool", out te) ? te.GetString() ?? "" : "";
             string info = tool.StartsWith("gridsim ", StringComparison.Ordinal) ? tool["gridsim ".Length..] : tool;
             var argv = argsEl.EnumerateArray().Select(x => x.GetString() ?? "").ToList();
             if (argv.Count == 0) return null;
+            // Sweep cli-b-006: the received document's command line is data. A network or device path in it (a token, a
+            // --flag=value value or a comma-list piece) is refused before CliFiles.Classify tests it with File.Exists (which
+            // opens an SMB session to a UNC path); the document is skipped.
+            foreach (string a in argv)
+            {
+                string value = a.StartsWith("--", StringComparison.Ordinal) && a.Contains('=', StringComparison.Ordinal) ? a[(a.IndexOf('=', StringComparison.Ordinal) + 1)..] : a;
+                foreach (string piece in value.Split(',', StringSplitOptions.TrimEntries).Prepend(value))
+                    if (PathConfinement.IsNetworkOrDevice(piece)) return RefusedImport(file, piece);
+            }
 
             string cwd = Path.GetDirectoryName(file)!;
             for (int i = 0; i + 1 < argv.Count; i++)
                 if (argv[i] is "--json" or "--out" && !Path.IsPathRooted(argv[i + 1]))
                 {
                     string relPath = argv[i + 1].Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-                    if (file.EndsWith(Path.DirectorySeparatorChar + relPath.TrimStart('.', Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-                        cwd = file[..^(relPath.TrimStart('.', Path.DirectorySeparatorChar).Length + 1)];
+                    // #114 cli-b-007: only leading "." segments are dropped (TrimStart('.') also ate a "../" and the dot of a
+                    // dot-folder, so the inferred folder was wrong). A path through ".." does not say the run's folder
+                    // name, so the document's own folder is kept.
+                    string[] segs = relPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries)
+                        .SkipWhile(seg => seg == ".").ToArray();
+                    string tail = string.Join(Path.DirectorySeparatorChar, segs);
+                    if (segs.Length > 0 && !segs.Contains("..")
+                        && file.EndsWith(Path.DirectorySeparatorChar + tail, StringComparison.OrdinalIgnoreCase))
+                        cwd = file[..^(tail.Length + 1)];
                     break;
                 }
             Directory.SetCurrentDirectory(cwd);
@@ -1047,15 +1113,22 @@ internal static class BreakingChangeCommand
             foreach (CliFiles.ClassifiedToken t in CliFiles.Classify(argv))
             {
                 classified.Add(t.Index);
+                // Sweep cli-b-006: a classified path that is a device (a /dev file, a Windows device name) is never read whole.
+                if (SideFile.IsNetworkOrDevice(t.Full)) return RefusedImport(file, t.Full);
                 var token = new JournalToken { Index = t.Index, Part = t.Part, Kind = t.Kind, Raw = t.Raw, Abs = t.Full, Rel = Path.GetRelativePath(journalDir, t.Full) };
                 if (t.Kind == "input")
                 {
-                    byte[] bytes = File.ReadAllBytes(t.Full);
+                    // #112 cli-b-005: an input that cannot be read (locked, or gone since Classify saw it) is recorded as
+                    // missing (no hash), as a vanished one is; it ended the import as an internal error.
+                    byte[] bytes;
+                    try { bytes = File.ReadAllBytes(t.Full); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { e.Tokens.Add(token); continue; }
                     token.Sha256 = JournalRecorder.Hash(bytes);
                     token.Bytes = bytes.LongLength;
                     // 2.1.127: the files a dynamics input names inside itself, hashed now as the input is.
                     foreach (DynamicsInputs.NamedFile nf in DynamicsInputs.Expand(t.Full, bytes))
-                        if (nf.Label == DynamicsInputs.CurvesFolderLabel)
+                        if (SideFile.IsNetworkOrDevice(nf.Full)) return RefusedImport(file, nf.Full);
+                        else if (nf.Label == DynamicsInputs.CurvesFolderLabel)
                         {
                             if (Directory.Exists(nf.Full))
                                 e.CaseFiles.Add(new JournalCaseFile { Token = t.Index, Label = nf.Label, Path = nf.Written, Abs = nf.Full, Sha256 = JournalRecorder.Hash(DynamicsInputs.FolderListing(nf.Full)) });

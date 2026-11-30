@@ -21,6 +21,31 @@ public static class WorkbenchText
         return v.ToString("R", CultureInfo.InvariantCulture);
     }
 
+    private const char Backslash = (char)92;
+
+    /// <summary>A free text (an id, a label, a note) as one field of a tab- and line-separated canonical form: a backslash, a tab,
+    /// a line feed and a carriage return are each written as a backslash followed by a backslash, 't', 'n' or 'r', so the field
+    /// boundaries are unambiguous and two different contents never share a canonical text (final-015 #402). A text without
+    /// those characters is written as it is.</summary>
+    public static string Field(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        bool plain = true;
+        foreach (char c in text)
+            if (c == Backslash || c == '\t' || c == '\n' || c == '\r') { plain = false; break; }
+        if (plain) return text;
+        var sb = new StringBuilder(text.Length + 8);
+        foreach (char c in text)
+        {
+            if (c == Backslash) sb.Append(Backslash).Append(Backslash);
+            else if (c == '\t') sb.Append(Backslash).Append('t');
+            else if (c == '\n') sb.Append(Backslash).Append('n');
+            else if (c == '\r') sb.Append(Backslash).Append('r');
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
     /// <summary>The canonical text of an int.</summary>
     public static string Canon(int v) => v.ToString(CultureInfo.InvariantCulture);
 

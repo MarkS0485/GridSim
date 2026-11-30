@@ -95,6 +95,10 @@ public static class CgmesConformance
         var dependsOn = new List<(CgmesProfileKind Doc, string Target)>();
         var idSpellings = new List<(string Spelling, CgmesProfileKind Doc, string Class)>();
         var parseFail = new List<string>();
+        // io3-021 (#354): a CGMES 3.0 rdf:about="urn:uuid:..." element of a DL, GL or DY document that no other document defines
+        // defines its object (those profiles own their classes: Diagram, DiagramObject, Location, CoordinateSystem, the dynamics
+        // models); decided after every document is read, so a description of an object defined elsewhere stays a description.
+        var candidates = new List<(int Item, string Spelling, CgmesProfileKind Doc, string Class)>();
         foreach (CgmesArchiveEntry d in docs)
         {
             XDocument x;
@@ -119,10 +123,14 @@ public static class CgmesConformance
                 }
                 string? idAttr = Attr(e, "ID"), aboutAttr = Attr(e, "about");
                 string spelling = idAttr ?? aboutAttr ?? "";
-                bool defines = idAttr is not null || (aboutAttr is not null && aboutAttr.StartsWith("urn:uuid:", StringComparison.OrdinalIgnoreCase)
-                    && (d.Kind == CgmesProfileKind.EQ || OwnedOutsideEq.Contains(e.Name.LocalName)));
+                bool urnAbout = aboutAttr is not null && aboutAttr.StartsWith("urn:uuid:", StringComparison.OrdinalIgnoreCase);
+                // io3-021 (#354): the 3.0 equipment boundary (EQBD) defines its objects as EQ does.
+                bool defines = idAttr is not null || (urnAbout
+                    && (d.Kind is CgmesProfileKind.EQ or CgmesProfileKind.EQBD || OwnedOutsideEq.Contains(e.Name.LocalName)));
                 var it = new Item(e.Name.LocalName, Norm(spelling), defines, d.Kind, new(StringComparer.Ordinal), new());
                 if (defines) idSpellings.Add((spelling, d.Kind, e.Name.LocalName));
+                else if (urnAbout && d.Kind is CgmesProfileKind.DL or CgmesProfileKind.GL or CgmesProfileKind.DY)
+                    candidates.Add((items.Count, spelling, d.Kind, e.Name.LocalName));
                 foreach (XElement p in e.Elements())
                 {
                     string? res = Attr(p, "resource");
@@ -133,6 +141,14 @@ public static class CgmesConformance
                 items.Add(it);
             }
         }
+
+        var firm = new HashSet<string>(items.Where(i => i.Defines).Select(i => i.Mrid), StringComparer.Ordinal);
+        foreach (var (k, sp, doc, cls) in candidates)
+            if (firm.Add(items[k].Mrid))
+            {
+                items[k] = items[k] with { Defines = true };
+                idSpellings.Add((sp, doc, cls));
+            }
 
         // ---- C01 well-formed, no DTD ----
         checks.Add(Make("C01", "documents are well-formed XML without a DTD", "RDF/XML syntax (ENTSO-E CGMES RDF syntax user guide); DTD refused by GridSim policy", parseFail));

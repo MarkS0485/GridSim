@@ -206,6 +206,12 @@ public sealed class Ggov1 : IRmsElectricalPowerGovernor
             if (!(margin >= 0.0))
                 throw new ArgumentOutOfRangeException(nameof(mechanicalPowerPu), mechanicalPowerPu,
                     $"GGOV1: the load limiter binds at the operating point (Ldref/Kturb + Wfnl = {ControlBlocks.Num(_ldref / _kturb + _wfnl)} is below the fuel stroke {ControlBlocks.Num(fsr0)}), so the start is not an equilibrium; raise Ldref.");
+            // dynamics2-002 (#247): the load limiter's output and its integrator are capped at 1 pu fuel (the PSS/E per-unit
+            // ceiling), so a stroke above 1 (possible with Vmax above 1) is cut to 1 from the first step and the run leaves the
+            // equilibrium undisturbed; refused as the other limits that bind at the start are (R252).
+            if (!(fsr0 <= 1.0))
+                throw new ArgumentOutOfRangeException(nameof(mechanicalPowerPu), mechanicalPowerPu,
+                    $"GGOV1: the load limiter binds at the operating point (its output is capped at 1 pu fuel, below the fuel stroke {ControlBlocks.Num(fsr0)}), so the start is not an equilibrium; lower the dispatch or turn the load limiter off (Kpload = Kiload = 0).");
         }
         _xI = fsr0;
         _xMw = 0.0;

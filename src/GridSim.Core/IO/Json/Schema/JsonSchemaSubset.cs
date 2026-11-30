@@ -421,7 +421,11 @@ public sealed class JsonSchemaSubset
         }
     }
 
-    /// <summary>Rewrite each unescaped '$' outside a [...] class to '\z' (see <see cref="CompilePattern"/>).</summary>
+    /// <summary>io3-009 (#330): the characters of ECMA-262's <c>\s</c> (WhiteSpace and LineTerminator), as the body of a .NET class.</summary>
+    internal const string EcmaWhitespace = @"\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF";
+
+    /// <summary>Rewrite each unescaped '$' outside a [...] class to '\z', and each \s / \S to the explicit ECMA-262 class
+    /// (see <see cref="CompilePattern"/>).</summary>
     internal static string ToDotNetAnchors(string pattern)
     {
         var sb = new StringBuilder(pattern.Length + 4);
@@ -431,8 +435,18 @@ public sealed class JsonSchemaSubset
             char c = pattern[i];
             if (c == '\\' && i + 1 < pattern.Length)
             {
-                // An escape: copy it and the escaped character through untouched (so '\$' and '\]' stay literal).
-                sb.Append(c).Append(pattern[i + 1]);
+                // io3-009 (#330): ECMA-262's \s is not .NET's (.NET has U+0085 and lacks U+FEFF), so \s and \S are written as the
+                // explicit ECMA-262 class: outside a class as [set] / [^set], inside one as the set itself. A \S inside a class
+                // has no plain .NET spelling and is left as it is (no GridSim schema writes one).
+                char e = pattern[i + 1];
+                if (e == 's' || (e == 'S' && !inClass))
+                {
+                    sb.Append(inClass ? EcmaWhitespace : (e == 's' ? "[" : "[^") + EcmaWhitespace + "]");
+                    i++;
+                    continue;
+                }
+                // Any other escape: copy it and the escaped character through untouched (so '\$' and '\]' stay literal).
+                sb.Append(c).Append(e);
                 i++;
                 continue;
             }

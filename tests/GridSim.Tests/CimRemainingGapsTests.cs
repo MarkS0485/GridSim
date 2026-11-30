@@ -361,6 +361,26 @@ public class CimRemainingGapsTests
         Assert.Contains(notes, n => n.Contains("Remote voltage control of G2") && n.Contains("not applied"));
     }
 
+    [Fact]
+    public void Io3_002_a_remote_control_of_another_remote_controls_machine_bus_is_not_applied()
+    {
+        // io3-002 (#316): G2 at n3 regulates n2; G3 at n4 regulates n3, which the controlled solve holds as G2's machine bus.
+        // The second control was accepted and the controlled solve failed on a singular sensitivity.
+        string doc = Head + Bv("bv110", "110") + Tn("n1", "bv110") + Tn("n2", "bv110") + Tn("n3", "bv110") + Tn("n4", "bv110")
+            + Machine("g1", "n1", "0", "g1_t", "110")
+            + Line("l1", "n1", "n2", "1.21", "12.1") + Line("l2", "n2", "n3", "1.21", "12.1") + Line("l3", "n3", "n4", "1.21", "12.1")
+            + Load("ld", "n2", "60", "40")
+            + Machine("g2", "n3", "-30", "l1_2", "112") + Machine("g3", "n4", "-10", "l2_2", "111") + Tail;
+        var notes = new List<string>();
+        CimBridgeResult bridged = CimGridModelBridge.Bridge(CimImporter.Parse(doc), notes: notes);
+        CimRemoteVoltageControl rc = Assert.Single(bridged.RemoteVoltageControls);
+        Assert.Equal("n2", rc.RegulatedNode);
+        Assert.Contains(notes, n => n.Contains("Remote voltage control of G3") && n.Contains("another remote voltage control"));
+        var solver = new CimControlledPowerFlow(new NewtonRaphsonPowerFlow(), bridged);
+        PowerFlowResult r = solver.Solve(bridged.Model);
+        Assert.True(r.Converged, solver.LastNote);
+    }
+
     // ================================================================ N295: static var compensator =========
 
     // 225 kV: G1 at n1 (slack, 225 kV), a line n1 - n2 (0.01 + j0.1 pu), a load at n2 (100 MW, 30 MVAr), and an SVC at

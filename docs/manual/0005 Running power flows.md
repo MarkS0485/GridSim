@@ -1,6 +1,6 @@
 # 5. Running power flows
 
-A power flow takes a network, a set of generator set-points and a set of loads, and solves for the voltage
+Power flow is the foundation of every study in GridSim, and it is fast: a 20,758-bus case solves in 0.76 s from a flat start ([benchmarks](../developer/benchmarks/index.md)). A power flow takes a network, a set of generator set-points and a set of loads, and solves for the voltage
 magnitude and angle at every bus. Everything else GridSim reports (branch flows, losses, loading, protection
 verdicts) is derived from that one solved state. `gridsim <case>` is the shortest route to it: load a case, solve it,
 and either print an engineering report (`--once`), animate a day of demand (the default), or write the full

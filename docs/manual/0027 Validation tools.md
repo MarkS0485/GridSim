@@ -2,7 +2,7 @@
 
 GridSim checks its own answers with code that shares none of its arithmetic. A GridSim verb solves, writes an export
 of its inputs and its answer, and an independent tool (pandapower, NumPy, SciPy) re-derives the answer from the
-recorded inputs. Agreement is the trust signal. Disagreement means the build, the input or the independent tool is
+recorded inputs. Agreement is the trust signal, and the whole record is summarised in [How GridSim is verified](<../validation/how-gridsim-is-verified.md>). Disagreement means the build, the input or the independent tool is
 wrong, and this chapter shows how to tell which. Two verbs audit a state against physical laws without any outside
 tool (`physics-check`, `conformance`); three check the machine rather than the physics (`simdcheck`, `batchsolve`,
 `gpucheck`). The Python sidecars live in `tools/crossval/`. The numbers every instrument is held to are in
@@ -33,7 +33,7 @@ pip install numpy scipy pandapower
 
 The exit-code meanings are not uniform across the instruments, so each one is listed here. Python's own usage-error
 exit is 2 for every script (a bad argument, or a script that cannot open a file). An exit 77 means nothing was
-validated and is never a pass: a CI job that wants "validated" must require 0.
+checked (the sidecar's own message says "Nothing was validated") and is never a pass: a CI job that needs a verified result must require 0.
 
 | Instrument | Exit codes |
 |---|---|

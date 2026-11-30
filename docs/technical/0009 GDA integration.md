@@ -1423,7 +1423,7 @@ is what a bridge `state` frame carries for the `estimated` source.
 - [ch. 6, State estimation](<0006 State estimation.md>) - the WLS formulation, the chi-square test and the `estimate` verb the estimated-state builder drives
 - [ch. 8, Provenance and invariants](<0008 Provenance and invariants.md>) - `ProvenanceTag` and the forward-inference guard the bridge enforces
 - [ch. 10, File and wire formats](<0010 File and wire formats.md>) - field-by-field schemas for the bridge messages, the case files and the lake products
-- [ch. 11, Validation](<0011 Validation.md>) - how the estimated history is validated and closed
+- [ch. 11, Validation](<0011 Validation.md>) - how the estimated history is verified and closed
 - [ch. 13, Asset dynamics data grounding](<0013 Asset-dynamics data grounding.md>) - the passive plant a replay can run
 - [ch. 27, Battery energy storage](<0027 Battery energy storage.md>) - the storage model behind `--bess`
 - [ch. 22, Estimating GB history](<../manual/0022 Estimating GB history.md>) - running the GDA pipeline day by day

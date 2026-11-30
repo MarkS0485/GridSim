@@ -29,6 +29,8 @@ public sealed class LookupTable
     {
         get
         {
+            // #393 final-006: NaN in, NaN out (BinarySearch put NaN before index 0, so ~i - 1 indexed -1 and threw).
+            if (double.IsNaN(x)) return double.NaN;
             if (x <= _x[0]) return _y[0];
             if (x >= _x[^1]) return _y[^1];
             int i = Array.BinarySearch(_x, x);

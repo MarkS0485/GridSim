@@ -173,8 +173,13 @@ public sealed class VscStationMeasurement : NodalElement
     /// <summary>DC link voltage, volts.</summary>
     public double Vdc { get; private set; }
 
+    /// <summary>The station's outer loop. It is not a network element, so the measurement (which is) restarts it with the
+    /// run: without this its integral kept the previous run's value and a second run on the same network differed from the
+    /// first (bug hunt 2026-11-28, CBH-019).</summary>
+    internal VscOuterLoop? Outer { get; set; }
+
     internal override void Configure(double dt, IntegrationRule rule) { }
-    internal override void Reset() { Vd = Vq = Id = Iq = 0.0; Vdc = 0.0; }
+    internal override void Reset() { Vd = Vq = Id = Iq = 0.0; Vdc = 0.0; Outer?.Reset(); }
 
     internal override void Accept(double t, double[] v)
     {
@@ -200,7 +205,7 @@ public sealed class VscOuterLoop
 {
     private readonly VscStationMode _mode;
     private readonly VscStationMeasurement _m;
-    private readonly double _setPoint, _iq, _vdNominal;
+    private readonly double _setPoint, _iq, _vdNominal, _lim;
     private readonly PiController _pi;
     private readonly double _ts;
 
@@ -209,6 +214,7 @@ public sealed class VscOuterLoop
         _mode = spec.Mode; _m = m; _setPoint = spec.SetPoint; _iq = spec.ReactiveCurrentAmps; _ts = samplePeriodSeconds;
         _vdNominal = spec.GridPeakVolts;
         double lim = spec.CurrentLimitAmps;
+        _lim = lim;
         if (_mode == VscStationMode.Power)
             _pi = new PiController(0.0, spec.OuterBandwidthRadPerS * 2.0 / (3.0 * _vdNominal), -lim, lim);
         else
@@ -219,6 +225,9 @@ public sealed class VscOuterLoop
         }
     }
 
+    /// <summary>Back to the state the loop was built with (integral zero), at the start of every run.</summary>
+    internal void Reset() => _pi.Reset();
+
     /// <summary>The reference function for the inner controller (called once per control sample).</summary>
     public (double Id, double Iq) Reference(double t)
     {
@@ -226,7 +235,11 @@ public sealed class VscOuterLoop
         if (_mode == VscStationMode.Power)
         {
             double trim = _pi.Step(_setPoint - _m.P, _ts);
-            return (2.0 * _setPoint / (3.0 * vd) + trim, _iq);
+            // Sweep dynamics-014: CurrentLimitAmps is the limit on the whole d-axis reference. Only the integral trim was
+            // clamped, so the feed-forward (up to 10x its nominal value in a dip, through the 0.1 v_d floor) went past it.
+            // Math.Clamp returns the sum itself inside the limit, so a reference within it is unchanged bit for bit. The PI
+            // constructor has already refused a negative or NaN limit (max >= min), so -lim <= lim here.
+            return (Math.Clamp(2.0 * _setPoint / (3.0 * vd) + trim, -_lim, _lim), _iq);
         }
         return (_pi.Step(_m.Vdc - _setPoint, _ts), _iq);
     }
@@ -295,6 +308,7 @@ public sealed class VscHvdcStation
         var meas = net.Add(new VscStationMeasurement($"{name}.meas", filter, pcc, dc.Positive, dc.Negative, s.FrequencyHz, phi));
         double ts = s.ControlEvery * stepSeconds;
         var outer = new VscOuterLoop(s, meas, ts);
+        meas.Outer = outer;
         double rTune = s.FilterROhm, lTune = s.FilterLHenry;
         if (s.Converter == VscStationConverter.TwoLevelAverage) rTune += s.ConverterRsOhm;
         else { rTune += 0.5 * s.Mmc!.ArmResistanceOhm; lTune += 0.5 * s.Mmc.ArmInductanceH; }

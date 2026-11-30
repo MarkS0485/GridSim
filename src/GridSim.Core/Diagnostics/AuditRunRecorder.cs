@@ -178,6 +178,13 @@ public sealed class AuditRunRecorder
             if (!SignedAuditAnchor.Verify(expected, sig, verifier, out string why))
                 throw new AuditLogTamperException(Path.GetFullPath(path), expected.Count, why);
         }
+        // corerest-011: with a verification key, a signature file with no anchor beside it means a signed log whose anchor
+        // was removed: emptying or deleting the log and deleting the anchor would otherwise pass as a brand-new log (both
+        // checks above need an anchor, and the entries-but-no-anchor refusal below needs entries), and the next signed
+        // anchor would replace the old signature. It is refused before the log is opened, as a missing signature is.
+        if (options.AnchorVerificationKey is not null && expected is null && SignedAuditAnchor.ReadIfExists(signaturePath) is not null)
+            throw new AuditLogTamperException(Path.GetFullPath(path), 0,
+                $"the anchor file '{anchorFile}' is missing but its signature '{signaturePath}' is present, and a verification key is configured: the log and its anchor may have been removed together");
         AuditLogWriter log = AuditLogWriter.Open(path, expected, options.Sinks);
         // GR-374: a v2 signature also binds the log's first entry and its signing time. The first entry is known only once
         // the log is open, so the strict check runs here, on the signature already checked above for count and head.

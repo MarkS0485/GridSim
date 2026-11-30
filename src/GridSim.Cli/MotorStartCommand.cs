@@ -58,7 +58,7 @@ internal static class MotorStartCommand
             string rel = Str(c.GetProperty("path"), "case.path");
             string sha = Str(c.GetProperty("sha256"), "case.sha256");
             if (string.IsNullOrWhiteSpace(rel) || string.IsNullOrWhiteSpace(sha)) throw new InvalidDataException("case needs a path and a sha256.");
-            string casePath = Path.GetFullPath(rel, Path.GetDirectoryName(input)!);
+            string casePath = GridSim.Core.Security.SideFile.Resolve(rel, Path.GetDirectoryName(input)!, "case.path");
             if (Directory.Exists(casePath))
                 throw new InvalidDataException("case.path names a folder: a native v1 case folder has no motor rows, so motor-start v1 takes a gridsim-case/2 manifest whose network files place the motor.");
             if (!casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))

@@ -350,9 +350,13 @@ internal static class ProtectionDevicesCommand
         bool hasBus = a.Str("--bus") is not null, hasBr = a.Str("--branch") is not null;
         if (hasBus == hasBr) throw new UsageException("give exactly one of --bus <id> or --branch <i> --fraction <d>");
         if (hasBus && a.Str("--fraction") is not null) throw new UsageException("--fraction goes with --branch");
-        FaultSpec fault = hasBus ? FaultSpec.AtBus((int)Whole(a, "--bus")) : FaultSpec.AlongBranch((int)Whole(a, "--branch"), a.Num("--fraction", 0.5));
+        // cli-c-026 (#294): --fraction and --branch are checked as protection-eval checks them.
+        double frac = a.Num("--fraction", 0.5);
+        if (!(frac >= 0.0 && frac <= 1.0)) throw new UsageException($"--fraction expected a number in [0, 1] but got '{a.Str("--fraction")}'");
+        FaultSpec fault = hasBus ? FaultSpec.AtBus((int)Whole(a, "--bus")) : FaultSpec.AlongBranch((int)Whole(a, "--branch"), frac);
         GridModel? m = LoadCase("sc-trace", a.Positional, load, out int exit);
         if (m is null) return exit;
+        if (fault.Branch is int br && (br < 0 || br >= m.Branches.Count)) throw new UsageException($"--branch {br}: case '{m.Name}' has branches 0..{m.Branches.Count - 1}.");
         BoundDeviceSet b = BindFile(dev, m, a.Str("--curves"));
         TraceResult t = ShortCircuitTrace.Run(b, fault, Objective(a), Cti(a));
         CliResult? rep = CliOutput.Report;
@@ -398,7 +402,7 @@ internal static class ProtectionDevicesCommand
         CliResult? rep = CliOutput.Report;
         rep?.Set("case", m.Name).Set("branch", branch).Set("objective", obj.ToString().ToLowerInvariant());
         CliResultTable? tab = rep?.Table("fault_line", "fraction", "fault_bus", "fault_current_ka", "first_device", "first_time_s", "second_device", "worst_pair_margin_s", "coordinated");
-        int bad = 0;
+        int bad = 0, notEvaluated = 0;
         foreach (double d in fractions)
         {
             TraceResult t = ShortCircuitTrace.Run(b, FaultSpec.AlongBranch(branch, d), obj, cti);
@@ -406,6 +410,7 @@ internal static class ProtectionDevicesCommand
             {
                 Console.WriteLine($"fault-line branch {branch} d = {F(d)}: not evaluated: {t.NotEvaluated}");
                 tab?.Row(d, null, null, null, null, null, null, null);
+                notEvaluated++;
                 continue;
             }
             Iec60909.Duty duty = Iec60909.ThreePhase(Faulted(m, branch, d), t.FaultBusId, obj);
@@ -417,7 +422,8 @@ internal static class ProtectionDevicesCommand
             tab?.Row(d, t.FaultBusId, duty.IkppKa, t.PrimaryId, first, t.BackupId, double.IsNaN(worst) ? null : worst, coordinated);
         }
         rep?.Complete();
-        return bad > 0 ? CliExit.Verdict : CliExit.Ok;
+        // cli-c-026 (#294): when no fault point could be evaluated there is no answer, as sc-trace says for one point (exit 3).
+        return bad > 0 || notEvaluated == fractions.Count ? CliExit.Verdict : CliExit.Ok;
     }
 
     private static GridModel Faulted(GridModel m, int branch, double d) => FaultAlongLine.Build(m, branch, d).Model;

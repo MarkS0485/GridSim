@@ -55,6 +55,9 @@ public static class P28Assessment
     /// </summary>
     public static double? TransferCoefficient(double fromKv, double toKv)
     {
+        // #264 protection-027: NaN fell into the 400 kV level and 0 or a negative voltage read as LV; refused as PlanningLevels does.
+        if (!(fromKv > 0.0) || !double.IsFinite(fromKv)) throw new ArgumentOutOfRangeException(nameof(fromKv), fromKv, "The voltage must be finite and above 0 kV.");
+        if (!(toKv > 0.0) || !double.IsFinite(toKv)) throw new ArgumentOutOfRangeException(nameof(toKv), toKv, "The voltage must be finite and above 0 kV.");
         int f = Level(fromKv), t = Level(toKv);
         if (f == t) return 1.0;
         if (t > f) return 0.0;

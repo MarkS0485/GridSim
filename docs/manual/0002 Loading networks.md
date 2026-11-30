@@ -822,6 +822,15 @@ as a case-local template, the binding rules, each element's class and the placed
 
 GridSim ships three GB models of its own, one alias, and four published reference networks.
 
+**Where the GB model comes from.** The bundled full GB case (3,539 buses) is assembled from published data: the NESO
+transmission network data, the distribution network operators' Long Term Development Statement tables and the NESO
+registers. It is not a copy of anything published. About half its transformers (1,207 of 2,620) are synthesised supergrid
+transformers that join the distribution networks to the transmission network, it has a synthetic balancing unit and
+voltage-control units that exist only to make the power flow solve, and its bus layout positions and tap-changer settings
+are generic. The files do not record which published row each element came from, so GridSim does not claim the model is a
+faithful or public export. It is a pinned reference model: every GB number in the tests and the documentation is computed
+from exactly these files. A separate model, `gb-synthetic`, is built from no data that carries a licence at all.
+
 | Name | Folder or file | Buses | What it is |
 |---|---|---:|---|
 | `uk` (also `gb`, `gb-reduced`) | `data/uk` | 20 | The reduced 10-zone GB model: ten 400 kV zone buses and ten 132 kV buses, 29 generators, 10 OLTCs and four boundaries (B4 Upper North, B6 SCOTEX, B7/B8 North-Midlands, SW Peninsula and S Wales). The repository states no external source for it; base 10,000 MVA. It is the default network of the GB verbs. |

@@ -521,7 +521,39 @@ internal sealed class ConstrainedDenseWlsStep : IWlsStep
         for (int c1 = 0; c1 < s; c1++)
             for (int c2 = c1 + 1; c2 < s; c2++)
                 _gain[c2, c1] = _gain[c1, c2];
-        return ObservabilityAnalysis.Analyze(_model, _mm, _gain);
+        ObservabilityReport report = ObservabilityAnalysis.Analyze(_model, _mm, _gain);
+        if (report.Observable || report.UnmeasuredIslandBuses.Count > 0) return report;
+        // CBH-022 (bug hunt 2026-11-28): the rank floor is relative to the LARGEST gain entry, and the constraint
+        // pseudo-weight (1e4 x the strongest free weight) times a short branch's 1/X Jacobian squared puts that entry
+        // near 1e16, so the floor swallowed the free voltage information and a fully determined state was reported
+        // Unobservable (bus 2 behind X = 1e-4 pu: the KKT solve itself succeeds). Observability is the rank of the
+        // stacked rows [H_f; C], which does not depend on the weights or on the scale of a row or a state. So a gain the
+        // plain test rejects is tested once more on the rows themselves: each Jacobian row scaled by a power of two to a
+        // largest entry in [1, 2), their Gram matrix formed, and its states scaled by powers of two to a unit-order
+        // diagonal (every scaling exact). Only a gain the plain test rejects can change verdict, and only to observable;
+        // every accepted case keeps its report and its bits.
+        var eq = new double[s, s];
+        int m = _mm.MeasurementCount;
+        var row = new double[s];
+        for (int r = 0; r < m; r++)
+        {
+            double max = 0.0;
+            for (int c = 0; c < s; c++) max = Math.Max(max, Math.Abs(_jac[r, c]));
+            if (!(max > 0.0) || !double.IsFinite(max)) continue;
+            int er = -Math.ILogB(max);
+            for (int c = 0; c < s; c++) row[c] = Math.ScaleB(_jac[r, c], er);
+            for (int c1 = 0; c1 < s; c1++)
+            {
+                if (row[c1] == 0.0) continue;
+                for (int c2 = 0; c2 < s; c2++) eq[c1, c2] += row[c1] * row[c2];
+            }
+        }
+        var e = new int[s];
+        for (int c = 0; c < s; c++) e[c] = eq[c, c] > 0.0 ? -(Math.ILogB(eq[c, c]) / 2) : 0;
+        for (int c1 = 0; c1 < s; c1++)
+            for (int c2 = 0; c2 < s; c2++) eq[c1, c2] = Math.ScaleB(eq[c1, c2], e[c1] + e[c2]);
+        ObservabilityReport stacked = ObservabilityAnalysis.Analyze(_model, _mm, eq);
+        return stacked.Observable ? stacked : report;
     }
 
     public bool TrySolve(double[] vm, double[] va, double[] dxOut)
@@ -603,9 +635,82 @@ internal sealed class ConstrainedDenseWlsStep : IWlsStep
         for (int r = 0; r < wEff.Length; r++) wEff[r] = _isConstraint[r] ? _constraintWeight : _w[r];
         var rhs = new double[s];
         DenseWlsStep.FormNormalEquations(_mm.ZPu, _h, wEff, _jac, _gain, rhs);
-        (double[] normalized, bool[] critical) = BadDataAnalysis.NormalizedResiduals(_mm, _jac, _gain, wEff, residualPu);
+        double[] normalized;
+        bool[] critical;
+        try
+        {
+            (normalized, critical) = BadDataAnalysis.NormalizedResiduals(_mm, _jac, _gain, wEff, residualPu);
+        }
+        catch (InvalidOperationException)
+        {
+            // Sweep numerics-004 (CBH-022 follow-up): the pseudo-weighted gain is the matrix the observability gate's
+            // plain test found collapsed (the 1e4 x pseudo-weight times a short branch's (1/X)^2 against the
+            // whole-matrix floor); a case the stacked-row gate accepted then threw out of Estimate here. Only then, the
+            // residual covariance is taken with the constraints held exactly (the limit the pseudo-weight approximates):
+            // Omega_ii = sigma_i^2 - h_i E h_i^T with E the state block of the KKT inverse. Every gain that factors keeps
+            // the result above bit for bit.
+            (normalized, critical) = KktNormalizedResiduals(residualPu);
+        }
         for (int r = 0; r < critical.Length; r++)
             if (_isConstraint[r]) { critical[r] = true; normalized[r] = double.NaN; }
+        return (normalized, critical);
+    }
+
+    /// <summary>Numerics-004 fallback: normalised residuals of the free rows from the hard-constraint KKT system
+    /// [[G_f, a C^T], [a C, 0]] (G_f = H_f^T W_f H_f, each constraint row scaled by a power of two to a largest entry in
+    /// [1, 2) and the block by the power of two of G_f's scale; such scalings leave the state block of the inverse
+    /// unchanged). <see cref="_jac"/> holds the Jacobian at the estimate. A KKT that does not factor leaves every row
+    /// critical (no residual can then be judged, so nothing is removed and a failed chi-square is reported as such).</summary>
+    private (double[] Normalized, bool[] Critical) KktNormalizedResiduals(double[] residualPu)
+    {
+        int s = _mm.StateSize, m = _mm.MeasurementCount, n = s + _c;
+        var k = new double[n * n];
+        double gMax = 0.0;
+        for (int r = 0; r < m; r++)
+        {
+            if (_isConstraint[r]) continue;
+            for (int c1 = 0; c1 < s; c1++)
+            {
+                double h1 = _jac[r, c1];
+                if (h1 == 0) continue;
+                for (int c2 = 0; c2 < s; c2++) k[c1 * n + c2] += _w[r] * h1 * _jac[r, c2];
+            }
+        }
+        for (int i = 0; i < s * n; i++) gMax = Math.Max(gMax, Math.Abs(k[i]));
+        int blockExp = gMax > 0.0 && double.IsFinite(gMax) ? Math.ILogB(gMax) : 0;
+        int ci = 0;
+        for (int r = 0; r < m; r++)
+        {
+            if (!_isConstraint[r]) continue;
+            double max = 0.0;
+            for (int c = 0; c < s; c++) max = Math.Max(max, Math.Abs(_jac[r, c]));
+            int e = (max > 0.0 && double.IsFinite(max) ? -Math.ILogB(max) : 0) + blockExp;
+            for (int c = 0; c < s; c++)
+            {
+                double a = Math.ScaleB(_jac[r, c], e);
+                k[(s + ci) * n + c] = a;
+                k[c * n + s + ci] = a;
+            }
+            ci++;
+        }
+        var normalized = new double[m];
+        var critical = new bool[m];
+        var lu = new GridSim.Core.Dynamics.Emt.Nodal.DenseLu(n);
+        bool factored = lu.Factor(k);
+        var t = new double[n];
+        for (int r = 0; r < m; r++)
+        {
+            if (!factored || _isConstraint[r]) { critical[r] = true; normalized[r] = double.NaN; continue; }
+            Array.Clear(t);
+            for (int c = 0; c < s; c++) t[c] = _jac[r, c];
+            lu.Solve(t);
+            double hGh = 0.0;
+            for (int c = 0; c < s; c++) hGh += _jac[r, c] * t[c];
+            double sigmaSq = 1.0 / _w[r];
+            double omega = sigmaSq - hGh;
+            if (!double.IsFinite(omega) || omega <= sigmaSq * BadDataAnalysis.CriticalFloor) { critical[r] = true; normalized[r] = double.NaN; }
+            else normalized[r] = Math.Abs(residualPu[r]) / Math.Sqrt(omega);
+        }
         return (normalized, critical);
     }
 }

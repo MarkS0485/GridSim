@@ -141,8 +141,12 @@ public static class JournalFile
             r.ReadExactly(buffer);
             string text = Utf8.GetString(buffer);
             string[] lines = text.Split('\n');
-            // The last piece is torn (or empty after a final line feed); the first may be cut by the window.
-            for (int i = lines.Length - 2; i >= (start == 0 ? 0 : 1); i--)
+            // The last piece is empty after a final line feed, or torn; the first may be cut by the window.
+            // corerest-004 (#100): a last piece that is a whole entry missing only its line feed (the writer died between
+            // the JSON and the LF, which are one write) counts too. Append closes it with a line feed, which makes it a
+            // readable entry, so skipping it here gave the next entry the same sequence number. A truly torn piece does
+            // not parse and is skipped as before.
+            for (int i = lines.Length - 1; i >= (start == 0 ? 0 : 1); i--)
             {
                 // SEC-05: only an entry of the known schema gives the sequence number (a line of another schema used to,
                 // so one crafted line could set it to anything).

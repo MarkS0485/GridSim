@@ -375,7 +375,7 @@ public static class JsonGridLoader
     };
 
     private static ProvenanceTag ParseProvenanceTag(string s, string className, string key)
-        => Enum.TryParse<ProvenanceTag>(s, ignoreCase: true, out ProvenanceTag tag)
+        => EnumNames.TryParse(s, ignoreCase: true, out ProvenanceTag tag)   // a name only: not "7" or a comma list (#399)
             ? tag
             : throw new InvalidDataException($"asset class '{className}' parameter '{key}' has unknown provenance tag '{s}'.");
 

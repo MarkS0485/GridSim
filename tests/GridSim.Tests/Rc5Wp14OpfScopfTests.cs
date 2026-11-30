@@ -180,7 +180,7 @@ public sealed class Rc5Wp14OpfScopfTests
     [Theory]
     [InlineData("acopf-opt case9 --objective cost", "9a0e0a73c811bcc501d00f69adc2c6220af46df9d64268e9c483b4bd30b8eaee", "3f38afc98b71e598edab08d4c7eefc911e8e207391c410df5bfd603fea52c619")]
     [InlineData("acopf-opt case9 --objective losses", "e1636335c750b224d290a5190cedd7d618960c443d645b82498d3d316ab1c7e6", "e9c6e8d931a695a83e2e470347abcbb39af2a2cc815bd85e93c9b2886d807e2f")]
-    [InlineData("acopf-opt case9 --objective rpo", "937da210fb2512936d25f0f464be53caf235f275189ee20d1d0bd4931f04cab1", "1d7ebbe6ed165e3621c1be0d652b385dfca98e48d2761cd0afbf28083701a06d")]
+    [InlineData("acopf-opt case9 --objective rpo", "b91bb4e236ff0731167324789f1855a4842135cb77d7121026817e0a815a8225", "400c61256652d29ce454e2acf2b4abfd0dcb25a7c1a0414a6a890fa6e6704461")]   // re-pinned for B160 (#120): rpo fixes the non-slack units' P, whose Pmin multipliers are now reported and binding
     [InlineData("acopf-opt case30 --objective cost", "14a50a580f1d71175376688a7823d027e4c6332dfdd07a14cab4258761e4718a", "bdaec3137f8e5f10300896e93729f2c93259db591b56cd11d404e3e2ecdb7a1e")]
     [InlineData("acopf-opt case30 --objective losses", "ef82a162fb68c121f3e0d79d274c570eac95f6cf8c442c1c45af12a7895251c5", "838cfa9c5f450e84910ffe15cb82a64295f3036e509e33e1bca13fea3b2ada39")]
     // case30 rpo ends in a numerical failure (exit 3, no result file) in 2.1.107 as well; its console is pinned.

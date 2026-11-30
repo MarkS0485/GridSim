@@ -68,7 +68,11 @@ public sealed record CableTables(
             {
                 double[] sizes = Arr(e, "sizesMm2", w, problems), amps = Arr(e, "amps", w, problems);
                 Check(sizes, amps, w, problems);
-                int lc = (int)Num(e, "loadedConductors", w, problems);
+                // #174 analysis-009: a fractional count was truncated by the (int) cast; it must be a whole number.
+                double lcd = Num(e, "loadedConductors", w, problems);
+                bool lcWhole = double.IsFinite(lcd) && lcd == Math.Floor(lcd) && lcd <= 1000;
+                if (double.IsFinite(lcd) && !lcWhole) problems.Add($"{w}: 'loadedConductors' must be a whole number (1 to 1000)");
+                int lc = lcWhole ? (int)lcd : 0;
                 amp.Add(new AmpacityTable(Str(e, "method"), Str(e, "conductor"), Str(e, "insulation"), lc, sizes, amps));
                 Need(e, w, problems, "method", "conductor", "insulation");
             }
@@ -141,8 +145,8 @@ public sealed record CableTables(
     {
         if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(key, out JsonElement v) || v.ValueKind != JsonValueKind.Number)
         { problems.Add($"{where}: '{key}' is required and must be a number"); return double.NaN; }
-        double d = v.GetDouble();
-        if (!double.IsFinite(d) || !(d > 0.0)) { problems.Add($"{where}: '{key}' must be finite and above 0"); return double.NaN; }
+        // #437: a number outside the double range (1e400) made GetDouble throw its own FormatException text.
+        if (!v.TryGetDouble(out double d) || !double.IsFinite(d) || !(d > 0.0)) { problems.Add($"{where}: '{key}' must be finite and above 0"); return double.NaN; }
         return d;
     }
 
@@ -153,8 +157,8 @@ public sealed record CableTables(
         var l = new List<double>();
         foreach (JsonElement x in v.EnumerateArray())
         {
-            if (x.ValueKind != JsonValueKind.Number || !double.IsFinite(x.GetDouble())) { problems.Add($"{where}: '{key}' must hold finite numbers only"); return Array.Empty<double>(); }
-            l.Add(x.GetDouble());
+            if (x.ValueKind != JsonValueKind.Number || !x.TryGetDouble(out double xd) || !double.IsFinite(xd)) { problems.Add($"{where}: '{key}' must hold finite numbers only"); return Array.Empty<double>(); }
+            l.Add(xd);
         }
         return l.ToArray();
     }

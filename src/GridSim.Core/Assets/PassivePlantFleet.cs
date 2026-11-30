@@ -333,7 +333,8 @@ public sealed class PassivePlantFleet
         }
 
         var vmOf = new Dictionary<int, double>(result.BusIds.Count);
-        for (int i = 0; i < result.BusIds.Count && i < result.Vm.Length; i++) vmOf[result.BusIds[i]] = result.Vm[i];
+        // #215 corerest-026: a bus id appearing twice takes its FIRST occurrence (TryAdd), as the bus-type lookup below says.
+        for (int i = 0; i < result.BusIds.Count && i < result.Vm.Length; i++) vmOf.TryAdd(result.BusIds[i], result.Vm[i]);
 
         // N110 (the N071 rule): the bus type each bus ENDED the solve with. Both Newton engines report it; a solver that
         // does not falls back to the solved model's stored types (the pre-N110 rule). A bus id appearing twice takes its

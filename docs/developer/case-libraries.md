@@ -4,7 +4,7 @@ How GridSim gets its networks. Every standard test system  -  from the WSCC 9-bu
 ~78k-bus continental models  -  enters the solver through one of two doors: a small set of
 **built-in factories** (`IeeeCases`) or the **MATPOWER `.m` parser** reading files committed
 under `data/matpower/`. This document describes both, the committed archive, how cases are
-validated, how to add one, and the known non-convergence / parse-gap classes.
+checked, how to add one, and the known non-convergence / parse-gap classes.
 
 - Parser: `src/GridSim.Core/IO/Matpower/MatpowerParser.cs`
 - Parse result record: `src/GridSim.Core/IO/Matpower/MatpowerCase.cs`

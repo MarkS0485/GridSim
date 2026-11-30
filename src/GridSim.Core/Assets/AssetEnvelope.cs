@@ -59,7 +59,7 @@ public static class AssetEnvelope
         // sweep, so every NaN corner was simulated first).
         foreach (AssetSweepParam p in sweep)
             if (double.IsNaN(p.Low) || double.IsNaN(p.High))
-                throw new ArgumentException($"Swept parameter {Key(p)} has a NaN end ({p.Low} .. {p.High}); give both ends as numbers.", nameof(sweep));
+                throw new ArgumentException(FormattableString.Invariant($"Swept parameter {Key(p)} has a NaN end ({p.Low} .. {p.High}); give both ends as numbers."), nameof(sweep));
 
         var samples = new List<AssetSweepSample>(1 << k);
         int corners = k == 0 ? 1 : 1 << k;

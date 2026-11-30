@@ -1087,7 +1087,7 @@ public sealed class GridModel
             if (b.VmaxPu is double hi && !(double.IsFinite(hi) && hi > 0))
                 diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Bus {b.Id} VmaxPu {hi} is not a finite voltage above 0 pu.")));
             if (b.VminPu is double l2 && b.VmaxPu is double h2 && double.IsFinite(l2) && double.IsFinite(h2) && !(l2 <= h2))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Bus {b.Id} VminPu {l2} is above its VmaxPu {h2}."));
+                diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Bus {b.Id} VminPu {l2} is above its VmaxPu {h2}.")));
         }
 
         // 5. OLTCs. Warnings only, because the tap-changer loop (SteadyStateSolver) copes with each case without
@@ -1174,9 +1174,13 @@ public sealed class GridModel
             // Jacobian. A non-positive magnitude is legal data but not a usable start, so it is a warning.
             RequireFinite(b.Vm, $"Bus {b.Id} Vm");
             RequireFinite(b.VaDeg, $"Bus {b.Id} VaDeg");
+            // corerest-017 (#169): a non-finite ZIP coefficient makes the load multiplier NaN and every voltage of the solve NaN.
+            if (b.Zip is ZipLoad z)
+                foreach ((double v, string what) in new[] { (z.Ap, "Ap"), (z.Bp, "Bp"), (z.Cp, "Cp"), (z.Aq, "Aq"), (z.Bq, "Bq"), (z.Cq, "Cq") })
+                    RequireFinite(v, $"Bus {b.Id} ZIP {what}");
             if (double.IsFinite(b.Vm) && b.Vm <= 0)
                 diags.Add(new GridDiagnostic(ValidationSeverity.Warning,
-                    $"Bus {b.Id} stored Vm {b.Vm} is not above 0 pu; solve it with a flat start (a warm start from it cannot be used)."));
+                    FormattableString.Invariant($"Bus {b.Id} stored Vm {b.Vm} is not above 0 pu; solve it with a flat start (a warm start from it cannot be used).")));
         }
         for (int i = 0; i < Branches.Count; i++)
         {
@@ -1187,6 +1191,13 @@ public sealed class GridModel
             RequireFinite(br.B, $"Branch {label} B");
             RequireFinite(br.TapRatio, $"Branch {label} TapRatio");
             RequireFinite(br.PhaseShiftDeg, $"Branch {label} PhaseShiftDeg");
+            // corerest-017 (#169): an in-service branch's negative tap ratio is no transformer (0 is a line); it failed in the solve's admittance
+            // stamp. A NaN rating makes every loading comparison false, so the branch was never reported overloaded.
+            if (br.InService && double.IsFinite(br.TapRatio) && br.TapRatio < 0)
+                diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Branch {label} TapRatio {br.TapRatio} is negative (0 is a line, above 0 a transformer ratio).")));
+            foreach ((double v, string what) in new[] { (br.RateAMva, "RateA"), (br.RateBMva, "RateB"), (br.RateCMva, "RateC") })
+                if (double.IsNaN(v))
+                    diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Branch {label} {what} is NaN (use 0 for no rating)."));
         }
         for (int i = 0; i < Generators.Count; i++)
         {
@@ -1205,7 +1216,7 @@ public sealed class GridModel
                 if (double.IsNaN(v))
                     diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Generator {label} {what} is NaN (use +/-Infinity for no limit)."));
             if (g.Qmin > g.Qmax)
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Generator {label} Qmin {g.Qmin} is above its Qmax {g.Qmax}."));
+                diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Generator {label} Qmin {g.Qmin} is above its Qmax {g.Qmax}.")));
         }
 
         return diags;

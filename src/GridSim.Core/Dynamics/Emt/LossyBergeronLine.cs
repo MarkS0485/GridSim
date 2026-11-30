@@ -141,11 +141,12 @@ public static class LossyLineExpansion
         foreach (LossyBergeronLine ln in lines)
         {
             string label = $"lossy line {ln.Id} ({ln.From}->{ln.To})";
+            int problemsBefore = bad.Count;   // #98 dynamics-009: judge each line's own problems, not every earlier line's
             foreach (string p in ln.Line.Problems()) bad.Add(label + ": " + p);
             if (ln.Segments < 1 || ln.Segments > MaxSegments) bad.Add($"{label}: segments must be 1 to {MaxSegments}; got {ln.Segments}");
             if (ln.From < 0 || ln.From >= nodeCount || ln.To < 0 || ln.To >= nodeCount || ln.From == ln.To)
                 bad.Add($"{label}: both ends must be distinct nodes 0..{nodeCount - 1} (ground is not a line end)");
-            if (bad.Count == 0)
+            if (bad.Count == problemsBefore)
             {
                 double steps = ln.Line.TravelTimeSeconds / (2.0 * ln.Segments) / dtSeconds;
                 double whole = Math.Round(steps);

@@ -76,7 +76,7 @@ public sealed class PluginFieldController : IRmsFieldController
     public void Initialize(double fieldVoltagePu)
     {
         if (!double.IsFinite(fieldVoltagePu))
-            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), $"Initial field {fieldVoltagePu} is not finite.");
+            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), FormattableString.Invariant($"Initial field {fieldVoltagePu} is not finite."));
         _t = 0.0;
         _e.Initialize(fieldVoltagePu);
     }
@@ -660,6 +660,13 @@ public static class PluginReplay
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException && ex is not PluginRefusedException)
         {
             throw new PluginRefusedException($"plug-in model {id}: the replay check failed: {ex.Message}");
+        }
+        // dynamics3-010 (#337): any other exception the plug-in's code throws in the load-time replay (NullReference,
+        // IndexOutOfRange, DivideByZero, NotImplemented ...) is the plug-in's refusal too, naming the model and the type;
+        // it escaped raw. Out of memory and the refusal itself pass through.
+        catch (Exception ex) when (ex is not (PluginRefusedException or OutOfMemoryException or ArgumentException or InvalidOperationException))
+        {
+            throw new PluginRefusedException($"plug-in model {id}: the replay check failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

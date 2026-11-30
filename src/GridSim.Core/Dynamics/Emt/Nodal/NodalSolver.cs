@@ -194,6 +194,13 @@ public static class NodalSolver
                     break;
                 }
             }
+            // #126: fail loud at the first non-finite node voltage (the linear path has no residual test to catch it).
+            if (FirstNonFinite(v) is int bad)
+            {
+                status = NodalStatus.NonFinite; failedAt = t;
+                message = FormattableString.Invariant($"node {bad} voltage is not a finite number at t = {t:R} s (step {s}): the run diverged");
+                break;
+            }
             foreach (NodalElement e in els) e.Accept(t, v);
             done = s;
             if (s % options.SampleEvery == 0 || s == steps) Record(t);
@@ -204,6 +211,13 @@ public static class NodalSolver
         double[][] outSeries = series.Select(l => l.ToArray()).ToArray();
         return new NodalResult(dt, method, status, message, failedAt, probes.Select(p => p.Name).ToArray(),
             times.ToArray(), outSeries, new NodalRunStats(done, refactorisations, newtonIters, maxNewton), np);
+    }
+
+    /// <summary>#126: the index of the first node voltage that is not a finite number, or null when all are.</summary>
+    internal static int? FirstNonFinite(double[] v)
+    {
+        for (int i = 0; i < v.Length; i++) if (!double.IsFinite(v[i])) return i;
+        return null;
     }
 
     private static (NodalStatus, string, int) Newton(List<NodalElement> nl, NodalStamper st, NodalStamper nst, DenseLu lu,

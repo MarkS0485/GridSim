@@ -567,6 +567,8 @@ public sealed record QstsStudy
         {
             foreach (KeyValuePair<string, OltcTiming> kv in OltcSettings)
                 if (kv.Value.LdcRPu != 0 || kv.Value.LdcXPu != 0) p.Add($"oltc setting '{kv.Key}': line drop compensation needs the timed mode.");
+            // protection-014 (#190): the default timing's compensation was not checked, and the steady solve applies none.
+            if (OltcDefault.LdcRPu != 0 || OltcDefault.LdcXPu != 0) p.Add("oltc default: line drop compensation needs the timed mode.");
             foreach (QstsCapacitor c in Capacitors)
                 if (c.Control != CapacitorControl.Voltage) p.Add($"capacitor '{c.Name}': {c.Control} control needs the timed mode (steady mode runs the existing voltage-band shunt loop).");
         }

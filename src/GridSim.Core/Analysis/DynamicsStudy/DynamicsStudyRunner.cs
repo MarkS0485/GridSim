@@ -260,7 +260,8 @@ public static class DynamicsStudyRunner
         if (request.MaxParallelism <= 1)
             for (int i = 0; i < n; i++) RunRow(i);
         else
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
+            // #240 analysis-019: a row's exception escapes as itself (the lowest failing row's), as in serial mode.
+            GridSim.Core.Numerics.DeterministicParallel.For(n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
 
         // 6. Aggregate.
         DynamicsStudyResult aggregated = Aggregate(request, coverage, engine, init, results.Select(r => r!).ToList());
@@ -335,7 +336,8 @@ public static class DynamicsStudyRunner
         if (request.MaxParallelism <= 1)
             for (int i = 0; i < n; i++) RunRow(i);
         else
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
+            // #240 analysis-019: a row's exception escapes as itself (the lowest failing row's), as in serial mode.
+            GridSim.Core.Numerics.DeterministicParallel.For(n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
 
         var trips = new List<DynamicsFullModelUnitTrip>();
         foreach (DynamicsFullModelUnitRelayRow r in rows.Select(x => x!))
@@ -1073,7 +1075,10 @@ public static class DynamicsStudyRunner
         var branches = model.Branches.Select((b, j) => outSet.Contains(j) ? b with { InService = false } : b).ToList();
         int islands = Islands(model, branches);
         if (outSet.Count == 0) return new DynamicsPostEventTopology(labels, islands, "Converged (intact network: the initial solve)", ctx.Pf.MaxMismatch, note);
-        if (islands > 1) return new DynamicsPostEventTopology(labels, islands, "NOT SOLVED (islanded)", null, note);
+        // studies-021 (#385): islanded means the events SPLIT the network: more islands than the case itself has. A RAW case
+        // that already holds a dead bus or a de-energised section counts two or more islands before any trip, and every
+        // row used to read 'NOT SOLVED (islanded)' without its post-event power flow being run.
+        if (islands > Islands(model, model.Branches)) return new DynamicsPostEventTopology(labels, islands, "NOT SOLVED (islanded)", null, note);
         GridModel post = model.CopyWith(branches: branches);
         PowerFlowResult pf = SolverSelector.CreateNewton(post).Solve(post, new PowerFlowOptions
         { Tolerance = ctx.Request.Initialisation.PowerFlowTolerancePu, MaxIterations = ctx.Request.Initialisation.PowerFlowMaxIterations });

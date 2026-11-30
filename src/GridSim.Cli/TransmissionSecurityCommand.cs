@@ -97,7 +97,7 @@ internal static class TransmissionSecurityCommand
             string loadPolicy = "Incumbent built-in loader";
             if (request.Case.Path is string relative)
             {
-                string path = System.IO.Path.GetFullPath(relative, System.IO.Path.GetDirectoryName(input)!);
+                string path = GridSim.Core.Security.SideFile.Resolve(relative, System.IO.Path.GetDirectoryName(input)!, "case.path");
                 files = Inputs(path, root);
                 loadPolicy = Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
                     ? "Native dispatch suppressed" : "Incumbent file loader";

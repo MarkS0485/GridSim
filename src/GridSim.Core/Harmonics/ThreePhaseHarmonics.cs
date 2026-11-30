@@ -167,6 +167,19 @@ public static class ThreePhaseHarmonicPenetration
         // (unknown index, R and X on the feeder base). Null when none were given, so nothing below runs.
         List<(int Unknown, double R, double X)>? afe = ActiveFrontEndUnknowns(model, activeFrontEnds, reduced, sourceId, busIds);
 
+        // protection-021 (#243): AtOrder scales every series reactance by h, which is right for an inductive
+        // element only; a capacitive phase (a series capacitor written as a line with negative X) scales as X / h (ANA-07),
+        // so its harmonic impedance was wrong by h^2. A 3x3 element-by-element sign rule has no meaning for a mixed matrix,
+        // so a branch with a negative self reactance is refused by name.
+        foreach (PhaseBranch br in model.Branches)
+        {
+            if (MultiPhaseModel.IsZeroImpedance(br.Z)) continue;
+            for (int p = 0; p < 3; p++)
+                if (br.Z[p, p].Imaginary < 0)
+                    throw new ArgumentException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"Three-phase harmonic study: the branch from bus {br.From} to bus {br.To} has a capacitive self reactance on phase {"abc"[p]} ({br.Z[p, p].Imaginary} pu); the study scales series reactance by the order, which holds for inductive branches only."), nameof(model));
+        }
+
         var voltage = new Complex[orders.Count][][];
 
         for (int oi = 0; oi < orders.Count; oi++)
@@ -293,7 +306,7 @@ public static class ThreePhaseHarmonicPenetration
                     nameof(activeFrontEnds));
             if (!double.IsFinite(a.RatingMva) || !(a.RatingMva > 0.0))
                 throw new ArgumentException($"three-phase harmonic penetration: the active-front-end converter at bus {a.Bus} has rating "
-                    + $"{a.RatingMva:R} MVA; its impedance is on its rating, so the rating must be finite and above 0.", nameof(activeFrontEnds));
+                    + FormattableString.Invariant($"{a.RatingMva:R} MVA; its impedance is on its rating, so the rating must be finite and above 0."), nameof(activeFrontEnds));
             FrequencyDependentYBus.ValidateActiveFrontEndImpedance(a.ResistancePu, a.ReactancePu);
             double scale = model.BaseMva / a.RatingMva;
             list.Add((u, a.ResistancePu * scale, a.ReactancePu * scale));

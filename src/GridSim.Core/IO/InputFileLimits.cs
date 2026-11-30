@@ -36,25 +36,68 @@ internal static class InputFileLimits
             throw new InputFileTooLargeException(Path.GetFileName(path), info.Length, MaxBytes);
     }
 
-    /// <summary><see cref="File.ReadAllText(string)"/> after the size check.</summary>
-    public static string ReadAllText(string path)
-    {
-        Check(path);
-        return File.ReadAllText(path);
-    }
+    // io-019 (#230): the check reads FileInfo.Length, which a device, a FIFO or a /proc file reports as 0 (and a file
+    // that grows while it is read understates), so File.ReadAllText / ReadAllBytes then read without bound until memory
+    // ran out. The readers below also count the bytes as they read and refuse at the limit. They decode exactly as
+    // File.ReadAllText does (a StreamReader with byte order mark detection, UTF-8 unless an encoding is given).
 
-    /// <summary><see cref="File.ReadAllText(string, Encoding)"/> after the size check.</summary>
+    /// <summary><see cref="File.ReadAllText(string)"/> after the size check, held to the limit while it reads.</summary>
+    public static string ReadAllText(string path) => ReadAllText(path, Encoding.UTF8);
+
+    /// <summary><see cref="File.ReadAllText(string, Encoding)"/> after the size check, held to the limit while it reads.</summary>
     public static string ReadAllText(string path, Encoding encoding)
     {
+        ArgumentNullException.ThrowIfNull(encoding);
         Check(path);
-        return File.ReadAllText(path, encoding);
+        using var reader = new StreamReader(Open(path), encoding, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
     }
 
-    /// <summary><see cref="File.ReadAllBytes(string)"/> after the size check.</summary>
+    /// <summary><see cref="File.ReadAllBytes(string)"/> after the size check, held to the limit while it reads.</summary>
     public static byte[] ReadAllBytes(string path)
     {
         Check(path);
-        return File.ReadAllBytes(path);
+        using Stream s = Open(path);
+        using var ms = new MemoryStream();
+        s.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    private static Stream Open(string path) =>
+        new LimitedStream(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan),
+            Path.GetFileName(path), MaxBytes);
+
+    /// <summary>A read-only stream that throws <see cref="InputFileTooLargeException"/> once more than the limit has been read.</summary>
+    private sealed class LimitedStream(Stream inner, string fileName, long limit) : Stream
+    {
+        private long _read;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _read; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count) => Count(inner.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer) => Count(inner.Read(buffer));
+
+        private int Count(int n)
+        {
+            _read += n;
+            if (_read > limit) throw new InputFileTooLargeException(fileName, _read, limit);
+            return n;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     private sealed class Restore(long? previous) : IDisposable

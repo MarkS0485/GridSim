@@ -435,7 +435,10 @@ public sealed class QstsEngine
                 int slackBus = -1;
                 if (_s.GenerationFollowsLoad)
                 {
-                    slackBus = _model.Buses.First(b => b.Type == BusType.Slack).Id;
+                    // protection-016 (#192): a case with no slack bus threw "Sequence contains no matching element" here at
+                    // step 0; it is refused by name (generation follows load re-balances on the slack).
+                    slackBus = _model.Buses.FirstOrDefault(b => b.Type == BusType.Slack)?.Id
+                        ?? throw new InvalidOperationException($"qsts: generationFollowsLoad needs a slack bus to re-balance on, and case '{_model.Name}' has none.");
                     if (_s.Loads.Count == 1 && _s.Loads[0].Buses is null && _s.Loads[0].ScaleP)
                         ratio = _s.Profile(_s.Loads[0].Profile)!.ValueAt(t);
                     else

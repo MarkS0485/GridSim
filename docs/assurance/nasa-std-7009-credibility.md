@@ -54,7 +54,7 @@ expects.
 
 ## 3. Validation (is the right maths being solved)
 
-**Evidence: strong.** Independent programs and published benchmarks, solving the same equations, give the same numbers. The validation is against independent tools; GridSim is not validated against the real grid.
+**Evidence: strong.** Independent programs and published benchmarks, solving the same equations, give the same numbers. The verification is against independent tools; GridSim is not validated against the real grid.
 
 - The Python cross-validation harnesses under `tools/crossval/` re-solve GridSim's problems in independent tools and
   compare every bus: power flow against pandapower, cases against the MATPOWER library, dynamics against SciPy

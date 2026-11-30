@@ -33,7 +33,9 @@ public sealed record LineConstantsResult(
     /// </summary>
     public (double R, double X, double B) PositiveSequencePerUnit(double lengthKm, double baseKv, double baseMva)
     {
-        if (Sequence is null) throw new InvalidOperationException(SequenceNote ?? "No sequence constants.");
+        // dynamics2-018 (#311): no sequence result is a domain refusal (the geometry has no sequence reduction), marked so
+        // the emt3 and line-constants verbs report it as an input error. Type and message unchanged.
+        if (Sequence is null) throw GridSim.Core.Diagnostics.DomainRefusal.Mark(new InvalidOperationException(SequenceNote ?? "No sequence constants."));
         if (!(lengthKm > 0 && baseKv > 0 && baseMva > 0)) throw new ArgumentOutOfRangeException(nameof(lengthKm), "Length, base voltage and base power must be positive.");
         double zb = baseKv * baseKv / baseMva;
         double w = 2.0 * Math.PI * FrequencyHz;

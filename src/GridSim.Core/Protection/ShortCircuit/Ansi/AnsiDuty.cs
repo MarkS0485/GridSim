@@ -151,18 +151,20 @@ public static class AnsiDuty
         double mfM = MultiplyingFactors.MomentaryMf(xrM);
         double peak = Math.Sqrt(2.0) * MultiplyingFactors.HalfCyclePeakFactor(xrM) * symM;
 
-        // Per-source currents (E/X current divider): I_g = E |Z_gk| / (|Z_kk| X_src).
+        // Per-source currents (E/X current divider): I_g = E |Z_gk| / (|Z_kk| X_src). protection-006 (#147): the transfer term is
+        // the magnitude |Z_gk|: a phase shifter in the reactance network rotates Z_gk off the imaginary axis, and Im(Z_gk) alone
+        // understated the source's current (and NACD). In a network without one Z_gk is imaginary and |Z_gk| = |Im(Z_gk)|.
         var contribs = new List<AnsiSourceCurrent>(srcs.Count);
         double xi = double.NaN, xrI = double.NaN, symI = double.NaN, nacd = double.NaN, mfRef = double.NaN, mfI = double.NaN, intKa = double.NaN, refKa = double.NaN;
         if (intKnown) { xi = zInt[k].Imaginary; if (!(xi > 0.0)) return Fail(busId, AnsiStatus.Failed, FormattableString.Invariant($"interrupting network reactance at bus {busId} is {xi:R} pu; it must be above 0")); }
         double sumLocal = 0.0, sumAll = 0.0;
         foreach (Src s in srcs)
         {
-            double im = e * Math.Abs(zMom[s.Index].Imaginary) / (Math.Abs(xm) * (s.D.FirstCycleMultiplier * s.XdSys + s.XtSys)) * baseKa;
+            double im = e * zMom[s.Index].Magnitude / (Math.Abs(xm) * (s.D.FirstCycleMultiplier * s.XdSys + s.XtSys)) * baseKa;
             double ii = double.NaN;
             if (intKnown)
             {
-                ii = e * Math.Abs(zInt[s.Index].Imaginary) / (Math.Abs(xi) * (s.D.InterruptingMultiplier!.Value * s.XdSys + s.XtSys)) * baseKa;
+                ii = e * zInt[s.Index].Magnitude / (Math.Abs(xi) * (s.D.InterruptingMultiplier!.Value * s.XdSys + s.XtSys)) * baseKa;
                 sumAll += ii;
                 if (s.D.Local) sumLocal += ii;
             }

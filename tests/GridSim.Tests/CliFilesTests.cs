@@ -144,4 +144,27 @@ public sealed class CliFilesTests : IDisposable
             new[] { "--audit-anchor", "--audit-log", "--csv", "--dump-catalog", "--enableExport", "--export", "--json", "--out", "--out-store", "--pv-out" },
             CliFiles.OutputFlags.Order(StringComparer.Ordinal).ToArray());
     }
+
+    // cli-b-010 (#122): an existing target that is an input under another name (a symbolic link to it, or a name that
+    // differs only in letter case on a volume that ignores case) is refused like the input itself.
+    [Fact]
+    public void Cli_b_010_a_link_to_an_input_or_a_case_variant_of_its_name_is_refused()
+    {
+        string m = Touch("case9.m");
+        string link = Path.Combine(_dir, "link.m");
+        bool linked = true;
+        try { File.CreateSymbolicLink(link, m); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { linked = false; }
+        CliFiles.Init(new[] { "pf", m });
+        if (linked)
+        {
+            string? why = CliFiles.WhyRefused(link);
+            Assert.NotNull(why);
+            Assert.Contains("through a link", why, StringComparison.Ordinal);
+        }
+        string upper = Path.Combine(_dir, "CASE9.M");
+        if (File.Exists(upper)) Assert.NotNull(CliFiles.WhyRefused(upper));   // a volume that ignores case: the same file
+        Assert.Null(CliFiles.WhyRefused(Touch("other.m")));
+        Assert.Equal("x", File.ReadAllText(m));
+    }
 }

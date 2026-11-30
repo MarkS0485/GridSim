@@ -58,6 +58,7 @@ public sealed class LatticePmf
             foreach ((double v, double p) in d.Atoms)
             {
                 double pos = scale * v / step;
+                RequireIndex(pos);
                 long k = (long)Math.Round(pos, MidpointRounding.AwayFromZero);
                 if (Math.Abs(pos - k) > 1e-9) exact = false;
                 cells[k] = cells.GetValueOrDefault(k) + p;
@@ -72,6 +73,7 @@ public sealed class LatticePmf
         double xa = d.Quantile(1e-13), xb = d.Quantile(1.0 - 1e-13);
         double ta = scale * xa, tb = scale * xb;
         double tlo = Math.Min(ta, tb), thi = Math.Max(ta, tb);
+        RequireIndex(tlo / step); RequireIndex(thi / step);
         long kmin = (long)Math.Round(tlo / step, MidpointRounding.AwayFromZero);
         long kmax = (long)Math.Round(thi / step, MidpointRounding.AwayFromZero);
         RequireSize(kmax - kmin + 1);
@@ -85,6 +87,19 @@ public sealed class LatticePmf
             prev = upper;
         }
         return new LatticePmf(step, 0.0, kmin, m, false);
+    }
+
+    /// <summary>CBH-024 (bug hunt 2026-11-28): the largest lattice index, 2^53. Up to it every index is a double exactly, so
+    /// the value Constant + index x step and the mean are formed from the true index. Beyond it the conversion rounded the
+    /// index (a point mass at 1 on a 1e-19 step saturated at long.MaxValue, mean 0.92) and a convolution's index sum could
+    /// wrap; such a lattice is refused (use a coarser step).</summary>
+    internal const double MaxIndex = 9007199254740992.0;
+
+    private static void RequireIndex(double position)
+    {
+        if (!(Math.Abs(position) <= MaxIndex))
+            throw DomainRefusal.Mark(new InvalidOperationException(FormattableString.Invariant(
+                $"The lattice index {position:R} is beyond 2^53, where an index is no longer exact; use a coarser step.")));
     }
 
     private static void RequireSize(long cells)
@@ -101,6 +116,9 @@ public sealed class LatticePmf
         if (other.Step != Step) throw new ArgumentException("The lattices must share one step.");
         long n = Mass.Length + (long)other.Mass.Length - 1;
         RequireSize(n);
+        // CBH-024: each first index is at most 2^53 in size, so the sum and the last index cannot overflow a long here.
+        RequireIndex(FirstIndex + (double)other.FirstIndex);
+        RequireIndex(FirstIndex + (double)other.FirstIndex + (n - 1));
         var r = new double[n];
         for (int i = 0; i < Mass.Length; i++)
         {

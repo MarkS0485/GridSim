@@ -1,0 +1,66 @@
+event: state
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":0,"total":20,"outage":null}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":1,"total":20,"outage":{"branch":14,"outage":"7-9","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":2,"total":20,"outage":{"branch":10,"outage":"6-11","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":3,"total":20,"outage":{"branch":2,"outage":"2-3","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":0.9537568147078102,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":4,"total":20,"outage":{"branch":8,"outage":"4-9 (tx)","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":5,"total":20,"outage":{"branch":6,"outage":"4-5","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":6,"total":20,"outage":{"branch":4,"outage":"2-5","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":7,"total":20,"outage":{"branch":12,"outage":"6-13","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":0.9979794271235638,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":8,"total":20,"outage":{"branch":15,"outage":"9-10","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":9,"total":20,"outage":{"branch":11,"outage":"6-12","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":10,"total":20,"outage":{"branch":7,"outage":"4-7 (tx)","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":12,"total":20,"outage":{"branch":3,"outage":"2-4","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.0070956248964265,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":11,"total":20,"outage":{"branch":5,"outage":"3-4","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":13,"total":20,"outage":{"branch":9,"outage":"5-6 (tx)","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":0.9937187939811947,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":14,"total":20,"outage":{"branch":18,"outage":"12-13","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":15,"total":20,"outage":{"branch":16,"outage":"9-14","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":0.9968700797525916,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":16,"total":20,"outage":{"branch":1,"outage":"1-5","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.0018319899597017,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":17,"total":20,"outage":{"branch":19,"outage":"13-14","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":18,"total":20,"outage":{"branch":17,"outage":"10-11","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":19,"total":20,"outage":{"branch":0,"outage":"1-2","converged":false,"secure":false,"maxBranchLoadingPercent":0,"minVm":0,"maxVm":0,"violations":["no solution"]}}
+
+event: outage
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Running","done":20,"total":20,"outage":{"branch":13,"outage":"7-8","converged":true,"secure":false,"maxBranchLoadingPercent":0,"minVm":1.01,"maxVm":1.09,"violations":["overvoltage 1.090 p.u."]}}
+
+event: state
+data: {"jobId":"742b077fdc3a41cba97f83a5049bf9f2","state":"Completed","done":20,"total":20,"outage":null}
+

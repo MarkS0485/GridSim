@@ -2,7 +2,7 @@
 
 This chapter specifies the external surface of `GridSim.Web` (`src/GridSim.Web/`): how a request reaches the host, the
 REST routes and their status-code contract, the `/ws/sim` WebSocket protocol, how sessions are created, capped and
-refused, the resident real-time estimator's endpoint, and the single sign-on routes. The JSON shapes of the documents
+refused, the resident estimator's endpoint, and the single sign-on routes. The JSON shapes of the documents
 the routes return (`TopologyDto`, `FrameEnvelope` and their blocks) are in
 [ch. 10, File and wire formats](<0010 File and wire formats.md>); the container, Compose, systemd and nginx
 deployment, the key ring and the SSO configuration are in [ch. 35, Deployment and security](<0035 Deployment and security.md>).
@@ -74,7 +74,7 @@ Development environment on `http://localhost:5180`. `ASPNETCORE_URLS`, when set,
 | `/compliance` | GET | always, anonymous | The build's compliance attestation as JSON (version, commit, build hash, SBOM hash, manifest hash, release build, controls) |
 | `/health` | GET | always, anonymous | Liveness: `{status: "ok"}` when no resident estimator is configured; `{status: "starting"}` (200) while it is configured but has no summary yet; then `healthy` (200) or `degraded` (503) with the objective fractions and breaches. Every answer also carries `estimator` (`not-configured`, `starting`, `healthy` or `degraded`) and `bridgeSessions` (`{active, faulted}`: the bridge sessions alive now and those whose stream has faulted). The bridge counts are information only and never change the status code (GR-709) |
 | `/geo/*` | GET | when the `gda-out/geo` folder exists | Map overlay GeoJSON |
-| `/sso/bridge`, `/sso/land`, `/sso/logout` | GET | always; each answers 404 when sign-on is off | Estate single sign-on ([ch. 35](<0035 Deployment and security.md>)) |
+| `/sso/bridge`, `/sso/land`, `/sso/logout` | GET (and POST for `/sso/logout`, which signs out; its GET only shows the confirmation form) | always; each answers 404 when sign-on is off | Estate single sign-on ([ch. 35](<0035 Deployment and security.md>)) |
 
 ### Role-based access control
 
@@ -103,7 +103,7 @@ same text and changes nothing: a refused `start` neither disposes the connection
 denial writes one `AccessDenied` security entry (operation, required and actual band, subject, request id) to the
 audit log when the host has one; a host without one still refuses. The read-only routes (`/api/cases`,
 `/api/realtime`, `/api/openapi.json`), the pages, `/compliance` and `/health` are not gated, and neither are the
-dashboard's own sessions (the Blazor UI creates them in-process). A cookie challenge answers 401 and a forbid 403, with
+dashboard's pages, which gate their own actions in-process by the same bands (a live session needs Operator, a harmonics study Analyst). A cookie challenge answers 401 and a forbid 403, with
 no redirect: the app serves no login or access-denied page.
 
 ### REST contract
@@ -237,7 +237,7 @@ CPU and RAM use and the process's RAM and thread count. It holds no names or IP 
 
 GridSim is an SSO consumer only. It recognises a visitor already signed in on the estate (a cookie that decrypts with
 the shared key ring and application name) and, as an SSO client, redirects a challenge to the authority's `/sso/bridge`
-and signs in once on `/sso/land` with a one-time ticket. Every page stays reachable anonymously. The sign-in cookie slides
+and signs in once on `/sso/land` with a one-time ticket that must come back with this browser's sign-on state (an estate link without it is sent round the authority once, R5). Every page stays reachable anonymously. The sign-in cookie slides
 over `Auth:SlidingHours` (default 8) and is capped at `Auth:AbsoluteDays` (default 14) from sign-in: `/sso/land` stores
 the sign-in time inside the cookie and `OnValidatePrincipal` rejects and signs out a cookie older than the cap, however
 often it was renewed. A cookie with no sign-in time (the shared estate cookie) is stamped from its `IssuedUtc` on first
@@ -254,7 +254,7 @@ ticket rules and the threat statements are in [ch. 35](<0035 Deployment and secu
 | Cookie idle window | 8 | hours | A sign-in cookie unused for longer than this must sign in again. Whole number 1 to 8760 | `SessionCookieSettings.DefaultSlidingHours`, `Auth:SlidingHours` |
 | Cookie absolute cap | 14 | days | Longest a sign-in lasts however often it is renewed. Whole number 1 to 365, not shorter than the idle window | `SessionCookieSettings.DefaultAbsoluteDays`, `Auth:AbsoluteDays` |
 | Concurrent solves | 8 | requests | Most `/api/solve` plus `/api/topology` requests worked at once; one more is refused with 503 and `Retry-After`. Whole number 1 to 256 | `WebLimits.DefaultMaxConcurrentSolves`, `GridSim:MaxConcurrentSolves` |
-| Solve timeout | 120 | seconds | How long a REST request waits for its solve before 504. The solve itself cannot be interrupted and keeps its slot until it ends. Whole number 1 to 3600 | `WebLimits.DefaultSolveTimeoutSeconds`, `GridSim:SolveTimeoutSeconds` |
+| Solve timeout | 120 | seconds | How long a REST request waits for its solve before 504. The host passes the solve no cancellation token (the solver supports one, `PowerFlowOptions.Cancellation`), so it runs on and keeps its slot until it ends. Whole number 1 to 3600 | `WebLimits.DefaultSolveTimeoutSeconds`, `GridSim:SolveTimeoutSeconds` |
 | `/ws/sim` control rate | 5 | frames per second | Sustained `step` plus `start` frames per socket (token bucket refill). Whole number 1 to 10000 | `WebLimits.DefaultWsControlRatePerSecond`, `GridSim:WsControlRatePerSecond` |
 | `/ws/sim` control burst | 20 | frames | `step` plus `start` frames a socket may send at once (bucket size, full on connect); a frame over it gets an error frame and is not run. Whole number 1 to 10000 | `WebLimits.DefaultWsControlBurst`, `GridSim:WsControlBurst` |
 | Replay cases | `gb-full` | - | Raw replays a replay-only host serves | `SessionManager.DefaultReplayCases`, `GridSim:ReplayCases` |
@@ -322,9 +322,9 @@ case's topology and projected state. The captured requests and responses of thes
 
 ## Limits
 
-- The role gate covers `POST /api/solve`, `GET /api/topology` and `/ws/sim`, not the dashboard's own sessions: an
-  instance that must keep anonymous visitors from running live sessions still runs replay-only or restricts the pages
-  at the proxy. Roles come from the sign-in cookie, which is not re-checked against the authority during its lifetime: a role removed
+- The role gate covers `POST /api/solve`, `GET /api/topology`, `/ws/sim`, and the dashboard's sessions and actions through
+  `AccessControl.DashboardOperationPrefix`. An anonymous caller on a loopback-only host is an Operator, so an instance that
+  must keep anonymous visitors from running live sessions runs replay-only or restricts the pages at the proxy. Roles come from the sign-in cookie, which is not re-checked against the authority during its lifetime: a role removed
   at the authority takes effect at the next sign-in, at most `Auth:SlidingHours` idle or `Auth:AbsoluteDays` in all.
 - A denial is audited only on a host with an audit log, which needs the resident estimator (`Audit:LogPath` is refused
   without it); elsewhere it is refused and not recorded.

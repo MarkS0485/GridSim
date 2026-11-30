@@ -1,4 +1,4 @@
-# Network equivalents
+# 40. Network equivalents
 
 GridSim builds three static network equivalents from a solved base case: the Ward equivalent, the extended Ward
 equivalent and the REI equivalent. The buses the user keeps stay as they are; every other bus (the external network) is

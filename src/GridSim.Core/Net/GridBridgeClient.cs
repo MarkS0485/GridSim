@@ -254,6 +254,10 @@ public sealed class GridBridgeClient : IAsyncDisposable
         // without bound. The timeout still reaps slow replies; this refuses new ones once the ceiling is reached.
         // GR-723 / GR-864: the slot is reserved atomically (a count check followed by an insert let concurrent callers
         // pass the check together and exceed the cap); it is released in the finally below.
+        // #389 final-002: the per-query timeout source is made BEFORE the slot is taken, so an out-of-range QueryTimeout
+        // (which CancellationTokenSource refuses with ArgumentOutOfRangeException) no longer leaks the slot and the
+        // pending entry; after MaxInFlightQueries such calls every query was refused.
+        using var timeoutCts = new CancellationTokenSource(QueryTimeout);
         int inFlight = Interlocked.Increment(ref _queriesInFlight);
         if (inFlight > MaxInFlightQueries)
         {
@@ -267,8 +271,7 @@ public sealed class GridBridgeClient : IAsyncDisposable
         try { _pending[id] = new PendingQuery(op, tcs); }
         catch { Interlocked.Decrement(ref _queriesInFlight); throw; }
 
-        // Per-query timeout so a live-but-silent server can't orphan the awaiter forever. (GS-H4)
-        using var timeoutCts = new CancellationTokenSource(QueryTimeout);
+        // Per-query timeout (timeoutCts, made above) so a live-but-silent server can't orphan the awaiter forever. (GS-H4)
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
         try
         {
@@ -359,6 +362,10 @@ public sealed class GridBridgeClient : IAsyncDisposable
         }
         catch (Exception ex)
         {
+            // final-003 (#390): a loop-fatal fault (a forward-inference frame, an oversized message, an unhandled
+            // subscriber error) ends the stream, so the socket is aborted: State no longer reads Open, and a later Query
+            // fails at its send instead of waiting out QueryTimeout for a reply nothing reads.
+            _ws.Abort();
             FailPending(ex);
             Faulted?.Invoke(ex);
         }
@@ -436,7 +443,10 @@ public sealed class GridBridgeClient : IAsyncDisposable
     internal void HandleError(string json)
     {
         string? message = BridgeProtocol.ReadMessage(json);
-        Faulted?.Invoke(new BridgeStreamException(message ?? "The bridge reported an unspecified stream error."));
+        // #391 final-004: through Publish (GR-228), so a Faulted subscriber that throws is reported as GridSim's own
+        // fault, not counted as a rejected server message.
+        var fault = new BridgeStreamException(message ?? "The bridge reported an unspecified stream error.");
+        Publish("error", () => Faulted?.Invoke(fault));
     }
 
     /// <summary>Build and cache the network. Internal for testability.</summary>

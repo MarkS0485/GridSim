@@ -53,11 +53,22 @@ public static class ComplexBessel
     {
         Values s = Scaled(z);
         Complex ep = Exp(z), em = Exp(-z);
+        // leftovers-001 (#345): exp(Re z) overflows (Re z above about 709.78) before I0 and I1 do (they are exp(z) times a
+        // scaled value below 1), so there exp(z) is applied in two halves and the result overflows only when the true value
+        // does. Below that the product is the one it always was.
+        if (!double.IsFinite(ep.Real) || !double.IsFinite(ep.Imaginary))
+        {
+            Complex half = Exp(z / 2.0);
+            return new Values(s.I0 * half * half, s.I1 * half * half, s.K0 * em, s.K1 * em);
+        }
         return new Values(s.I0 * ep, s.I1 * ep, s.K0 * em, s.K1 * em);
     }
 
-    /// <summary>exp(z) through the deterministic real functions.</summary>
-    public static Complex Exp(Complex z) => DetMath.FromPolar(DetMath.Exp(z.Real), z.Imaginary);
+    /// <summary>exp(z) through the deterministic real functions. leftovers-001 (#345): a real argument gives a real result
+    /// (exp(x) + 0i; from the polar form an overflowing exp(x) times sin 0 gave a NaN imaginary part); for a finite exp(x) these
+    /// are the bits the polar form gives.</summary>
+    public static Complex Exp(Complex z) =>
+        z.Imaginary == 0.0 && !double.IsNaN(z.Real) ? new Complex(DetMath.Exp(z.Real), z.Imaginary) : DetMath.FromPolar(DetMath.Exp(z.Real), z.Imaginary);
 
     private static Values Series(Complex z)
     {

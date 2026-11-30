@@ -150,6 +150,19 @@ public static class LinearPmuStateEstimator
             obj += a * rRe * rRe + 2.0 * b * rRe * rIm + d * rIm * rIm; // r^T R^-1 r
         }
 
+        // CBH-013 (bug hunt 2026-11-28): finite inputs at the edge of the double range (a phasor near double.MaxValue, a
+        // sigma of 1e155 whose square's inverse underflows) overflow or underflow the weighted sums, and the solve can come
+        // back NaN without the inverse refusing it; the result used to say Converged with a NaN state. A non-finite state
+        // or objective is not an estimate: it is reported as not converged, with the NaN arrays of the singular case.
+        bool finite = double.IsFinite(obj);
+        for (int i = 0; i < n && finite; i++) finite = double.IsFinite(vm[i]) && double.IsFinite(vaDeg[i]);
+        if (!finite)
+        {
+            var none = new double[n];
+            Array.Fill(none, double.NaN);
+            return new LinearPmuResult(false, model.Buses.Select(b => b.Id).ToArray(), none, (double[])none.Clone(), double.NaN);
+        }
+
         return new LinearPmuResult(true, model.Buses.Select(b => b.Id).ToArray(), vm, vaDeg, obj);
     }
 
@@ -241,6 +254,10 @@ public static class LinearPmuStateEstimator
         // The same pi-model stamps as YBus.Build / MeasurementModel.
         Complex ys = Complex.One / new Complex(branch.R, branch.X);
         Complex bc = new(0, branch.B / 2.0);
+        // Sweep numerics-005: a negative or NaN ratio is refused as AdmittanceStamp (GR-480) refuses it for YBus and the WLS
+        // measurement model; it used to be stamped as an untapped line. Ratios of 0 and above are unchanged.
+        if (branch.TapRatio < 0 || double.IsNaN(branch.TapRatio))
+            throw new ArgumentOutOfRangeException(nameof(model), branch.TapRatio, $"Branch {branch.From}-{branch.To}: a transformer tap ratio must be 0 (a line) or above.");
         double tapA = branch.TapRatio <= 0 ? 1.0 : branch.TapRatio;
         Complex tap = DetMath.FromPolar(tapA, branch.PhaseShiftDeg * Math.PI / 180.0);
         Complex yff = (ys + bc) / (tapA * tapA);

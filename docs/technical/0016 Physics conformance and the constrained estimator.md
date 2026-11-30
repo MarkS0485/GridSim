@@ -406,7 +406,7 @@ rows and not `Audit` (`FeasibleKclGateTests.Noisy_feasible_estimate_is_not_demot
 case-file audit would reject that state).
 
 The sweep, `gridsim conformance`, over the shipped corpus gives 24 audited cases, all `PASS`, with worst hard-law
-residuals from 1.69e-12 (case9) to 2.20e-07 (case1354pegase), and 3 unconverged PGLib operating points (exit 3). The
+residuals from 1.69e-12 (case9) to 2.20e-07 (case1354pegase), and 3 unconverged PGLib operating points, listed as `allowed` (exit 0; `--no-allowances` makes the same three exit 3). The
 complete matrix is in [ch. 27](<../manual/0027 Validation tools.md>).
 
 ## Source map

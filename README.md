@@ -11,9 +11,42 @@
 developer notes, searchable). **Wiki:** <https://github.com/MarkS0485/GridSim/wiki> (getting started, install, CLI
 quick reference, FAQ). **Questions:** [Discussions](https://github.com/MarkS0485/GridSim/discussions).
 
-A physics-first **power-grid simulator** in C# / .NET 10. It starts from a small core (a per-unit network model, the
-complex bus admittance matrix and a Newton-Raphson load flow) and grows it, deliberately and with every step tested,
-into a broad grid stack:
+**One engine for the whole grid study, and the same answer on every machine.** GridSim is a physics-first power-grid
+simulator in C# / .NET 10: AC power flow, OPF, short circuit, protection, RMS and EMT dynamics, harmonics, state
+estimation and replays of recorded GB events, all in one offline program that you run from a command line, a desktop
+app, a script or an AI assistant.
+
+- **Fast.** The 20,758-bus PGLib case solves in 0.76 s from a flat start; the sparse solver was the fastest tool on all
+  109 benchmark cases where it and another solver both passed an independent residual check, by a median of 4.29x
+  ([benchmark](docs/developer/benchmarks/index.md)).
+- **Deterministic.** Results are bit-identical across runs, CPU vector tiers, parallel paths and the dense and sparse
+  engines, so a difference always means something changed.
+- **Cross-checked to machine epsilon.** Power flow matches pandapower to 4.4e-16 pu on case9 and 3.3e-13 pu on the full
+  3,539-bus GB model; the 9 August 2019 GB event replays to a RoCoF of -0.171 Hz/s against -0.170 recorded.
+- **Checkable.** Every solve can be exported with its full trace, every converged state can be audited against the
+  conservation laws, and every run can carry an evidence block: build, case hash, result hash.
+
+> **Not recommended yet: protection settings and short-circuit duty studies.** Do not rely on GridSim for protection
+> grading or breaker duty without checking the numbers another way. Two reasons, both known and documented. First, the
+> zero-sequence network covers two-winding transformers only: an autotransformer with a delta tertiary, a zigzag unit or an
+> earthing transformer is not represented, so earth-fault current through such a unit is understated, and single- and
+> double-line-to-ground duties there are non-conservative (too low). Second, GridSim's IEC 60909 duties are checked against
+> closed forms, hand networks and the WSCC 9-bus case; the values for that case are GridSim's own results, and they have not
+> been compared with the standard's published worked examples (IEC TR 60909-4). Power flow, contingency analysis and the
+> other studies are not affected by these two limits. Full list: technical chapters 25 and 36.
+
+Solve a network in one command:
+
+```
+gridsim case9 --once
+```
+
+Then take [Your first hour](<docs/manual/0038 Your first hour.md>) (a guided hour for a student, academic, engineer,
+planner or developer), or read the [Quick start](#quick-start). How the evidence was produced, and where it stops, is
+on one page: [How GridSim is verified](docs/validation/how-gridsim-is-verified.md).
+
+It starts from a small core (a per-unit network model, the complex bus admittance matrix and a Newton-Raphson load
+flow) and grows it, with every step tested, into a broad grid stack:
 
 - steady state: AC power flow (sparse and dense Newton-Raphson, backward/forward sweep for radial feeders, and
   fast-decoupled XB/BX and Gauss-Seidel engines by choice), reactive
@@ -23,12 +56,11 @@ into a broad grid stack:
 - security: N-1, N-2 and N-1-1 screening, generator-trip and infeed-loss screening, stress to collapse;
 - state estimation: weighted least squares and its robust family (Huber, exact LAV, Schweppe-GM, QR, constrained and
   physically feasible), bad-data identification, observability, a residual-cloaked false-data-injection screen, linear
-  PMU estimation, and dynamic estimation (EKF, UKF, EnKF) in a resident real-time service;
+  PMU estimation, and dynamic estimation (EKF, UKF, EnKF) in a resident estimation service that replays recorded windows;
 - dynamics: frame-by-frame inertia and frequency (lumped and distributed multi-domain), a dynamic-model library
   (GENROU, GENSAL, GENTPJ and GENCLS machines, thirteen exciters, five stabilisers, seven governors, induction motor, ZIP
   recovery and composite (CMLD, with DER_A distributed generation) dynamic loads, the WECC renewable models, IEC 61400-27-1
-  style Type 4A and 4B wind turbines (built from public sources: Dynawo and the CGMES DY definitions, not checked against
-  the IEC text), and SVC (CSVGN1), STATCOM, LCC HVDC,
+  style Type 4A and 4B wind turbines (built from public sources: Dynawo and the CGMES DY definitions), and SVC (CSVGN1), STATCOM, LCC HVDC,
   VSC HVDC and multi-terminal DC grid (MTDC1, with an averaged MMC) models). PSS/E DYR files are read for these models (not the IEC wind turbines, which have no PSS/E record); the extended ones need `--dyr-extended`, and GENTPJ, PSS2C, CIMW,
   CMLD, the STATCOM and the VSC link are not read from DYR. Studies include multi-machine RMS transient stability and
   critical clearing time (with a user-chosen step schedule or an error-controlled step for the full model), long-term
@@ -69,26 +101,18 @@ into a broad grid stack:
 - a web app, a desktop control room, a workbench with a single-line-diagram editor, a case editor, and a swappable
   CPU/GPU solve backend.
 
-**Downloads:** the latest release is [2.1.105 RC-5](https://github.com/MarkS0485/GridSim/releases/tag/v2.1.105-RC-5),
+**Downloads:** the latest release is [2.1.174 RC-5](https://github.com/MarkS0485/GridSim/releases/tag/v2.1.174-RC-5),
 with ready-built Windows, Linux and macOS (Apple silicon) binaries. See [Downloads](#downloads).
 
-> **Status: unvalidated, and stated plainly.** Nothing in GridSim is validated, at any scale, for any purpose.
-> GridSim is written by Mark, an HPC engineer by trade. He has no electrical-engineering training and is not
-> qualified to validate power-system software or to model power systems; his role is the code. What the repository
-> does carry is evidence you can check for yourself: bit-deterministic results, a large test suite, cross-checks
-> against independent open-source tools and benchmark timings, each with its source. GridSim claims no accuracy, no
-> parity with any commercial tool and no fitness for production, planning or operational use.
->
-> **Use it, and tell us what you find.** Results, comparisons with tools you trust, and bug reports are all wanted:
-> send them to **mark@gridsimdigitaltwin.co.uk** (see [Reporting bugs](#reporting-bugs)).
+> **Try it, and tell us what you find.** Results, comparisons with tools you trust and bug reports are all wanted:
+> send them to **mark@gridsimdigitaltwin.co.uk** (see [Reporting bugs](#reporting-bugs)). The evidence, its method and its
+> limits are on one page, [How GridSim is verified](docs/validation/how-gridsim-is-verified.md).
 
 Every numerical result is double precision end to end and deterministic to the bit. The core solvers are cross-checked
 against independent open-source tools (pandapower, `pandapower.estimation`, SciPy, published MATPOWER solutions): the
-power-flow, harmonic, impedance and small-signal cross-checks gate at 4096 machine epsilons; the state-estimation,
-swing-equation, classical-swing and lake-conformance checks compare different algorithms or stopping rules and gate at
-stated engineering tolerances (1e-6 pu for the estimator by default). The measured agreement is in
-[Cross-checks](#cross-checks). Agreement with another tool shows that the same equations were solved the same way; it
-is not validation against a real power system.
+power-flow, harmonic, impedance and small-signal cross-checks gate at 4096 machine epsilons, and the state-estimation,
+swing-equation, classical-swing and lake-conformance checks gate at stated engineering tolerances (1e-6 pu for the
+estimator by default). The measured agreement is in [Cross-checks](#cross-checks).
 
 > **Submodules.** This repo contains submodules. No submodule is ever needed for the work: submodules augment and add,
 > they cannot change the core maths. The 36 national and regional network models are the `models` submodule: clone
@@ -152,7 +176,7 @@ is not validation against a real power system.
 ## Downloads
 
 GridSim ships ready built for anyone who does not want to compile it. The latest release is
-[2.1.105 RC-5](https://github.com/MarkS0485/GridSim/releases/tag/v2.1.105-RC-5); its notes are in [RC5.md](RC5.md)
+[2.1.174 RC-5](https://github.com/MarkS0485/GridSim/releases/tag/v2.1.174-RC-5); its notes are in [RC5.md](RC5.md)
 (RC-4 is in [RC4.md](RC4.md), RC-3 in [RC3.md](RC3.md)). All builds are self-contained: no .NET install
 is needed to run them.
 
@@ -168,9 +192,7 @@ is needed to run them.
 | SHA-256 checksums of every file | Any | `SHA256SUMS.txt` |
 
 Check every download against `SHA256SUMS.txt`. The `GridSim.Core` NuGet package and the container images (the web app
-and the command line tool) are on the roadmap, and nothing of them is published yet. The groundwork exists: the two
-Dockerfiles, which you can build yourself (see [the deployment notes](docs/developer/deploy/README.md)), and release
-jobs that build the package and both images but are switched off, pending broader validation. Shipping GridSim as a code
+and the command line tool) are planned and not published yet. You can build both images yourself today from the two Dockerfiles (see [the deployment notes](docs/developer/deploy/README.md)), and the release jobs already build the package and both images, with the publishing step switched off. Shipping GridSim as a code
 library also needs a safe way to handle licences, which is still to come. [Manual ch. 1](<docs/manual/0001 Getting started.md>)
 says how to check signatures on what is published. There is no macOS desktop app build: Mac users build the desktop app from source with Xcode
 and the .NET SDK (exact commands in [RC1.md](RC1.md)). System requirements are in [RC1.md](RC1.md) and unchanged
@@ -328,8 +350,8 @@ gridsim serve case9 --measurements-dir <dir> --method wls
 ```
 
 `dist3ph` solves an unbalanced three-phase feeder (the IEEE 123-node feeder and the IEEE 4-node transformer test
-feeders are bundled) and also runs faults, estimation and harmonics on it. `serve` is the resident real-time
-estimator: it streams measurement windows through WLS, EKF, UKF or EnKF, and refuses any window newer than the
+feeders are bundled) and also runs faults, estimation and harmonics on it. `serve` is the resident
+estimator: it streams recorded measurement windows through WLS, EKF, UKF or EnKF, and refuses any window newer than the
 horizon:
 
 ```
@@ -388,7 +410,8 @@ Verbs: (no verb), `pf`, `reduce`, `batchsolve`, `export`. Chapters:
 DC power flow and the PTDF / LODF distribution factors, with MATPOWER's DC model (transformer tap ratios, phase
 shifters and bus shunt conductance included; verified against an independent NumPy transcription of MATPOWER `makeBdc`
 to 4096 machine epsilon); a DC optimal power flow (bounded simplex, security-constrained,
-quadratic and costed forms, with nodal prices); `acopf`, a DC-OPF dispatch with an AC loss loop; `acopf-full`, the full
+quadratic and costed forms, with nodal prices); `acopf`, a DC-OPF dispatch with an AC loss loop, not a full AC-OPF (no
+voltage or reactive limits); `acopf-full`, the full
 AC optimal power flow (interior point, with voltage, reactive and branch MVA limits); `scopf`, a preventive
 security-constrained DC OPF over single-branch outages; `acopf-opt`, the full AC-OPF with a loss or reactive power
 objective and continuous taps, shunts and phase-shifter angles, rounded to their steps (nearest point, or the best of
@@ -547,7 +570,8 @@ Verb: `gic`. Chapter: [technical 44](<docs/technical/0044 Geomagnetically induce
 
 Sequence-network faults (three-phase, line-to-ground, line-to-line, double line-to-ground); the IEC 60909-0 duty study
 (the equivalent voltage source, Ik'', ip by methods B and C, Ib with the near-generator breaking factor, Ith, the
-decaying DC component, and the impedance correction factors with `--corrections`); IDMT overcurrent grading to IEC
+decaying DC component, and the impedance correction factors with `--corrections`: without it,
+K_G / K_T exist as closed forms but are not yet applied); IDMT overcurrent grading to IEC
 60255 and IEEE C37.112 curves; a passive relay overlay; and cascade validation. Placed devices (`devices-check`,
 `protection-audit`) are relays, fuses, reclosers and breakers: functions 50 and 51 are evaluated, and 21, 67, 50N and
 51N are accepted in the settings file and reported as not evaluated. Further duty studies are `fault-series`,
@@ -591,7 +615,9 @@ Verbs: `gda`, `gda-replay`, `synth`, `zonal`. Chapters: [manual 24](<docs/manual
 
 `interpose` is a passive tap on IEC 60870-5-104 or Modbus traffic that decodes RTU frames into measurement windows;
 live frames feed the estimator only after ageing past the horizon, and are held in a quarantine store outside the
-evidence lake until then. `pmu-ingest` reads IEEE C37.118 synchrophasor data from a capture or a live stream.
+evidence lake until then. `pmu-ingest` reads IEEE C37.118 synchrophasor data from a capture or a live stream. The
+distrusted-source control is built as a library primitive and is not yet reachable from the CLI or the apps: nothing in
+them applies it.
 Verbs: `interpose`, `pmu-ingest`, `pmu-estimate`. Chapters:
 [manual 25](<docs/manual/0025 Interposing live telemetry.md>),
 [technical 20](<docs/technical/0020 The RTU and SCADA interposer.md>),
@@ -611,8 +637,8 @@ and SV documents (with those profiles in 3.0 too) with `--model bus-branch --cgm
 SHACL Core checks of the ENTSO-E shape files with `cgmes-shacl` and a census of the features they use with
 `cgmes-shacl --census`, and `convert` to RDF/XML), IEC 61850 SCL substation import (topology and equipment from the
 substation section into the node-breaker model, electrical values from a sidecar file, with `scl-import`),
-PyPSA-GB, C37.118, IEC 104 and Modbus. DNP3 and IEC 61850 GOOSE are link-framing scaffolding only: they have no
-application layer and cannot be selected. Results go to the console or to JSON and CSV with `--json`, `--csv` or `--out`.
+PyPSA-GB, C37.118, IEC 104 and Modbus. DNP3 and IEC 61850 GOOSE are handled at the framing level only (link-framing
+scaffolding): they have no application layer and cannot be selected. Results go to the console or to JSON and CSV with `--json`, `--csv` or `--out`.
 Verbs: `convert`, `validate`, `export`. Chapters:
 [manual 31](<docs/manual/0031 Exports and formats.md>),
 [technical 10](<docs/technical/0010 File and wire formats.md>),
@@ -658,7 +684,8 @@ that loaded it, so a handle can never reach another session's case. A script tha
 `GRAMMAR 1 WITH STUDIES` runs the same studies on its edited plant (grammar 1 itself is unchanged). An edit then solve
 equals the same edit made in the file, bit for bit. The RC-5 verbs also write the shared `--json` / `--csv` result files.
 Chapters: [technical 41](<docs/technical/0041 Scripting object model and API.md>),
-[manual 19](<docs/manual/0019 CLI reference.md>), [manual 35](<docs/manual/0035 Scripting.md>).
+[manual 19](<docs/manual/0019 CLI reference.md>), [manual 35](<docs/manual/0035 Scripting.md>), and the
+[GridSim Scripting Guide](<docs/scripting/0000 Contents.md>).
 
 ---
 
@@ -802,10 +829,10 @@ CI leg, Linux and macOS included, is a hard gate on the same pins.
 
 ## Cross-checks
 
-Every figure below is a measured number with its source. Each one measures agreement with an independent tool, a
-published solution or a published event record; none of them validates GridSim against a real power system, and no
-comparison with a commercial tool (PSS/E, PowerWorld, PowerFactory, PSCAD/EMTP) has been made. The figures below were
-measured before the RC-4 ordering change, which moves results at rounding level only.
+Every figure below is a measured number with its source: GridSim against an independent tool, a published solution or a
+published event record. Run `gridsim crossval case14` to repeat the power-flow check on your own machine. How the
+checks are built, and what they do and do not establish, is on [How GridSim is verified](docs/validation/how-gridsim-is-verified.md).
+The figures below were measured before the RC-4 ordering change, which moves results at rounding level only.
 
 **Power flow against pandapower** (pandapower 3.5.5, measured 2026-10-05; gb-full re-measured 2026-10-31 after the
 2.0.200 charging correction; worst |V| pu / angle rad; gate 4096 machine epsilons, 9.09e-13; [technical 11](<docs/technical/0011 Validation.md>)):
@@ -891,7 +918,8 @@ sources confirm and where you set each value yourself.
 - **Desktop apps**: the live control-room dashboard, the network map, analysis views and the audit log, in two builds.
   The Avalonia app (`GridSim.App.Desktop`) runs on Windows and Linux; the WPF app (`GridSim.Wpf`) runs on Windows only.
   [Manual 8](<docs/manual/0008 The desktop app.md>), [manual 10](<docs/manual/0010 Analysis views.md>).
-- **Case editor** (`GridSim.SchemaEditor`): builds and edits v2 JSON cases. [Manual 33](<docs/manual/0033 The case editor.md>).
+- **Case editor** (`GridSim.SchemaEditor`): builds and edits v1 and v2 JSON cases, byte for byte, checked before every
+  save. [Manual 33](<docs/manual/0033 The case editor.md>), the [GridSim Case Editor Guide](<docs/editor/0000 Contents.md>).
 - **Workbench** (RC-4): a model browser, plot kit, reports and an undoable single-line editor, in the
   Avalonia app (Ctrl+Shift+B) and the web client (`/workbench/{case}`).
 
@@ -998,57 +1026,35 @@ mkdocs.yml                    the documentation site (requirements in docs/requi
 
 ## Known limits
 
-- Nothing is validated (see the status note at the top). The cross-checks compare GridSim with other software and
-  published figures, not with a real power system, and no commercial tool has been compared.
-- The RC-3 to RC-5 study jobs are tested on small analytical, constructed and synthetic cases only; outputs that need
-  paid standard text are labelled AWAITING STANDARD TEXT ([RC4.md](RC4.md), [RC5.md](RC5.md)).
-- `acopf` is a DC-OPF dispatch with an AC loss loop, not a full AC-OPF: no voltage or reactive limits (use `acopf-full`
-  for the full AC optimal power flow).
-- In the IEC 60909 study, K_G / K_T exist as closed forms but are not yet applied unless `--corrections` is given.
-- Coupled harmonic power flow and harmonic state estimation run from the CLI (`harmonic-pf`, `harmonic-se`) but not
-  from the apps, and both stay experimental: the converter coupling model is an assumed placeholder, and neither has been
-  compared with field measurements. `harmonic-se` reads bus voltage phasors only (no branch currents).
-- `cosim` couples an `emt3` study to an RMS phasor source (a source behind a line or impedance), not to the RMS
-  transient kernel. `emt-partition` takes its own single-conductor network: the three-phase `emt3` lines cannot be cut.
-- CGMES DL, GL, SC and DY profiles are written for bus-branch cases in CGMES 2.4.15 and, with
-  `--model bus-branch`, in CGMES 3.0, with six DY models (GENROU, GENSAL, GENCLS, SEXS, SCRX, TGOV1). The CGMES 3.0
-  bus-branch export covers what the 2.4.15 export covers; it has not been checked with the ENTSO-E QoCDC platform or a
-  vendor import. On the four public CGMES 3.0 "Simple" shape files (61970-600-2 Equipment, Topology,
-  SteadyStateHypothesis and StateVariables, cardinality and datatype checks only) the case14 export selects 189 focus
-  nodes and fails only the `GeneratingUnit.normalPF` count, which the case does not hold. The "Complex" CGMES-AP files
-  (61970-301, -452, -456, -457 and the others) hold SHACL-SPARQL constraints, which GridSim does not evaluate: they are NOT
-  CHECKED, and they find more on case14 (line containment and base voltage checks among them). `cgmes-conform` runs eleven
-  hand-coded checks, and `cgmes-shacl` runs the SHACL Core subset of the shape files and lists every SHACL-SPARQL
-  constraint it meets as NOT CHECKED by shape, so neither is a conformity certificate.
-- DNP3 and IEC 61850 GOOSE are handled at the framing level only.
-- The radial three-phase sweep (`dist3ph`) is experimental. The meshed `dist3ph-mesh` is not marked so; its IEEE
-  123-node reference values are not confirmed against a published solution.
-- Placed protection devices: `sc-trace`, `fault-line` and `protection-audit` evaluate phase overcurrent (50/51) only and
-  report distance, directional, earth-fault and differential devices as not evaluated; `protection-eval` and
-  `protection-grade` evaluate them all. The static unbalanced fault takes a fault reactance only (no fault resistance).
-  Distance schemes are logic on static fault phasors (no channel failure, current-reversal guard, echo or weak infeed);
-  power-swing blocking reads a positive-sequence trace and has no out-of-step tripping; mutual compensation covers
-  parallel lines between the same two buses. The 87T covers two-winding units on fundamental phasors (no inrush or
-  harmonic restraint), and the 87B is low-impedance with ideal CTs. CVT transients, CT saturation, high-impedance 87B and
-  line charging compensation are not modelled, and 21, 67 and 87 do not act inside the RMS study.
-- The dynamic-model library is a PSS/E-compatible subset, not the full PSS/E library. RMS unbalanced faults are a
-  positive-sequence representation: negative-sequence braking torque and per-phase detail are not modelled.
-- Battery chemistry presets are curated placeholders, not validated parameter sets.
-- The dense state-estimator step that a GPU linear solver uses agrees with the sparse step to solver tolerance, not to
-  the bit; on the CPU every WLS and robust estimate takes the sparse step at every size.
-- GPU results are outside the bit-identity contract.
-- Role-based access control is enforced on the web solve surface (`POST /api/solve`, `GET /api/topology` and every
-  `/ws/sim` control frame) through `GridSim:AnonymousRole` or a `GridSim.<role>` claim; the command-line verbs do not
-  apply it, and the replay-only
-  configuration is the production exposure control.
-- The distrusted-source control is built as a library primitive and is not yet reachable from the CLI or the apps: nothing in them applies it.
-- The web host (`GridSim:BridgeReconnect`) and the desktop app (`BridgeAutoReconnect`) drive the bridge reconnect
-  backoff schedule when the setting is on. It is off by default, so a dropped bridge stream is not reconnected unless
-  it is switched on, and there is no service failover.
-- Secrets can be read from the environment or a one-file-per-secret directory (`Secrets:Directory`); no OS keychain
-  or vault backend ships.
-- Security-event alerting is a JSON-lines incident file (`--incident-log`, `Audit:IncidentLogPath`); routing it to a
-  SOC or notification system is the deployer's. The assurance documents list each gap.
+**Live feeds, and why GridSim still only looks back.** GridSim has two chapters about live-looking data. The GDA bridge
+streams network states reconstructed from stored history; the RTU/SCADA interposer reads the telemetry a real station
+publishes (IEC 104 or Modbus) and turns it into measurement files. Neither makes GridSim a live tool. Every dated input
+passes one guard, which refuses anything less than 169 hours (seven days and an hour) old, and that guard has no setting
+to turn it off. The interposer holds each window back until it is old enough, and a question about a newer time gets a
+refusal, not an answer. So you can rehearse a feed, test a crosswalk, or study a week-old state; you cannot get a result
+about now. The bridge also needs the author's GDA lake, which is not published, so it is documented but not something you
+can run.
+
+Each limit, with the evidence, method and scope it belongs to, is listed once on
+[How GridSim is verified](docs/validation/how-gridsim-is-verified.md#known-limits).
+
+---
+
+## Tests
+
+GridSim's last release candidate (2.1.174 RC-5) ran 15,641 automated tests across three test projects: 15,604 passed and
+37 were skipped by design (platform or hardware conditions); none failed. Source: the continuous-integration run on the
+RC-5 tag, 28 November 2026 (the `GridSim.Tests` figure is from the Windows run with hardware intrinsics off, the
+`GridSim.App.Tests` figure from the Ubuntu run).
+
+| Test project | Passed | Skipped | What it covers |
+|---|---:|---:|---|
+| `GridSim.Tests` | 15,000 | 37 | The engines and tools: power flow and contingency analysis, short circuit and protection, dynamics, harmonics and electromagnetic transients, state estimation, file import and export (PSS/E, CIM, MATPOWER), the command line and web host, licensing, security, and the determinism suite that checks results are bit-identical across runs and builds |
+| `GridSim.Scripting.Tests` | 227 | 0 | The scripting language and its host |
+| `GridSim.App.Tests` | 377 | 0 | The desktop app's behaviour |
+
+A test count says how much is checked, not how well: [How GridSim is verified](docs/validation/how-gridsim-is-verified.md)
+says what is checked, and its known limits say what is not. The figure is a snapshot and is updated with each release.
 
 ---
 
@@ -1120,13 +1126,16 @@ GridSim is source-available, not open source: the code is public on GitHub, but 
 
 | Use | Bus limit |
 |---|---|
-| Personal, non-commercial | 1,500 |
+| Free (the default, no key needed; shown as Personal): personal, academic and commercial use, including embedding in your own applications and services; results attributed to GridSim | 1,500 |
 | Academic research and teaching (attribution required in publications) | 1,500, larger on request |
 | Commercial Code Licence | None |
 | Commercial Deployment Licence | None |
 | Network Operator (TSO / ESO / DNO, site-wide, subject to regulatory approval) | None |
 
-Bundled networks never count toward a limit.
+Bundled networks never count toward a limit. GridSim is free for everyone up to 1,500 buses per network model: with no
+licence installed it runs at the free tier (shown as Personal), which covers personal, academic and commercial use,
+including embedding GridSim.Core in your own applications and services and hosting them. The one condition is
+attribution: results, reports and other outputs produced with it must be attributed to GridSim (`LICENSE.md`, sections 3 and 8).
 
 At present licences are issued gratis: no payment is required for any tier, and there is no present intention to charge.
 Anyone who asks today receives a Network Operator (DNO) licence, which has no restrictions. Ask by email:
@@ -1134,8 +1143,8 @@ Anyone who asks today receives a Network Operator (DNO) licence, which has no re
 licence mechanism so that the terms above can be applied if that is ever needed, for example to support its development.
 
 The licence covers the software, not Mark's time. Help is given when he can; support, custom work or other commitments
-on your terms need a separate agreement and compensation. Nothing in GridSim is validated at any scale, and his role is
-the code. What helps most is use: run it, and send results and bug reports (see below).
+on your terms need a separate agreement and compensation. What helps most is use: run it, and send results and bug
+reports (see below).
 
 ---
 

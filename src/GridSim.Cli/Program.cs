@@ -357,7 +357,9 @@ Gated.Init(licenceGate, baseDir);
             Environment.Exit(CliExit.Usage);
         }
         int fi = rest.IndexOf("--frequency-hz");
-        if (fi > 0)
+        // cli-c-018 (#281): dynamics-study refuses --frequency-hz itself (the study file says how the RAW case is read); it
+        // is left on the line for that refusal, which could never fire while this block took the flag first.
+        if (fi > 0 && earlyVerb != "dynamics-study")
         {
             if (fi + 1 >= rest.Count || rest[fi + 1].StartsWith("--", StringComparison.Ordinal))
                 FailFlag<double>("--frequency-hz", "", "a nominal frequency in Hz (for example 50 or 60)");
@@ -392,7 +394,7 @@ if (rest.Count > 0 && rest[0].Equals("breaking-change", StringComparison.Ordinal
 }
 if (rest.Count > 0 && rest[0].Equals("transmission-security", StringComparison.OrdinalIgnoreCase))
 {
-    Environment.ExitCode = TransmissionSecurityCommand.Run(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = TransmissionSecurityCommand.Run(rest, baseDir, path => LoadStudyCase(path, baseDir));
     return;
 }
 if (rest.Count > 0 && rest[0].Equals("motor-start", StringComparison.OrdinalIgnoreCase))
@@ -411,7 +413,7 @@ if (rest.Count > 0 && rest[0].Equals("dynamics-study", StringComparison.OrdinalI
 }
 if (rest.Count > 0 && rest[0].Equals("corrective-sequence", StringComparison.OrdinalIgnoreCase))
 {
-    Environment.ExitCode = CorrectiveSequenceCommand.Run(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = CorrectiveSequenceCommand.Run(rest, baseDir, path => LoadStudyCase(path, baseDir));
     return;
 }
 // RC3 P8: specialist study packages, each its own verb (the emt, iec60909 and fault verbs are unchanged).
@@ -422,7 +424,7 @@ if (rest.Count > 0 && rest[0].Equals("emt-line", StringComparison.OrdinalIgnoreC
 }
 if (rest.Count > 0 && rest[0].Equals("arc-flash", StringComparison.OrdinalIgnoreCase))
 {
-    Environment.ExitCode = ArcFlashCommand.Run(rest, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = ArcFlashCommand.Run(rest, path => LoadStudyCase(path, baseDir));
     return;
 }
 if (rest.Count > 0 && rest[0].Equals("cable-rating", StringComparison.OrdinalIgnoreCase))
@@ -439,7 +441,7 @@ if (rest.Count > 0 && rest[0].Equals("cable-size", StringComparison.OrdinalIgnor
 // RC3 P4: AC-verified directional transfer capability (a separate verb; transmission-security is unchanged).
 if (rest.Count > 0 && rest[0].Equals("transfer-capability", StringComparison.OrdinalIgnoreCase))
 {
-    Environment.ExitCode = TransferCapabilityCommand.Run(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = TransferCapabilityCommand.Run(rest, baseDir, path => LoadStudyCase(path, baseDir));
     return;
 }
 // RC3 P3: CGMES as a normal study job (one profile bundle: import, topology, controls, AC solve, export and read-back).
@@ -452,7 +454,7 @@ if (rest.Count > 0 && rest[0].Equals("cgmes-study", StringComparison.OrdinalIgno
 // radial-feeder reliability indices (no case). Two verbs: their schemas, verdicts and evidence are independent.
 if (rest.Count > 0 && rest[0].Equals("restoration-study", StringComparison.OrdinalIgnoreCase))
 {
-    Environment.ExitCode = RestorationStudyCommand.Run(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = RestorationStudyCommand.Run(rest, baseDir, path => LoadStudyCase(path, baseDir));
     return;
 }
 if (rest.Count > 0 && rest[0].Equals("reliability-study", StringComparison.OrdinalIgnoreCase))
@@ -464,7 +466,7 @@ if (rest.Count > 0 && rest[0].Equals("reliability-study", StringComparison.Ordin
 if (rest.Count > 0 && rest[0].Equals("probabilistic", StringComparison.OrdinalIgnoreCase))
 {
     CliOutput.TakeFlags(rest);   // RC4: --json / --csv through the shared writer (this verb's own --out is left to it)
-    Environment.ExitCode = ProbabilisticCommand.Run(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = ProbabilisticCommand.Run(rest, baseDir, path => LoadStudyCase(path, baseDir));
     CliOutput.Finish(args);
     return;
 }
@@ -472,7 +474,7 @@ if (rest.Count > 0 && rest[0].Equals("probabilistic", StringComparison.OrdinalIg
 if (rest.Count > 0 && rest[0].Equals("reliability-network", StringComparison.OrdinalIgnoreCase))
 {
     CliOutput.TakeFlags(rest);   // RC4: --json / --csv through the shared writer (this verb's own --out is left to it)
-    Environment.ExitCode = ReliabilityNetworkCommand.Run(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = ReliabilityNetworkCommand.Run(rest, baseDir, path => LoadStudyCase(path, baseDir));
     CliOutput.Finish(args);
     return;
 }
@@ -480,7 +482,7 @@ if (rest.Count > 0 && rest[0].Equals("reliability-network", StringComparison.Ord
 if (rest.Count > 0 && rest[0].Equals("harmonic-assess", StringComparison.OrdinalIgnoreCase))
 {
     CliOutput.TakeFlags(rest);   // RC4: --json / --csv through the shared writer (this verb's own --out is left to it)
-    Environment.ExitCode = HarmonicPlanningCommands.RunAssess(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = HarmonicPlanningCommands.RunAssess(rest, baseDir, path => LoadStudyCase(path, baseDir));
     CliOutput.Finish(args);
     return;
 }
@@ -510,7 +512,7 @@ if (rest.Count > 0 && rest[0].Equals("flicker", StringComparison.OrdinalIgnoreCa
 if (rest.Count > 0 && rest[0].Equals("filter-design", StringComparison.OrdinalIgnoreCase))
 {
     CliOutput.TakeFlags(rest);   // RC4: --json / --csv through the shared writer (this verb's own --out is left to it)
-    Environment.ExitCode = HarmonicPlanningCommands.RunFilterDesign(rest, baseDir, path => LoadCaseArgument(path, baseDir));
+    Environment.ExitCode = HarmonicPlanningCommands.RunFilterDesign(rest, baseDir, path => LoadStudyCase(path, baseDir));
     CliOutput.Finish(args);
     return;
 }
@@ -992,6 +994,29 @@ if (rest.Contains("--help") || rest.Contains("-h"))
     Console.WriteLine("global: --version prints the release number and the git commit of this build.");
     Console.WriteLine("global: --journal <file.jsonl> records the run in a run journal (see breaking-change).");
     Environment.Exit(0);
+}
+
+// cli-a-025 (#162): licence and ref are matched as every other verb is: ignoring case, and after the global switches that
+// may come before any verb (--cpu, --gpu, --frequency-hz), as the CLI-07 loop above does for the early study verbs. They
+// used to be matched only at rest[0] by exact lower case, so 'gridsim --cpu licence status' and 'gridsim Licence status'
+// fell through to 'unknown command or case'. --cpu is taken off (both run on the CPU); --gpu and --frequency-hz mean
+// nothing to them and are refused naming themselves.
+{
+    int toolAt = 0;
+    while (toolAt < rest.Count && (rest[toolAt] == "--cpu" || rest[toolAt] == "--gpu" || rest[toolAt] == "--frequency-hz"
+        || rest[toolAt].StartsWith("--gpu=", StringComparison.Ordinal) || rest[toolAt].StartsWith("--frequency-hz=", StringComparison.Ordinal)))
+        toolAt += rest[toolAt] == "--frequency-hz" && toolAt + 1 < rest.Count ? 2 : 1;
+    if (toolAt < rest.Count && (rest[toolAt].Equals("licence", StringComparison.OrdinalIgnoreCase) || rest[toolAt].Equals("ref", StringComparison.OrdinalIgnoreCase)))
+    {
+        string toolVerb = rest[toolAt].ToLowerInvariant();
+        if (rest.Take(toolAt).FirstOrDefault(t => t.StartsWith("--", StringComparison.Ordinal) && t != "--cpu") is string notTaken)
+        {
+            Console.Error.WriteLine($"error: {toolVerb} does not take {notTaken}.");
+            Environment.Exit(CliExit.Usage);
+        }
+        rest.RemoveRange(0, toolAt);
+        rest[0] = toolVerb;
+    }
 }
 
 // Software-licence verb: status / import / path. Handled here (before flag/verb dispatch) because its
@@ -1916,6 +1941,9 @@ if (rest.Count > 0 && rest[0].Equals("synth", StringComparison.OrdinalIgnoreCase
     // possible, but only on purpose: give --out data/gb-synthetic. A --out with no value is a usage error (exit 2); it
     // used to fall back to the bundled folder.
     string outDir = FlagString(rest, "--out") ?? DefaultResultsPath("synth", "gb-synthetic");
+    // #72 (cli-a-003): the Newton iteration cap is a whole number, 1 or more, and the OLTC pass cap 0 or more, checked
+    // before anything is built (exit 2); --iters 0 used to report a failed solve and a negative --oltc ran no pass.
+    int synthIters = FlagCount(rest, "--iters", 60, 1), synthOltc = FlagCount(rest, "--oltc", 30, 0);
 
     GridModel synth = GridSim.Core.Synthetic.SyntheticGb.Build(sopt);
     Console.WriteLine($"GridSim  -  synthetic GB    {synth.BusCount} buses  {synth.Branches.Count} branches  " +
@@ -1926,8 +1954,8 @@ if (rest.Count > 0 && rest[0].Equals("synth", StringComparison.OrdinalIgnoreCase
     // sparse here, which a small --scale run did not need. The two Newton engines are bit-identical on the CPU, so
     // this changes speed and memory only, never a number.
     var ssolver = backend.Pick(synth);
-    var spfOpt = new PowerFlowOptions { MaxIterations = FlagInt(rest, "--iters", 60), EnforceQLimits = rest.Contains("--qlimits") };
-    PowerFlowResult sres = ssolver.Solve(synth, spfOpt, maxOltcPasses: FlagInt(rest, "--oltc", 30));
+    var spfOpt = new PowerFlowOptions { MaxIterations = synthIters, EnforceQLimits = rest.Contains("--qlimits") };
+    PowerFlowResult sres = ssolver.Solve(synth, spfOpt, maxOltcPasses: synthOltc);
     double svMin = sres.Vm.Min(), svMax = sres.Vm.Max();
     Console.WriteLine(sres.Converged
         ? $"  converged ({sres.Iterations} NR, mismatch {sres.MaxMismatch:E1})  V {svMin:F3}-{svMax:F3} pu  losses {sres.TotalLossMw:F0} MW"
@@ -2207,10 +2235,12 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
     // F23 (October 2026, stream B3): --dyn-data <file>, a gridsim-dynamics/2 machine dynamic data file for the RMS study:
     // the machines it binds take its GENROU data, exciter, stabiliser and governor instead of the synthetic defaults.
     string? dynData = null;
-    int ddIdx = rest.IndexOf("--dyn-data");
+    // #71 cli-a-002: FlagIndex refuses a repeated --dyn-data, --fault-bus, --clear or --export (GR-670); the raw IndexOf
+    // took the first and left the second to be ignored.
+    int ddIdx = FlagIndex(rest, "--dyn-data");
     if (ddIdx >= 0)
     {
-        if (ddIdx + 1 >= rest.Count || rest[ddIdx + 1].StartsWith("--", StringComparison.Ordinal))
+        if (FlagValueMissing(rest, ddIdx))
             FailFlag<string>("--dyn-data", ddIdx + 1 < rest.Count ? rest[ddIdx + 1] : "", "a gridsim-dynamics/2 file");
         else { dynData = rest[ddIdx + 1]; rest.RemoveRange(ddIdx, 2); }
     }
@@ -2220,7 +2250,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
     // ("--dyn-data applies to the RMS engine only (add --rms)"); without the flag nothing changes.
 
     int? faultBus = null;
-    int fbIdx = rest.IndexOf("--fault-bus");
+    int fbIdx = FlagIndex(rest, "--fault-bus");
     if (fbIdx >= 0)
     {
         if (fbIdx + 1 >= rest.Count || !int.TryParse(rest[fbIdx + 1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int fbv))
@@ -2229,7 +2259,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
     }
 
     double? clearMs = null;
-    int cmIdx = rest.IndexOf("--clear");
+    int cmIdx = FlagIndex(rest, "--clear");
     if (cmIdx >= 0)
     {
         if (cmIdx + 1 >= rest.Count || !double.TryParse(rest[cmIdx + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double cmv))
@@ -2258,7 +2288,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
     }
 
     string? sExport = null;
-    int seIdx = rest.IndexOf("--export");
+    int seIdx = FlagIndex(rest, "--export");
     if (seIdx >= 0)
     {
         // GR-699: a following --flag is not a file name (it used to be taken as one).
@@ -2485,7 +2515,7 @@ if (rest.Count > 0 && rest[0].Equals("simdcheck", StringComparison.OrdinalIgnore
     // R102: --expect <tier> makes the preflight a gate (exit 3 when the active tier is narrower than expected), so a
     // CI box that should run 8-wide fails loud instead of silently running 4-wide.
     GridSim.Core.Numerics.SimdTier? expect = FlagString(rest, "--expect") is string ex
-        ? (Enum.TryParse(ex, ignoreCase: true, out GridSim.Core.Numerics.SimdTier et) && Enum.IsDefined(et)
+        ? (GridSim.Core.EnumNames.TryParse(ex, ignoreCase: true, out GridSim.Core.Numerics.SimdTier et)   // a name only: not "2" or "Sse128,Avx256" (#70)
             ? et
             : FailFlag<GridSim.Core.Numerics.SimdTier>("--expect", ex, "one of Avx512, Avx256, Sse128, Scalar"))
         : null;
@@ -2719,8 +2749,9 @@ if (rest.Count > 0 && rest[0].Equals("audit", StringComparison.OrdinalIgnoreCase
 
 // A4.b runtime accessor: `gridsim compliance [verify]` prints the compliance attestation (version, commit, build
 // identity hash, SBOM hash, manifest hash, whether this is a release build, and each in-scope control not recorded
-// Achieved) and exits 0 only for a compliant RELEASE build, 1 otherwise (a local build always exits 1). Answered before
-// the licence is resolved so a reviewer can always ask a binary to describe itself, with no network and no licence.
+// Achieved) and exits 0 only for a compliant RELEASE build, 1 otherwise (a local build always exits 1). It is answered
+// after the licence is resolved (LicenceGate.Resolve, near the top), but it needs no licence and no network: resolving
+// reads the licence variable or file only (none is the free tier), so a reviewer can always ask a binary to describe itself.
 if (rest.Count > 0 && rest[0].Equals("compliance", StringComparison.OrdinalIgnoreCase))
 {
     string sub = rest.Count > 1 ? rest[1] : "verify";
@@ -3021,10 +3052,18 @@ if (rest.Count > 0 && rest[0].Equals("chain", StringComparison.OrdinalIgnoreCase
             Console.Error.WriteLine($"error: chain storage: {ex.Message}");
             Environment.ExitCode = CliExit.InputError;
         }
-        catch (Exception ex) when (ex is ArgumentException or FormatException or IOException)
+        catch (Exception ex) when (ex is ArgumentException or FormatException)
         {
             Console.Error.WriteLine($"error: chain storage: {CliExit.UserMessage(ex)}");
             Environment.ExitCode = CliExit.Usage;
+        }
+        catch (IOException ex)
+        {
+            // cli-a-008 (#90): the case is loaded above, so an IOException here is the storage report, its CSV or its run
+            // metadata failing to be written (a locked or read-only file, a full disk, the never-replace policy). A
+            // requested output that cannot be written is an input error, exit 1 (CLI-02 ruling 6), not a usage error.
+            Console.Error.WriteLine($"error: chain storage: {CliExit.UserMessage(ex)}");
+            Environment.ExitCode = CliExit.InputError;
         }
         catch (InvalidOperationException ex)
         {
@@ -3176,6 +3215,11 @@ if (rest.Count > 0 && rest[0].Equals("impedance-stability", StringComparison.Ord
     }
 }
 
+// cli-a-007 (#89): "--dir=" / --dir "" (and --mpc likewise) reached Gated.Dir(""), whose message builder threw an
+// ArgumentException from Path.GetFullPath(""): an internal error. An empty value is a missing value (GR-191), exit 2.
+if (rest.Count >= 2 && (rest[0] is "--dir" or "-d" || rest[0].Equals("--mpc", StringComparison.OrdinalIgnoreCase)) && string.IsNullOrWhiteSpace(rest[1]))
+    _ = FailFlag<string>(rest[0], rest[1], rest[0] is "--dir" or "-d" ? "a case folder path" : "a MATPOWER .m file path");
+
 GridModel model;
 if (rest.Count >= 2 && rest[0] is "--dir" or "-d")
     model = Gated.Dir(rest[1]);
@@ -3217,6 +3261,14 @@ GridModel UnknownVerb(string token)
     return null!; // unreachable
 }
 
+// #160 cli-a-023: --ticks N asks for N live ticks, which neither a single solve (--once) nor a solve export
+// (--enableExport) runs: given together, --ticks was silently ignored. (--once with --enableExport stays accepted: the
+// export is one solve, so the two agree.)
+if (ticks > 0 && (once || doExport))
+{
+    Console.Error.WriteLine($"error: --ticks N runs the live loop; {(doExport ? "--enableExport" : "--once")} runs one solve instead. Give one of them.");
+    Environment.Exit(CliExit.Usage);
+}
 if (doExport)
 {
     string label = rest.FirstOrDefault(a => !a.StartsWith('-')) ?? model.Name ?? "case";
@@ -3364,12 +3416,30 @@ void RunExport(GridModel m, string caseLabel, string? outPath, bool jac, bool bf
 // full-math exports. `transient <case>` or `transient --cases a,b,c` (or `--cases suite`).
 void RunTransientBatch(List<string> a, string root)
 {
-    double minutes = FlagDouble(a, "--minutes", FlagDouble(a, "--duration", 60));
+    // #92 cli-a-010: --minutes and --duration are one setting (--duration its alias): both together is a usage error (the
+    // --duration value was silently dropped), and a bad value is reported under the flag that carried it.
+    if (FlagIndex(a, "--minutes") >= 0 && FlagIndex(a, "--duration") >= 0)
+    {
+        Console.Error.WriteLine("error: transient: --minutes and --duration are the same setting; give one.");
+        Environment.Exit(CliExit.Usage);
+    }
+    string minutesFlag = FlagIndex(a, "--duration") >= 0 ? "--duration" : "--minutes";
+    double minutes = FlagDouble(a, minutesFlag, 60);
     double dtMs = FlagDouble(a, "--dt-ms", 1.0);
     // R216: a zero or negative step or duration has no meaning. --dt-ms 0 made the slice count +Infinity (the run
     // never ended); a negative value or --minutes 0 ran zero slices and reported "nadir 999 Hz" with exit 0.
     if (!(dtMs > 0)) FailFlag<double>("--dt-ms", dtMs.ToString(System.Globalization.CultureInfo.InvariantCulture), "a step above 0 ms");
+    // #92: a bad value is reported under the flag that carried it (--duration is --minutes' alias).
+    if (minutesFlag == "--duration" && !(minutes > 0)) FailFlag<double>("--duration", minutes.ToString(System.Globalization.CultureInfo.InvariantCulture), "a duration above 0 minutes");
     if (!(minutes > 0)) FailFlag<double>("--minutes", minutes.ToString(System.Globalization.CultureInfo.InvariantCulture), "a duration above 0 minutes");
+    // cli-a-012 (#94): the slice and trip indices are ints (sim.Step takes an int tick), so a run of more than int.MaxValue
+    // slices wrapped its tick numbers and saturated the trip tick. Refused up front, naming both flags.
+    if (Math.Round(minutes * 60000.0 / dtMs) > int.MaxValue)
+    {
+        Console.Error.WriteLine($"error: transient: {minutesFlag} {minutes.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} at --dt-ms "
+            + $"{dtMs.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} is more than {int.MaxValue} steps; give a shorter run or a longer step.");
+        Environment.Exit(CliExit.Usage);
+    }
     int logEvery = FlagCount(a, "--log-every", 1, 1);   // GR-682: refused below 1, not raised to 1
     int exportEvery = FlagCount(a, "--export-every", 0, 0);
     bool exportJac = a.Remove("--export-jac");
@@ -3442,9 +3512,10 @@ void RunTransientBatch(List<string> a, string root)
         GridModel m;
         try
         {
-            m = cname.EndsWith(".m", StringComparison.OrdinalIgnoreCase)
-                ? Gated.Matpower(cname)   // GR-702: the shared resolution (the path as given, then under data/matpower)
-                : LoadNamed(cname, root);
+            // cli-a-011 (#93): the shared case-argument rule of every verb (LoadStudyCase): a built-in name, a JSON case
+            // folder, a MATPOWER file (GR-702: the path as given, then under data/matpower), a RAW or UCTE file. A case
+            // folder used to go to LoadNamed and be called an unknown case.
+            m = LoadStudyCase(cname, root);
         }
         // GR-190: in a multi-case run a gate refusal is this case's 'load fail' line; with one case it ends the run as before (exit 2)
         catch (Exception ex) when (batch || ex is not GateRefusedException)
@@ -4208,7 +4279,10 @@ void RunEvidence(List<string> a, string root)
     // tag stays CuratedPlaceholder: see below.) The outage duration has no source flag and stays a
     // CuratedPlaceholder, and the avoided cost takes the weaker of the two tags, so it stays CuratedPlaceholder: citing a
     // VoLL no longer promotes a cost whose other factor is still a placeholder.
-    double vollPerMwh = FlagDouble(a, "--voll", GridSim.Cli.CliDefaults.DefaultVollGbpPerMwh);
+    // Sweep cli-a-013: --voll, --duration and --cf-inertia must be above 0 and --units and --stagger 0 or more, checked here as
+    // usage errors (exit 2) naming the flag; Core's guards (FleetSpec.Uniform, AvoidedCost.FromLfddAvoided) threw
+    // ArgumentOutOfRangeException, which ended the run as an internal error, and a 0 or negative --cf-inertia was simulated.
+    double vollPerMwh = FlagDoublePositive(a, "--voll", GridSim.Cli.CliDefaults.DefaultVollGbpPerMwh);
     string? vollSource = FlagString(a, "--voll-source");
     GridSim.Core.Evidence.VollSource? citedVoll = null;
     if (vollSource is not null)
@@ -4230,10 +4304,10 @@ void RunEvidence(List<string> a, string root)
 
     IReadOnlyList<double> inertia = ParseDoubleList(FlagString(a, "--inertia"), "--inertia", 0, minExclusive: true) ?? SweepAxes.GbInertiaTrajectoryGvaS;
     var spec = new EvidenceSpec(ev, device, inertia,
-        CounterfactualInertiaGvaS: FlagDouble(a, "--cf-inertia", ev.PreEventInertiaMwS / 1000.0),
-        FleetUnits: FlagInt(a, "--units", 100),
-        FleetStaggerSeconds: FlagDouble(a, "--stagger", GridSim.Cli.CliDefaults.DefaultFleetStaggerS),
-        AvoidedCost: new AvoidedCostInputs(vollPerMwh, FlagDouble(a, "--duration", GridSim.Cli.CliDefaults.DefaultLfddDurationH),
+        CounterfactualInertiaGvaS: FlagDoublePositive(a, "--cf-inertia", ev.PreEventInertiaMwS / 1000.0),
+        FleetUnits: FlagCount(a, "--units", 100, 0),
+        FleetStaggerSeconds: FlagDoubleNonNegative(a, "--stagger", GridSim.Cli.CliDefaults.DefaultFleetStaggerS),
+        AvoidedCost: new AvoidedCostInputs(vollPerMwh, FlagDoublePositive(a, "--duration", GridSim.Cli.CliDefaults.DefaultLfddDurationH),
             // N359 (CF6, technical ch. 8 downgrade-only): a cited VoLL keeps the policy figure's tag. The citation is
             // checked above and carried as VollSourceId (printed as "VoLL source: ..."), but it does not re-source the
             // figure from a record of the event, so it no longer raises the tag to Recorded on the word of the flag
@@ -4342,6 +4416,22 @@ void RunGdaReplay(List<string> a, string root)
         Environment.ExitCode = 2;   // missing required arg is not success
         return;
     }
+    // #109 cli-a-015: --synth and --series are two sources for the demand: given together the series was silently
+    // ignored; and --start / --steps / --step-min shape only the synthetic day, so without --synth they did nothing.
+    if (synth && seriesPath is not null)
+    {
+        Console.Error.WriteLine("error: gda-replay: --synth and --series are two demand sources; give one.");
+        Environment.ExitCode = CliExit.Usage;
+        return;
+    }
+    if (!synth)
+        foreach (string synthOnly in new[] { "--start", "--steps", "--step-min" })
+            if (FlagIndex(a, synthOnly) >= 0)
+            {
+                Console.Error.WriteLine($"error: gda-replay: {synthOnly} shapes the --synth day only; with --series the series sets the timestamps.");
+                Environment.ExitCode = CliExit.Usage;
+                return;
+            }
 
     string caseName = FlagString(a, "--case") ?? "case118";
     GridModel model;
@@ -4372,8 +4462,10 @@ void RunGdaReplay(List<string> a, string root)
             DateTime start = GridSim.Core.Diagnostics.UtcTime.TryParseIso8601(startStr, out DateTime parsedStart)
                 ? parsedStart
                 : FailFlag<DateTime>("--start", startStr, "an ISO 8601 UTC instant (for example 2024-01-01 or 2024-01-01T00:00:00Z)");
-            int steps = FlagInt(a, "--steps", 48);
-            double stepMin = FlagDouble(a, "--step-min", 30.0);
+            // #108 (cli-a-014): at least one step, of a positive length (exit 2); --steps 0 replayed nothing and exited 0,
+            // and a zero or negative --step-min gave repeated or backward timestamps.
+            int steps = FlagCount(a, "--steps", 48, 1);
+            double stepMin = FlagDoublePositive(a, "--step-min", 30.0);
             series = GdaTimeSeries.Synthetic($"synthetic-{caseLabel}", start, steps, stepMin);
         }
         else series = GdaTimeSeries.Load(seriesPath!);
@@ -5524,7 +5616,10 @@ void RunEmt(List<string> a, string root)
         foreach (double x in pt.Probe)
             if (!double.IsFinite(x)) { Console.Error.WriteLine("emt: non-finite value in trajectory (numerical failure)."); Environment.ExitCode = 3; return; }
 
-    string caseLabel = caseName ?? "uk";
+    // #123 cli-a-016: a --dir run was labelled 'uk' whatever folder it loaded; it carries the folder's name (the default
+    // case, data/uk, is still 'uk').
+    string caseLabel = caseName ?? (emtSel.Label == "data/uk" ? "uk"
+        : Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(emtSel.Label))));
     string outDir = FlagString(a, "--out") ?? DefaultResultsPath("emt-out");   // N079: was emt-out in the current directory
     CliFiles.OutputFolder(outDir, "output folder");   // D-DOC-072: refused if it is an existing file
     string desc = $"emt {caseLabel} dt={dtUs}us dur={duration}s src=bus{sourceBus} amp={amp} freq={freq}Hz rule={rule}";
@@ -5612,6 +5707,13 @@ void RunHarmonics(List<string> a, string root, bool export, string? exportPath)
     // Sources: a gridsim-harmonics/1 file, else a synthetic 6-pulse load at the largest-demand bus.
     HarmonicSourceSet sources;
     int sp = a.FindIndex(t => t == "--spectra");
+    // #124 cli-a-017: a repeated --spectra was silently ignored (the first won); refused as every repeated flag is.
+    if (a.Count(t => t == "--spectra") > 1)
+    {
+        Console.Error.WriteLine("error: --spectra was given more than once; give one gridsim-harmonics/1 file.");
+        Environment.ExitCode = 2;
+        return;
+    }
     // R069: --synth-sources selects the synthetic default explicitly; with --spectra as well the request is
     // contradictory (it used to let --spectra win silently), so refuse it.
     if (sp >= 0 && a.Contains("--synth-sources"))
@@ -5697,7 +5799,8 @@ void RunHarmonics(List<string> a, string root, bool export, string? exportPath)
         }
         try { sources = HarmonicSourceSet.Load(a[sp + 1]); sources.Validate(m); }
         catch (ForwardInferenceException ex) { Console.Error.WriteLine($"REJECTED (forward inference): {ex.Message}"); Environment.ExitCode = 2; return; }
-        catch (Exception ex) { Console.Error.WriteLine($"error: failed to load --spectra '{a[sp + 1]}': {ex.Message}"); Environment.ExitCode = 2; return; }
+        // #124 cli-a-017: a missing, unreadable or invalid spectra file is an input error (exit 1), not a usage error.
+        catch (Exception ex) { Console.Error.WriteLine($"error: failed to load --spectra '{a[sp + 1]}': {ex.Message}"); Environment.ExitCode = 1; return; }
     }
     else
     {
@@ -6917,14 +7020,18 @@ void RunEstimateNoiseFloor(List<string> a, string root)
     // The list is sorted (ordinal) and de-duplicated by full path, so the pooled order, and with it every statistic,
     // is the same on every run and a path given twice is not counted twice.
     var files = new SortedSet<string>(StringComparer.Ordinal);
+    // #137 cli-a-021: on a case-insensitive file system (Windows) one file named twice in different case is one file;
+    // the first spelling seen is kept, so the ordinal sort, and with it the pooled order, is unchanged otherwise.
+    var seenFiles = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    void AddFile(string full) { if (seenFiles.Add(full)) files.Add(full); }
     foreach (string input in inputs)
     {
-        if (File.Exists(input)) files.Add(Path.GetFullPath(input));
+        if (File.Exists(input)) AddFile(Path.GetFullPath(input));
         else if (Directory.Exists(input))
         {
             int before = files.Count;
             foreach (string f in Directory.EnumerateFiles(input, "estimate-export.json", SearchOption.AllDirectories))
-                files.Add(Path.GetFullPath(f));
+                AddFile(Path.GetFullPath(f));
             if (files.Count == before)
             {
                 Console.Error.WriteLine($"error: no estimate-export.json under '{input}'.");
@@ -7025,7 +7132,13 @@ void RunCrossval(List<string> a, string root)
     // overrides it with a looser number (it passed 1e-3 pu). An explicit --tol is passed through unchanged.
     double? tol = a.Contains("--tol") ? FlagDouble(a, "--tol", 0.0) : null;
     if (tol is < 0) FailFlag<double>("--tol", tol.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture), "a tolerance >= 0");
-    string outDir = FlagString(a, "--out") ?? DefaultResultsPath($"crossval-{Path.GetFileNameWithoutExtension(arg)}");
+    // #138 cli-a-022: a case folder given with a trailing separator ('case9/') or as '.' has an empty file name, which
+    // gave the default folder results/crossval- ; the folder's own name is used (the full path's last segment).
+    string caseStem = Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(arg));
+    if (caseStem.Length == 0 || caseStem == ".")
+        caseStem = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(arg)));
+    if (caseStem.Length == 0) caseStem = "case";
+    string outDir = FlagString(a, "--out") ?? DefaultResultsPath($"crossval-{caseStem}");
     CliFiles.OutputFolder(outDir, "output folder");   // D-DOC-072: refused if it is an existing file
     // GR-692: the run folder carries run-metadata.json like every other run folder, so a crossval-diff.json can be traced to
     // the commit, machine and backend that produced it.
@@ -7131,6 +7244,16 @@ void RunCrossval(List<string> a, string root)
     if (tol is double tolGiven) sidecarArgs.AddRange(new[] { "--tol", tolGiven.ToString("R", System.Globalization.CultureInfo.InvariantCulture) });
     sidecarArgs.AddRange(new[] { "--out", diffPath });
     string tolHint = tol is double th ? $" --tol {th.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}" : "";
+    // Sweep cli-a-019: the verdict is read from crossval-diff.json, so one left in the folder by an earlier run is removed
+    // before the sidecar starts. It used to be read when this run's sidecar died (a traceback, exit 1) or wrote nothing,
+    // printed as this run's verdict and written to the audit log.
+    try { if (File.Exists(diffPath)) File.Delete(diffPath); }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"[crossval] error: cannot remove the previous run's {diffPath}: {ex.Message}");
+        Environment.ExitCode = 1;
+        return;
+    }
     (int code, string stdout, string stderr, string? python, string pythonSource) = RunPython(sidecarArgs.ToArray());
 
     // An absent interpreter / pandapower is an ENVIRONMENT SKIP, not a pass: exit 77 (the conventional
@@ -7173,6 +7296,9 @@ void RunCrossval(List<string> a, string root)
 
     Console.WriteLine();
     Console.WriteLine($"=== Cross-validation vs pandapower: {arg} ===");
+    // Sweep cli-a-019: a run passes only on a verdict it read; a diff that is missing or cannot be read (a sidecar that
+    // exits 0 with an older report shape) is a failure, exit 3, where it used to exit 0 with no verdict.
+    bool verdictRead = false;
     if (File.Exists(diffPath))
     {
         try
@@ -7199,12 +7325,14 @@ void RunCrossval(List<string> a, string root)
             if (!agrees && stderr.Trim().Length > 0) Console.WriteLine($"  {stderr.Trim()}");
             auditRun?.SetOutcome(string.Create(inv,
                 $"verdict={(agrees ? "AGREES" : "MISMATCH")} buses={rootEl.GetProperty("buses_compared").GetInt32()} max_dvm_pu={rootEl.GetProperty("max_dvm_pu").GetDouble():R} max_dva_deg={rootEl.GetProperty("max_dva_deg").GetDouble():R} tol={tolPu:R}"));
+            verdictRead = true;
         }
         catch (Exception ex) { Console.Error.WriteLine($"  (could not parse diff: {ex.Message})"); }
     }
     else Console.WriteLine(stdout.Trim());
+    if (!verdictRead) Console.Error.WriteLine($"[crossval] no verdict: the sidecar (exit {code}) left no readable {Path.GetFileName(diffPath)}.");
     Console.WriteLine($"\n  -> {Path.GetFullPath(outDir)}");
-    Environment.ExitCode = code == 0 ? 0 : 3;
+    Environment.ExitCode = code == 0 && verdictRead ? 0 : 3;
 }
 
 static string? FindFirstExisting(IEnumerable<string> candidates)
@@ -7309,16 +7437,20 @@ void RunFleet(List<string> a, string root)
     }
 
     IReadOnlyList<int> unitCounts = ParseIntList(FlagString(a, "--units"), "--units") ?? new[] { 1, 100 };
-    double totalInertiaMwS = FlagDouble(a, "--total-inertia", GridSim.Cli.CliDefaults.DefaultFleetInertiaGvaS) * 1000.0; // GVA.s -> MW.s
-    double totalFfrMw = FlagDouble(a, "--total-ffr", GridSim.Cli.CliDefaults.DefaultFleetFfrGw) * 1000.0;           // GW -> MW
+    // Sweep cli-a-020: the budget, stagger, time constant and deadband must be 0 or more and the system inertia above 0,
+    // checked here as usage errors (exit 2) naming the flag, before any output; FleetSpec.Uniform threw
+    // ArgumentOutOfRangeException for a negative one (an internal error after run-metadata.json was written), and a 0 or
+    // negative --inertia was simulated as given.
+    double totalInertiaMwS = FlagDoubleNonNegative(a, "--total-inertia", GridSim.Cli.CliDefaults.DefaultFleetInertiaGvaS) * 1000.0; // GVA.s -> MW.s
+    double totalFfrMw = FlagDoubleNonNegative(a, "--total-ffr", GridSim.Cli.CliDefaults.DefaultFleetFfrGw) * 1000.0;           // GW -> MW
     // Default onset spread across the fleet. GB primary frequency response need only be FULLY delivered by
     // 10 s (Grid Code), and a heterogeneous FFR/DSR fleet's units cross their deadbands and dispatch across
     // that window - so a realistic default is ~10 s, not sub-second. A sub-second spread completes long before
     // a large event's nadir, collapsing the whole "FFR is non-additive at the nadir" result to delta~0.
-    double stagger = FlagDouble(a, "--stagger", GridSim.Cli.CliDefaults.DefaultFleetStaggerS);
-    double tau = FlagDouble(a, "--tau", GridSim.Cli.CliDefaults.DefaultFfrTimeConstantS);
-    double deadband = FlagDouble(a, "--deadband", GridSim.Cli.CliDefaults.DefaultFfrDeadbandHz);
-    double sysInertiaMwS = (FlagDouble(a, "--inertia", ev.PreEventInertiaMwS / 1000.0)) * 1000.0;
+    double stagger = FlagDoubleNonNegative(a, "--stagger", GridSim.Cli.CliDefaults.DefaultFleetStaggerS);
+    double tau = FlagDoubleNonNegative(a, "--tau", GridSim.Cli.CliDefaults.DefaultFfrTimeConstantS);
+    double deadband = FlagDoubleNonNegative(a, "--deadband", GridSim.Cli.CliDefaults.DefaultFfrDeadbandHz);
+    double sysInertiaMwS = (FlagDoublePositive(a, "--inertia", ev.PreEventInertiaMwS / 1000.0)) * 1000.0;
     var losses = ev.ExogenousLossEvents();
 
     CliFiles.OutputFolder(outDir, "output folder");   // D-DOC-072: refused if it is an existing file
@@ -7863,7 +7995,9 @@ void RunReplay(string path, double sps, int seconds, int frames)
     Console.WriteLine($"Loading {Path.GetFileName(path)} ({seconds} s) and upsampling to 20 ms...");
     // D-DOC-001: as in freq, a row newer than the forward-inference horizon is a refusal (REJECTED, exit 2), not a crash.
     List<FrequencyPoint> pts;
-    try { pts = RocofUpsampler.Upsample(NesoFrequencyCsv.Read(path).Take(seconds + 1), 50).ToList(); }
+    // #161 (cli-a-024): seconds + 1 overflowed to int.MinValue at int.MaxValue, so Take read nothing and a valid file was
+    // reported as 'No data.'; the count saturates instead (int.MaxValue seconds is the whole file).
+    try { pts = RocofUpsampler.Upsample(NesoFrequencyCsv.Read(path).Take(seconds == int.MaxValue ? int.MaxValue : seconds + 1), 50).ToList(); }
     catch (ForwardInferenceException ex) { Console.Error.WriteLine($"REJECTED (forward inference): {ex.Message}"); Environment.ExitCode = CliExit.Usage; return; }
     // D-DOC-027: a damaged row inside the played window is refused by name (it used to be skipped silently). Exit 1.
     catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {ex.Message}"); Environment.ExitCode = CliExit.InputError; return; }
@@ -7965,6 +8099,20 @@ static string ProgressBar(double frac, int w)
     return "[" + new string('#', fill) + new string('-', w - fill) + $"] {frac * 100,5:F1}%";
 }
 
+// #274 cli-c-014: a value-less switch taken off with a single a.Remove left a repeated copy in the list, where the
+// positional readers disagreed about it ('scuc --no-line-limits --no-line-limits --top 5 case14' loaded case '5').
+// A switch given twice is refused like a repeated value flag (GR-670).
+static bool TakeSwitch(List<string> a, string name)
+{
+    if (!a.Remove(name)) return false;
+    if (a.Contains(name))
+    {
+        Console.Error.WriteLine($"error: {name} given more than once; give each flag once (a run takes one value per flag).");
+        Environment.Exit(CliExit.Usage);
+    }
+    return true;
+}
+
 // GR-670 (October 2026): the index of a value flag, or -1 when it is absent. A value flag given twice ("--top 5 ... --top
 // 10") used to take its FIRST occurrence and silently drop the second, so the run answered a question the caller had
 // overridden. A run takes one value per flag, so a second occurrence is refused (exit 2) naming the flag; the few flags
@@ -8012,6 +8160,19 @@ static double FlagDoubleNonNegative(List<string> a, string name, double dflt)
         && double.IsFinite(v) && v >= 0.0)
         return v;
     return FailFlag<double>(name, a[i + 1], "a number that is finite and 0 or more");
+}
+
+// Sweep cli-a-013: a number flag that must be finite and above 0 (a VoLL, a duration, an inertia). Same rules as
+// FlagDoubleNonNegative, with 0 refused too. The default is returned untouched when the flag is absent.
+static double FlagDoublePositive(List<string> a, string name, double dflt)
+{
+    int i = FlagIndex(a, name);
+    if (i < 0) return dflt;
+    if (FlagValueMissing(a, i)) return FailFlag<double>(name, "", "a number that is finite and above 0");
+    if (double.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+        && double.IsFinite(v) && v > 0.0)
+        return v;
+    return FailFlag<double>(name, a[i + 1], "a number that is finite and above 0");
 }
 
 // CLI-14: a fraction from 0 to 1 (a coverage). Same rules as FlagDouble, and the value must lie in [0, 1].
@@ -8127,10 +8288,7 @@ static string? FlagString(List<string> a, string name)
     return a[i + 1];
 }
 
-// True when the flag at index i has no value after it: it is the last token, or the next token is another --flag.
-// (A negative number such as "-5" is a value: it starts with a single dash.)
-// GR-191: an empty value (`--dir ""`, or `--dir=` which the normaliser splits into "--dir" "") is missing too; it used to
-// be accepted and then crash Path.GetFullPath("") as an internal error.
+// The --steps of the storage verbs, refused below 1.
 // GR-205: `chain --bess --steps 0` (or negative) used to be clamped to 1 without a word.
 static int StorageSteps(int steps) => steps >= 1 ? steps : FailFlag<int>("--steps", steps.ToString(System.Globalization.CultureInfo.InvariantCulture), "a whole number, 1 or more");
 
@@ -8204,6 +8362,10 @@ static bool TryParseListen(string value, int defaultPort, out string host, out i
 // as the output path would run the verb with a wrong file and a lost flag, silently. The price is that a value which
 // itself begins with "--" (a label "--draft", a file named "--x") cannot be passed, and there is no "--"
 // end-of-options marker; give such a file as "./--x". Changing this would weaken the missing-value refusal on every verb.
+// True when the flag at index i has no value after it: it is the last token, or the next token is another --flag.
+// (A negative number such as "-5" is a value: it starts with a single dash.)
+// GR-191: an empty value (`--dir ""`, or `--dir=` which the normaliser splits into "--dir" "") is missing too; it used to
+// be accepted and then crash Path.GetFullPath("") as an internal error.
 static bool FlagValueMissing(List<string> a, int i) =>
     i + 1 >= a.Count || a[i + 1].StartsWith("--", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(a[i + 1]);
 
@@ -8322,6 +8484,16 @@ static string? OnePositional(string verb, string noun, List<string> a)
 // Resolve one positional case argument to a model. THROWS on failure, so a batch verb can still turn it into a
 // LOAD FAIL row: ArgumentException for an unknown name (usage error, exit 2 when it reaches LoadSelected), or the
 // missing-path / CaseLoadException family (input error, exit 1 through the process-wide handler).
+// #368 studies-006: a study document's case.builtIn names a built-in case, never a folder or file of that name in the
+// current directory (LoadCaseArgument tries a case folder first). The study verbs pass case.path fully qualified
+// (SideFile.Resolve), so a bare built-in name here is always the builtIn member.
+GridModel LoadStudyCase(string arg, string root)
+{
+    if (Path.IsPathFullyQualified(arg) || !BuiltInCases.Names.Contains(arg.ToLowerInvariant())) return LoadCaseArgument(arg, root);
+    using var parseTimer = StageTimer.Begin("parse");   // as LoadCaseArgument
+    return LoadNamed(arg, root);
+}
+
 GridModel LoadCaseArgument(string arg, string root)
 {
     using var parseTimer = StageTimer.Begin("parse");   // 2.1.154: --timings, the case load
@@ -9014,16 +9186,14 @@ List<(string Label, Func<GridModel> Load, int SortKey)> BuildCases(string root)
     return cases;
 }
 
-// Fail-fast GPU preflight: report each backend's availability and try one tiny isolated solve on it,
-// flushing every step, so a rented box reveals go/no-go (and exactly where it breaks) in seconds -
-// before the full sweep, and before a bad native call can take the whole run down with it.
+// dcopf <case>: the DC optimal power flow (cheapest secure economic dispatch), with --no-limits, --prices and --costs.
 void RunDcOpf(List<string> a, string root)
 {
-    bool noLimits = a.Remove("--no-limits");
+    bool noLimits = TakeSwitch(a, "--no-limits");
     // F19 (October 2026): --prices adds the nodal prices (LMPs) and line shadow prices; --costs case|<file.json>
     // dispatches on the generators' own cost curves (the case's MATPOWER gencost, or a gridsim-costs/1 file laid over the
     // case). Both are opt-in: without them the run, its output and its result file are exactly as before.
-    bool prices = a.Remove("--prices");
+    bool prices = TakeSwitch(a, "--prices");
     string? costs = FlagString(a, "--costs");
     int top = FlagCount(a, "--top", 12, 0);
     string? arg = AnalysisCasePositional("dcopf", a);
@@ -10517,7 +10687,7 @@ void RunAcOpf(List<string> a, string root)
     int maxIter = FlagInt(a, "--max-iter", 20);
     int top = FlagCount(a, "--top", 12, 0);
     string? costs = FlagString(a, "--costs");   // F19: generator cost curves for every DC pass (opt-in)
-    bool prices = a.Remove("--prices");         // N121: the final DC pass's nodal and line prices (opt-in)
+    bool prices = TakeSwitch(a, "--prices");         // N121: the final DC pass's nodal and line prices (opt-in)
     if (!(lossTol > 0)) FailFlag<double>("--loss-tol", lossTol.ToString(System.Globalization.CultureInfo.InvariantCulture), "a tolerance above 0 MW");
     if (maxIter < 1) FailFlag<int>("--max-iter", maxIter.ToString(System.Globalization.CultureInfo.InvariantCulture), "at least 1");
     GridModel? m = LoadAnalysisCase(a, root, "acopf", "gridsim acopf <case> [--loss-tol 1e-3] [--max-iter 20] [--top N] [--costs case|<file.json>] [--prices]");
@@ -10771,6 +10941,8 @@ void RunInertiaPlacement(List<string> a, string root)
     if (!(condenserH > 0.0)) FailFlag<double>("--condenser-h", condenserH.ToString("R", inv), "an inertia constant above 0 s");
     if (!(postEvent >= 1.0) || postEvent > 60.0) FailFlag<double>("--post-event", postEvent.ToString("R", inv), "1 to 60 seconds");
     if (optimisePasses < 1) FailFlag<int>("--optimise-passes", optimisePasses.ToString(inv), "at least 1");
+    // cli-c-003 (#238): the optimised placement's budget was never range-checked (a negative or zero value reached Core).
+    if (!(optimiseBudget > 0.0)) FailFlag<double>("--optimise-budget", optimiseBudget.ToString("R", inv), "a budget above 0 GVA.s");
     for (int i = 1; i < budgets.Count; i++)
         if (!(budgets[i] > budgets[i - 1])) FailFlag<string>("--budgets", string.Join(",", budgets.Select(b => b.ToString("R", inv))), "budgets in ascending order with no repeats");
 
@@ -10799,6 +10971,14 @@ void RunInertiaPlacement(List<string> a, string root)
     }
     if (losses.Count == 0) FailFlag<string>("--losses", lossText, "at least one loss");
     if (placementNames.Count == 0) FailFlag<string>("--placements", placementText, "at least one placement");
+    // cli-c-003 (#238): the two search flags only steer the optimised placement; without it they were silently ignored.
+    if (!placementNames.Contains("optimised"))
+        foreach (string of in new[] { "--optimise-budget", "--optimise-passes" })
+            if (FlagIndex(a, of) >= 0)
+            {
+                Console.Error.WriteLine($"error: inertia-placement: {of} steers the optimised placement, which --placements leaves out; it would be silently ignored.");
+                Environment.Exit(CliExit.Usage);
+            }
 
     string caseArg = AnalysisCasePositional("inertia-placement", a) ?? "gb-full";
     GridModel m;
@@ -10816,6 +10996,7 @@ void RunInertiaPlacement(List<string> a, string root)
     Console.WriteLine($"GridSim  -  INERTIA PLACEMENT STUDY (RMS, synthetic GENROU machines, field: {(avr == "none" ? "held" : avr.ToUpperInvariant())})  *  {m.Name}");
     Console.WriteLine(new string('=', 66));
     GridSim.Core.Dynamics.Placement.InertiaPlacementReport rep;
+    string budgetFlag = "--budgets";   // cli-c-003 (#238): which flag a budget refusal names
     try
     {
         var sites = GridSim.Core.Dynamics.Placement.InertiaPlacementStudy.SpineTSites
@@ -10839,8 +11020,10 @@ void RunInertiaPlacement(List<string> a, string root)
                 case "optimised":
                 {
                     Console.WriteLine($"optimising the site weights at {optimiseBudget.ToString("0.###", inv)} GVA.s ({optimisePasses} pass(es)):");
+                    budgetFlag = "--optimise-budget";
                     var opt = GridSim.Core.Dynamics.Placement.InertiaPlacementStudy.Optimise(m, sites, optimiseBudget, losses, options,
                         optimisePasses, InertiaPlacementMachineData, Solve, exciter, line => Console.WriteLine("  " + line));
+                    budgetFlag = "--budgets";
                     Console.WriteLine($"  {opt.Evaluations} evaluations; worst bus RoCoF {opt.StartObjective.ToString("0.00000", inv)} -> {opt.Objective.ToString("0.00000", inv)} Hz/s");
                     placements.Add(GridSim.Core.Dynamics.Placement.InertiaPlacementStudy.SitePlacement("optimised",
                         "the T sites, weights from the coordinate search at " + optimiseBudget.ToString("0.###", inv) + " GVA.s: "
@@ -10852,6 +11035,17 @@ void RunInertiaPlacement(List<string> a, string root)
         }
         rep = GridSim.Core.Dynamics.Placement.InertiaPlacementStudy.Run(m, placements, losses, options, sites,
             InertiaPlacementMachineData, Solve, exciter, line => Console.WriteLine("  " + line));
+    }
+    // cli-c-003 (#238): a budget at or below the residual fleet inertia is a usage error naming its flag (it was exit 1
+    // with the raw ArgumentOutOfRangeException text, "(Parameter 'budgetGvaS')" and "Actual value was ...").
+    catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "budgetGvaS")
+    {
+        string why = ex.Message;
+        int cut = why.IndexOf(" (Parameter '", StringComparison.Ordinal);
+        if (cut > 0) why = why[..cut];
+        Console.Error.WriteLine($"error: inertia-placement: {budgetFlag}: {why}");
+        Environment.ExitCode = CliExit.Usage;
+        return;
     }
     catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
     {
@@ -10941,7 +11135,7 @@ void RunScuc(List<string> a, string root)
     string? dataFile = FlagString(a, "--uc-data");
     bool periodsGiven = a.Contains("--periods");   // CLI-24: 0 is a value to refuse, not "absent"
     int periodsFlag = FlagInt(a, "--periods", 0);
-    bool noLimits = a.Remove("--no-line-limits");
+    bool noLimits = TakeSwitch(a, "--no-line-limits");
     int nodeCap = FlagInt(a, "--node-cap", 100_000);
     double gap = FlagDouble(a, "--gap", 1e-6);
     int top = FlagCount(a, "--top", 12, 0);
@@ -11036,7 +11230,7 @@ void RunScopf(List<string> a, string root)
 {
     const string usage = "gridsim scopf <case> [--contingencies all|<i,j,...>] [--post-rating A|B|C] [--linear-costs case|<file.json>] [--full-lp] [--max-rounds 50] [--top 12]";
     var inv = System.Globalization.CultureInfo.InvariantCulture;
-    bool fullLp = a.Remove("--full-lp");
+    bool fullLp = TakeSwitch(a, "--full-lp");
     string? contText = FlagString(a, "--contingencies");
     string? costs = FlagString(a, "--linear-costs");
     int maxRounds = FlagCount(a, "--max-rounds", 50, 1);
@@ -11063,6 +11257,19 @@ void RunScopf(List<string> a, string root)
     }
     GridModel? m = LoadAnalysisCase(a, root, "scopf", usage);
     if (m is null) return;
+    // #237 cli-c-002: a --contingencies index outside the case or listed twice is refused here naming it (exit 1, as
+    // ScopfCliProcessTests pins); Core refused it with its raw " (Parameter ...)" text. Exit 2 would need the owner.
+    if (contingencies is not null)
+    {
+        var seenOutage = new HashSet<int>();
+        foreach (int k in contingencies)
+        {
+            if (k >= m.Branches.Count)
+            { Console.Error.WriteLine($"error: scopf --contingencies: branch index {k.ToString(inv)} is not in the case (it has {m.Branches.Count.ToString(inv)} branches, indices from 0)."); Environment.ExitCode = CliExit.InputError; return; }
+            if (!seenOutage.Add(k))
+            { Console.Error.WriteLine($"error: scopf --contingencies: branch index {k.ToString(inv)} is listed twice."); Environment.ExitCode = CliExit.InputError; return; }
+        }
+    }
 
     // Costs: the fuel-type merit order (GBP/MWh), or with --linear-costs each unit's own curve, which must be linear (the
     // preventive SCOPF takes a marginal cost per unit; a quadratic or piecewise-linear curve is refused, not approximated).
@@ -11118,7 +11325,7 @@ void RunScopf(List<string> a, string root)
     GridSim.Core.Analysis.ScopfResult r;
     try { r = GridSim.Core.Analysis.DcScopf.Solve(m, o); }
     catch (Exception ex) when (ex is ArgumentException or InvalidDataException or InvalidOperationException)
-    { Console.Error.WriteLine($"[scopf] {ex.Message}"); Environment.ExitCode = CliExit.InputError; return; }
+    { Console.Error.WriteLine($"[scopf] {CliExit.UserMessage(ex)}"); Environment.ExitCode = CliExit.InputError; return; }   // #237: no " (Parameter ...)" suffix
 
     string money = costs is null ? "GBP" : "cost units";
     string rateLetter = rating switch { PostFaultRating.RateB => "B", PostFaultRating.RateC => "C", _ => "A" };
@@ -11174,7 +11381,7 @@ void RunQsts(List<string> a, string root)
 {
     const string usage = "gridsim qsts <case> --study <file.json> [--top 10] [--allow-unsettled]";
     RequireVerbFlags("qsts", a, "--study", "--top", "--allow-unsettled");
-    bool allowUnsettled = a.Remove("--allow-unsettled");
+    bool allowUnsettled = TakeSwitch(a, "--allow-unsettled");
     string? studyPath = FlagString(a, "--study");
     int top = FlagCount(a, "--top", 10, 0);
     if (studyPath is null) { Console.Error.WriteLine($"error: qsts needs --study <file.json>. usage: {usage}"); Environment.ExitCode = CliExit.Usage; return; }
@@ -11270,6 +11477,27 @@ void RunHosting(List<string> a, string root)
             else snaps.Add(new HC.HostingSnapshot(d, rr));
         }
     }
+    // cli-c-023 (#287): a flag value Core would refuse is a usage error (exit 2) before the case is loaded, not an input
+    // error after it; --reverse-allowance-mw was not checked at all. (An unknown --buses id needs the case: Core refuses it,
+    // exit 1, as HostingCliProcessTests pins.)
+    string? hostingBad =
+        !double.IsNaN(maxMw) && !(maxMw > 0) ? "--max-mw must be above 0"
+        : !double.IsNaN(tolMw) && !(tolMw > 0) ? "--tolerance-mw must be above 0"
+        : !double.IsNaN(tolMw) && !double.IsNaN(maxMw) && !(tolMw < maxMw) ? "--tolerance-mw must be below --max-mw"
+        : !(mvaPerMw >= 1) ? "--mva-per-mw must be at least 1"
+        : !(loadPf > 0 && loadPf <= 1) ? "--load-pf must be in (0, 1]"
+        : !(reverseAllowance >= 0) ? "--reverse-allowance-mw must be 0 or more"
+        : !(allowedS >= 0) ? "--allowed-violation-s must be 0 or more"
+        : !double.IsNaN(tapPct) && !(tapPct >= 0) ? "--tap-increase-pct must be 0 or more"
+        : snaps is not null && snaps.Any(sn => !(sn.LoadMultiplier >= 0) || !(sn.ResourceMultiplier >= 0) || !double.IsFinite(sn.LoadMultiplier) || !double.IsFinite(sn.ResourceMultiplier))
+            ? "--snapshots multipliers must be finite and 0 or more"
+        : null;
+    if (hostingBad is not null)
+    {
+        Console.Error.WriteLine($"error: hosting: {hostingBad}. usage: {usage}");
+        Environment.ExitCode = CliExit.Usage;
+        return;
+    }
     GridModel? m = LoadAnalysisCase(a, root, "hosting", usage);
     if (m is null) return;
     List<int>? candidates = null;
@@ -11346,10 +11574,10 @@ void RunIec60909(List<string> a, string root)
     // applies the IEC 60909-0 impedance-correction factors (K_G, K_S / K_SO, K_T) with the generators' rated power factor
     // from --rated-pf (required: GridSim carries none). All opt-in: without them the run is exactly as before.
     string? breakerSpec = FlagString(a, "--breaker");
-    bool branchesOut = a.Remove("--branches");
-    bool allBuses = a.Remove("--all-buses");
-    bool corrections = a.Remove("--corrections");
-    bool noUnitOltc = a.Remove("--no-unit-oltc");
+    bool branchesOut = TakeSwitch(a, "--branches");
+    bool allBuses = TakeSwitch(a, "--all-buses");
+    bool corrections = TakeSwitch(a, "--corrections");
+    bool noUnitOltc = TakeSwitch(a, "--no-unit-oltc");
     double ratedPf = FlagDouble(a, "--rated-pf", double.NaN);
     if (type is not ("3ph" or "ll" or "slg" or "dlg")) FailFlag<string>("--type", type, "3ph, ll, slg or dlg");
     if (!(tb > 0)) FailFlag<double>("--tb", tb.ToString(System.Globalization.CultureInfo.InvariantCulture), "a breaker time above 0 s");
@@ -11549,8 +11777,8 @@ void RunG74(List<string> a, string root)
     const string usage = "gridsim g74 <case> (--bus <id> | --all-buses) [--time <s>[,<s>...]] [--tb 0.10] [--tk 1.0] [--g74-data <file.json>] [--no-decay] "
         + "[--objective max|min] [--peak-method b|c] [--breaker kV,making_kA,breaking_kA,withstand_kA[,seconds]]";
     int bus = FlagInt(a, "--bus", int.MinValue);
-    bool allBuses = a.Remove("--all-buses");
-    bool noDecay = a.Remove("--no-decay");
+    bool allBuses = TakeSwitch(a, "--all-buses");
+    bool noDecay = TakeSwitch(a, "--no-decay");
     string? dataPath = FlagString(a, "--g74-data");
     string? timeText = FlagString(a, "--time");
     double tb = FlagDouble(a, "--tb", 0.10);
@@ -11658,7 +11886,7 @@ void RunSc61363(List<string> a, string root)
     const string usage = "gridsim sc-61363 <case> (--bus <id> | --all-buses) --iec61363-data <file.json> [--time <s>[,<s>...]] [--tb 0.10] "
         + "[--objective max|min] [--breaker making_peak_kA,breaking_rms_kA]";
     int bus = FlagInt(a, "--bus", int.MinValue);
-    bool allBuses = a.Remove("--all-buses");
+    bool allBuses = TakeSwitch(a, "--all-buses");
     string? dataPath = FlagString(a, "--iec61363-data");
     string? timeText = FlagString(a, "--time");
     double tb = FlagDouble(a, "--tb", 0.10);
@@ -11832,7 +12060,7 @@ void RunAnsiSc(List<string> a, string root)
     const string usage = "gridsim ansi-sc <case> (--bus <id> | --all-buses) --ansi-data <file.json> [--parting-cycles <n>] [--prefault 1.0] "
         + "[--breaker kV,closing_latch_kA,interrupting_kA]";
     int bus = FlagInt(a, "--bus", int.MinValue);
-    bool allBuses = a.Remove("--all-buses");
+    bool allBuses = TakeSwitch(a, "--all-buses");
     string? dataPath = FlagString(a, "--ansi-data");
     string? partingText = FlagString(a, "--parting-cycles");
     double prefault = FlagDouble(a, "--prefault", 1.0);
@@ -12054,13 +12282,30 @@ void RunAudit(List<string> a)
                 return;
             }
         using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        // cli-b-017: each key file is created new (FileMode.CreateNew: never written through a name or link that appeared
+        // after the check above), the private key readable by its owner only on Linux and macOS (0600, as the rpc token
+        // file), and a private key whose public half cannot be written is removed, so no half pair is left behind. The
+        // bytes are the same PEM text File.WriteAllText wrote (ASCII, no byte order mark).
+        bool privateCreated = false;
         try
         {
-            File.WriteAllText(a[2], key.ExportPkcs8PrivateKeyPem() + "\n");
-            File.WriteAllText(a[3], key.ExportSubjectPublicKeyInfoPem() + "\n");
+            var po = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows()) po.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var f = new FileStream(a[2], po))
+            {
+                privateCreated = true;
+                f.Write(System.Text.Encoding.ASCII.GetBytes(key.ExportPkcs8PrivateKeyPem() + "\n"));
+            }
+            using (var f = new FileStream(a[3], new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None }))
+                f.Write(System.Text.Encoding.ASCII.GetBytes(key.ExportSubjectPublicKeyInfoPem() + "\n"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            if (privateCreated)
+            {
+                try { File.Delete(a[2]); }
+                catch (Exception del) when (del is IOException or UnauthorizedAccessException) { }
+            }
             Console.Error.WriteLine($"error: audit keygen: {ex.Message}");
             Environment.ExitCode = 1;
             return;
@@ -13111,8 +13356,6 @@ void RunProtectionCheck(List<string> a, string root)
     pcr?.Complete();
 }
 
-// F10: the relay-verdict table shared by protection-check and fault: one row per verdict, from the fields the console
-// table prints (time_to_trip_s is empty when the element has no trip time; 0 or less is instantaneous).
 // RC5 per-unit protection: the unit relay table of protection-check (console and result file).
 static void UnitRelaySection(CliResult? pcr, GridSim.Core.Protection.UnitProtectionSet units, IEnumerable<GridSim.Core.Protection.RelayVerdict> verdicts)
 {
@@ -13140,6 +13383,8 @@ static void UnitRelaySection(CliResult? pcr, GridSim.Core.Protection.UnitProtect
     }
 }
 
+// F10: the relay-verdict table shared by protection-check and fault: one row per verdict, from the fields the console
+// table prints (time_to_trip_s is empty when the element has no trip time; 0 or less is instantaneous).
 static void RelayVerdictTable(CliResult rep, string name, IEnumerable<GridSim.Core.Protection.RelayVerdict> verdicts)
 {
     CliResultTable t = rep.Table(name, "device", "function", "location", "quantity", "unit", "pickup", "time_to_trip_s", "basis");
@@ -13952,7 +14197,10 @@ GridSim.Core.Synchrophasor.C37118LiveCapture? ReceiveLivePmu(List<string> a, str
     var options = new GridSim.Core.Synchrophasor.C37118LiveOptions(dataFrames, TimeSpan.FromSeconds(seconds), udpSource, AllowAnyUdpSender: udpAnySender);
     if (!target.tcp)
     {
-        System.Net.IPAddress bind = System.Net.IPAddress.Parse(target.host);
+        // #188 cli-b-018: udp:// binds an IP address; a host name (udp://localhost:4712) crashed IPAddress.Parse with an
+        // unhandled FormatException. It is a usage error naming the form.
+        if (!System.Net.IPAddress.TryParse(target.host, out System.Net.IPAddress? bind))
+        { Console.Error.WriteLine($"error: pmu-ingest --live {address}: a udp:// stream binds an IP address (udp://127.0.0.1:port, udp://0.0.0.0:port or udp://:port), not the host name '{target.host}'."); Environment.ExitCode = 2; return null; }
         // Bug #173: refuse a bind beyond loopback with nobody named as the sender, as a usage error (exit 2), before the
         // port is opened, naming both flags.
         try { options.RequireUdpSenderRule(bind); }
@@ -13968,7 +14216,7 @@ GridSim.Core.Synchrophasor.C37118LiveCapture? ReceiveLivePmu(List<string> a, str
     {
         return target.tcp
             ? GridSim.Core.Synchrophasor.C37118LiveReceiver.ReceiveTcp(target.host, target.port, idCode, options)
-            : GridSim.Core.Synchrophasor.C37118LiveReceiver.ReceiveUdp(System.Net.IPAddress.Parse(target.host), target.port, options);
+            : GridSim.Core.Synchrophasor.C37118LiveReceiver.ReceiveUdp(System.Net.IPAddress.Parse(target.host), target.port, options);   // checked above (#188)
     }
     catch (Exception ex) when (ex is InvalidDataException or IOException or System.Net.Sockets.SocketException or FormatException)
     {
@@ -14785,11 +15033,6 @@ void RunUnbalancedFault(GridModel m, string arg, PowerFlowResult prefault, int b
     if (noEarthingData) Environment.ExitCode = 3;
 }
 
-// D-DOC-158 (October 2026): the end of the fault summary line. "Primary clearance" is ProtectionReport.PrimaryClearance:
-// the faulted busbar's differential (87, instantaneous unit protection) when it operates, else the fastest operating
-// BRANCH element with an operating time (50 / 51 / 21 zones / 49 / 50N / 51N / 21N zones / 46). It used to be whatever row headed the list sorted by raw margin, whose unit differs
-// per element, so `fault uk --bus 1` named Moyle reverse power (a generator element, in MW) as the primary clearance.
-// When no timed branch element operates, the line says so instead of naming a non-clearing element.
 // D-DOC-097 (October 2026): the note after "Ik = ..." in iec60909, saying which IEC 60909-0 rule the steady-state current
 // follows. Nothing is printed far from every generator (Ik = Ik'' exactly, as before).
 static string SteadyBasisNote(GridSim.Core.Protection.ShortCircuit.SteadyStateBasis basis) => basis switch
@@ -14803,6 +15046,11 @@ static string SteadyBasisNote(GridSim.Core.Protection.ShortCircuit.SteadyStateBa
     _ => "",
 };
 
+// D-DOC-158 (October 2026): the end of the fault summary line. "Primary clearance" is ProtectionReport.PrimaryClearance:
+// the faulted busbar's differential (87, instantaneous unit protection) when it operates, else the fastest operating
+// BRANCH element with an operating time (50 / 51 / 21 zones / 49 / 50N / 51N / 21N zones / 46). It used to be whatever row headed the list sorted by raw margin, whose unit differs
+// per element, so `fault uk --bus 1` named Moyle reverse power (a generator element, in MW) as the primary clearance.
+// When no timed branch element operates, the line says so instead of naming a non-clearing element.
 static string PrimaryClearanceText(GridSim.Core.Protection.ProtectionReport rep)
 {
     if (rep.Operating.Count == 0) return ".";
@@ -14857,6 +15105,9 @@ void RunSimdCheck(GridSim.Core.Numerics.SimdTier? expect)
     }
 }
 
+// Fail-fast GPU preflight: report each backend's availability and try one tiny isolated solve on it,
+// flushing every step, so a rented box reveals go/no-go (and exactly where it breaks) in seconds -
+// before the full sweep, and before a bad native call can take the whole run down with it.
 void RunGpuCheck()
 {
     void Line(string s) { Console.WriteLine(s); Console.Out.Flush(); }
@@ -14934,7 +15185,14 @@ void RunBenchEstimate(List<string> a, int runs, string root)
 {
     string casesArg = FlagString(a, "--cases") ?? "case14,case30,case57,case118,case300";
     var labels = casesArg.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-    labels.AddRange(Positionals(a).Skip(1).Where(p => Directory.Exists(p) && File.Exists(Path.Combine(p, "system.json"))));
+    // cli-c-007 (#253): a positional that is not a JSON case folder (a mistyped folder, a .m file, a case name) was dropped
+    // without a word and the run reported success on the --cases list alone; it is a usage error naming it.
+    foreach (string p in Positionals(a).Skip(1))
+    {
+        if (Directory.Exists(p) && File.Exists(Path.Combine(p, "system.json"))) { labels.Add(p); continue; }
+        Console.Error.WriteLine($"error: bench --estimate: '{p}' is not a JSON case folder (a folder with system.json); name other cases with --cases.");
+        Environment.Exit(CliExit.Usage);
+    }
 
     string outDir = DefaultResultsPath("bench-estimate");   // N079: under results/ in the current directory
     CliFiles.OutputFolder(outDir, "output folder");   // D-DOC-072: refused if it is an existing file
@@ -15322,7 +15580,7 @@ void RunBench(int runs, int parallel, string? outPath, string root, string? gpuV
     }
 }
 
-// -------- N-1 sweep (parallel, full or sampled) --------------------------------------------------
+// losses <case>: the loss allocation of the solved case (the zone table among its outputs).
 void RunLossAllocation(List<string> a, string root)
 {
     // F01 (October 2026): an unknown case name used to escape LoadNamed as an unhandled ArgumentException (a stack
@@ -15383,6 +15641,7 @@ void RunLossAllocation(List<string> a, string root)
     }
 }
 
+// -------- N-1 sweep (parallel, full or sampled) --------------------------------------------------
 void RunNMinus1Sweep(List<string> a, int parallel, int sample, string? outPath, string root, bool losses = false)
 {
     // Case selection, decided BEFORE any output file is opened: --all (the registry), or one network from the
@@ -15715,6 +15974,23 @@ void RunStress(List<string> a, double from, double to, double step, int parallel
         Console.Error.WriteLine($"error: stress --step must be positive (got {step}); the load sweep would never terminate.");
         Environment.Exit(2);
     }
+    // cli-c-008 (#254): a load factor of 0 or below is no load level; a step below 1e-4 builds duplicate load points after
+    // the 4-decimal rounding; and the point count is bounded so a tiny step over a wide range is refused, not allocated.
+    if (!(from > 0))
+    {
+        Console.Error.WriteLine($"error: stress --from must be above 0 (got {from.ToString(System.Globalization.CultureInfo.InvariantCulture)}); a load factor is a multiple of the base load.");
+        Environment.Exit(2);
+    }
+    if (step > 0 && step < 1e-4)
+    {
+        Console.Error.WriteLine($"error: stress --step must be at least 0.0001 (got {step.ToString(System.Globalization.CultureInfo.InvariantCulture)}); load factors are rounded to 4 decimals, so a smaller step repeats load points.");
+        Environment.Exit(2);
+    }
+    if (step > 0 && from <= to && (to - from) / step > 100_000)
+    {
+        Console.Error.WriteLine("error: stress --from/--to/--step give more than 100,000 load points; widen --step or narrow the range.");
+        Environment.Exit(2);
+    }
     // An empty load range (--from above --to) used to build no load points, solve nothing, print a table of
     // "<none>" rows and exit 0. Refuse it as a usage error before any output file is opened.
     if (from > to)
@@ -15776,13 +16052,22 @@ void RunStress(List<string> a, double from, double to, double step, int parallel
         // run, so a broken solver can never read as "collapsed at this load".
         int threw = 0;
         string? firstThrow = null;
+        // #255 cli-c-009: "first" is the failure at the LOWEST load factor, whichever worker reaches it first, so the
+        // warning is the same on every run and for every --parallel setting.
+        double firstThrowFactor = double.PositiveInfinity;
+        object firstThrowLock = new();
         GridSim.Core.Analysis.LoadabilityGridScan scan = GridSim.Core.Analysis.ContinuationPowerFlow.ScanGrid(factors, f =>
         {
             try { return factory().Solve(GridScenario.AtLoad(baseM, f), opt); }
             catch (Exception ex) when (ex is InvalidOperationException or ArithmeticException)
             {
                 Interlocked.Increment(ref threw);
-                Interlocked.CompareExchange(ref firstThrow, $"x{f:F2}: {ex.Message}", null);
+                lock (firstThrowLock)
+                {
+                    string failMsg = $"x{f:F2}: {ex.Message}";
+                    if (f < firstThrowFactor || (f == firstThrowFactor && string.CompareOrdinal(failMsg, firstThrow) < 0))
+                    { firstThrowFactor = f; firstThrow = failMsg; }
+                }
                 return null;
             }
         }, dop);
@@ -15847,6 +16132,15 @@ void RunChain(List<string> a, int steps, string mode, double rampPct, string? ou
     mode = mode.ToLowerInvariant();
     if (mode is not ("fixed" or "ramp" or "daily"))
         FailFlag<string>("--mode", mode, "'fixed', 'ramp' or 'daily'");
+    // cli-c-008 (#254): --ramp-pct is read only by --mode ramp (elsewhere it was silently ignored), and a ramp that takes
+    // the load to 0 or below within --steps is refused (it went negative after a few steps).
+    if (mode != "ramp" && FlagIndex(a, "--ramp-pct") >= 0)
+    {
+        Console.Error.WriteLine($"error: chain --ramp-pct is read only with --mode ramp (--mode {mode} does not ramp the load, so it would be silently ignored).");
+        Environment.Exit(CliExit.Usage);
+    }
+    if (mode == "ramp" && !(1.0 + rampPct / 100.0 * (steps - 1) > 0))
+        FailFlag<double>("--ramp-pct", rampPct.ToString("R", System.Globalization.CultureInfo.InvariantCulture), "a ramp that keeps the load above 0 for every step");
 
     // Positional case and/or --dir (SelectCase; --dir used to be accepted and ignored, so the run silently chained
     // case118). Decided before any output file is opened.
@@ -15966,8 +16260,6 @@ static string ChiText(GridSim.Core.Estimation.ChiSquareOutcome o) => o switch
     _ => "not-run",
 };
 
-// True when a free token names a case rather than something else (a generator name for trip, an output path for
-// export): an existing folder, a MATPOWER .m name, or one of LoadNamed's built-in names. It does not load anything.
 // True when the file is a GridSim v2 JSON document whose "schema" tag is a case manifest ("gridsim-case/...").
 // Used by `export` so a manifest argument is read as the case and never overwritten (docs-session DATA LOSS finding).
 // A file that does not parse as JSON is simply not a manifest.
@@ -16011,6 +16303,8 @@ static bool NamesNoCase(string arg) =>
     && !arg.EndsWith(".uct", StringComparison.OrdinalIgnoreCase)
     && !BuiltInCases.Names.Contains(arg.ToLowerInvariant());
 
+// True when a free token names a case rather than something else (a generator name for trip, an output path for
+// export): an existing folder, a MATPOWER .m name, or one of LoadNamed's built-in names. It does not load anything.
 static bool IsCaseArgument(string arg, string root)
 {
     _ = root;   // the built-in names do not depend on the install folder; kept so callers read like LoadNamed's
@@ -16093,12 +16387,12 @@ GridModel LoadNamed(string name, string root) => name.ToLowerInvariant() switch
 // violation, an outage with violations, an outage that islands or does not solve, or (nminus2 / n-1-1) a single outage
 // left out of the pairing because it already fails on its own.
 
-// Solve and classify the base case for a contingency verb; null (with exit code 3 set and the reason on stderr) when it
-// does not converge.
 // GR-213: the contingency verbs' study solver (D04: the Newton engine by the shared rule, in the OLTC loop) on the
 // backend the user selected. CPU: identical to ContingencyAnalysis.CreateStudySolver.
 IPowerFlowSolver StudySolverOnBackend(GridModel model) => ContingencyAnalysis.WithOltcLoop(backend.NewtonSolver(model));
 
+// Solve and classify the base case for a contingency verb; null (with exit code 3 set and the reason on stderr) when it
+// does not converge.
 ContingencyResult? ContingencyBaseCase(string verb, GridModel model)
 {
     // GR-213: the study solver on the selected backend (--cpu / --gpu), as nminus1-sweep and stress use. On the CPU this
@@ -16238,12 +16532,7 @@ static void ReportContingency(string caseName, string scope, ContingencyResult b
     if (rep is null) return;
     // F20: only when outage types or the post-fault rating were chosen (the default file layout is unchanged): the rating
     // used and, per outage, its kind, the load / generation it took and any reference move.
-    if (f20PostFaultRating is not null)
-    {
-        rep.Set("post_fault_rating", f20PostFaultRating);
-        CliResultTable kinds = rep.Table("outage_details", "outage", "kind", "lost_load_mw", "lost_generation_mw", "note");
-        foreach (ContingencyResult c in results) kinds.Row(c.Outage, c.Kind.ToString(), c.LostLoadMw, c.LostGenerationMw, c.Note ?? "");
-    }
+    if (f20PostFaultRating is not null) rep.Set("post_fault_rating", f20PostFaultRating);
     bool secure = baseCase.Violations.Count == 0 && failing + excluded.Count == 0;
     // N107: "islanded" counts the outages that split the network; "not_solved" the connected ones with no solution
     // (both used to be counted as islanded).
@@ -16262,6 +16551,13 @@ static void ReportContingency(string caseName, string scope, ContingencyResult b
             c.Converged ? c.MaxBranchLoadingPercent : null, c.Converged ? c.WorstBoundaryLoadingPercent : null,
             c.Converged ? c.MinVm : null, c.Converged ? c.MaxVm : null,
             c.Converged ? c.Violations.Count : null, string.Join("; ", c.Violations), string.Join("; ", c.PreExistingViolations));
+    // final-021 (#408): outage_details is created after outages, so --csv <file> is the outages table whatever the flags
+    // (it was outage_details, and the outages table moved to <stem>-outages.csv), as the --ras report already orders them.
+    if (f20PostFaultRating is not null)
+    {
+        CliResultTable kinds = rep.Table("outage_details", "outage", "kind", "lost_load_mw", "lost_generation_mw", "note");
+        foreach (ContingencyResult c in results) kinds.Row(c.Outage, c.Kind.ToString(), c.LostLoadMw, c.LostGenerationMw, c.Note ?? "");
+    }
     CliResultTable ex = rep.Table("excluded_single_outages", "outage", "reason");
     foreach (ContingencyResult c in excluded) ex.Row(c.Outage, c.Violations.Count > 0 ? c.Violations[0] : "");
     rep.Complete();
@@ -16464,8 +16760,12 @@ void RunScreen(GridModel model, int top, string? csvPath = null)
         // console's RoCoF column and the 0.125 Hz/s limit test use), so it is named peak_rocof_hz_per_s. It was called
         // initial_rocof_hz_per_s, which promised the t = 0+ value. Same numbers, same position; only the header changed.
         w.WriteLine("name,lost_mw,remaining_inertia_gva_s,peak_rocof_hz_per_s,nadir_hz,rocof_breach,statutory_breach,lfdd_risk");
+        // final-022 (#409): round-trip invariant numbers and lower-case booleans, the CLI's CSV conventions (it rounded to
+        // F1..F4 and wrote True/False).
+        static string ScreenNum(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        static string ScreenBool(bool v) => v ? "true" : "false";
         foreach (RocofScreeningResult r in results)
-            w.WriteLine($"{Csv(r.Name)},{r.LostMw:F1},{r.RemainingInertiaGvaS:F2},{r.InitialRocofHzPerS:F4},{r.NadirHz:F3},{r.RocofBreach},{r.StatutoryBreach},{r.LfddRisk}");
+            w.WriteLine($"{Csv(r.Name)},{ScreenNum(r.LostMw)},{ScreenNum(r.RemainingInertiaGvaS)},{ScreenNum(r.InitialRocofHzPerS)},{ScreenNum(r.NadirHz)},{ScreenBool(r.RocofBreach)},{ScreenBool(r.StatutoryBreach)},{ScreenBool(r.LfddRisk)}");
         Console.WriteLine($"Screening -> {Path.GetFullPath(csvPath)} ({results.Count} rows)");
     }
 
@@ -17217,7 +17517,9 @@ void RunModal(List<string> a, string root)
 {
     // Flags (consume values up front so the sole positional token is the case name).
     double? damping = null;
-    int di = a.IndexOf("--damping");
+    // #267 cli-c-010: FlagIndex refuses a repeated --damping, --export or --dyn-data (GR-670), and an empty --dyn-data
+    // value is a missing value.
+    int di = FlagIndex(a, "--damping");
     if (di >= 0)
     {
         // Finite and not negative: NaN / Infinity crashed in the assembler (an ArgumentException the verb did not
@@ -17228,7 +17530,7 @@ void RunModal(List<string> a, string root)
         else { damping = dv; a.RemoveRange(di, 2); }
     }
     string? exportPath = null;
-    int ei = a.IndexOf("--export");
+    int ei = FlagIndex(a, "--export");
     if (ei >= 0)
     {
         // GR-699: a following --flag is not a file name (it used to be taken as one).
@@ -17241,10 +17543,10 @@ void RunModal(List<string> a, string root)
     // so modal takes them from it (its GENROU subtransient reactances and time constants, exciters and governors are not
     // part of this model, and the header says so). Without the flag nothing below changes.
     string? dynDataPath = null;
-    int ddi = a.IndexOf("--dyn-data");
+    int ddi = FlagIndex(a, "--dyn-data");
     if (ddi >= 0)
     {
-        if (ddi + 1 >= a.Count || a[ddi + 1].StartsWith("--", StringComparison.Ordinal))
+        if (FlagValueMissing(a, ddi))
             FailFlag<string>("--dyn-data", ddi + 1 < a.Count ? a[ddi + 1] : "", "a gridsim-dynamics/2 file");
         dynDataPath = a[ddi + 1]; a.RemoveRange(ddi, 2);
     }
@@ -17820,6 +18122,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
         cfg = cfg with { SystemResponseServices = GbResponseServices.Typical(gbScale) };
     var ev = new[] { new FrequencyEvent(FrequencyDynamics.DesignEventSeconds, -lost) };   // trip at t = 1 s (R171: shared name)
     FrequencyResponse resp;
+    bool lumpedTrip = false;   // cli-c-012 (#270): true when resp below is the plain lumped swing
     // N158: the shared post-trip copy (keeps out-of-service units; same in-service list as the old hand-built copy). Built
     // once here, so the asset-fleet run below and the --envelope sweep (R095) solve exactly the same post-trip model.
     GridModel postTripModel = PostTripModel.Without(model, gen);
@@ -17877,6 +18180,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
     else
     {
         resp = FrequencyDynamics.Simulate(remaining, demand, ev, cfg);
+        lumpedTrip = true;
     }
 
     Console.WriteLine($"GridSim  -  contingency on {model.Name}");
@@ -17899,7 +18203,11 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
     Console.WriteLine();
 
     FrequencyResponse low = FrequencyDynamics.Simulate(remaining / 2, demand, ev, cfg);
-    Console.WriteLine($"...at HALF the inertia ({remaining / 2000:F1} GVAs): RoCoF {low.InitialRocofHzPerS:F3} Hz/s, nadir {low.NadirHz:F3} Hz");
+    // cli-c-012 (#270): the half-inertia line is always the plain lumped swing; after an --asset-dynamics or distributed
+    // run it says so, instead of reading as the same model at half the inertia. A lumped run prints the line as before.
+    Console.WriteLine(lumpedTrip
+        ? $"...at HALF the inertia ({remaining / 2000:F1} GVAs): RoCoF {low.InitialRocofHzPerS:F3} Hz/s, nadir {low.NadirHz:F3} Hz"
+        : $"...at HALF the inertia ({remaining / 2000:F1} GVAs), plain lumped swing (no asset fleet, no speed domains; not the model above): RoCoF {low.InitialRocofHzPerS:F3} Hz/s, nadir {low.NadirHz:F3} Hz");
 
     // R079 (October 2026, stream F front doors; Ruling R1): --band, the uncertainty band of THIS trip's nadir over the swing
     // constants that are literature-typical and not fitted to GB data (DynamicsConfig: DampingPctPerHz, ResponsiveFraction,

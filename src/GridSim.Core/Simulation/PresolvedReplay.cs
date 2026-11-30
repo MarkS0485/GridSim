@@ -174,30 +174,35 @@ public sealed class PresolvedReplay
 
             double? hour = null;
             string? label = null;
-            if (iT >= 0 && Num(iT) is double ts) { hour = ts / 3600.0; label = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"t={ts:F2}s"); }   // bug #193: invariant
-            else if (iTime >= 0 && iTime < f.Length)
+            bool fromSeconds = false;
+            if (iT >= 0 && Num(iT) is double ts) { hour = ts / 3600.0; label = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"t={ts:F2}s"); fromSeconds = true; }   // bug #193: invariant
+            // corerest-024 (#201): a row's time_utc is horizon-checked whenever it has one, also when t_seconds gives the frame
+            // its clock (the check sat in the else branch, so any sidecar with a t_seconds column skipped it for every row).
+            // The clock and label of such a row still come from t_seconds, as before.
+            if (iTime >= 0 && iTime < f.Length)
             {
-                label = f[iTime].Trim();
+                string stamp = f[iTime].Trim();
+                if (!fromSeconds) label = stamp;
                 // A naive stamp (no 'Z' and no offset) is UTC by contract: the column is called time_utc. Without
                 // AssumeUniversal, .NET reads a naive stamp as machine-local time and AdjustToUniversal then shifts
                 // it by the local offset, so on a BST machine every frame's hour came out one hour early. With both
                 // flags a naive stamp is taken as UTC, and a stamp that carries 'Z' or an offset is still converted
                 // to UTC exactly as before.
-                if (label.Length > 0)
+                if (stamp.Length > 0)
                 {
                     // ISO 8601 only (UtcTime.TryParseIso8601, as every other GridSim instant): the lenient parse read
                     // 01/02/2024 as 2 January. The writer (gda-replay) stamps the round-trip "o" form, which is ISO.
-                    if (!Diagnostics.UtcTime.TryParseIso8601(label, out DateTime dt))
+                    if (!Diagnostics.UtcTime.TryParseIso8601(stamp, out DateTime dt))
                     {
                         // Fail loud: a present but unreadable timestamp used to leave the hour silently at 0
                         // (midnight), which mislabels the replay clock rather than telling anyone the CSV is bad.
                         throw new InvalidDataException(
-                            $"{Path.GetFileName(csv)} line {r + 1}: time_utc '{label}' is not a readable date/time.");
+                            $"{Path.GetFileName(csv)} line {r + 1}: time_utc '{stamp}' is not a readable date/time.");
                     }
                     // D-DOC-061: a replayed state is a grid instant, so it must be older than the horizon.
                     Diagnostics.ForwardInferenceGuard.RejectFuture(dt, utcNow,
                         $"{Path.GetFileName(csv)} line {r + 1}: replayed state time_utc");
-                    hour = dt.TimeOfDay.TotalHours;
+                    if (!fromSeconds) hour = dt.TimeOfDay.TotalHours;
                 }
             }
 

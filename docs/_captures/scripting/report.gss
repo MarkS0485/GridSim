@@ -1,0 +1,8 @@
+GRAMMAR 1
+# A one-page report of the WSCC 9-bus case: elements, buses and branches, and the solve export.
+LOAD CASE "data/matpower/lib/case9.m" FREQUENCY 60 HZ
+REPORT ELEMENTS
+SOLVE POWERFLOW
+REPORT BUSES
+REPORT BRANCHES
+EXPORT RESULT "results/case9-base.json"

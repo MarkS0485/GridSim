@@ -418,8 +418,12 @@ public static class PsseRawWriter
         if (model.Boundaries.Count > 0) notes.Add($"{model.Boundaries.Count} boundary(ies) not written: RAW has no boundary element.");
         if (model.AssetDynamics is not null || model.Protections is not null) notes.Add("the asset-dynamics and protection bundles are not written: RAW has no place for them.");
 
-        var order = new List<int>(lines);
-        order.AddRange(xfmrs);
+        // #83: only the branches the reader rebuilds: an out-of-service line or transformer is written with ST / STAT 0, which
+        // the reader skips, so listing it made InFileOrder hold a branch the read-back does not (as UcteWriter and
+        // CgmesWriter already leave them out).
+        var order = new List<int>(lines.Count + xfmrs.Count + seriesOrder.Count);
+        foreach (int k in lines) if (model.Branches[k].InService) order.Add(k);
+        foreach (int k in xfmrs) if (model.Branches[k].InService) order.Add(k);
         order.AddRange(seriesOrder);
         return new PsseWriteResult(sb.ToString(), notes, order);
     }

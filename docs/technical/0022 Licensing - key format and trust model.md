@@ -37,7 +37,13 @@ Not protected, by design:
 
 - **Sharing.** A key names a holder but is not bound to a machine, a user or a process. Anyone holding the token can use it.
 - **Revocation.** Nothing can withdraw an issued key. Rotating the signing key invalidates every key signed by the old one.
-- **The system clock.** Expiry compares the expiry date with `DateTime.UtcNow`; a user who sets the clock back extends a key.
+- **The system clock, in part.** There is no trusted time offline. Since R5 (#421) the gate's "today"
+  (`LicenceGate.Today`) is the latest of the UTC clock date, `LicenceClock.SourceDate` (the build's source-commit date,
+  stamped into GridSim.Core as the `GridSimSourceDate` assembly metadata) and the high-water mark in `licence-seen.txt`
+  beside the licence file (advanced to the clock date by `Resolve` whenever a key is in use, never moved back, written
+  owner-only off Windows, best effort). A clock set back no longer extends a key while the mark is kept. Deleting or
+  editing the mark, or an older build with a clock set back, still does: the mark is a plain file and the machine holds
+  no secret that could seal it.
 - **The binary.** A rebuilt GridSim with a different embedded public key, or with the gate removed, runs unlicensed code.
   The licence terms, not the software, forbid it.
 - **Secrecy of the holder.** Email address and organisation are in the clear in every key.
@@ -195,8 +201,11 @@ on macOS, the folder .NET returns for that special folder.
 1  bundled                                              -> allowed, never counted
 2  entitlement is not the FreeDefault object and
    its major version != the gate's build major version  -> free-tier rules, with the major-version message
-3  entitlement.IsNotYetValid  (UtcNow date < Issued)    -> free-tier rules, with the "starts on <Issued>" message
-4  entitlement.IsExpired  (UtcNow date > Expires)       -> free-tier rules, with the expiry message
+3  gate.IsNotYetValid  (Today < Issued)                 -> free-tier rules, with the "starts on <Issued>" message
+4  gate.IsExpired  (Today > Expires)                    -> free-tier rules, with the expiry message (plus a note
+                                                           naming the date used when the clock is behind it)
+
+Today = latest of (UtcNow date, build source date, licence-seen.txt mark)
 5  not unlimited and busCount > BusLimit                -> denied: "This network has N buses; your <Tier> licence
                                                            allows L. A larger or commercial licence removes the limit: <contact>"
 6  otherwise                                            -> allowed
@@ -223,7 +232,7 @@ and wraps an unreadable file in `LicenceException("Could not read licence file '
 | Front end | Call site | On denial |
 |---|---|---|
 | CLI | `Gated.Dir`, `Gated.Matpower`, `Gated.MatpowerDetailed`, `Gated.PypsaGbReduced`, `Gated.V2Case` and `Gated.Dist3ph` each call `_gate.Check(busCount, BundledNetworks.IsBundledPath(path))`. | `error: <message>` on standard error, `Environment.Exit(2)`. |
-| Case editor | `CaseSession.OpenV1` and `OpenV2` call `CheckLicence("open")`; `SaveGate.Run` calls `session.Gate.Check` on the staged case with the real path's bundled flag. | Open throws `CaseLicenceDeniedException` (exit 2); a save records the problem `licence: <message>` and writes nothing. |
+| Case editor | Not a gate (B183): `GridSim.SchemaEditor` opens sessions with `CaseLicenceRule.Warn`, so `CaseSession.OpenV1` / `OpenV2` do not call `CheckLicence`, and `SaveGate.Run` adds `SaveGate.LicenceWarning` (a user case over `Entitlement.FreeBusLimit`) as a report note. Hosts inside GridSim that open a `CaseSession` (desktop case authoring, the workbench single-line editor) keep `CaseLicenceRule.Refuse`: open throws `CaseLicenceDeniedException` and a save records `licence: <message>` and writes nothing. | The editor never refuses; the note never changes its exit code. |
 | Web | `CaseCatalog.LoadModel` calls `_license.Enforce(model.BusCount, IsBundled(entry))`. | `LicenceException`, returned as HTTP 403 `{"error": ...}` by `/api/solve` and `/api/topology`, shown on the dashboard load-error panel, sent as a WebSocket error frame. |
 | Desktop | `MainWindow` calls `App.Licence.Check(model.BusCount, IsBundledSource(s))` after a model loads. | The message is logged and the model is not switched to. |
 
@@ -457,7 +466,10 @@ The environment variable in that run held the test key above. Captures: `docs/_c
 ## Limits
 
 - A key is not bound to a machine or a user, and no issued key can be revoked short of rotating the signing key.
-- Expiry compares against the local UTC clock, so a clock set back extends a key.
+- Expiry compares against local dates only (the UTC clock held back by the build's source date and `licence-seen.txt`),
+  so deleting or editing that file, or an older build with the clock set back, extends a key; a clock set forward by
+  mistake keeps a key expired until the file is deleted. (`LicenceClockTests` pins the floor, the mark and the free
+  tier writing no mark.)
 - The embedded public key is a constant: replacing it, or the gate, in a rebuilt binary defeats the check, and only the
   licence terms forbid that.
 - A model's bus count is checked when it loads; the case editor is the only program that checks again at save.
@@ -466,8 +478,8 @@ The environment variable in that run held the test key above. Captures: `docs/_c
   `Library/Application Support`; since D-DOC-205 the release workflow runs both tests on its macOS runner, beside the
   published-output tests. The CI test matrix itself is Linux and Windows only.
 - Since D-DOC-086 (October 2026) `Entitlement.Issued` is checked against today's UTC date (`IsNotYetValid`): a key dated
-  in the future gets the free tier, as an expired key does, until its issue day (inclusive). Like expiry, this trusts
-  the local clock. Since D-DOC-152 `Describe` shows the bus limit that applies (`1,500 buses (the free tier applies)`)
+  in the future gets the free tier, as an expired key does, until its issue day (inclusive). Like expiry, this uses the
+  gate's local "today". Since D-DOC-152 `Describe` shows the bus limit that applies (`1,500 buses (the free tier applies)`)
   for an expired, not-yet-valid or other-major key, instead of the key's own limit.
 
 ## See also

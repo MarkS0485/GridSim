@@ -68,14 +68,19 @@ public static class MeasuredInjectionPrior
         Dictionary<int, double> pMeas = CombineRedundantRows(set, MeasurementKind.PInjMw);
         Dictionary<int, double> qMeas = CombineRedundantRows(set, MeasurementKind.QInjMvar);
 
-        int slackId = model.Buses.First(b => b.Type == BusType.Slack).Id;
+        // numerics-011 (#207): EVERY slack bus (one per island, which the estimator accepts since GR-076) stays a source with its
+        // own units; only the first was kept, so another island's slack became PQ/PV and that island had no angle reference.
+        // A single-slack model is conditioned exactly as before.
+        var slackIds = new HashSet<int>(model.Buses.Where(b => b.Type == BusType.Slack).Select(b => b.Id));
+        if (slackIds.Count == 0)
+            throw new InvalidOperationException("The measured-injection prior needs a slack bus: the model has none.");
         var buses = new List<Bus>(model.BusCount);
         var gens = new List<Generator>();
         foreach (Bus b in model.Buses)
         {
             double p = pMeas.GetValueOrDefault(b.Id);
             double q = qMeas.GetValueOrDefault(b.Id);
-            if (b.Id == slackId)
+            if (slackIds.Contains(b.Id))
             {
                 buses.Add(b with { Pd = 0, Qd = 0 });
                 // Keep the original slack source (voltage setpoint + generous var range). GR-527: EVERY unit at the
@@ -83,7 +88,7 @@ public static class MeasuredInjectionPrior
                 // at the bus) and the bus keeps its summed reactive range. Only the first unit used to be kept, so a
                 // slack with two units took the first unit's Vg and its Q range alone.
                 foreach (Generator g in model.Generators)
-                    if (g.Bus == slackId) gens.Add(g);
+                    if (g.Bus == b.Id) gens.Add(g);
                 continue;
             }
 

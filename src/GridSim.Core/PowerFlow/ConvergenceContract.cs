@@ -9,7 +9,7 @@ public sealed class NonConvergedStateException : InvalidOperationException
 {
     public NonConvergedStateException(string study, PowerFlowResult state)
         : base($"{study}: the power-flow state it starts from did not converge (status {state.Status}, " +
-               $"max mismatch {state.MaxMismatch:E3} p.u. after {state.Iterations} iterations). A non-converged " +
+               FormattableString.Invariant($"max mismatch {state.MaxMismatch:E3} p.u. after {state.Iterations} iterations). A non-converged ") +
                "state is not a network state, so no result can be computed from it.")
     {
         Study = study;

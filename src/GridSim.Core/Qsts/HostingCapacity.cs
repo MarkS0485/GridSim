@@ -182,6 +182,8 @@ public static class HostingCapacity
         if (!(s.MvaPerMw >= 1) || !double.IsFinite(s.MvaPerMw)) p.Add("mvaPerMw must be at least 1.");
         if (!(s.LoadPowerFactor > 0 && s.LoadPowerFactor <= 1)) p.Add("the load power factor must be in (0, 1].");
         if (!(s.AllowedViolationSeconds >= 0)) p.Add("allowedViolationSeconds must be 0 or more.");
+        // cli-c-023 (#287): the reverse-power allowance was never checked (a negative or NaN one judged every flow).
+        if (!(s.ReverseFlowAllowanceMw >= 0) || !double.IsFinite(s.ReverseFlowAllowanceMw)) p.Add("reverseFlowAllowanceMw must be a finite number, 0 or more.");
         if (s.TapIncreasePercent is double t && !(t >= 0)) p.Add("tapIncreasePercent must be 0 or more.");
         if (s.Threads < 1) p.Add("threads must be at least 1.");
         if (s.Method == HostingMethod.Snapshot && s.TapIncreasePercent is not null) p.Add("the tap-operation criterion needs the QSTS method (a snapshot has no time).");

@@ -152,7 +152,10 @@ public static class CaseDiff
         private static bool Same(JsonElement a, JsonElement b)
         {
             if (a.ValueKind == JsonValueKind.Number && b.ValueKind == JsonValueKind.Number)
-                return a.GetDouble().Equals(b.GetDouble());
+                // #227: a number beyond the double range (1e400) has no double; such numbers compare by their text.
+                return a.TryGetDouble(out double x) && b.TryGetDouble(out double y)
+                    ? x.Equals(y)
+                    : string.Equals(a.GetRawText(), b.GetRawText(), StringComparison.Ordinal);
             if (a.ValueKind != b.ValueKind) return false;
             return a.ValueKind switch
             {

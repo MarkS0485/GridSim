@@ -64,7 +64,8 @@ internal static class DynamicsStudyCommand
         }
         if (!valid)
         {
-            Console.Error.WriteLine("usage: gridsim dynamics-study <study.json> [--out <result.json>]");
+            // cli-c-018 (#281): the usage line names every option the verb takes.
+            Console.Error.WriteLine("usage: gridsim dynamics-study <study.json> [--out <result.json>] [--unit-protection <file>] [--model-assignments <file> [--model-plugins <file>]]");
             return CliExit.Usage;
         }
         if (pluginsArgument is not null && assignmentsArgument is null)

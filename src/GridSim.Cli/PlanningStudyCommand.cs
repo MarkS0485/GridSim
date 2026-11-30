@@ -80,7 +80,7 @@ internal static partial class PlanningStudyCommand
             PlanningManifest manifest = Parse(manifestBytes);
 
             // 1. Resolve the master with the approved loader and check the complete input manifest.
-            string casePath = Path.GetFullPath(manifest.Master.Path, Path.GetDirectoryName(manifestPath)!);
+            string casePath = GridSim.Core.Security.SideFile.Resolve(manifest.Master.Path, Path.GetDirectoryName(manifestPath)!, "master.case.path");
             if (!Directory.Exists(casePath) && !(File.Exists(casePath) && casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("master.case.path must name a native JSON case directory or v2 case manifest: " + casePath);
             List<PlanningInputFile> inputs = Inputs(casePath, root);
@@ -197,6 +197,7 @@ internal static partial class PlanningStudyCommand
         if (a.Count < 2 || a[1].StartsWith('-')) return false;
         manifest = a[1];
         string? o = null;
+        bool parallelSeen = false;   // #279 cli-c-017: 'parallel == 1' let '--parallel 1' be given again
         for (int i = 2; i < a.Count; i += 2)
         {
             if (i + 1 >= a.Count || a[i + 1].StartsWith('-')) return false;
@@ -204,8 +205,8 @@ internal static partial class PlanningStudyCommand
             switch (a[i])
             {
                 case "--out" when o is null: o = value; break;
-                case "--parallel" when parallel == 1 && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) && p is >= 1 and <= 64:
-                    parallel = p; break;
+                case "--parallel" when !parallelSeen && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) && p is >= 1 and <= 64:
+                    parallel = p; parallelSeen = true; break;
                 case "--max-jobs" when maxJobs is null && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int m) && m >= 0:
                     maxJobs = m; break;
                 default: return false;

@@ -14,6 +14,11 @@ public static class HouseholderQr
     /// normal double (about 4e17 times), so a column above it keeps its full precision.</summary>
     internal const double TinySumOfSquares = 1e-290;
 
+    /// <summary>CBH-002: a column's sum of squares above this (or infinite) takes the same scaled branch: v^T v is up to
+    /// four times the sum, so above double.MaxValue / 8 it can overflow. Far above any per-unit column (entries above about
+    /// 1.5e153), so every ordinary column is computed exactly as before.</summary>
+    internal const double HugeSumOfSquares = double.MaxValue / 8;
+
     /// <summary>Solve min ||A x - b|| for A (m x n, m &gt;= n) via Householder QR. Returns x (length n).</summary>
     public static double[] SolveLeastSquares(double[,] a, double[] b)
     {
@@ -50,7 +55,7 @@ public static class HouseholderQr
             throw new ArgumentException($"least squares: the right-hand side has {b.Length} entries for {m} rows.", nameof(b));
         for (int i = 0; i < m; i++)
             if (!double.IsFinite(b[i]))
-                throw new ArgumentException($"least squares: right-hand side entry {i} is not finite ({b[i]}).", nameof(b));
+                throw new ArgumentException(FormattableString.Invariant($"least squares: right-hand side entry {i} is not finite ({b[i]})."), nameof(b));
 
         // One Householder-vector buffer for all columns (R119: was a fresh m-length array per column, m x n
         // doubles of garbage per solve). Column k writes and reads only v[k..m-1], so the stale entries below
@@ -61,7 +66,10 @@ public static class HouseholderQr
             // Householder vector v for column k over rows k..m-1.
             double norm = 0;
             for (int i = k; i < m; i++) norm += rt[k, i] * rt[k, i];
-            if (norm < TinySumOfSquares)
+            // CBH-002 (bug hunt 2026-11-28): the same scaled branch serves a column whose sum of squares overflows (entries
+            // above about 1e154) or comes close enough that v^T v would (above HugeSumOfSquares): the plain branch then
+            // formed inf / inf and returned a NaN solution for a well-conditioned problem.
+            if (norm < TinySumOfSquares || !(norm <= HugeSumOfSquares))
             {
                 // GR-460: the plain sum of squares underflows (to zero, or into the subnormals where it loses its
                 // digits) for a column whose entries are all below about 1e-145. The reflection used to be skipped
@@ -109,10 +117,14 @@ public static class HouseholderQr
         {
             double sum = c[i];
             for (int j = i + 1; j < n; j++) sum -= rt[j, i] * x[j];
-            if (Math.Abs(rt[i, i]) <= pivotFloor)
+            // CBH-002: !(>) also refuses a NaN pivot, which passed the old <= test and came back as a NaN solution.
+            if (!(Math.Abs(rt[i, i]) > pivotFloor))
                 throw new InvalidOperationException(
-                    $"rank-deficient least-squares system: |R({i},{i})| = {Math.Abs(rt[i, i]):E3} is at or below the tolerance {pivotFloor:E3} (matrix scale {aNorm:E3}).");
+                    FormattableString.Invariant($"rank-deficient least-squares system: |R({i},{i})| = {Math.Abs(rt[i, i]):E3} is at or below the tolerance {pivotFloor:E3} (matrix scale {aNorm:E3})."));
             x[i] = sum / rt[i, i];
+            if (!double.IsFinite(x[i]))
+                throw new InvalidOperationException(
+                    FormattableString.Invariant($"least squares: solution entry {i} is not finite ({x[i]}); the problem is beyond the range of double precision."));
         }
         return x;
     }

@@ -156,7 +156,7 @@ public static class TapOptimizer
     /// <summary>
     /// D-DOC-046 (October 2026): what is wrong with the model's OLTC records, one plain-English line each, in record
     /// order; empty when every record resolves. An OLTC must name exactly one branch (ordinal comparison, as the schedule
-    /// looks names up) and control a bus the model has.
+    /// looks names up), control a bus the model has, and be the only record for its transformer (analysis-012).
     /// </summary>
     public static IReadOnlyList<string> OltcProblems(GridModel model)
     {
@@ -166,8 +166,13 @@ public static class TapOptimizer
             if (b.Name is { } nm) count[nm] = count.TryGetValue(nm, out int c) ? c + 1 : 1;
         var buses = new HashSet<int>(model.Buses.Select(b => b.Id));
         var problems = new List<string>();
+        // analysis-012 (#177): two records for one transformer were two variables for one tap (the second overwrote the
+        // first in the search, and both got a recommendation). Each later record of a named transformer is refused.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (Oltc o in model.Oltcs)
         {
+            if (o.Transformer is { } named && !seen.Add(named))
+                problems.Add($"OLTC '{named}' is given more than once (a transformer has one tap changer record)");
             int n = o.Transformer is null ? 0 : count.GetValueOrDefault(o.Transformer);
             if (n == 0) problems.Add($"OLTC '{o.Transformer}' names no branch of the case");
             else if (n > 1) problems.Add($"OLTC '{o.Transformer}' names {n} branches (a tap changer must name exactly one)");

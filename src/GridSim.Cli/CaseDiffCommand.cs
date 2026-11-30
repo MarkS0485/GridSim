@@ -91,7 +91,10 @@ internal static class CaseDiffCommand
             if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(kind, out JsonElement list)
                 && list.ValueKind == JsonValueKind.Array)
                 foreach (JsonElement item in list.EnumerateArray())
-                    files[kind + "/" + item.GetString()] = File.ReadAllBytes(CaseIdentity.Inside(directory, item.GetString()!));
+                {
+                    string name = CaseIdentity.ManifestString(item, kind, path);   // #202 cli-b-019: [1] or [null] crashed
+                    files[kind + "/" + name] = File.ReadAllBytes(CaseIdentity.Inside(directory, name));
+                }
         return files;
     }
 

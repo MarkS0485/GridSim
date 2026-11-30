@@ -170,8 +170,8 @@ public sealed class SwingResponders
                         && svc.KneeFraction >= 0 && svc.KneeFraction <= 1));
             if (!ok)
                 throw new ArgumentException(
-                    $"Response service {s}: the delivery curve is not in order (Mw {svc.Mw}, deadband {svc.DeadbandHz} Hz, knee " +
-                    $"{svc.KneeDeviationHz} Hz at {svc.KneeFraction}, full at {svc.FullDeliveryDeviationHz} Hz); it needs " +
+                    FormattableString.Invariant($"Response service {s}: the delivery curve is not in order (Mw {svc.Mw}, deadband {svc.DeadbandHz} Hz, knee ") +
+                    FormattableString.Invariant($"{svc.KneeDeviationHz} Hz at {svc.KneeFraction}, full at {svc.FullDeliveryDeviationHz} Hz); it needs ") +
                     "full > 0 and deadband <= full (a step when equal) without a knee, or 0 <= deadband <= knee <= full, " +
                     "deadband < full and a knee fraction from 0 to 1 with one.", nameof(cfg));
         }

@@ -6,7 +6,8 @@ No. It is source-available, not open source: you can read the code, but GridSim 
 [LICENSE.md]({{REPO}}/blob/main/LICENSE.md) governs its use. Releases published before version 1.3.0 were under the
 GNU GPL v3.0-or-later and remain available under that licence. The licence terms set out tiers measured on buses and
 nothing else; with no licence installed, GridSim runs at the free Personal tier (every bundled network, and user networks
-of up to 1,500 buses). The manual explains how it works in practice
+of up to 1,500 buses), and that tier is free for everyone: personal, academic and commercial use, including embedding GridSim.Core
+in your own applications and services and hosting them, provided results, reports and other outputs produced with it must be attributed to GridSim. The manual explains how it works in practice
 ([Licensing and activation]({{SITE}}manual/0004%20Licensing%20and%20activation/)), and it all works offline.
 
 ## Does a licence cost anything?

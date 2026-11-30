@@ -417,7 +417,7 @@ public static class MultiMachineSubtransient
                         $"machine trip names machine {tr.Machine}, but the fleet has {n} machines (0 to {n - 1}).");
                 if (!double.IsFinite(tr.AtSeconds) || tr.AtSeconds < 0.0)
                     throw new ArgumentOutOfRangeException(nameof(machineTrips), tr.AtSeconds,
-                        $"machine {tr.Machine} trip time must be finite and at or after t = 0 (got {tr.AtSeconds} s).");
+                        FormattableString.Invariant($"machine {tr.Machine} trip time must be finite and at or after t = 0 (got {tr.AtSeconds} s)."));
                 if (!double.IsPositiveInfinity(tripAt[tr.Machine]))
                     throw new ArgumentException($"machine {tr.Machine} is tripped twice.", nameof(machineTrips));
                 tripAt[tr.Machine] = tr.AtSeconds;
@@ -526,7 +526,7 @@ public static class MultiMachineSubtransient
             for (int s = 0; s < stages.Count; s++)
                 if (!double.IsFinite(stages[s].AtSeconds) || (s > 0 && stages[s].AtSeconds < stages[s - 1].AtSeconds))
                     throw new ArgumentException(
-                        $"RMS network stage {s} is at {stages[s].AtSeconds} s; stages must be finite times in time order.", nameof(stages));
+                        FormattableString.Invariant($"RMS network stage {s} is at {stages[s].AtSeconds} s; stages must be finite times in time order."), nameof(stages));
         IRmsNetwork NetAt(double t)
         {
             IRmsNetwork net = network;
@@ -608,7 +608,7 @@ public static class MultiMachineSubtransient
                 var col = new Complex[nc];
                 net.SolveInto(e0, unitI, imZ, col);
                 if (!(col[c].Magnitude > 0.0) || !double.IsFinite(col[c].Magnitude))
-                    throw new InvalidOperationException($"Converter node {nodeBuses[c]}: its driving-point impedance is {col[c]}; the unit cannot be solved with the network.");
+                    throw new InvalidOperationException(FormattableString.Invariant($"Converter node {nodeBuses[c]}: its driving-point impedance is {col[c]}; the unit cannot be solved with the network."));
                 z[c] = col;
             }
             cache[net] = z;

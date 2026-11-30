@@ -229,6 +229,52 @@ internal static class KeyRingProtection
         return cert;
     }
 
+    /// <summary>The mode bits that let an account other than the owner into a folder.</summary>
+    private const UnixFileMode GroupOrOther =
+        UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
+        | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+
+    /// <summary>
+    /// R5 (#422): the start-up warning for an UNENCRYPTED key ring in a folder whose <paramref name="mode"/> lets other
+    /// accounts in, or null when there is nothing to say (an encrypted ring, or an owner-only folder). The host never
+    /// changes an existing folder's mode itself, because an estate ring may be shared with other apps on purpose.
+    /// </summary>
+    public static string? FolderAccessWarning(string folder, UnixFileMode mode, Protector protector)
+    {
+        if (protector != Protector.None || (mode & GroupOrOther) == 0) return null;
+        string octal = Convert.ToString((int)(mode & (UnixFileMode)0x1FF), 8).PadLeft(3, '0');
+        return $"GridSim.Web: WARNING: the data-protection key folder '{folder}' holds unencrypted keys and other accounts can "
+             + $"enter it (mode {octal}). Anyone who can read it can forge a sign-in. Run chmod 700 on it, or set "
+             + $"{CertificatePathSetting} to encrypt the keys (a ring shared with other estate apps: share it through a "
+             + "group only those apps are in, or encrypt it).";
+    }
+
+    /// <summary>
+    /// R5 (#422): create the key folder when it does not exist. Off Windows a folder created here is owner-only (0700),
+    /// so keys written into it are unreadable by other accounts whatever their file mode. An existing folder is left as
+    /// it is (an existing deployment, or a shared estate ring, keeps working). On Windows the folder inherits its ACL.
+    /// </summary>
+    public static void EnsureKeysDirectory(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(folder);
+            return;
+        }
+        if (Directory.Exists(folder)) return;
+        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>R5 (#422): the folder warning for this host's real key folder (off Windows only), or null.</summary>
+    public static string? FolderAccessWarningFor(string folder, Plan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (OperatingSystem.IsWindows()) return null;
+        if (!Directory.Exists(folder)) return null;
+        return FolderAccessWarning(folder, File.GetUnixFileMode(folder), plan.Protector);
+    }
+
     /// <summary>Apply the plan to the data-protection builder. Call once, after <c>PersistKeysToFileSystem</c>.</summary>
     public static void Apply(IDataProtectionBuilder builder, Plan plan)
     {

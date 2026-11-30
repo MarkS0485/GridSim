@@ -106,6 +106,13 @@ public static class ClassicalMultiMachine
         if (yReduced.GetLength(0) != n || yReduced.GetLength(1) != n)
             throw new ArgumentException("yReduced must be an nxn matrix.", nameof(yReduced));
         if (!(stepSeconds > 0) || !double.IsFinite(stepSeconds)) throw new ArgumentOutOfRangeException(nameof(stepSeconds), stepSeconds, "the step must be a finite number of seconds above 0 (NaN used to pass this check).");
+        // #181 dynamics-020: the duration and the nominal frequency were not checked, so a NaN, negative or huge duration
+        // was cast to an int step count unchecked (the DYN-10 pattern) and a NaN f0 ran a NaN swing.
+        if (!(durationSeconds >= 0) || !double.IsFinite(durationSeconds) || durationSeconds / stepSeconds > int.MaxValue - 1)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds), durationSeconds,
+                "the duration must be a finite number of seconds, 0 or above, of at most int.MaxValue - 1 steps.");
+        if (!(f0 > 0) || !double.IsFinite(f0))
+            throw new ArgumentOutOfRangeException(nameof(f0), f0, "the nominal frequency must be a finite number of hertz above 0.");
 
         double ws = 2.0 * Math.PI * f0;
         int steps = (int)Math.Round(durationSeconds / stepSeconds);

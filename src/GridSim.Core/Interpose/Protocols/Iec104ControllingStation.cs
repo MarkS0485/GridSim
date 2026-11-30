@@ -231,9 +231,14 @@ public sealed class Iec104ControllingStation
         switch (c1)
         {
             case Iec104UFunction.StartDtCon:
-                DataTransferStarted = true;
-                DataTransferStopped = false;   // N366: a restart after STOPDT
-                _awaitingStartDtCon = false;   // GR-803
+                // #388 final-001: only an answer to this station's own STARTDT act starts transfer, as N366 guards STOPDT
+                // con; a stray or repeated con no longer un-stops a link this station stopped.
+                if (_awaitingStartDtCon)
+                {
+                    DataTransferStarted = true;
+                    DataTransferStopped = false;   // N366: a restart after STOPDT
+                    _awaitingStartDtCon = false;   // GR-803
+                }
                 return null;
             case Iec104UFunction.TestFrAct:
                 TestFrameConfirmationsSent++;

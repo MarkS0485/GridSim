@@ -188,6 +188,8 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
         for (int i = 0; i < g; i++) pg[i] = model.Generators[i].Pg;
         var k0 = new double[_areas.Length];      // the adjustment placed so far, per area
         var frozen = new bool[_areas.Length];
+        var k0Solved = new double[k0.Length];
+        var frozenSolved = new bool[_areas.Length];
         PowerFlowResult? r = null;
         double[] exports = new double[_areas.Length];
         bool changedAny = false;
@@ -213,6 +215,10 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
                 throw new InvalidOperationException("area interchange: the engine's result does not give one flow per branch.");
 
             bool changed = false;
+            // numerics2-005 (#275): the set points and frozen flags this solve was made with, for the outcomes of a run that
+            // stops at the pass cap (the loop below updates them for a next solve that is never made).
+            Array.Copy(k0, k0Solved, k0.Length);
+            Array.Copy(frozen, frozenSolved, frozen.Length);
             for (int a = 0; a < _areas.Length; a++)
             {
                 AreaInterchangeSpec s = _areas[a];
@@ -240,7 +246,7 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
             }
             changedAny = true;
         }
-        LastAreas = Outcomes(model, r!, k0, frozen, unsettledAll: false);
+        LastAreas = Outcomes(model, r!, k0Solved, frozenSolved, unsettledAll: false);
         Settled = false;
         LastNote = Join($"the area interchange did not settle within {_maxPasses} passes", dcNote);
         return r!;

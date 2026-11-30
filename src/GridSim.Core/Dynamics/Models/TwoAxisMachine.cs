@@ -69,12 +69,12 @@ public static class TwoAxisMachine
         /// </summary>
         public double Xd { get; } = double.IsFinite(Xd) && Xd > 0.0 && Xd >= Xdp
             ? Xd : throw new ArgumentOutOfRangeException(nameof(Xd), Xd,
-                $"Xd must be a finite number > 0 and at least X'd (got Xd = {Xd}, X'd = {Xdp}).");
+                FormattableString.Invariant($"Xd must be a finite number > 0 and at least X'd (got Xd = {Xd}, X'd = {Xdp})."));
         /// <summary>Synchronous q-axis reactance Xq (pu); must be finite, &gt; 0 and at least <see cref="Xqp"/>
         /// (N266; see <see cref="Xd"/>).</summary>
         public double Xq { get; } = double.IsFinite(Xq) && Xq > 0.0 && Xq >= Xqp
             ? Xq : throw new ArgumentOutOfRangeException(nameof(Xq), Xq,
-                $"Xq must be a finite number > 0 and at least X'q (got Xq = {Xq}, X'q = {Xqp}).");
+                FormattableString.Invariant($"Xq must be a finite number > 0 and at least X'q (got Xq = {Xq}, X'q = {Xqp})."));
         /// <summary>Transient d-axis reactance X'd (pu); must be &gt; 0.</summary>
         public double Xdp { get; } = Xdp > 0.0
             ? Xdp : throw new ArgumentOutOfRangeException(nameof(Xdp), "X'd must be > 0.");

@@ -90,6 +90,11 @@ internal static class ReliabilityNetworkCommand
             Request req = JsonSerializer.Deserialize<Request>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, TransmissionSecurityCommand.Json) ?? throw new InvalidDataException("Study is null.");
             if (req.SchemaVersion != 1) throw new InvalidDataException("schemaVersion must be 1.");
             if (req.Study != Verb) throw new InvalidDataException($"study must be \"{Verb}\".");
+            // studies-003 (#365): the nullable annotations are not applied to array elements, so a [null] row reached the
+            // projections below and ended as an internal error (NullReferenceException); refused as the sibling study verbs do.
+            if (req.FailureData.Any(g => g is null) || req.LoadPoints.Any(l => l is null) || req.Overrides?.Any(o => o is null) == true
+                || req.Switches?.Any(s => s is null) == true || req.Ties?.Any(t => t is null) == true)
+                throw new InvalidDataException("Array rows cannot be null.");
             NetworkMethod method = req.Method switch
             {
                 "enumeration" => NetworkMethod.Enumeration,

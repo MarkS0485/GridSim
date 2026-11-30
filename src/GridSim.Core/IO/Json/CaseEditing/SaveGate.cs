@@ -20,8 +20,9 @@ internal sealed record SaveOptions(bool CheckOnly = false, bool ConfirmNewWarnin
 /// <item>stage: the case's own files (current state) are written to a fresh temporary folder, then
 /// (a) every dirty file is validated against its schema, (b) the folder is loaded with
 /// <see cref="JsonGridLoader.LoadDirectory"/> (dispatch on) exactly as every verb loads a case, (c) the licence gate
-/// checks the bus count against the case's real path, and (d) model warnings that pre-flight did not have need an
-/// explicit yes;</item>
+/// checks the bus count against the case's real path (under <see cref="CaseLicenceRule.Warn"/>, the case editor's rule,
+/// B183: a WARNING note for a user case over the free tier's bus cap, never an error; see <see cref="LicenceWarning"/>),
+/// and (d) model warnings that pre-flight did not have need an explicit yes;</item>
 /// <item>any error: "NOT SAVED: n error(s)" with every problem listed; the disk is unchanged;</item>
 /// <item>commit (<see cref="CaseCommitter"/>); on success the baselines advance and the undo history is kept.</item>
 /// </list>
@@ -29,6 +30,31 @@ internal sealed record SaveOptions(bool CheckOnly = false, bool ConfirmNewWarnin
 /// </summary>
 internal static class SaveGate
 {
+    /// <summary>How the B183 licence warning note starts (hosts find it in <see cref="SaveReport.Notes"/> by this).</summary>
+    public const string LicenceWarningPrefix = "WARNING: This case has ";
+
+    /// <summary>
+    /// B183: the case editor's licence note for a case of <paramref name="busCount"/> buses, or null when none is due
+    /// (a bundled network, or a case within the free tier's <see cref="Entitlement.FreeBusLimit"/> buses). It is a
+    /// warning only: the editor needs no licence; GridSim needs one to RUN such a case, and enforces that where it runs.
+    /// </summary>
+    public static string? LicenceWarning(int busCount, bool bundled) =>
+        bundled || busCount <= Entitlement.FreeBusLimit ? null
+            : LicenceWarningPrefix + FormattableString.Invariant(
+                $"{busCount:N0} buses. GridSim needs a licence to run cases over {Entitlement.FreeBusLimit:N0} buses (the case editor does not).");
+
+    /// <summary>Stage (c), the licence, by the session's rule: an error under Refuse, a WARNING note under Warn.</summary>
+    private static void CheckLicence(CaseSession session, int busCount, string file, List<SaveProblem> errors, List<string> notes)
+    {
+        if (session.LicenceRule == CaseLicenceRule.Warn)
+        {
+            if (LicenceWarning(busCount, session.IsBundled) is string warning) notes.Add(warning);
+            return;
+        }
+        GateResult gate = session.Gate.Check(busCount, session.IsBundled);
+        if (!gate.Allowed) errors.Add(new SaveProblem(file, "", "licence: " + gate.Message));
+    }
+
     /// <summary>Run the gate (and, unless checking, commit). Never throws for bad case content; the report says it all.</summary>
     public static SaveReport Run(CaseSession session, SaveOptions? options = null)
     {
@@ -56,14 +82,18 @@ internal static class SaveGate
 
         // 3. Stage and check.
         (List<SaveProblem> errors, List<string> newWarnings, List<string> allWarnings) = session.Format == CaseFormat.V1Folder
-            ? StageV1(session, options.CheckOnly ? session.Documents.Where(d => d.Exists).ToList() : dirty)
+            ? StageV1(session, options.CheckOnly ? session.Documents.Where(d => d.Exists).ToList() : dirty, notes)
             : StageV2(session, notes);
 
         if (options.CheckOnly)
         {
             return errors.Count == 0
-                ? new SaveReport(SaveOutcome.CheckPassed, "CHECK PASSED: the case " + (session.Format == CaseFormat.V1Folder ? "loads, validates" : "validates (v2 schemas and semantic checks)")
-                    + $" and is within the licence ({session.BusCount.ToString(CultureInfo.InvariantCulture)} buses)." + (dirty.Count > 0 ? $" Unsaved changes in {string.Join(", ", dirty.Select(d => d.FileName))}." : ""),
+                ? new SaveReport(SaveOutcome.CheckPassed, "CHECK PASSED: the case " + (session.Format == CaseFormat.V1Folder
+                        ? (session.LicenceRule == CaseLicenceRule.Warn ? "loads and validates" : "loads, validates")
+                        : "validates (v2 schemas and semantic checks)")
+                    // B183: under Warn the licence is not a pass condition, so the headline does not claim it.
+                    + (session.LicenceRule == CaseLicenceRule.Warn ? "" : " and is within the licence")
+                    + $" ({session.BusCount.ToString(CultureInfo.InvariantCulture)} buses)." + (dirty.Count > 0 ? $" Unsaved changes in {string.Join(", ", dirty.Select(d => d.FileName))}." : ""),
                     Array.Empty<SaveProblem>(), newWarnings, Array.Empty<string>(), notes)
                 : new SaveReport(SaveOutcome.CheckFailed, $"CHECK FAILED: {errors.Count.ToString(CultureInfo.InvariantCulture)} error(s).", errors, newWarnings, Array.Empty<string>(), notes);
         }
@@ -99,7 +129,7 @@ internal static class SaveGate
     /// Stage a v1 case and run checks (a)-(d). Returns the errors, the warnings that pre-flight did not have, and all
     /// the model's warnings (which become the accepted set after a save).
     /// </summary>
-    private static (List<SaveProblem> Errors, List<string> NewWarnings, List<string> AllWarnings) StageV1(CaseSession session, List<CaseDocument> validate)
+    private static (List<SaveProblem> Errors, List<string> NewWarnings, List<string> AllWarnings) StageV1(CaseSession session, List<CaseDocument> validate, List<string> notes)
     {
         var errors = new List<SaveProblem>();
 
@@ -135,15 +165,13 @@ internal static class SaveGate
                 // (c) The licence too, on the session's own bus count: a refused case is still checked, so every reason
                 // the save fails is listed at once. (Since D-DOC-082 the loader refuses an island with no slack, so a
                 // bus added with no branch yet is refused by the loader; its licence verdict used to be lost with it.)
-                GateResult early = session.Gate.Check(session.BusCount, session.IsBundled);
-                if (!early.Allowed) errors.Add(new SaveProblem("buses.json", "", "licence: " + early.Message));
+                CheckLicence(session, session.BusCount, "buses.json", errors, notes);
             }
 
             if (model is not null)
             {
                 // (c) The licence, against the case's real path (a staged copy is never bundled).
-                GateResult gate = session.Gate.Check(model.Buses.Count, session.IsBundled);
-                if (!gate.Allowed) errors.Add(new SaveProblem("buses.json", "", "licence: " + gate.Message));
+                CheckLicence(session, model.Buses.Count, "buses.json", errors, notes);
 
                 // (d) Model warnings the case did not have at open (or at the last save).
                 allWarnings.AddRange(CaseSession.WarningsOf(model));
@@ -191,8 +219,7 @@ internal static class SaveGate
             errors.AddRange(ProvenanceProblems(d));   // N327 part 2 (CF5)
         (List<SaveProblem> semantic, List<string> warnings) = V2CaseChecks.Run(session);
         errors.AddRange(semantic);
-        GateResult gate = session.Gate.Check(session.BusCount, session.IsBundled);
-        if (!gate.Allowed) errors.Add(new SaveProblem("case", "", "licence: " + gate.Message));
+        CheckLicence(session, session.BusCount, "case", errors, notes);
         (string note, string? refusal) = LoaderNote(session, errors.Count == 0);
         notes.Add(note);
         // CF5 (N327): a case the v2 loader refuses is not saved (the v1 gate's rule for JsonGridLoader).

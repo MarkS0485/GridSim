@@ -213,7 +213,7 @@ public sealed class ThreePhaseEmtEngine
     {
         // R138 (D2): the engine frequency is also every default source's frequency, so it must be a real frequency.
         if (!(frequencyHz > 0.0) || !double.IsFinite(frequencyHz))
-            throw new ArgumentOutOfRangeException(nameof(frequencyHz), $"The EMT engine frequency must be positive and finite (got {frequencyHz} Hz).");
+            throw new ArgumentOutOfRangeException(nameof(frequencyHz), FormattableString.Invariant($"The EMT engine frequency must be positive and finite (got {frequencyHz} Hz)."));
         // GR-571: the time step must be a finite number of seconds above 0 (zero, negative or NaN were used as given).
         if (!(dt > 0.0) || !double.IsFinite(dt))
             throw new ArgumentOutOfRangeException(nameof(dt), dt, "The EMT time step must be a finite number of seconds above 0.");
@@ -504,15 +504,26 @@ public sealed class ThreePhaseEmtEngine
             throw new InvalidOperationException(
                 "ThreePhaseEmtEngine.Simulate has already run on this engine; a second call would continue the old state " +
                 "while restarting time at zero. Build a new engine for a new run.");
-        _simulated = true;
         // GR-571: a finite, non-negative duration (NaN rounded to 0 steps) and a probe bus of the network.
         if (!(duration >= 0.0) || !double.IsFinite(duration))
             throw new ArgumentOutOfRangeException(nameof(duration), duration, "The EMT duration must be a finite number of seconds, 0 or above.");
         if (probeBus < 0 || 3 * probeBus + 2 >= _n)
             throw new ArgumentOutOfRangeException(nameof(probeBus), probeBus, $"The probe bus index must be 0 to {_n / 3 - 1}.");
-        int steps = (int)Math.Round(duration / _dt);
+        // dynamics-006 (#95): the step count was (int)Math.Round(duration / dt) unchecked, so a duration of more than
+        // int.MaxValue steps wrapped (a negative array size, an OverflowException); it is refused by name. The engine is
+        // marked used only once the arguments are accepted, so a refused call leaves it usable.
+        double stepCount = Math.Round(duration / _dt);
+        if (!(stepCount < int.MaxValue))
+            throw new ArgumentOutOfRangeException(nameof(duration), duration,
+                FormattableString.Invariant($"The EMT duration needs {stepCount:R} steps of {_dt:R} s, above the {int.MaxValue - 1} a run can hold."));
+        _simulated = true;
+        int steps = (int)stepCount;
         var ts = new double[steps + 1];
         var vabc = new double[steps + 1][];
+        // dynamics-007 (#96): a source node is Dirichlet, so its t = 0 sample is its imposed EMF at t = 0 (it read the zero of
+        // the unsolved arrays). The network still starts from rest; Step writes every node before it reads one, so only the
+        // t = 0 sample of a source bus changes.
+        foreach ((int node, Func<double, double> emf) in _dir) if (node >= 0) { _vDir[node] = emf(0.0); _vNode[node] = _vDir[node]; }
         vabc[0] = new[] { NodeV(3 * probeBus), NodeV(3 * probeBus + 1), NodeV(3 * probeBus + 2) };
 
         using (GcScope.LowLatency())

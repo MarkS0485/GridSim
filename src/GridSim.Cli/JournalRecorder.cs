@@ -315,12 +315,23 @@ internal static class JournalRecorder
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var seen = new HashSet<string>(comparer);
         string journalDir = Path.GetDirectoryName(Path.GetFullPath(journalPath))!;
+        string journalName = Path.GetFileName(Path.GetFullPath(journalPath));
+        string stem = Path.GetFileNameWithoutExtension(journalName);
+        // #132 cli-b-011: exactly the journal's own files - the active file, its lock, its accept file and its rotated
+        // segments (<stem>-<first>-<last>[.dupN].jsonl). Every name merely starting with the stem (run-n1.json beside
+        // run.jsonl) was dropped, so a real output went unrecorded.
+        var segmentName = new System.Text.RegularExpressions.Regex(
+            "^" + System.Text.RegularExpressions.Regex.Escape(stem) + @"-\d+-\d+(\.dup\d+)?\.jsonl$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            | (OperatingSystem.IsWindows() ? System.Text.RegularExpressions.RegexOptions.IgnoreCase : System.Text.RegularExpressions.RegexOptions.None));
+        bool JournalOwn(string name) =>
+            comparer.Equals(name, journalName) || comparer.Equals(name, journalName + ".lock")
+            || comparer.Equals(name, stem + ".accept.json") || segmentName.IsMatch(name);
         var list = new List<string>();
         void Add(string p)
         {
             string full = Path.GetFullPath(p);
-            if (Path.GetDirectoryName(full) is string d && comparer.Equals(d, journalDir)
-                && Path.GetFileName(full).StartsWith(Path.GetFileNameWithoutExtension(journalPath), StringComparison.Ordinal)) return;
+            if (Path.GetDirectoryName(full) is string d && comparer.Equals(d, journalDir) && JournalOwn(Path.GetFileName(full))) return;
             if (seen.Add(full)) list.Add(full);
         }
         foreach (string w in CliFiles.Written) Add(w);

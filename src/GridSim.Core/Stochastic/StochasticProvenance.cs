@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using GridSim.Core.Diagnostics;
+using GridSim.Core.Numerics;
 
 namespace GridSim.Core.Stochastic;
 
@@ -52,7 +53,10 @@ public sealed record StochasticProvenance(
             method == SamplingMethod.MonteCarlo ? null : SobolDirectionNumbers.TableId, Digest(results));
     }
 
-    /// <summary>SHA-256 (upper-case hex) of the IEEE-754 bits of the values, little-endian, in order.</summary>
+    /// <summary>SHA-256 (upper-case hex) of the IEEE-754 bits of the values, little-endian, in order. Every NaN is hashed
+    /// as the canonical quiet NaN (<see cref="DetMath.CanonicalNaNBits"/>, 0x7FF8000000000000), so the digest is the same
+    /// on every CPU, JIT tier and OS (protection-012: the sign and payload of an arithmetic NaN vary by platform, and
+    /// .NET's own <c>double.NaN</c> is 0xFFF8000000000000). Every other value, -0.0 included, is hashed bit for bit.</summary>
     public static string Digest(IEnumerable<double> values)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -60,7 +64,7 @@ public sealed record StochasticProvenance(
         Span<byte> buf = stackalloc byte[8];
         foreach (double v in values)
         {
-            BinaryPrimitives.WriteInt64LittleEndian(buf, BitConverter.DoubleToInt64Bits(v));
+            BinaryPrimitives.WriteInt64LittleEndian(buf, BitConverter.DoubleToInt64Bits(DetMath.CanonicalNaN(v)));
             h.AppendData(buf);
         }
         return Convert.ToHexString(h.GetHashAndReset());

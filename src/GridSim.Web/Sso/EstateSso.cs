@@ -1,6 +1,10 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -66,9 +70,9 @@ public static class EstateSso
                     }
                     // D-DOC-171: the configured public origin when there is one, else the request's own.
                     var thisOrigin = ThisOrigin(ctx.Request, sso);
-                    var to = Uri.EscapeDataString($"{thisOrigin}/sso/land");
-                    var r = Uri.EscapeDataString(ctx.Request.Path + ctx.Request.QueryString);
-                    ctx.Response.Redirect($"{authority}/sso/bridge?to={to}&r={r}");
+                    // R5 (#419): the flow this client starts carries this browser's state, so its landing is accepted.
+                    string nonce = IssueState(ctx.HttpContext);
+                    ctx.Response.Redirect(BridgeUrl(authority, LandingUrl(thisOrigin, nonce), ctx.Request.Path + ctx.Request.QueryString));
                     return Task.CompletedTask;
                 };
             });
@@ -100,6 +104,64 @@ public static class EstateSso
         string.IsNullOrWhiteSpace(o.PublicOrigin)
             ? $"{request.Scheme}://{request.Host}"
             : o.PublicOrigin.Trim().TrimEnd('/');
+
+    /// <summary>
+    /// R5 (#419, login CSRF): the cookie that binds a sign-on landing to the browser that started the flow. Over HTTPS it
+    /// carries the <c>__Host-</c> prefix, so a sibling sub-domain cannot plant it; over plain http (development only,
+    /// sign-on is documented as HTTPS-only) the prefix is not allowed and the plain name is used.
+    /// </summary>
+    public static string StateCookieName(bool https) => https ? "__Host-GridSim.SsoState" : "GridSim.SsoState";
+
+    /// <summary>R5 (#419): the query parameter of the return address that carries the state value.</summary>
+    internal const string StateParameter = "s";
+
+    /// <summary>R5 (#419): how long a started sign-on may take (the authority's own login included).</summary>
+    private static readonly TimeSpan StateLifetime = TimeSpan.FromMinutes(10);
+
+    private static CookieOptions StateCookieOptions(HttpRequest request) => new()
+    {
+        HttpOnly = true,
+        Secure = request.IsHttps,
+        SameSite = SameSiteMode.Lax,   // sent on the authority's top-level redirect back, never on a cross-site sub-request
+        Path = "/",
+        IsEssential = true,
+    };
+
+    /// <summary>R5 (#419): set a fresh state cookie on this response and return its value (32 hex digits).</summary>
+    internal static string IssueState(HttpContext ctx)
+    {
+        string nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        CookieOptions o = StateCookieOptions(ctx.Request);
+        o.MaxAge = StateLifetime;
+        ctx.Response.Cookies.Append(StateCookieName(ctx.Request.IsHttps), nonce, o);
+        return nonce;
+    }
+
+    /// <summary>R5 (#419): this client's landing address carrying <paramref name="nonce"/>. The authority appends
+    /// <c>&amp;t=</c> and <c>&amp;r=</c> to it (its <c>/sso/bridge</c> keeps an existing query).</summary>
+    internal static string LandingUrl(string thisOrigin, string nonce) => $"{thisOrigin}/sso/land?{StateParameter}={nonce}";
+
+    /// <summary>R5 (#419): the authority's bridge address for a (re)started flow.</summary>
+    private static string BridgeUrl(string authority, string landing, string r) =>
+        $"{authority.TrimEnd('/')}/sso/bridge?to={Uri.EscapeDataString(landing)}&r={Uri.EscapeDataString(r)}";
+
+    /// <summary>
+    /// R5 (#419): does <paramref name="supplied"/> equal the state cookie this browser holds? The cookie is cleared either
+    /// way (a state is good for one landing). Compared in fixed time.
+    /// </summary>
+    private static bool ConsumeState(HttpContext ctx, string supplied)
+    {
+        string name = StateCookieName(ctx.Request.IsHttps);
+        string? held = ctx.Request.Cookies[name];
+        if (held is not null) ctx.Response.Cookies.Delete(name, StateCookieOptions(ctx.Request));
+        if (string.IsNullOrEmpty(held) || string.IsNullOrEmpty(supplied)) return false;
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(held), Encoding.ASCII.GetBytes(supplied));
+    }
+
+    /// <summary>R5 (#419): the log line when an unsolicited ticket is set aside and the flow restarts at the authority.</summary>
+    private static readonly Action<ILogger, Exception?> LogRestarted = LoggerMessage.Define(
+        LogLevel.Information, new EventId(1703, "SsoLandingRestarted"),
+        "SSO ticket at /sso/land carried no sign-on state from this browser; it was not used and the sign-in was restarted at the authority.");
 
     public static IEndpointRouteBuilder MapEstateSso(this IEndpointRouteBuilder app)
     {
@@ -146,6 +208,28 @@ public static class EstateSso
                 return Results.LocalRedirect("/");
             }
 
+            // R5 (#419, login CSRF): a ticket signs in only the browser that started the flow. Before, ANY valid ticket
+            // signed the browser in, so a page elsewhere could send a visitor here with the attacker's own ticket and
+            // sign them in as the attacker. The ticket above is already spent, so a refused one cannot be replayed.
+            if (ctx.Request.Query.ContainsKey(StateParameter))
+            {
+                if (!ConsumeState(ctx, ctx.Request.Query[StateParameter].ToString()))
+                {
+                    EstateSsoTickets.LogRefused(tickets.Logger,
+                        "the sign-on state in the address does not match this browser's (a sign-in started elsewhere, an expired state, or cookies blocked).", null);
+                    return Results.LocalRedirect("/");
+                }
+            }
+            else if (!o.IsAuthority && !string.IsNullOrWhiteSpace(o.Authority))
+            {
+                // Unsolicited (an estate link, or a planted ticket): not used. Start again at the authority with this
+                // browser's state; a visitor signed in there comes straight back with a ticket of their own.
+                LogRestarted(tickets.Logger, null);
+                string nonce = IssueState(ctx);
+                return Results.Redirect(BridgeUrl(o.Authority, LandingUrl(thisOrigin, nonce), SafeLocal(r)));
+            }
+            // else: no authority to restart at, so a ticket without state is accepted as before (documented limit).
+
             var identity = new ClaimsIdentity(check.Claims, IdentityConstants.ApplicationScheme, ClaimTypes.Name, ClaimTypes.Role);
             await ctx.SignInAsync(IdentityConstants.ApplicationScheme, new ClaimsPrincipal(identity),
                 new AuthenticationProperties
@@ -162,14 +246,49 @@ public static class EstateSso
 
         // Local logout for this app (clears this domain's session). GR-710: like /sso/bridge and /sso/land it answers 404
         // when sign-on is off, so a page elsewhere cannot use it on an instance that has no sign-on at all.
-        app.MapGet("/sso/logout", async (HttpContext ctx, IOptions<EstateSsoOptions> opt) =>
+        // R5 (#420): signing out is a POST carrying an antiforgery token. Before, GET /sso/logout signed out, so an image
+        // or link on any page could sign a visitor out. The GET stays (old links and bookmarks do not break): signed in,
+        // it shows a one-button confirmation form; not signed in, there is nothing to do and it goes home as before.
+        app.MapGet("/sso/logout", (HttpContext ctx, IOptions<EstateSsoOptions> opt, IAntiforgery antiforgery) =>
         {
             if (!opt.Value.Enabled) return Results.NotFound();
-            await ctx.SignOutAsync(IdentityConstants.ApplicationScheme);
-            return Results.LocalRedirect("/");
+            if (ctx.User?.Identity?.IsAuthenticated != true) return Results.LocalRedirect("/");
+            AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(ctx);
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Content(LogoutPage(tokens), "text/html; charset=utf-8");
         }).AllowAnonymous();
 
+        app.MapPost("/sso/logout", async (HttpContext ctx, IOptions<EstateSsoOptions> opt, IAntiforgery antiforgery) =>
+        {
+            if (!opt.Value.Enabled) return Results.NotFound();
+            try
+            {
+                await antiforgery.ValidateRequestAsync(ctx);
+            }
+            catch (AntiforgeryValidationException)
+            {
+                return Results.BadRequest("Sign-out needs the form from GET /sso/logout.");
+            }
+            await ctx.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return Results.LocalRedirect("/");
+        }).AllowAnonymous().DisableAntiforgery();   // validated explicitly above, with a plain 400 on failure
+
         return app;
+    }
+
+    /// <summary>R5 (#420): the sign-out confirmation page: one form that POSTs back with the antiforgery token. No script,
+    /// no external resource (the security headers' policy applies); every value is HTML-encoded.</summary>
+    private static string LogoutPage(AntiforgeryTokenSet tokens)
+    {
+        string field = WebUtility.HtmlEncode(tokens.FormFieldName);
+        string value = WebUtility.HtmlEncode(tokens.RequestToken ?? "");
+        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sign out</title>"
+             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body><main>"
+             + "<h1>Sign out</h1><p>Sign out of this application? Other estate sites keep their own sign-in.</p>"
+             + "<form method=\"post\" action=\"/sso/logout\">"
+             + $"<input type=\"hidden\" name=\"{field}\" value=\"{value}\">"
+             + "<button type=\"submit\">Sign out</button></form>"
+             + "<p><a href=\"/\">Stay signed in</a></p></main></body></html>";
     }
 
     private static bool TryValidateLanding(string to, EstateSsoOptions o, out string origin)

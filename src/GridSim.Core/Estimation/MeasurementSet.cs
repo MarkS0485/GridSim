@@ -100,7 +100,10 @@ public sealed record MeasurementSet
                 "pass a higher maxMeasurements only if this large a set is expected.");
         DateTime taken = ForwardInferenceGuard.RequireDated(s.TakenUtc, $"measurement set '{path}'", "takenUtc");
         ForwardInferenceGuard.RejectFuture(taken, utcNow, "measurement set");
-        return s;
+        // io3-017: System.Text.Json reads a stamp written with an offset ("+01:00") as a Local-kind value in the host's
+        // zone, which every later writer (Save, the estimate export) wrote back with the host's offset, so the bytes
+        // depended on the machine's time zone and DST. Such a stamp is held as UTC. A 'Z' or naive stamp is unchanged.
+        return s.TakenUtc is { Kind: DateTimeKind.Local } local ? s with { TakenUtc = local.ToUniversalTime() } : s;
     }
 
     /// <summary>
@@ -119,6 +122,10 @@ public sealed record MeasurementSet
         JsonElement? list = null;
         foreach (JsonProperty p in doc.RootElement.EnumerateObject())
             if (string.Equals(p.Name, "measurements", StringComparison.OrdinalIgnoreCase)) list = p.Value;
+        // numerics2-008 (#298): "measurements": null deserialised to a null list, and Load then threw a
+        // NullReferenceException; it is refused as the data error it is (an absent member is still an empty set).
+        if (list is { ValueKind: JsonValueKind.Null })
+            throw new InvalidDataException($"'{path}': 'measurements' is null; it must be an array of measurements.");
         if (list is not { ValueKind: JsonValueKind.Array } arr) return;   // absent: an empty set, as before
 
         static bool Has(JsonElement e, string name) =>
@@ -185,6 +192,17 @@ public sealed record MeasurementSet
         for (int i = 0; i < Measurements.Count; i++)
         {
             Measurement m = Measurements[i];
+            // numerics2-009 (#300): the string-enum converters still accept an integer, so "kind": 99 or "end": 7 loaded;
+            // an unknown kind was validated as a bus row and failed only inside the estimator ('Unhandled measurement
+            // kind'), an unknown end was read as the to end. Both are named here with the other offenders.
+            if (!Enum.IsDefined(m.Kind) || !Enum.IsDefined(m.End))
+            {
+                string what = Enum.IsDefined(m.Kind)
+                    ? string.Create(CultureInfo.InvariantCulture, $"end {(int)m.End} is not a defined branch end")
+                    : string.Create(CultureInfo.InvariantCulture, $"kind {(int)m.Kind} is not a defined measurement kind");
+                problems.Add(string.Create(CultureInfo.InvariantCulture, $"measurement #{i}: {what}"));
+                continue;
+            }
             string where = $"measurement #{i} ({m.Kind} @ {m.Describe()})";
             if (!double.IsFinite(m.Value))
                 problems.Add(FormattableString.Invariant($"{where}: value {m.Value} is not finite"));

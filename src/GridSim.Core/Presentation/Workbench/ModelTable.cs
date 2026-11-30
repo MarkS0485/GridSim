@@ -59,9 +59,10 @@ public sealed record ModelTableView(ModelElementKind Kind, IReadOnlyList<ModelCo
         sb.Append("columns\t").AppendJoin('\t', Columns.Select(c => c.Key)).Append('\n');
         foreach (ModelSection s in Sections)
         {
-            sb.Append("section\t").Append(s.GroupId ?? "").Append('\t').Append(s.Title).Append('\n');
+            // final-015 (#402): group ids, titles and cell texts (names from the case) are written as escaped fields.
+            sb.Append("section\t").Append(WorkbenchText.Field(s.GroupId ?? "")).Append('\t').Append(WorkbenchText.Field(s.Title)).Append('\n');
             foreach (ModelRow r in s.Rows)
-                sb.Append("row\t").Append(r.Index).Append('\t').AppendJoin('\t', r.Cells.Select(c => c.Missing ? "" : c.Text)).Append('\n');
+                sb.Append("row\t").Append(r.Index).Append('\t').AppendJoin('\t', r.Cells.Select(c => c.Missing ? "" : WorkbenchText.Field(c.Text))).Append('\n');
             sb.Append("totals\t").AppendJoin('\t', s.Totals.Select(t => t is null ? "" : WorkbenchText.Canon(t.Value))).Append('\n');
         }
         return sb.ToString();

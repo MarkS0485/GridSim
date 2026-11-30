@@ -1,9 +1,26 @@
 # 1. Getting started
 
-This chapter takes you from a bare machine to a solved power flow. It covers the two ways to get the `gridsim`
-command line tool (a release download, or a build from source), what the build must report, how to run the test
-suite and read its result, your first solve with its real output, the `--help` and `--version` answers, and a first
-look at the desktop and web apps. Read it once, then use the closing path to choose the next chapter.
+Download one self-contained archive, unpack it and solve a power system, with no installer, no account and no .NET to
+install. This chapter takes you from a bare machine to a solved power flow in two ways: a release download (a minute) or
+a build from source. It then covers what the build must report, running the test suite, your first solves with their real
+output, the `--help` and `--version` answers and a first look at the desktop and web apps. Each section stands alone, so
+jump to the one you need, and use the closing path to choose the next chapter.
+
+## Solve a network in two minutes
+
+Unpack the release archive for your machine (the list is below), open a terminal in that folder and run:
+
+```bash
+gridsim case9 --once
+```
+
+You get the converged solution of the WSCC 9-bus benchmark: Newton-Raphson reaches a mismatch of 1.65E-014 per unit in
+4 iterations, with every bus voltage, angle and injection, the losses (4.64 MW) and the generation and demand totals.
+The same command takes any built-in case (`case14`, `case118`, `case300`), any MATPOWER file, and the full 3,539-bus GB
+transmission model (`gridsim --dir data/gb-full --once`). Run it twice, or on another machine, and the bytes match: that
+is the point of GridSim. The full output is under [First solve](#first-solve) below, and
+[Your first hour](<0038 Your first hour.md>) takes you from here to a contingency study, a short circuit and a replay of
+a real GB disturbance.
 
 ## What `gridsim` means in this manual
 
@@ -46,15 +63,14 @@ NuGet package and the container images are on the roadmap and not published (see
 | `SHA256SUMS.txt` | the SHA-256 checksum of every other file on the page |
 | `gridsim-<version>.sbom.json`, `gridsim-web-<version>.sbom.json`, `gridsim-core-<version>.sbom.json`, `gridsim-app-<version>.sbom.json`, `gridsim-wpf-<version>.sbom.json` | CycloneDX software bills of materials for the command line tool, the web image, the `GridSim.Core` package, the Avalonia app and the WPF app (the web image and the package are on the roadmap, so their bills of materials come ahead of them) |
 
-**Containers and the NuGet package are on the roadmap.** Neither the `GridSim.Core` NuGet package nor a container
-image (the web app or the command line tool) is published yet. They wait for broader validation, and shipping GridSim as
-a code library also needs a safe way to handle licences, which is still to come, so do not look for them on a feed or a
-registry. The groundwork is there:
+**Release downloads are the install route.** The `GridSim.Core` NuGet package and container images (the web app and the
+command line tool) are planned and not published yet, so do not look for them on a feed or a registry. You can build both
+images on your own machine today:
 
-- `Dockerfile` (web app, replay-only in Production) and `Dockerfile.cli` (command line tool) build on your own machine;
-  the commands are in [ch. 3](<0003 Configuration.md>) and in `docs/developer/deploy/README.md`.
+- `Dockerfile` (web app, replay-only in Production) and `Dockerfile.cli` (command line tool) build locally; the commands
+  are in [ch. 3](<0003 Configuration.md>) and in `docs/developer/deploy/README.md`.
 - The release workflow already packs and signs `GridSim.Core` and builds and probes both images, keeping them as
-  workflow artefacts. The jobs that would push them are switched off, and stay off until the project decides otherwise.
+  workflow artefacts. The jobs that would push them are switched off.
 
 A macOS desktop app is not in a release: build it from source (below).
 `GridSim.Gda` and the GDA data are not release artefacts either: the `gda` verbs are in the command line tool, but
@@ -349,7 +365,8 @@ When you batch several UI edits, keep the app closed and build once at the end.
 
 ## Where to go next
 
-A short path through the manual:
+For a guided hour of steps chosen for your role (student, academic, engineer, planner, developer), read
+[ch. 38, Your first hour](<0038 Your first hour.md>). Otherwise, a short path through the manual:
 
 1. [Ch. 2, Loading networks](<0002 Loading networks.md>): the built-in cases, MATPOWER files, JSON case folders
    and the GB models.

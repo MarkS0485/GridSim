@@ -30,7 +30,8 @@ namespace GridSim.Cli;
 /// the held model's, doubles bit for bit, and (b) the two writes are byte-identical (write-read-write is idempotent);
 /// otherwise the study is refused naming what differs. (a) covers every value an edit can change; (b) shows the writer and
 /// reader agree with each other. Neither proves that a field outside the object model survives the JSON v2 writer.</item>
-/// <item><c>save</c> {handle, path, format}: write the case as PSS/E RAW 33, 34 or 35 or a JSON v2 case, never over a
+/// <item><c>save</c> {handle, path, format}: write the case as PSS/E RAW 33, 34, 35 or 36, PSS/E RAWX or a JSON v2 case
+/// (format raw33, raw34, raw35, raw36, rawx or v2: <see cref="RpcProtocol.SaveFormats"/>), never over a
 /// file with different content. Over <c>--listen</c> every file written (for v2, the manifest and its sibling
 /// <c>.network.json</c>) must lie inside the host's working folder (<see cref="GridSim.Scripting.PathConfinement"/>) and
 /// must not be a link, and network and device paths are refused. A file is only ever created new (an existing name, a
@@ -203,6 +204,7 @@ internal static partial class RpcCommand
         {
             if (held.Flows is { } f && f.Revision == ed.Revision) return f.Result;
             AdmitHeld(held);
+            RefuseUnappliedControls(held);
             PowerFlowResult r;
             try { r = SolverBackend.Select(null).Solver(held.Model).Solve(held.Model, new PowerFlowOptions { MaxIterations = 100, EnforceQLimits = true }); }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { throw new RpcError("solve-failed", ex.Message, CliExit.InputError, held.Sha); }

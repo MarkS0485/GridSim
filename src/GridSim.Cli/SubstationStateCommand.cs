@@ -114,8 +114,16 @@ internal static class SubstationStateCommand
             if (sequence is not null)
             {
                 if (!File.Exists(sequence)) { Console.Error.WriteLine($"error: {verb}: sequence file '{sequence}' does not exist."); return CliExit.InputError; }
-                try { actions = ReadSequence(File.ReadAllText(sequence)); }
-                catch (Exception ex) when (ex is InvalidDataException or JsonException) { Console.Error.WriteLine($"error: {verb}: {sequence}: {ex.Message}"); return CliExit.InputError; }
+                // #374 studies-012: read under the side-file size limit (as File.ReadAllText reads: UTF-8, a byte order mark
+                // honoured), and an unreadable file (access denied, a sharing violation) is an input error like a malformed
+                // one, not an internal error.
+                try
+                {
+                    using var sequenceReader = new StreamReader(GridSim.Core.Security.SideFile.OpenRead(Path.GetFullPath(sequence),
+                        GridSim.Core.Security.SideFile.DocumentMaxBytes, "--sequence"), System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                    actions = ReadSequence(sequenceReader.ReadToEnd());
+                }
+                catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"error: {verb}: {sequence}: {ex.Message}"); return CliExit.InputError; }
             }
 
             // F10: the one licence choke point (Gated). The projected case is a user model like any other: the tier's bus limit applies

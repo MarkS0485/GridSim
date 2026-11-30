@@ -293,11 +293,16 @@ public static class PublicExportGate
         // (listed; its demand and shunt stay as the manifest allows), and a slack bus is refused, since choosing another
         // angle reference would be a modelling decision the manifest does not make.
         var holding = new HashSet<int>(gens.Where(g => g.InService).Select(g => g.Bus));
+        // io3-018 (#349): a slack bus that had no in-service generator in the source model (an infeed written as a bare slack
+        // bus, solved at its stored voltage) lost nothing to the stripping and stays a slack bus; only a slack whose machines
+        // were all stripped is refused.
+        var hadMachines = new HashSet<int>(model.AllGenerators.Where(g => g.InService).Select(g => g.Bus));
         var pvToPq = new List<string>();
         for (int i = 0; i < buses.Count; i++)
         {
             Bus b = buses[i];
             if (holding.Contains(b.Id)) continue;
+            if (b.Type == BusType.Slack && !hadMachines.Contains(b.Id)) continue;
             if (b.Type == BusType.Slack)
                 throw new InvalidDataException($"the public model of '{model.Name}' cannot be written: slack bus {b.Id} is kept but none of its in-service generators is (no published source), so it has no angle reference.");
             if (b.Type == BusType.Pv)

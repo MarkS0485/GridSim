@@ -255,7 +255,7 @@ public static class Iec60909
     ///   <item><c>tmin = 0.10 s: q = 0.57 + 0.12 ln m</c></item>
     ///   <item><c>tmin &gt;= 0.25 s: q = 0.26 + 0.10 ln m</c></item>
     /// </list>
-    /// Intermediate break times are linearly interpolated; the factor is capped at 1.
+    /// Intermediate break times are linearly interpolated; the factor is capped at 1 and floored at 0 (protection-008).
     /// </summary>
     public static double MotorBreakingFactorQ(double ratedPowerPerPolePairMw, double minTimeDelaySeconds)
     {
@@ -269,7 +269,10 @@ public static class Iec60909
             2 => 0.57 + 0.12 * lnM,
             _ => 0.26 + 0.10 * lnM,
         };
-        return Math.Min(InterpolateOverBreakTimes(minTimeDelaySeconds, QAt), 1.0);
+        // protection-008 (#149): also floored at 0. The closed forms go negative for a small machine (m = 0.02 MW per pole
+        // pair at 0.25 s: q = -0.13), and a negative q made the motor SUBTRACT from the breaking current; a motor's
+        // breaking contribution cannot be negative.
+        return Math.Max(0.0, Math.Min(InterpolateOverBreakTimes(minTimeDelaySeconds, QAt), 1.0));
     }
 
     /// <summary>

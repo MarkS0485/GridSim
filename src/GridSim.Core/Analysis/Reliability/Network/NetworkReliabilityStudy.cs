@@ -107,6 +107,16 @@ public static class NetworkReliabilityStudy
 
         IReadOnlyList<FailureComponent> components = FailureModel.Resolve(model, request.Groups, request.FailureData, request.Overrides);
         if (components.Count == 0) throw new ArgumentException("The failure-data groups contain no in-service branch.");
+        // Sweep analysis-017: a failable branch must be a branch of the supply tree. One the tree does not reach (a dead
+        // section, a branch from a bus to itself) has no path to the source, and ServiceRestoration.Plan read
+        // ParentBranch[-1] for it (an IndexOutOfRangeException). It is refused by name, as an unsupplied load point is.
+        foreach (FailureComponent c in components)
+            if (tree.UpBus[c.Branch] < 0)
+            {
+                Branch br = model.Branches[c.Branch];
+                throw new ArgumentException($"Failure group '{c.Group}': branch {c.Branch} ({br.From}-{br.To}) is not supplied from the source in the intact network "
+                    + "(a dead section, or a branch from a bus to itself), so it has no outage path to study.");
+            }
         var restoration = new ServiceRestoration(model, tree, clearing, switching, deviceLabel, switchLabel, request.Ties ?? [],
             loads.Select(l => l.BusPos).ToArray(), request.Ac);
         var plans = new List<EventPlan>(components.Count);

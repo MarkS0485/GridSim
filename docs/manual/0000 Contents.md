@@ -1,8 +1,11 @@
 # GridSim user manual
 
-This manual covers using GridSim: building it, loading networks, running solves and studies, driving the desktop and
-web apps, estimating historical GB grid states, and replaying the results. Each chapter stands alone, so start at the
-task you need. The internals, equations and invariants are in the [technical manual](<../technical/0000 Contents.md>),
+GridSim solves a power system in one command and gives the same answer on every machine. This manual shows you how to
+use all of it: loading networks, running power flows, contingency, short-circuit, protection, dynamics, harmonic and
+EMT studies, driving the desktop and web apps, scripting, estimating historical GB grid states and replaying recorded
+events, each with a real command and its real output. Each chapter stands alone, so start at the task you need, or take
+[Your first hour](<0038 Your first hour.md>) for a guided tour. Where the evidence comes from and where it stops is on
+one page, [How GridSim is verified](<../validation/how-gridsim-is-verified.md>). The internals, equations and invariants are in the [technical manual](<../technical/0000 Contents.md>),
 and the writing rules in [STYLE.md](../developer/STYLE.md).
 
 Chapter files are named `NNNN Chapter title.md`, where NNNN is the chapter number. Chapters marked *in preparation*
@@ -12,10 +15,12 @@ are being written.
 
 | Ch | Chapter | What it covers |
 |---|---|---|
-| 1 | [Getting started](<0001 Getting started.md>) | Install the .NET SDK, build, run the tests, first solve. |
+| 1 | [Getting started](<0001 Getting started.md>) | Download or build, solve your first network in two minutes, run the tests. |
 | 2 | [Loading networks](<0002 Loading networks.md>) | Built-in cases, MATPOWER files, JSON case folders, PSS/E RAW (revisions 30 to 36), RAWX, DYR and SEQ, the GB models and the case library. |
 | 3 | [Configuration](<0003 Configuration.md>) | Environment variables, settings files and paths. |
 | 4 | [Licensing and activation](<0004 Licensing and activation.md>) | Licence tiers (issued gratis at present), bus limits, installing and checking a licence. |
+| 38 | [Your first hour](<0038 Your first hour.md>) | A guided hour for a student, an academic, an engineer, a planner and a developer or integrator: real commands on built-in cases, what you see and where to go next. |
+| 39 | [Teaching exercises](<0039 Teaching exercises.md>) | Three exercises for students and lecturers: a green gate over a non-physical model, breaking a copy of a case, and a replay with a verdict that is not Reproduced. |
 
 ## II. Steady state
 
@@ -88,4 +93,4 @@ are being written.
 | 29 | [Extending GridSim](<0029 Extending GridSim.md>) | The extension seams: solvers, estimators, assets, formats. |
 | 30 | [Troubleshooting](<0030 Troubleshooting.md>) | Messages, exit codes and what to do about them. |
 | 31 | [Exports and formats](<0031 Exports and formats.md>) | Every export and run-directory file, field by field, and COMTRADE. |
-| 32 | Glossary (*in preparation*) | User-level terms; the full glossary is technical ch. 12. |
+| 32 | Glossary (*not yet written; the number is reserved*) | There is no chapter 32 file yet, so the numbering jumps from 31 to 33. Until a user-level glossary exists, use the full glossary, [technical ch. 12](<../technical/0012 Glossary.md>). |

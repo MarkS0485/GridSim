@@ -91,7 +91,7 @@ public static class HarmonicStateEstimator
             if (!index.TryGetValue(meas.Bus, out int bi))
                 throw new ArgumentException($"Harmonic state estimation: measurement {i} names bus {meas.Bus}, which is not in the model.", nameof(measurements));
             if (!GridSim.Core.Distribution.ThreePhaseSigmaChecks.IsUsable(meas.Sigma))
-                throw new ArgumentException($"Harmonic state estimation: measurement {i} at bus {meas.Bus} has sigma {meas.Sigma}, not a finite number above 0.", nameof(measurements));
+                throw new ArgumentException(FormattableString.Invariant($"Harmonic state estimation: measurement {i} at bus {meas.Bus} has sigma {meas.Sigma}, not a finite number above 0."), nameof(measurements));
             for (int j = 0; j < s; j++) h[i, j] = zcol[j][bi];
             z[i] = meas.Voltage;
             w[i] = 1.0 / (meas.Sigma * meas.Sigma);

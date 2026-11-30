@@ -212,11 +212,41 @@ internal static class CliFiles
         List<(string Folder, string Why)> folders;
         lock (Gate) { files = _inputFiles; folders = _protectedFolders; }
         if (files.Contains(full)) return "it is an input of this run (named on the command line)";
+        // cli-b-010 (#122): an existing target that is an input under another name: a symbolic link to it (or a path through
+        // a linked folder), or, outside Windows, a name that differs from an input's only in letter case (macOS volumes
+        // ignore case by default, so it may be the same file; refusing is the safe side). A hard link is not detected.
+        if (File.Exists(full))
+        {
+            string real = RealPath(full);
+            foreach (string input in files)
+            {
+                if (!File.Exists(input)) continue;
+                string realInput = RealPath(input);
+                if (PathComparer.Equals(realInput, real)) return "it is an input of this run (named on the command line), reached through a link";
+                if (!OperatingSystem.IsWindows() && string.Equals(realInput, real, StringComparison.OrdinalIgnoreCase))
+                    return "its name differs from an input of this run only in letter case, and the volume may ignore case";
+            }
+        }
         if (File.Exists(full))
             foreach ((string folder, string why) in folders)
                 if (full.StartsWith(folder, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                     return why;
         return null;
+    }
+
+    /// <summary>The final target of <paramref name="full"/> when it is a symbolic link, with a linked parent folder resolved
+    /// too (cli-b-010); the path itself when neither is a link or the links cannot be read.</summary>
+    private static string RealPath(string full)
+    {
+        try
+        {
+            string p = new FileInfo(full).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full;
+            string? dir = Path.GetDirectoryName(p);
+            if (dir is not null && new DirectoryInfo(dir).ResolveLinkTarget(returnFinalTarget: true) is FileSystemInfo d)
+                p = Path.Combine(d.FullName, Path.GetFileName(p));
+            return Path.GetFullPath(p);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return full; }
     }
 
     /// <summary>

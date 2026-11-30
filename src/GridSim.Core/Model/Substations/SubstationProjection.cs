@@ -279,8 +279,14 @@ public static class SubstationProjection
         var starBuses = new List<Bus>();
         var starPoints = new SortedDictionary<string, int>(StringComparer.Ordinal);
         int starBase = options.Numbering == BusNumbering.NodeRank ? nodes.Length : busRoots.Count;
+        // corerest-019 (#171): under NodeRank a star bus id is fixed by the unit's ordinal rank among ALL three-winding units
+        // (starBase + rank + 1), so a unit that drops out of one switching state no longer renumbers the star buses after
+        // it. Compact keeps the projected count (contiguous ids, which shift by design). With every unit projected the two
+        // agree, so a state in which no unit drops out is numbered exactly as before.
+        int starRank = -1;
         foreach (NbTransformer3W x in model.Transformers3W.OrderBy(x => x.Id, StringComparer.Ordinal))
         {
+            starRank++;
             string[] ends = { "hv", "mv", "lv" };
             int[] wb = { BusOfNode(x.NodeHv), BusOfNode(x.NodeMv), BusOfNode(x.NodeLv) };
             int live = wb.Count(b => b >= 0);
@@ -292,7 +298,7 @@ public static class SubstationProjection
                     $"terminal '{x.Id}.{ends[dead]}': {why}; fewer than two windings are on buses, so the unit is left out.", 0, 0));
                 continue;
             }
-            int star = starBase + starBuses.Count + 1;
+            int star = starBase + (options.Numbering == BusNumbering.NodeRank ? starRank : starBuses.Count) + 1;
             double kvHv = model.NominalKvOf(x.NodeHv) ?? 0;
             starBuses.Add(new Bus(star, BusType.Pq, 0, 0, 0, x.B * model.BaseMva, kvHv, 1.0, Name: x.Id + " star point"));
             starPoints[x.Id] = star;

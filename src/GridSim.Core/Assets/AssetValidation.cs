@@ -127,10 +127,24 @@ public sealed record FrozenParameterSet(string AnchorEventId, DynamicsConfig Sha
         Num(nameof(DynamicsConfig.FormingSetpointMw), f.FormingSetpointMw, candidate.FormingSetpointMw);
         Same(nameof(DynamicsConfig.Forming), f.Forming, candidate.Forming);
         Same(nameof(DynamicsConfig.InertiaModel), f.InertiaModel, candidate.InertiaModel);
-        Same(nameof(DynamicsConfig.Distributed), f.Distributed, candidate.Distributed);
+        // final-007 (#394): DistributedConfig's record equality compares its ProvidedTauSeconds map by reference, so a
+        // config rebuilt from the same values (a fresh dictionary, re-read from GDA) read as changed and BlindPredict
+        // refused it. The map is compared by content (same keys, same doubles); every other member as before.
+        if (!SameDistributed(f.Distributed, candidate.Distributed))
+            d.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{nameof(DynamicsConfig.Distributed)} ({f.Distributed} -> {candidate.Distributed})"));
         Same(nameof(DynamicsConfig.EnableAssetDynamics), f.EnableAssetDynamics, candidate.EnableAssetDynamics);
         Same(nameof(DynamicsConfig.EnablePassivePlant), f.EnablePassivePlant, candidate.EnablePassivePlant);
         return d;
+    }
+
+    private static bool SameDistributed(GridSim.Core.Dynamics.Distributed.DistributedConfig? a, GridSim.Core.Dynamics.Distributed.DistributedConfig? b)
+    {
+        if (a is null || b is null) return a is null && b is null;
+        if (!EqualityComparer<GridSim.Core.Dynamics.Distributed.DistributedConfig>.Default.Equals(a with { ProvidedTauSeconds = null }, b with { ProvidedTauSeconds = null }))
+            return false;
+        IReadOnlyDictionary<(int From, int To), double>? x = a.ProvidedTauSeconds, y = b.ProvidedTauSeconds;
+        if (x is null || y is null) return x is null && y is null;
+        return x.Count == y.Count && x.All(kv => y.TryGetValue(kv.Key, out double v) && v.Equals(kv.Value));
     }
 }
 

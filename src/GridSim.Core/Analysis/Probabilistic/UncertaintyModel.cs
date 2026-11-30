@@ -166,10 +166,31 @@ public sealed record BetaDistribution : UncertainDistribution
     {
         p = Open(p);
         double lo = 0.0, hi = 1.0;
-        for (int i = 0; i < 80; i++)   // fixed iteration count: deterministic, bisection down to the grid of doubles
+        for (int i = 0; i < 80; i++)   // fixed iteration count: deterministic, bisection to an absolute width of 2^-80
         {
             double mid = 0.5 * (lo + hi);
             if (SpecialFunctions.RegularisedIncompleteBeta(A, B, mid) < p) lo = mid; else hi = mid;
+        }
+        if (lo == 0.0)
+        {
+            // CBH-025 (bug hunt 2026-11-28): the quantile lies below 2^-80, where the fixed bisection stops with the
+            // bracket [0, 2^-80] and its midpoint 2^-81 was returned (Beta(0.01, 1) median 4e-25 for 7.9e-31; its own CDF
+            // there 0.57). The bracket is found again on the binary exponent (F(2^e) < p <= F(2^(e+1)), F(0) = 0 < p) and
+            // then bisected until it cannot shrink. Only such quantiles take this branch: every quantile at or above 2^-80
+            // keeps the result above bit for bit.
+            int eLo = -1075, eHi = -80;          // 2^-1075 rounds to 0
+            while (eHi - eLo > 1)
+            {
+                int eMid = (eLo + eHi) >> 1;
+                if (SpecialFunctions.RegularisedIncompleteBeta(A, B, Math.ScaleB(1.0, eMid)) < p) eLo = eMid; else eHi = eMid;
+            }
+            lo = Math.ScaleB(1.0, eLo); hi = Math.ScaleB(1.0, eHi);
+            while (true)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (!(mid > lo && mid < hi)) break;
+                if (SpecialFunctions.RegularisedIncompleteBeta(A, B, mid) < p) lo = mid; else hi = mid;
+            }
         }
         return Lo + (Hi - Lo) * 0.5 * (lo + hi);
     }
@@ -219,7 +240,10 @@ public record DiscreteDistribution : UncertainDistribution
     /// <inheritdoc />
     public override double Quantile(double p)
     {
-        for (int i = 0; i < _atoms.Length - 1; i++) if (p <= _cum[i]) return _atoms[i].Value;
+        // A zero-probability atom is outside the support and never returned (CBH-023: a two-state unit at availability 1
+        // has a zero-mass atom at 0, which p = 0 used to select). Only p <= 0 with leading zero-mass atoms is affected: a
+        // zero-mass atom after the first positive one has the cumulative sum of the atom before it, which returns first.
+        for (int i = 0; i < _atoms.Length - 1; i++) if (p <= _cum[i] && _atoms[i].Probability > 0.0) return _atoms[i].Value;
         return _atoms[^1].Value;
     }
     /// <inheritdoc />
@@ -334,6 +358,8 @@ public static class SpecialFunctions
         if (Math.Abs(d) < tiny) d = tiny;
         d = 1.0 / d;
         double h = d;
+        bool converged = false;
+        double lastStep = double.PositiveInfinity;
         for (int m = 1; m <= 500; m++)
         {
             int m2 = 2 * m;
@@ -347,8 +373,16 @@ public static class SpecialFunctions
             d = 1.0 / d;
             double del = d * c;
             h *= del;
-            if (Math.Abs(del - 1.0) < 1e-16) break;
+            lastStep = Math.Abs(del - 1.0);
+            if (lastStep < 1e-16) { converged = true; break; }
         }
+        // CBH-026 (bug hunt 2026-11-28): the fraction needs about sqrt(max(a, b)) terms, so for shapes from about 1e5 the
+        // 500 terms ran out and the unconverged value was used as a probability (Beta(1e9, 1e9) at 0.5 gave -0.079).
+        // A fraction whose last factor is still more than 1e-14 from 1 after the 500 terms is refused; any other (one that
+        // met the 1e-16 test, or stalled at a rounding level just above it) is returned exactly as before.
+        if (!converged && !(lastStep <= 1e-14))
+            throw DomainRefusal.Mark(new InvalidOperationException(FormattableString.Invariant(
+                $"The incomplete beta function did not converge in 500 terms for shapes {a:R} and {b:R}; such shapes are beyond the beta law's range here.")));
         return h;
     }
 }

@@ -400,8 +400,11 @@ public static class PlotBuilders
     {
         double raw = span / target;
         int e = 0;
-        while (Pow10(e + 1) <= raw) e++;
-        while (Pow10(e) > raw) e--;
+        // #239 corerest-031: the exponent is held to [-300, 300]. A span that overflowed to infinity (finite data near
+        // +/-1.8e308) looped for ever (Pow10 overflows to infinity, which is <= infinity), and a span below about 1e-308
+        // walked Pow10 down to 0 and gave a zero step. Every span plots use lies well inside the bound, so no step changes.
+        while (e < 300 && Pow10(e + 1) <= raw) e++;
+        while (e > -300 && Pow10(e) > raw) e--;
         double frac = raw / Pow10(e);
         double m = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10;
         return (m * Pow10(e), Math.Max(0, -e));

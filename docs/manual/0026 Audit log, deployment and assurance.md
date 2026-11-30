@@ -572,7 +572,7 @@ beside `compose.yml` (never committed):
 | Setting in the container | Compose variable | Effect |
 |---|---|---|
 | `GridSim__TrustedProxies` | `GRIDSIM_TRUSTED_PROXIES` (default here `loopback,private`) | The proxies whose forwarded headers are believed (above). |
-| `GridSim__ReplayOnly` | `GRIDSIM_REPLAY_ONLY` (default `true`) | `true` offers only the public-data replay; `/api/*`, `/ws/sim` and the resident estimator are not mapped. `false` exposes the solve API, which has no authorisation yet: use it only on a trusted network. |
+| `GridSim__ReplayOnly` | `GRIDSIM_REPLAY_ONLY` (default `true`) | `true` offers only the public-data replay; `/api/*`, `/ws/sim` and the resident estimator are not mapped. `false` exposes the solve API, which is role-gated (`POST /api/solve` needs Analyst, `/ws/sim` controls need Operator; [ch. 9](<0009 The web app and REST and WebSocket API.md>)) and bounded by the session cap and the per-client request limit. An anonymous caller on a loopback-only host is an Operator, so use it only on a trusted network or with sign-in roles set. |
 | `GridSim__BridgeEndpoint` | `GRIDSIM_BRIDGE_ENDPOINT` | `wss://` (or, with the next setting, `ws://`) address of a GDA bridge ([ch. 24](<0024 The GDA bridge.md>)). Empty: bridge sessions are refused with a message. Not an absolute `ws://` / `wss://` URI: start-up stops naming the setting. |
 | `GridSim__BridgeAllowUnencrypted` | `GRIDSIM_BRIDGE_ALLOW_UNENCRYPTED` | `true` allows a `ws://` bridge address (private network or loopback only). Default `false`: a `ws://` address stops start-up. Anything but `true` / `false` stops start-up. |
 | `Sso__Enabled`, `Sso__Authority` | `GRIDSIM_SSO_ENABLED`, `GRIDSIM_SSO_AUTHORITY` | Join a single sign-on estate. Off by default; every visitor is anonymous. |
@@ -656,18 +656,25 @@ data-protection key ring and uses the same `Auth__ApplicationName`.
    2. The authority signs the visitor in if needed, then issues a ticket for that one client origin. The client origin
       must be in the authority's `Sso__AllowedClients` list.
    3. The browser lands on the client's `/sso/land` with the ticket. The client checks that it is genuine, unexpired,
-      bound to its own origin and not used before, and signs the visitor into a host-only cookie. A refused ticket sends
-      the visitor home, anonymous, and the reason goes to the log.
+      bound to its own origin and not used before, and that it came back with the sign-on state the client set in this
+      browser, and signs the visitor into a host-only cookie. A refused ticket sends the visitor home, anonymous, and
+      the reason goes to the log.
 
-   GridSim.Web has no protected page, so it never sends a visitor to the authority; it receives visitors at `/sso/land`
-   when another estate application sends them. It cannot be the authority itself: `Sso__IsAuthority=true` stops it at
+   GridSim.Web has no protected page, so it never starts a sign-in itself; it receives visitors at `/sso/land` when
+   another estate application sends them. Such a ticket carries no state from GridSim, so GridSim does not use it: it
+   sets its state cookie and sends the visitor back to `<Sso__Authority>/sso/bridge` once, and the authority, where the
+   visitor is already signed in, returns a ticket of their own with the state (one extra round trip). This stops a page
+   elsewhere signing a visitor in as somebody else (a login CSRF). Set `Sso__Authority` on every GridSim client: without
+   it there is nowhere to send the visitor, and a ticket without state is accepted as before. It cannot be the authority itself: `Sso__IsAuthority=true` stops it at
    start-up, because it has no login page. Behind a reverse proxy that does not pass on `X-Forwarded-Proto`, set
    `Sso__PublicOrigin` to the address visitors use (for example `https://gridsim.example.com`); otherwise the app sees
    `http`, the ticket says `https`, and the log says so on every refused sign-in.
 
    A ticket is a data-protection payload protected with the shared ring, bound to one audience, carrying the user's
    claims, and valid for `Sso__TicketSeconds` (120 seconds by default). There is no OIDC server, no client secret and no
-   second user database. `/sso/logout` clears only that application's own cookie.
+   second user database. `/sso/logout` clears only that application's own cookie: opening it shows a one-button
+   confirmation page, and the sign-out itself is the form's POST, which carries an antiforgery token, so a link or image
+   on another page can no longer sign a visitor out. Opening it while not signed in goes straight home.
 
 The shipped settings turn sign-on off. Turning it on for a client is `Sso__Enabled=true`, `Sso__Authority=<login origin>`
 and the three `Auth__*` settings above. `compose.yml` has no variable for `Sso__IsAuthority`, `Sso__AllowedClients` or
@@ -720,7 +727,7 @@ At most `GridSim__MaxSessions` sessions (64 by default) run at once; one more sh
 its limit until another tab or connection closes.
 
  A full instance (`GridSim__ReplayOnly=false`) can also run the
-resident real-time estimator, which is off unless `Realtime__Enabled=true` and is fed from the windows directory named by
+resident estimator, which is off unless `Realtime__Enabled=true` and is fed from the windows directory named by
 `Realtime__WindowsDir`; its latest output is at `GET /api/realtime`. The licence tier shows in the footer.
 
 ### What CI runs
@@ -805,8 +812,8 @@ security control.
   control, supply-chain assurance, availability objectives). Its distinctive argument is that the 169-hour horizon
   shrinks the attack surface, because week-old state gives an attacker nothing operational. Where GridSim stands: the
   data boundary, input validation, supply chain, data security, monitoring and incident reporting are Met for the
-  component; access control (the role gate is not enforced on the dashboard's own sessions) and resilience (the
-  supervised reconnect is off by default) are Partial, and
+  component; access control (a web host without the resident estimator has no audit log, so its denials are refused but not
+  audited) and resilience (the supervised reconnect is off by default) are Partial, and
   so is the distrusted-source part of incident containment.
 - **[`rbac-sbom-secrets-notes.md`](../assurance/rbac-sbom-secrets-notes.md)** records, for access control, the bill
   of materials, secrets and availability, what is in place and what is built but not yet applied: role-based access
@@ -867,7 +874,7 @@ as far as the private key is kept from the attacker.
 - The default anchor file sits beside the log, so it protects against accidents, not against an account that can edit
   both; put it elsewhere with `--audit-anchor`.
 - `runUtc` is the writing machine's clock and the `actor` is the operating-system account name; neither is attested.
-- Only `estimate`, `crossval`, `interpose` and `serve` write audit entries, and the web host its resident real-time
+- Only `estimate`, `crossval`, `interpose` and `serve` write audit entries, and the web host its resident
   estimator run (one run entry plus its security events) when `Audit:LogPath` is set. The dashboards and the API write
   none. No dependency alert is ever written, because nothing produces one yet.
 - Incidents go to a JSON-lines file only; routing them to a SOC, ticketing or notification system is yours.
@@ -876,13 +883,16 @@ as far as the private key is kept from the attacker.
   pass, and the AUDIT LOG tab refuses an uploaded log larger than 64 MiB.
 - `EstimationAuditTrail.Record` writes a stand-alone entry to an in-memory log and nothing calls it; the CLI uses
   `EstimationAuditTrail.Outcome`.
-- The solve API and `/ws/sim` have no authorisation or rate limit (only the session cap bounds them), which is why
-  production starts replay-only.
+- The solve API and `/ws/sim` are role-gated (Analyst for `POST /api/solve`, Operator for the `/ws/sim` controls) and bounded
+  by the session cap, the solve slots and a per-client request limit. They have no per-user quota, and an anonymous caller on
+  a loopback-only host is an Operator, which is why production still starts replay-only.
 - SSO single use is per instance; a deployment with several instances needs a shared distributed cache.
 - On Linux without `Auth__KeyCertificatePath`, data-protection keys are still stored unencrypted (a start-up warning
-  says so).
-- Role-based access control is enforced on the web host's REST and WebSocket solve surface only, not on the
-  dashboard's own sessions, and the supervised bridge reconnect is off by default (there is no failover); the assurance
+  says so). A key folder the host creates itself is owner-only (0700), and a start-up warning names an existing key
+  folder that other accounts can enter; the host never changes an existing folder's mode. Set a certificate, or
+  `Auth__RequireKeyProtection=true` to refuse to start without one.
+- Role-based access control is enforced on the web host's REST and WebSocket solve surface and on the dashboard's
+  sessions and actions, a host with no audit log refuses a denied call without recording it, and the supervised bridge reconnect is off by default (there is no failover); the assurance
   documents list these as Partially achieved. Secrets come from the environment or a secrets directory; no OS
   keychain or vault backend ships.
 - `gridsim compliance verify` reads `NOT COMPLIANT` even on a release build while those controls are Partially

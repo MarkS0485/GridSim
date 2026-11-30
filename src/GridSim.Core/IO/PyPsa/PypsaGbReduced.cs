@@ -276,6 +276,8 @@ public static class PypsaGbReduced
         PropertyNameCaseInsensitive = true,
         // An unknown key is an error, the same rule as every GridSim case file (R268).
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+        // io-014 (#205): a key given twice is refused, not read last-one-wins.
+        AllowDuplicateProperties = false,
     });
 
     /// <summary>

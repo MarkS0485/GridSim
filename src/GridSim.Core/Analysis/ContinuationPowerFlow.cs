@@ -9,8 +9,10 @@ namespace GridSim.Core.Analysis;
 public sealed record PvPoint(double Lambda, double[] Vm);
 
 /// <summary>The PV curves of a continuation (F18): the largest converged multiplier and every converged point.</summary>
-/// <param name="MaxLambda">Exactly <see cref="ContinuationPowerFlow.MaxLoadability(GridModel, double, double, int)"/> for the same arguments (0 when even
-/// the base case did not converge).</param>
+/// <param name="MaxLambda">Exactly <see cref="ContinuationPowerFlow.MaxLoadability(GridModel, double, double, int)"/> for the same arguments: the
+/// last multiplier that converged, 0 only when no multiplier the walk tried converged. #172 analysis-007: when the base case
+/// (lambda = 1) does not converge the bisecting walk backs off BELOW 1 and refines, so a value under 1 (in (1 - step, 1))
+/// means the base case itself did not solve and the largest lighter load that did is reported; it is not 0.</param>
 /// <param name="BusIds">Bus ids, in the order of each point's <see cref="PvPoint.Vm"/>.</param>
 /// <param name="Points">The converged points, in the order solved (strictly rising multipliers).</param>
 public sealed record PvCurve(double MaxLambda, IReadOnlyList<int> BusIds, IReadOnlyList<PvPoint> Points)

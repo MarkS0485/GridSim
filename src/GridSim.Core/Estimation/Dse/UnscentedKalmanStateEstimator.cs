@@ -38,6 +38,10 @@ public sealed class UnscentedKalmanStateEstimator
         double alpha = 1e-3, double beta = 2.0, double kappa = 0.0)
     {
         RestrictionReview.AssertPermitted(MethodName, usesDynamicsModel: true);
+        // Sweep numerics-013 (CBH-014 for the UKF): the prior variance must be a finite number above 0, as the EKF requires.
+        if (!(double.IsFinite(initialStateVariance) && initialStateVariance > 0))
+            throw new ArgumentOutOfRangeException(nameof(initialStateVariance), initialStateVariance,
+                "The initial state variance must be a finite number above 0.");
         _model = model;
         _n = model.BusCount;
         _process = process;

@@ -94,6 +94,23 @@ public class C37118IntegerScalingTests
         Assert.Contains("PmuConfig", ex.Message);
     }
 
+    /// <summary>numerics-008 (#187): the 0x8000 no-data fill in an integer FREQ or DFREQ field decodes as NaN (it read as
+    /// FNOM - 32.768 Hz and -327.68 Hz/s); the neighbouring value -32767 is still a number.</summary>
+    [Fact]
+    public void A_missing_integer_freq_or_dfreq_decodes_as_nan()
+    {
+        PmuConfig pmu = C37118ConfigParser.Parse(Config2(0x0000, new[] { 1_000_000u }, 0, 1)).Pmus.Single();
+        C37118DataFrame both = C37118Decoder.DecodeData(Data(Int16s(23_094, -1_200, -32_768, -32_768)), 1_000_000, pmu);
+        Assert.True(double.IsNaN(both.FreqHz));
+        Assert.True(double.IsNaN(both.RocofHzPerS));
+        Assert.Equal(230_940.0, both.Phasors[0].Real);
+        C37118DataFrame freqOnly = C37118Decoder.DecodeData(Data(Int16s(23_094, -1_200, -32_768, 12)), 1_000_000, pmu);
+        Assert.True(double.IsNaN(freqOnly.FreqHz));
+        Assert.Equal(0.12, freqOnly.RocofHzPerS, 12);
+        C37118DataFrame edge = C37118Decoder.DecodeData(Data(Int16s(23_094, -1_200, -32_767, 12)), 1_000_000, pmu);
+        Assert.Equal(50.0 + -32_767 / 1000.0, edge.FreqHz);
+    }
+
     [Fact]
     public void Integer_rectangular_phasors_and_frequency_are_scaled_from_the_parsed_config()
     {

@@ -469,6 +469,10 @@ public sealed class SldSubstationDocument : ISldDocument
     private SubstationModel _model;
     private SldModel _sld;
     private string _text;
+    // final-013 (#400): the text as opened (or as last saved) and the writer's form of that model, so an edit that comes back
+    // to the opened content (a toggle and its undo) shows and keeps the file's own text and is not dirty.
+    private string _baselineText;
+    private string? _baselineWritten;
     private readonly List<(string Description, SldSetSwitch Do, SldSetSwitch Inverse)> _undo = [];
     private readonly List<(string Description, SldSetSwitch Do, SldSetSwitch Inverse)> _redo = [];
     private long _revision;
@@ -478,6 +482,7 @@ public sealed class SldSubstationDocument : ISldDocument
         _path = path;
         _baseline = bytes;
         _text = new System.Text.UTF8Encoding(false).GetString(bytes);
+        _baselineText = _text;
         _model = model;
         _sld = SldModel.From(model);
     }
@@ -531,9 +536,12 @@ public sealed class SldSubstationDocument : ISldDocument
     {
         var subs = _model.Substations.Select(s => s with { Switches = s.Switches.Select(x => x.Id == c.SwitchId ? x with { NormalOpen = c.Open } : x).ToList() }).ToList();
         // Every member but the substations is carried over member-wise, so nothing the file holds is lost on a switch edit.
+        _baselineWritten ??= SubstationJson.Write(_model);   // the first edit: _model is still the opened model
         SubstationModel next = _model.WithSubstations(subs);
         _text = SubstationJson.Write(next);
         _model = SubstationJson.Read(_text);   // the written form read back: what is shown is what is saved
+        // final-013 (#400): back at the opened content, the document holds the opened text again (clean; Save writes nothing).
+        if (string.Equals(_text, _baselineWritten, StringComparison.Ordinal)) _text = _baselineText;
         _sld = SldModel.From(_model);
         _revision++;
     }
@@ -569,6 +577,8 @@ public sealed class SldSubstationDocument : ISldDocument
         File.WriteAllBytes(tmp, new System.Text.UTF8Encoding(false).GetBytes(_text));
         File.Move(tmp, _path, overwrite: true);
         _baseline = new System.Text.UTF8Encoding(false).GetBytes(_text);
+        _baselineText = _text;
+        _baselineWritten = _text;   // a saved (dirty) text is the writer's form
         return new SldSaveResult(true, "Saved " + Name + ".", ["Saved " + Name + "."]);
     }
 }

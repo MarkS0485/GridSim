@@ -791,14 +791,19 @@ public static class PsseDyrReader
         throw new InvalidOperationException("generator not in the fleet");
     }
 
-    /// <summary>A machine ID as a template id segment: letters, digits, '_' and '-' kept, anything else as _xx (hex).</summary>
+    /// <summary>A machine ID as a template id segment: ASCII letters, digits and '-' kept; any other character (an '_'
+    /// included, so an escape is never ambiguous) as _xx, two hex digits, or, above U+00FF, as _uxxxx, four.
+    /// io3-014 (#342): the summary said '_' was kept (the code escapes it), and "x2" is a minimum width, so a character
+    /// above U+00FF gave three or four digits and two different IDs could give one segment. 'u' is not a hex digit, so
+    /// the two escape forms cannot be confused; every character up to U+00FF is written exactly as before.</summary>
     private static string Segment(string id)
     {
         var sb = new StringBuilder();
         foreach (char c in id)
         {
             if (char.IsAsciiLetterOrDigit(c) || c == '-') sb.Append(c);
-            else sb.Append('_').Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
+            else if (c <= (char)0xFF) sb.Append('_').Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
+            else sb.Append("_u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
         }
         return sb.Length > 0 ? sb.ToString() : "_";
     }

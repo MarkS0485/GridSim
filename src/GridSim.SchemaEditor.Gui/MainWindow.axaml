@@ -1,0 +1,185 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GridSim.SchemaEditor.Gui.MainWindow"
+        Title="GridSim case editor"
+        Width="1500" Height="920" MinWidth="1100" MinHeight="680"
+        Background="{StaticResource Bg}">
+  <!-- The case editor's window, laid out as the GridSim desktop app's: menu bar, the header band (dot, GRIDSIM brand,
+       small-caps fields, status lamp at the right) over a cyan rule, the body, the save-gate report and the status bar.
+       Body, left to right: CASE (the section tree: the console editor's root, voltage-level, fuel-type and station
+       views), RECORDS / NETWORK MAP (the record list of the selected section, in the console editor's columns, and the
+       map placeholder), PROPERTIES (the schema-driven form of the selected record). -->
+  <DockPanel>
+    <Menu x:Name="MenuBar" DockPanel.Dock="Top">
+      <MenuItem Header="_File">
+        <MenuItem x:Name="OpenFolderItem" Header="Open case _folder..." InputGesture="Ctrl+O" />
+        <MenuItem x:Name="OpenFileItem" Header="Open case _manifest or network file..." InputGesture="Ctrl+Shift+O" />
+        <MenuItem x:Name="RecentMenu" Header="_Recent" />
+        <Separator />
+        <MenuItem x:Name="SaveItem" Header="_Save" InputGesture="Ctrl+S" />
+        <MenuItem x:Name="SaveAsItem" Header="Save _As..." InputGesture="Ctrl+Shift+S" />
+        <MenuItem x:Name="CheckItem" Header="_Check (no write)" InputGesture="F9" />
+        <Separator />
+        <MenuItem x:Name="CloseCaseItem" Header="Close case" InputGesture="Ctrl+W" />
+        <MenuItem x:Name="ExitItem" Header="E_xit" InputGesture="Alt+F4" />
+      </MenuItem>
+      <MenuItem Header="_Edit">
+        <MenuItem x:Name="UndoItem" Header="_Undo" InputGesture="Ctrl+Z" />
+        <MenuItem x:Name="RedoItem" Header="_Redo" InputGesture="Ctrl+Y" />
+        <Separator />
+        <MenuItem x:Name="AddItem" Header="_Add record..." InputGesture="Ctrl+N" />
+        <MenuItem x:Name="DuplicateItem" Header="_Duplicate record" InputGesture="Ctrl+D" />
+        <MenuItem x:Name="DeleteItem" Header="De_lete record..." InputGesture="Ctrl+Delete" />
+        <MenuItem x:Name="RenameItem" Header="Re_name (station, or key with every reference)..." InputGesture="F2" />
+        <MenuItem x:Name="ResetItem" Header="Reset field to absent" InputGesture="Ctrl+Back" />
+        <Separator />
+        <MenuItem x:Name="NormaliseItem" Header="Normalise member-name spelling" InputGesture="Ctrl+L" />
+      </MenuItem>
+      <MenuItem Header="_Go">
+        <MenuItem x:Name="FilterItem" Header="_Filter the list" InputGesture="Ctrl+F" />
+        <MenuItem x:Name="FindItem" Header="Find a name in every section..." InputGesture="Ctrl+Shift+F" />
+        <MenuItem x:Name="GotoBusItem" Header="_Go to bus..." InputGesture="Ctrl+G" />
+        <MenuItem x:Name="WhereUsedItem" Header="_Where used" InputGesture="Ctrl+U" />
+        <MenuItem x:Name="BackItem" Header="_Back" InputGesture="Alt+Left" />
+      </MenuItem>
+      <MenuItem Header="_Help">
+        <MenuItem x:Name="KeysItem" Header="_Keys" InputGesture="F1" />
+        <MenuItem x:Name="AboutItem" Header="_About" />
+      </MenuItem>
+    </Menu>
+
+    <!-- ============ HEADER ============ -->
+    <Border DockPanel.Dock="Top" Height="58" Background="{StaticResource Panel}"
+            BorderBrush="{StaticResource Accent}" BorderThickness="0,0,0,2">
+      <DockPanel LastChildFill="False" Margin="16,0">
+        <Border DockPanel.Dock="Right" Background="{StaticResource PanelHi}" CornerRadius="4" Padding="12,4"
+                VerticalAlignment="Center" BorderBrush="{StaticResource Border}" BorderThickness="1">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="StatusLamp" Width="12" Height="12" VerticalAlignment="Center" Fill="{StaticResource Muted}" />
+            <TextBlock x:Name="StatusText" Text="NO CASE" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="Bold" FontSize="13" />
+          </StackPanel>
+        </Border>
+        <StackPanel DockPanel.Dock="Right" Orientation="Vertical" VerticalAlignment="Center" Margin="0,0,16,0">
+          <TextBlock Text="LICENCE" Classes="Label" HorizontalAlignment="Right" />
+          <TextBlock x:Name="LicenceText" Text="-" FontFamily="{StaticResource MonoFont}" FontSize="11" MaxWidth="420"
+                     TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
+        </StackPanel>
+
+        <Ellipse DockPanel.Dock="Left" Width="14" Height="14" VerticalAlignment="Center" Fill="{StaticResource Accent}" Margin="0,0,10,0" />
+        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Text}">
+          <Run Text="GRID" /><Run Text="SIM" Foreground="{StaticResource Accent}" /><Run Text="  CASE EDITOR" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
+        </TextBlock>
+        <TextBlock DockPanel.Dock="Left" Text="CASE" Classes="Label" VerticalAlignment="Center" Margin="22,0,6,0" />
+        <TextBlock x:Name="CasePathText" DockPanel.Dock="Left" Text="none open - File, Open (Ctrl+O)" VerticalAlignment="Center"
+                   FontFamily="{StaticResource MonoFont}" FontSize="12" MaxWidth="560" TextTrimming="CharacterEllipsis" />
+        <TextBlock DockPanel.Dock="Left" Text="FORMAT" Classes="Label" VerticalAlignment="Center" Margin="16,0,6,0" />
+        <TextBlock x:Name="FormatText" DockPanel.Dock="Left" Text="-" VerticalAlignment="Center" Foreground="{StaticResource Accent}" FontWeight="SemiBold" />
+      </DockPanel>
+    </Border>
+
+    <!-- ============ STATUS BAR ============ -->
+    <Border DockPanel.Dock="Bottom" Classes="StatusBar">
+      <DockPanel LastChildFill="True">
+        <TextBlock x:Name="HistoryText" DockPanel.Dock="Right" Classes="Label" VerticalAlignment="Center" Text="" />
+        <TextBlock x:Name="MessageText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Open a case: a v1 case folder, a v2 case manifest (*.case.json) or a v2 network file (*.network.json)." />
+      </DockPanel>
+    </Border>
+
+    <!-- ============ SAVE GATE REPORT ============ -->
+    <Border x:Name="ReportPanel" DockPanel.Dock="Bottom" Classes="Card" Margin="10,0,10,8" Height="190" IsVisible="False">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <Button x:Name="HideReportButton" DockPanel.Dock="Right" Classes="FlatBtn" Content="HIDE" Padding="8,2" />
+          <TextBlock Text="SAVE GATE" Classes="PanelHeader" VerticalAlignment="Center" />
+          <TextBlock Text="  schemas, then the loader (v1) or the v2 checks (no licence needed; a warning over 1,500 buses); double-click an error to open its record"
+                     Classes="Label" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="ReportHeadline" DockPanel.Dock="Top" FontSize="14" FontWeight="Bold" Margin="0,0,0,4" TextWrapping="Wrap" />
+        <ListBox x:Name="ReportList" Classes="Rows" />
+      </DockPanel>
+    </Border>
+
+    <!-- ============ BODY ============ -->
+    <Grid Margin="10" ColumnDefinitions="370,6,*,6,460">
+      <!-- CASE: the section tree -->
+      <Border Grid.Column="0" Classes="Card">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="CASE" Classes="PanelHeader" Margin="0,0,0,8" />
+          <TreeView x:Name="SectionTree" Classes="Sections" />
+        </DockPanel>
+      </Border>
+      <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+
+      <!-- RECORDS and NETWORK MAP -->
+      <TabControl Grid.Column="2" Classes="RoomTabs" x:Name="CentreTabs">
+        <TabItem Header="RECORDS" Classes="RoomTabItem">
+          <Border Classes="Card" CornerRadius="0,6,6,6">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button x:Name="ListBackButton" DockPanel.Dock="Left" Classes="FlatBtn" Content="BACK" Padding="8,2" Margin="0,0,8,0"
+                        ToolTip.Tip="Up one level (Alt+Left)" />
+                <TextBox x:Name="FilterBox" DockPanel.Dock="Right" Width="200" Watermark="filter (Ctrl+F)" />
+                <TextBlock x:Name="ListCrumb" Classes="PanelHeader" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+              <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="AddButton" Classes="FlatBtn" Content="ADD" Margin="0,0,6,0" ToolTip.Tip="Add a record here (Ctrl+N)" />
+                <Button x:Name="DuplicateButton" Classes="FlatBtn" Content="DUPLICATE" Margin="0,0,6,0" ToolTip.Tip="Duplicate the selected record (Ctrl+D)" />
+                <Button x:Name="DeleteButton" Classes="FlatBtn" Content="DELETE" Margin="0,0,6,0" ToolTip.Tip="Delete the selected record, after asking (Ctrl+Delete)" />
+                <Button x:Name="RenameButton" Classes="FlatBtn" Content="RENAME" Margin="0,0,6,0" ToolTip.Tip="Rename a station, or a key with every reference (F2)" />
+                <Button x:Name="WhereUsedButton" Classes="FlatBtn" Content="WHERE USED" Margin="0,0,6,0" ToolTip.Tip="Everything that refers to the selected record (Ctrl+U)" />
+              </WrapPanel>
+              <TextBlock x:Name="ColumnHeader" DockPanel.Dock="Top" Classes="ColumnHeader" Margin="8,0,0,4" />
+              <TextBlock x:Name="ListFooter" DockPanel.Dock="Bottom" Classes="Label" Margin="0,6,0,0" />
+              <ListBox x:Name="RecordList" Classes="Rows" />
+            </DockPanel>
+          </Border>
+        </TabItem>
+        <TabItem Header="NETWORK MAP" Classes="RoomTabItem">
+          <Border Classes="Card" CornerRadius="0,6,6,6">
+            <!-- PLACEHOLDER. The map will be a London Underground style schematic (octilinear lines, voltage levels as
+                 line colours, stations as ticks and interchange rings), not GridSim's current map. Design note:
+                 W:\Claude\notes\editor-gui.md, "Tube-map renderer". -->
+            <Grid>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="560">
+                <Canvas Width="220" Height="70" HorizontalAlignment="Center">
+                  <Line StartPoint="10,50" EndPoint="60,50" Stroke="{StaticResource Accent}" StrokeThickness="6" />
+                  <Line StartPoint="60,50" EndPoint="95,15" Stroke="{StaticResource Accent}" StrokeThickness="6" />
+                  <Line StartPoint="95,15" EndPoint="210,15" Stroke="{StaticResource Accent}" StrokeThickness="6" />
+                  <Line StartPoint="10,62" EndPoint="210,62" Stroke="{StaticResource Amber}" StrokeThickness="6" />
+                  <Line StartPoint="150,15" EndPoint="150,62" Stroke="{StaticResource Green}" StrokeThickness="6" />
+                  <Ellipse Canvas.Left="141" Canvas.Top="6" Width="18" Height="18" Fill="{StaticResource Bg}" Stroke="{StaticResource Text}" StrokeThickness="3" />
+                  <Ellipse Canvas.Left="141" Canvas.Top="53" Width="18" Height="18" Fill="{StaticResource Bg}" Stroke="{StaticResource Text}" StrokeThickness="3" />
+                  <Line StartPoint="35,50" EndPoint="35,42" Stroke="{StaticResource Accent}" StrokeThickness="4" />
+                  <Line StartPoint="185,15" EndPoint="185,7" Stroke="{StaticResource Accent}" StrokeThickness="4" />
+                </Canvas>
+                <TextBlock Text="Network map (London Underground style) - coming" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock Classes="Label" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="A schematic, not a geographic map: lines at 0, 45 and 90 degrees, one colour per voltage level, buses as ticks and substations with several voltage levels as interchange rings. Laid out automatically, nudged by hand, saved with the case." />
+                <TextBlock Classes="StaticDemoTag" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </TabItem>
+      </TabControl>
+      <GridSplitter Grid.Column="3" Background="Transparent" ResizeDirection="Columns" />
+
+      <!-- PROPERTIES: the record form -->
+      <Border Grid.Column="4" Classes="Card">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button x:Name="FormBackButton" DockPanel.Dock="Left" Classes="FlatBtn" Content="BACK" Padding="8,2" Margin="0,0,8,0" ToolTip.Tip="Back to the enclosing record" />
+            <TextBlock Text="PROPERTIES" Classes="PanelHeader" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock x:Name="FormCrumb" DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8" TextWrapping="Wrap" />
+          <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelHi}" CornerRadius="4" Padding="8,6" Margin="0,8,0,0">
+            <TextBlock x:Name="FieldHelp" Classes="Label" TextWrapping="Wrap" FontWeight="Normal" MinHeight="32"
+                       Text="Select a record. Enter or leaving a box applies the value; Esc puts it back; the reset button returns a field to absent (its default)." />
+          </Border>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="FormHost" Spacing="3" />
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

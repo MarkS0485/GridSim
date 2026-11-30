@@ -116,11 +116,24 @@ internal abstract class TcpFrameTransportBase : IRtuTransport
     {
         _clockMs = clockMs ?? (static () => Environment.TickCount64);
         _policy = policy ?? InterposeAccessPolicy.Default;
+        // cli-b-014 (#140): 'localhost' binds the IPv4 loopback (as rpc does), and any other name its first IPv4 address
+        // when it has one; the resolver's first address (often ::1, IPv6 only) refused an RTU configured with 127.0.0.1,
+        // and which address came first depended on the machine.
         IPAddress addr = host is "0.0.0.0" or "*" or "" ? IPAddress.Any
+            : string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ? IPAddress.Loopback
             : IPAddress.TryParse(host, out IPAddress? p) ? p
-            : Dns.GetHostAddresses(host)[0];
+            : FirstAddress(Dns.GetHostAddresses(host));
         _listener = new TcpListener(addr, port);
         _listener.Start();
+    }
+
+    /// <summary>cli-b-014: the first IPv4 address of a resolved name, else its first address.</summary>
+    private static IPAddress FirstAddress(IPAddress[] all)
+    {
+        if (all.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
+        foreach (IPAddress a in all)
+            if (a.AddressFamily == AddressFamily.InterNetwork) return a;
+        return all[0];
     }
 
     public bool TryReadFrame(out byte[] frame, TimeSpan timeout)
@@ -130,7 +143,9 @@ internal abstract class TcpFrameTransportBase : IRtuTransport
         if (_client is null)
         {
             // Wait up to the timeout for an inbound connection without blocking the loop for ever.
-            if (!_listener.Server.Poll((int)Math.Max(0, timeout.TotalMilliseconds * 1000), SelectMode.SelectRead))
+            // cli-b-014 (#140): the microsecond count is clamped to int (a timeout above ~35.8 minutes overflowed to a
+            // negative value, and Poll with a negative value waits for ever).
+            if (!_listener.Server.Poll((int)Math.Clamp(timeout.TotalMilliseconds * 1000, 0, int.MaxValue), SelectMode.SelectRead))
                 return false;
             TcpClient accepted = _listener.AcceptTcpClient();
             // Bug #174: a connection from an address outside the allow-list is closed at once and never takes the slot.
@@ -264,6 +279,7 @@ internal abstract class TcpFrameTransportBase : IRtuTransport
 /// </summary>
 internal sealed class TcpDelimitedFrameTransport : TcpFrameTransportBase
 {
+    private const int MaxApduLength = 253;   // the maximum APDU length (IEC 60870-5-104 clause 5.1)
     private readonly byte _startByte;
 
     // N230: the IEC 104 controlling-station link behaviour (STARTDT act, TESTFR con, S acknowledgements, TESTFR act on
@@ -293,12 +309,23 @@ internal sealed class TcpDelimitedFrameTransport : TcpFrameTransportBase
     {
         frame = Array.Empty<byte>();
 
-        int start = Buffer.IndexOf(_startByte);
-        if (start < 0) { DiscardedBytes += Buffer.Count; Buffer.Clear(); return false; }   // no delimiter yet: drop noise
-        if (start > 0) { DiscardedBytes += start; Buffer.RemoveRange(0, start); }       // resync: discard bytes before the delimiter
-        if (Buffer.Count < 2) return false;
-
-        int total = Buffer[1] + 2;                          // length octet + the 2 leading octets
+        int total;
+        while (true)
+        {
+            int start = Buffer.IndexOf(_startByte);
+            if (start < 0) { DiscardedBytes += Buffer.Count; Buffer.Clear(); return false; }   // no delimiter yet: drop noise
+            if (start > 0) { DiscardedBytes += start; Buffer.RemoveRange(0, start); }       // resync: discard bytes before the delimiter
+            if (Buffer.Count < 2) return false;
+            // cli-b-013 (#139): IEC 60870-5-104 clause 5.1 bounds the APDU length octet to at most 253. Any length was
+            // taken, so a 0x68 inside noise with length 254 or 255 swallowed up to 257 octets, the start of the next real
+            // frame among them. Such a lead-in is not a frame start: drop the delimiter and resync on the next one, as the
+            // Modbus reassembler does (R150). A length below the 4-octet APCI is still handed up whole, where frame
+            // correction rejects and counts it as a malformed frame (InterposeLoopbackProcessTests pins that report).
+            int length = Buffer[1];
+            if (length > MaxApduLength) { DiscardedBytes++; Buffer.RemoveAt(0); continue; }
+            total = length + 2;                             // length octet + the 2 leading octets
+            break;
+        }
         if (Buffer.Count < total) return false;             // frame not fully arrived
 
         frame = Buffer.GetRange(0, total).ToArray();

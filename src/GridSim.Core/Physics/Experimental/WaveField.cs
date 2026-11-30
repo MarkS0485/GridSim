@@ -66,14 +66,19 @@ public static class WaveField
         ContinuumWaveModel.WaveModes? modes, int? sourceBusId = null)
     {
         int n = model.Buses.Count;
+        // final-016 (#403): an empty model is refused by name (it used to end in a KeyNotFoundException at idx[source]).
+        if (n == 0) throw new ArgumentException("WaveField: the model has no buses, so there is no wave to draw.", nameof(model));
         var idx = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) idx[model.Buses[i].Id] = i;
 
         double freq = NominalWaveHz;
         if (modes is not null) { double f = modes.DominantInterAreaHz; if (f > MinModalHz) freq = f; }
 
-        int source = sourceBusId ?? LargestGeneratorBus(model, result);
-        if (!idx.ContainsKey(source)) source = model.Buses.Count > 0 ? model.Buses[0].Id : 0;
+        // final-016 (#403): a requested source that is not a bus of the model is refused (it used to become bus[0]
+        // silently, so the ripple was drawn from a bus nobody asked for).
+        if (sourceBusId is int requested && !idx.ContainsKey(requested))
+            throw new ArgumentException($"WaveField: source bus {requested} is not a bus of the model.", nameof(sourceBusId));
+        int source = sourceBusId ?? LargestGeneratorBus(model, result, idx);
 
         double[] distKm = DistancesKm(model, idx, source);
         double maxDist = distKm.Length > 0 ? Math.Max(1.0, distKm.Max()) : 1.0;
@@ -90,15 +95,26 @@ public static class WaveField
         return new WaveFieldResult(freq, source, WaveSpeedKmPerS, nodes);
     }
 
-    private static int LargestGeneratorBus(GridModel model, PowerFlowResult result)
+    /// <summary>
+    /// The bus of the largest generator by its own output (final-016, #403): a unit's dispatch <see cref="Generator.Pg"/>,
+    /// except at a slack bus, whose units deliver what the solve balanced there, so the bus's solved generation (net
+    /// injection plus its constant-power demand) stands for them. It used to compare the NET bus injection of every unit,
+    /// so a large unit at a load bus lost to a smaller unit at a pure generation bus. Ties keep the first unit; a unit
+    /// whose bus is not in the model is passed over; with no usable unit the first bus is the source.
+    /// </summary>
+    private static int LargestGeneratorBus(GridModel model, PowerFlowResult result, Dictionary<int, int> idx)
     {
         var busIdx = new Dictionary<int, int>();
         for (int i = 0; i < result.BusIds.Count; i++) busIdx[result.BusIds[i]] = i;
-        int best = model.Buses.Count > 0 ? model.Buses[0].Id : 0;
+        int best = model.Buses[0].Id;
         double bestMw = double.NegativeInfinity;
         foreach (Generator g in model.Generators)
         {
-            double mw = busIdx.TryGetValue(g.Bus, out int i) ? result.PInjMw[i] : g.Pg;
+            if (!g.InService || !idx.TryGetValue(g.Bus, out int b)) continue;
+            Bus bus = model.Buses[b];
+            double mw = g.Pg;
+            if (bus.Type == BusType.Slack && busIdx.TryGetValue(g.Bus, out int i) && i < result.PInjMw.Length)
+                mw = result.PInjMw[i] + bus.Pd;
             if (mw > bestMw) { bestMw = mw; best = g.Bus; }
         }
         return best;

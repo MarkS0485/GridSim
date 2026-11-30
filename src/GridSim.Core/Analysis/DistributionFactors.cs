@@ -144,9 +144,9 @@ public sealed class DistributionFactors
     {
         ArgumentNullException.ThrowIfNull(model);
         int n = model.Buses.Count;
-        var index = new Dictionary<int, int>(n);
+        var index = BusIndex(model);
         var busIds = new int[n];
-        for (int i = 0; i < n; i++) { index[model.Buses[i].Id] = i; busIds[i] = model.Buses[i].Id; }
+        for (int i = 0; i < n; i++) busIds[i] = model.Buses[i].Id;
 
         // The islands and their references. The island holding the overall slack (the slackBusId override, else the
         // first Slack bus, else bus 0: the rule this class always used) keeps that slack as its reference, and it is
@@ -249,10 +249,21 @@ public sealed class DistributionFactors
     /// </summary>
     public static IReadOnlyList<DcIsland> FindIslands(GridModel model, int? slackBusId = null)
     {
+        return IslandsCore(model, BusIndex(model), slackBusId).Islands;
+    }
+
+    /// <summary>analysis-004 (#118): the bus id to model index map. A duplicated bus id is refused by name (as DcScopf
+    /// does): the matrix side took the last occurrence and the injection side the first, so injections landed on a bus no
+    /// branch touches (a singular B' or a made-up dead island) instead of a refusal.</summary>
+    private static Dictionary<int, int> BusIndex(GridModel model)
+    {
         int n = model.Buses.Count;
         var index = new Dictionary<int, int>(n);
-        for (int i = 0; i < n; i++) index[model.Buses[i].Id] = i;
-        return IslandsCore(model, index, slackBusId).Islands;
+        for (int i = 0; i < n; i++)
+            if (!index.TryAdd(model.Buses[i].Id, i))
+                throw new InvalidOperationException(FormattableString.Invariant(
+                    $"DC distribution factors: bus id {model.Buses[i].Id} appears twice in the model; every bus needs its own id."));
+        return index;
     }
 
     /// <summary>The islands (see <see cref="FindIslands"/>, in model order) and each island's reference bus index,

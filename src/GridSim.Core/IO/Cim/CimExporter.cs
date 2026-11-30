@@ -396,8 +396,24 @@ public static class CimExporter
         };
         using var sw = new StringWriter(CultureInfo.InvariantCulture);
         using (XmlWriter w = XmlWriter.Create(sw, settings))
-            doc.Root!.WriteTo(w);   // the root alone, as ToString() writes an XDocument's content
+            WriteChecked(doc.Root!, w);   // the root alone, as ToString() writes an XDocument's content
         return sw.ToString();
+    }
+
+    /// <summary>
+    /// io-007 (#146): write <paramref name="root"/> to <paramref name="w"/>. A name or text holding a character XML 1.0
+    /// cannot carry (a control character other than tab, line feed and carriage return, which the JSON and RAW readers
+    /// keep) made the XmlWriter throw an ArgumentException after every check had passed: an internal error. It is the
+    /// export's refusal, an InvalidDataException, as the writers' other refusals are. Shared by every CIM/CGMES writer.
+    /// </summary>
+    internal static void WriteChecked(XElement root, XmlWriter w)
+    {
+        try { root.WriteTo(w); }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException("CIM export: a name or value holds a character XML 1.0 cannot carry (a control "
+                + "character other than tab, line feed or carriage return); rename that element. " + ex.Message, ex);
+        }
     }
 
     /// <summary>N254: the CGMES GeneratingUnit subclass for a generator type (the inverse of the importer's

@@ -174,8 +174,8 @@ internal static class Dist3phMeshCommand
 
         var branches = new List<FrameBranch>();
         k = 0;
-        if (root.TryGetProperty("branches", out JsonElement bl))
-            foreach (JsonElement b in bl.EnumerateArray())
+        if (root.TryGetProperty("branches", out _))
+            foreach (JsonElement b in Arr(root, "branches", "document").EnumerateArray())
             {
                 string w = $"branches[{k++}]";
                 Object(b, w, "name", "from", "to", "wires", "r_ohm", "x_ohm", "shunt_g_siemens", "shunt_b_siemens", "kron_wire");
@@ -187,8 +187,8 @@ internal static class Dist3phMeshCommand
 
         var loads = new List<FrameLoad>();
         k = 0;
-        if (root.TryGetProperty("loads", out JsonElement ll))
-            foreach (JsonElement l in ll.EnumerateArray())
+        if (root.TryGetProperty("loads", out _))
+            foreach (JsonElement l in Arr(root, "loads", "document").EnumerateArray())
             {
                 string w = $"loads[{k++}]";
                 Object(l, w, "name", "node", "connection", "phases", "return_wire", "from", "to", "p_w", "q_var", "nominal_v", "zip");
@@ -218,8 +218,8 @@ internal static class Dist3phMeshCommand
 
         var earthing = new List<EarthingElement>();
         k = 0;
-        if (root.TryGetProperty("earthing", out JsonElement el))
-            foreach (JsonElement e in el.EnumerateArray())
+        if (root.TryGetProperty("earthing", out _))
+            foreach (JsonElement e in Arr(root, "earthing", "document").EnumerateArray())
             {
                 string w = $"earthing[{k++}]";
                 Object(e, w, "node", "wire", "r_ohm", "x_ohm", "grid");
@@ -228,8 +228,8 @@ internal static class Dist3phMeshCommand
 
         var grids = new List<EarthGrid>();
         k = 0;
-        if (root.TryGetProperty("grids", out JsonElement gl))
-            foreach (JsonElement g in gl.EnumerateArray())
+        if (root.TryGetProperty("grids", out _))
+            foreach (JsonElement g in Arr(root, "grids", "document").EnumerateArray())
             {
                 string w = $"grids[{k++}]";
                 Object(g, w, "name", "r_ohm", "x_ohm");
@@ -238,8 +238,8 @@ internal static class Dist3phMeshCommand
 
         var units = new List<FrameTransformerUnit>();
         k = 0;
-        if (root.TryGetProperty("transformers", out JsonElement tl))
-            foreach (JsonElement t in tl.EnumerateArray())
+        if (root.TryGetProperty("transformers", out _))
+            foreach (JsonElement t in Arr(root, "transformers", "document").EnumerateArray())
             {
                 string w = $"transformers[{k++}]";
                 Object(t, w, "name", "windings");

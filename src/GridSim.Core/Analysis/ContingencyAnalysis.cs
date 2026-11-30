@@ -502,6 +502,13 @@ public static partial class ContingencyAnalysis
             candidates = RankCandidates(single, candidateCount, 2, out excluded).Select(i => live[i]).ToArray();
         }
 
+        // #68 analysis-002: the ANA-18 limit on the ordered pairs, counted before the n corrective LPs and the pair list are
+        // built (exhaustive mode on a large case built n(n-1) pairs and n LPs with no word about the size).
+        double pairCount = (double)candidates.Length * Math.Max(0, candidates.Length - 1);
+        if (pairCount > MaxCombinations)
+            throw new ArgumentException(FormattableString.Invariant(
+                $"N-1-1: {candidates.Length} candidate branches give {pairCount:G4} ordered outage pairs, more than the {MaxCombinations} one screen takes; screen fewer candidates (a candidate count) instead of every branch."), nameof(exhaustive));
+
         // Corrective operating point per first outage: remove A, redispatch the post-contingency network,
         // then carry that dispatch back onto the full topology so screening {A,B} removes both from it.
         // Computed once per first outage (sequential + deterministic; the LP is pure) and reused for every
@@ -1288,14 +1295,17 @@ public static partial class ContingencyAnalysis
     // =================================================================================================================
 
     /// <summary>
-    /// The single outages of the given kinds, in a fixed order: every branch (branch order), then every in-service
-    /// generator (model order), then every bus (model order). With branches alone this is exactly the historical N-1 list.
+    /// The single outages of the given kinds, in a fixed order: every in-service branch (branch order, AN-02), then every
+    /// in-service generator (model order), then every bus (model order). With branches alone this is exactly the AN-02
+    /// N-1 list of <see cref="ScreenBranches"/>.
     /// </summary>
     public static IReadOnlyList<ElementOutage> SingleOutages(GridModel model, bool branches, bool generators, bool buses)
     {
         ArgumentNullException.ThrowIfNull(model);
         var list = new List<ElementOutage>();
-        if (branches) for (int i = 0; i < model.Branches.Count; i++) list.Add(new ElementOutage(OutageKind.Branch, i));
+        // analysis-001 (#67): AN-02, as ScreenBranches and N-k: an out-of-service branch is not an outage (removing it is the
+        // base case, which was listed and counted as an outage row).
+        if (branches) foreach (int i in InServiceBranchIndices(model)) list.Add(new ElementOutage(OutageKind.Branch, i));
         if (generators) for (int i = 0; i < model.Generators.Count; i++) list.Add(new ElementOutage(OutageKind.Generator, i));
         if (buses) for (int i = 0; i < model.Buses.Count; i++) list.Add(new ElementOutage(OutageKind.Bus, i));
         return list;
@@ -1352,6 +1362,7 @@ public static partial class ContingencyAnalysis
             case OutageKind.Branch:
                 if (outage.Index < 0 || outage.Index >= model.Branches.Count)
                     throw new ArgumentOutOfRangeException(nameof(outage), $"branch outage {outage.Index} is outside 0..{model.Branches.Count - 1}.");
+                RequireInServiceOutages(model, new[] { outage.Index }, nameof(outage));   // analysis-001 (#67): AN-02
                 return ScreenOutageCore(model, new[] { outage.Index }, solver, options);
 
             case OutageKind.Generator:
@@ -1737,7 +1748,9 @@ public static partial class ContingencyAnalysis
     /// returns without solving. The margin is <see cref="UnsolvableMarginPu"/>.</para>
     ///
     /// <para><b>Left to the solve, as before</b> (so their results are unchanged): a part with a reference bus; a part
-    /// with a voltage-dependent (ZIP) load (its P specification moves with the voltage); a lossy part whose generation
+    /// with a voltage-dependent (ZIP) load (its P specification moves with the voltage); a part holding a DC-link converter
+    /// (LCC, VSC or multi-terminal), a FACTS device or an induction machine (their real power is in the engines' P
+    /// specification and not in this proof's, analysis-003 #69); a lossy part whose generation
     /// exceeds its demand (the losses might absorb the surplus); a part whose net injection is within the margin (for
     /// example case14's synchronous condenser at bus 8, cut off by branch 7-8: Pg = Pd = 0, so its P equation holds and
     /// the screen still reports the main network solved); and any model with a branch or unit on a bus it does not hold
@@ -1812,9 +1825,20 @@ public static partial class ContingencyAnalysis
             if (br.R != 0.0) anyLoss[r] = true;
         }
 
+        // analysis-003 (#69): the engines put the real power of DC-link converters (LCC, VSC, multi-terminal), FACTS devices and
+        // induction machines into the P specification, which net[] does not hold; a part with one of them is left to the solve,
+        // as a part with a ZIP load is. (A device naming a bus the model does not hold is the engine's to refuse.)
+        var hasDevice = new bool[n];
+        void MarkDevice(int bus) { if (index.TryGetValue(bus, out int di)) hasDevice[Find(di)] = true; }
+        foreach (LccDcLink l in m.LccLinks) { MarkDevice(l.Rectifier.Bus); MarkDevice(l.Inverter.Bus); }
+        foreach (VscDcLink l in m.VscLinks) { MarkDevice(l.First.Bus); MarkDevice(l.Second.Bus); }
+        foreach (MtdcLink l in m.MtdcLinks) foreach (MtdcConverter c in l.Converters) MarkDevice(c.Bus);
+        foreach (FactsDevice f in m.FactsDevices) { MarkDevice(f.SendingBus); MarkDevice(f.TerminalBus); }
+        foreach (InductionMachine im in m.InductionMachines) MarkDevice(im.Bus);
+
         foreach (int r in order)
         {
-            if (hasSlack[r] || hasZip[r] || anyNegativeLoss[r]) continue;
+            if (hasSlack[r] || hasZip[r] || anyNegativeLoss[r] || hasDevice[r]) continue;
             double slack = count[r] * tolerance + UnsolvableMarginPu;
             string? reason = null;
             if (net[r] <= -slack)

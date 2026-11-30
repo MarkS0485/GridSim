@@ -217,6 +217,38 @@ public static partial class MotorStartRunner
 
     private static double ReactiveDemandAt(Bus b, double v) => b.Zip is ZipLoad z && z.VariesWithVoltage ? b.Qd * (z.Aq * v * v + z.Bq * v + z.Cq) : b.Qd;
 
+    /// <summary>studies-001 (#363): the real power the coupled solve's devices draw at each bus (MW; negative when they inject),
+    /// as HvdcCoupling puts it into the AC model: an LCC rectifier draws and an inverter delivers; a multi-terminal converter
+    /// draws DrawnMw; a VSC converter's Mw is into its bus; an induction machine draws Mw; a UPFC's series element gives PDES to
+    /// its terminal end bus and (with a shunt element) takes it from its sending end bus. Buses with no device are absent.</summary>
+    private static Dictionary<int, double> DeviceDrawMw(GridModel model, PowerFlowResult r)
+    {
+        var d = new Dictionary<int, double>();
+        void Add(int bus, double mw) => d[bus] = d.GetValueOrDefault(bus) + mw;
+        if (r.LccLinks is { } lcc)
+            for (int k = 0; k < lcc.Count && k < model.LccLinks.Count; k++)
+            {
+                Add(model.LccLinks[k].Rectifier.Bus, lcc[k].RectifierMw);
+                Add(model.LccLinks[k].Inverter.Bus, -lcc[k].InverterMw);
+            }
+        foreach (MtdcLinkResult l in r.MtdcLinks ?? Array.Empty<MtdcLinkResult>())
+            foreach (MtdcConverterResult c in l.Converters) Add(c.Bus, c.DrawnMw);
+        foreach (VscLinkResult l in r.VscLinks ?? Array.Empty<VscLinkResult>())
+        {
+            Add(l.First.Bus, -l.First.Mw);
+            Add(l.Second.Bus, -l.Second.Mw);
+        }
+        foreach (InductionMachineResult x in r.InductionMachines ?? Array.Empty<InductionMachineResult>()) Add(x.Bus, x.Mw);
+        if (r.FactsDevices is not null)
+            foreach (FactsDevice f in model.FactsDevices)
+                if (f.Mode == FactsMode.Upfc)
+                {
+                    Add(f.TerminalBus, -f.PdesMw);
+                    if (f.ShuntMaxMva > 0) Add(f.SendingBus, f.PdesMw);
+                }
+        return d;
+    }
+
     private static MotorStartPreStart VerifyPreStart(GridModel model, MotorStartPreStartTolerance tol, Func<GridModel, IPowerFlowSolver> factory,
         out PowerFlowResult? solved)
     {
@@ -228,6 +260,7 @@ public static partial class MotorStartRunner
         var rows = new List<MotorStartBusState>();
         int? slackBus = null;
         double? slackMove = null;
+        Dictionary<int, double> deviceDraw = DeviceDrawMw(model, solved);
         for (int i = 0; i < model.Buses.Count; i++)
         {
             Bus b = model.Buses[i];
@@ -241,7 +274,10 @@ public static partial class MotorStartRunner
                 scheduled = units.Sum(g => g.Pg);
                 // At convergence the injection is generation minus the modelled demand at the solved voltage (the bus
                 // shunt is in the admittance matrix, so it is not added); this is the bus's aggregate realised output.
+                // studies-001 (#363): the devices' draw at the bus (an induction machine, a DC-link converter, a UPFC
+                // terminal) is in the net injection too and is added back, so it is not charged to the generators.
                 realised = solved.PInjMw[i] + DemandAt(b, vm);
+                if (deviceDraw.TryGetValue(b.Id, out double draw)) realised += draw;
                 realisedQ = solved.QInjMvar[i] + ReactiveDemandAt(b, vm);
                 move = realised - scheduled;
                 double pmin = units.Sum(g => g.Pmin), pmax = units.Sum(g => g.Pmax);

@@ -419,9 +419,9 @@ the `GridBridgeClient` wire (`HandleState` is a guard seam but trusts its transp
 **What it meets.** The web host authenticates with a sign-in cookie and a single sign-on consumer (single-use,
 audience-checked tickets), and the production configuration runs replay-only, which leaves `/api` and `/ws/sim`
 unmapped -- the shipped exposure control. Since 2026-11-01 the web host enforces the role-based access-control gate on
-its REST and WebSocket solve surface and audits each denial when it has an audit log. B2 stays Partial for two reasons:
-the Blazor dashboard creates its own sessions with no role check, and a web host without the resident estimator has no
-audit log, so its denials are refused but not audited.
+its REST and WebSocket solve surface and on the dashboard's sessions and actions, and audits each denial when it has an
+audit log. B2 stays Partial because a web host without the resident estimator has no audit log, so its denials are
+refused but not audited.
 
 **Built** (`src/GridSim.Core/Security/`, namespace `GridSim.Core.Security`):
 

@@ -350,7 +350,7 @@ a set variable that is not a folder exits 2 naming the variable).
 
 `gridsim bench` sweeps the corpus against every available engine. Two classes of non-convergence are properties of the input and not solver defects: PGLib-OPF operating points (optimisation solutions that a flat-start power
 flow does not reach, while their non-OPF twins solve) and radial distribution feeders (backward and forward sweep
-territory). `gridsim conformance` lists the three PGLib cases that do not converge and exits 3 for them
+territory). `gridsim conformance` lists the three PGLib cases that do not converge as `allowed` (they are on its explicit allowance list) and exits 0 for the shipped corpus; with `--no-allowances` the same three make it exit 3
 ([ch. 16](<0016 Physics conformance and the constrained estimator.md>)). `OOM` is a dense-path memory ceiling recorded only when the allocation
 throws. Benchmarking is covered in [user manual ch. 28, Benchmarking and GPU](<../manual/0028 Benchmarking and GPU.md>).
 

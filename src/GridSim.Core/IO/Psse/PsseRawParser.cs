@@ -638,7 +638,10 @@ public static class PsseRawParser
             if (fileRev is null && comment is not null)
             {
                 Match m = Regex.Match(comment, @"PSS(?:/|\(tm\)|\(TM\)|\(R\)|\u00AE)?E-(\d+)");
-                if (m.Success) fileRev = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                // #341 io3-013: an unbounded \d+ (PSS/E-99999999999) overflowed int.Parse as a raw OverflowException.
+                if (m.Success)
+                    fileRev = int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int cr) ? cr
+                        : throw id.Error($"the comment names PSS/E revision {m.Groups[1].Value}, which is not a revision GridSim can read");
             }
             if (fileRev is int fr && _options.Revision is int asked && fr != asked)
                 throw id.Error(FormattableString.Invariant($"the file says revision {fr} but revision {asked} was asked for; remove one of the two"));
@@ -865,6 +868,14 @@ public static class PsseRawParser
                     if (t == 0 && re == 0 && im == 0) return true;
                     pts.Add(new ImpedanceCorrectionPoint(t, re, im));
                 }
+                // io-002 (#110): one or two values left after the whole (T, Re F, Im F) triples were skipped without a
+                // word, and when they were the end marker ("0.0, 0.0" with Im F left off) the next record was read as more
+                // points of this table. A partial triple is refused, naming the line; empty trailing fields are not values.
+                int whole = from + (Math.Max(0, rec.Count - from) / 3) * 3;
+                for (int k = whole; k < rec.Count; k++)
+                    if (rec.Has(k))
+                        throw rec.Error(FormattableString.Invariant(
+                            $"impedance correction table line ends with {rec.Count - whole} value(s) that are not a whole (T, Re F, Im F) triple; give all three (the end marker is 0.0, 0.0, 0.0)"));
                 return false;
             }
             if (!Take(first, 1))

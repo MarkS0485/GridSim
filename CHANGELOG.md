@@ -12643,3 +12643,817 @@ for bit (from 2.1.1xx)."
   entry); skills `gridsim-teach`, `gridsim-construct` and `gridsim-validate` beside `gridsim-study`; lesson prompts;
   resources for the starter cases and, from a checkout, the Troubleshooting index and technical ch. 2, 13 and 24.
   `scl-import` joins the allowlist.
+- Documentation: the integration guide (`docs/integration`, 27 chapters) and a working ASP.NET Core sample (`samples/AspNetCore`) for embedding GridSim.Core, built and tested by its own workflow. The documentation also now states the continuity position, the provenance of the bundled GB model, what the live-data bridge and interposer do and do not do, the limits of the short-circuit and protection studies, the test count by test project, and which performance-optimisation guards rest on a comment only.
+- Documentation: three design records, not built: an origin verifier for GridSim outputs, a release withdrawal record that states result equivalence (including zero differences), and an x64 host for 32-bit and .NET Framework callers.
+
+### Changed
+- LICENSE.md, licence version 1.1: the free default (the Free Licence, shown by the software as the Personal tier) covers everyone - personal, academic and commercial use, including embedding GridSim.Core in your own applications and services and hosting them - up to 1,500 buses per network model, on one condition: results, reports and other outputs produced with GridSim are attributed to it (sections 3, 4, 8, 10, 16 and the summary). Above 1,500 buses the commercial and Network Operator tiers apply, on application. README, manual ch. 4, the integration guide (ch. 3, 26) and the FAQ match.
+
+### Fixed
+- Tests: the `rpc --listen` first-request deadline test (R2-03) runs in the non-parallel timing collection, in its own
+  class `BugHunt1125RpcDeadlineTests`. Its bound is the listener's own deadline (`RpcListenLimits.FirstRequestMs`, here the
+  2 s idle limit) plus a stated 5 s margin instead of a fixed 9 s, and it now also checks that the close does not come
+  before the deadline and that the peer did trickle. No behaviour changes.
+
+### Security
+- Web host sign-on: `/sso/land` signs a browser in only with a ticket that returns with the sign-on state this app set
+  in that browser (`GridSim.SsoState` cookie, `__Host-GridSim.SsoState` over HTTPS, echoed as `s` in the return
+  address). A ticket without it (an estate link, or a ticket planted from another page: a login CSRF) is not used; with
+  `Sso:Authority` set the sign-in restarts at the authority, which returns the visitor's own ticket. Without
+  `Sso:Authority` a ticket without state is still accepted.
+- Web host sign-out: `GET /sso/logout` no longer signs out. Signed in, it shows a confirmation form; not signed in, it
+  redirects home as before. The sign-out is `POST /sso/logout` with the form's antiforgery token (400 without it).
+- Web host key ring: off Windows a key folder the host creates is owner-only (0700), and at start-up an unencrypted
+  key ring in a folder other accounts can enter is named with the fix. Existing folders keep their mode.
+- Licensing: expiry and start dates are judged against the latest of the clock, the build's source-commit date and
+  the latest date this installation has seen while a key was in use (`licence-seen.txt` beside the licence file, only
+  moved forward, written only while a key is installed), so setting the clock back no longer revives an expired key.
+  Offline as before; nothing is fetched. Deleting the file removes the hold.
+- Tests: `WebSecurityR5Tests` and `LicenceClockTests` (new).
+
+### Documentation
+- The REST solve limiter's comment and the known-limitations entry now say the solver can be cancelled
+  (`PowerFlowOptions.Cancellation`) but the web host passes it no token, so a timed-out solve still runs to its end.
+
+## [2.1.175]
+
+### Fixed
+- BREAKING CHANGE (B61): unscrambled quasi-Monte Carlo (`--method qmc` / `"method": "qmc"` in `probabilistic`, and
+  `SampledExpectation`) no longer uses the Sobol origin. Point 0 is (0, 0, ...), which every inverse CDF maps to the bottom
+  of its law, so the first sample put every input at its lowest value at once: in adequacy every unit on outage, even one
+  that is always available, which made LOLE and EENS of a reliable system exactly 1/N samples (an always-available 100 MW
+  unit against 50 MW gave LOLE 0.0625 h at N = 16). Sample i now uses Sobol point i + 1 (CBH-023). A discrete law no
+  longer returns a zero-probability atom as a quantile. Size of the change: every unscrambled-QMC adequacy and
+  probabilistic load-flow result changes (the point set moves by one point); Monte Carlo, shifted QMC and convolution are
+  unchanged bit for bit.
+- Runs that now report a failure or a different status where they returned a wrong answer (all part of B61; every
+  number of every other run is unchanged bit for bit):
+  - `dynamics-study` adaptive `cctToleranceSeconds` below the spacing of doubles at the critical time no longer repeats
+    the same trial for ever: the bracket ends at two adjacent doubles and the note says so (CBH-011).
+  - `se --method constrained`: a zero-injection bus behind a short branch (X 1e-4 pu and below) is no longer reported
+    Unobservable; a gain the weighted rank test rejects is tested once more on the stacked, row-scaled Jacobian (CBH-022).
+  - `pmu-estimate` reports a non-finite state or objective (inputs at the edge of the double range) as not converged
+    instead of Converged with NaN (CBH-013).
+  - `pf --engine fdxb|fdbx`: a magnitude step that crosses zero (a start angle near 180 degrees) is held as a positive
+    magnitude at the angle turned by pi, so the run never reports a negative magnitude and ZIP current and impedance terms
+    see the true |V| (CBH-015).
+  - DC OPF: the structured simplex checks an Optimal point against its rows and bounds as the dense reference does and
+    refuses a drifted one with the same error, instead of returning a point outside its bounds as Optimal (CBH-020).
+  - Unit commitment / MILP: a continuous column is snapped to a nearby bound only when no equality row breaks by more than
+    the tolerance; otherwise it keeps the LP's value (CBH-010).
+  - `dynamics-study` errorControl: two events however close each start their own segment and land on their own times
+    (the second used to wait one step); a segment the returned run steps below `minStepSeconds` is reported, the tolerance
+    counted as not met (CBH-017, CBH-016).
+  - `probabilistic` beta laws: a quantile below 2^-80 is resolved (Beta(0.01, 1) median 4e-25 became 7.9e-31); shapes
+    whose incomplete beta does not converge (from about 1e5) are refused instead of giving CDF values outside [0, 1];
+    a capacity or load-flow lattice whose index would pass 2^53 is refused (CBH-025, CBH-026, CBH-024).
+- EMT (Core API): `NodalSolver.Run` on the same network twice gives the bits of the first run. A VSC station's outer-loop
+  integral restarts with the run (it kept the previous run's value, CBH-019), and a machine's solved currents and stator
+  voltages return to zero, so the t = 0 field-current, power and voltage probes no longer read the previous run's last
+  values (CBH-018). First runs are unchanged bit for bit.
+- Numerics at the edges of the double range (Core API; every ordinary-range result is unchanged bit for bit): the Krylov
+  true-residual check no longer accepts an unsolved system when its sums of squares under- or overflow (CBH-001);
+  Householder QR solves a column whose squares overflow on the scaled branch and refuses a NaN pivot or a non-finite
+  solution (CBH-002); complex tanh near a pole uses the equal, cancellation-free denominator 2 (sinh^2 a + cos^2 b)
+  (CBH-003); the Jacobi eigensolver scales a matrix whose squares underflow (CBH-004); `Complex2x2` inverse and
+  eigenvalues and the general eigensolver's 2x2 blocks are solved at a power-of-two scale outside [2^-500, 2^500]
+  (CBH-006, CBH-021); the default sparse LU's ordering cache copies the CSR structure it compares against (CBH-005); the
+  adaptive step controller rejects a step to a non-finite state (CBH-008); the sparse simplex solves a bounds-only LP (no
+  rows) instead of throwing (CBH-009); the frequency/RoCoF filter keeps a positive variance after a very precise
+  measurement (CBH-007); the EKF refuses an initial state variance that is not a finite number above 0 (CBH-014).
+
+### Documentation
+- `AdaptiveOptions.MaxStepSeconds` and the CLI reference: a step that would stop within a tenth of itself before an
+  event or the end is stretched onto it, so the largest step taken can be 1.1 x `maxStepSeconds` (deliberate; CBH-012).
+  The CLI reference also states the `cctToleranceSeconds` and `errorControl` behaviours above.
+
+### Tests
+- Tests: `BugHunt1128EmtResetTests`, `BugHunt1128ProbabilisticTests`, `BugHunt1128DynamicsTests`,
+  `BugHunt1128EstimationTests`, `BugHunt1128NumericsTests`, `BugHunt1128SolverTests` (new). The breaking-change map tests
+  count B61 and the map hash.
+
+## [2.1.176]
+
+### Changed
+- BREAKING CHANGE (B183): the case editor (`GridSim.SchemaEditor` and its desktop front end) needs no licence. It opens,
+  checks and saves a case of any size. When a user case has more than the free tier's 1,500 buses (bundled networks
+  never count), the check and save report carries a warning: "This case has N buses. GridSim needs a licence to run
+  cases over 1,500 buses (the case editor does not)." The warning never blocks a save and never changes the exit code;
+  `--check` exit 2 now means a usage error only. GridSim still needs the licence to run such a case (the CLI, desktop
+  app, web host and solvers are unchanged).
+
+### Fixed
+- BREAKING CHANGE (B62): runs that now give a correct result or a refusal where they threw, failed to converge or gave a
+  wrong answer at an edge case. Every number of every other run is unchanged bit for bit. The cases:
+  - State estimation (Constrained / Feasible WLS): a case with zero-injection rows behind a very short branch (X of 1e-4 pu
+    or less) and any redundant measurement no longer throws from the bad-data stage; its residual covariance is taken with
+    the constraints held exactly when the pseudo-weighted gain does not factor. Every case whose gain factors is unchanged
+    bit for bit.
+  - Dynamic state estimation: the covariance inverse refuses a NaN pivot as singular, and the EKF refuses a window whose
+    posterior is not finite, keeping its previous state, instead of carrying NaN into every later window. The UKF refuses
+    an initial state variance that is not a finite number above 0, as the EKF does.
+  - A negative (or NaN) transformer tap ratio is refused by the backward/forward sweep and the linear PMU estimator, as by
+    every other engine; it used to be solved as an untapped branch. Ratios of 0 and above are unchanged.
+  - Reactive-power transformer flow controls step a stored tap ratio of 0 from 1.0 (a line), as the OLTC loop does; the
+    first step used to make it a 0.0125:1 transformer.
+  - MILP: when a rejected bound snap is followed by a clamp that also breaks a row, the continuous columns keep the
+    integers-fixed LP's own point, so an incumbent never breaks a row. Every other incumbent is unchanged bit for bit.
+  - General eigensolver (Core API; every matrix inside the band is unchanged bit for bit): a matrix whose largest entry is
+    outside [2^-500, 2^500] is reduced at a power-of-two scale, so its eigenvalues are right (at 1e-170 a reflector was
+    skipped and another matrix's eigenvalues returned; from about 1e154 the Francis shift overflowed and the solve failed).
+    `Decompose` works at a power-of-two scale when the largest entry is below 2^-20 or above 2^500, so a small but well
+    conditioned matrix (norm about 1e-12) no longer fails as "did not converge".
+- BREAKING CHANGE (B63): a measurement set or harmonic source set whose `takenUtc` carries a UTC offset (such as
+  `+01:00`) holds the stamp as UTC, so the estimate export and a re-saved set write the same instant with a `Z` on every
+  machine; it used to be written with the host's own offset, so the bytes depended on the time zone and DST. A `Z` or
+  naive stamp is unchanged.
+- BREAKING CHANGE (B64): the earth-fault distance element (21N) does not measure a phase-to-earth loop whose
+  voltage has collapsed (at or below 1e-6 pu: a bolted earth fault at the relay's own bus), as the phase-to-phase
+  distance element already does; that loop's zone and direction used to be decided by rounding noise, so a fault behind
+  the relay could be reported as a Zone 1 trip. Every other loop is unchanged.
+- BREAKING CHANGE (B65): the sample and result digests of a probabilistic or network-reliability result hash
+  every NaN as the canonical quiet NaN (0x7FF8000000000000), so the digest of a result holding a NaN is the same on
+  every CPU and run; it used to hash the NaN's raw bits, whose sign and payload vary by platform. A digest of values
+  with no NaN is unchanged.
+- BREAKING CHANGE (B66): every file a study document names is a side file, as in study-case and
+  reliability-network: planning-study, harmonic-assess, filter-design, probabilistic, transfer-capability, motor-start,
+  cable-size, connection-assess, arc-flash, transmission-security, corrective-sequence, restoration-study and grid-code
+  refuse a network or device path for the case, table, dynamic-data or harmonic-assess file before opening it; a case
+  manifest entry reached through a link to a network or device path is refused; and the case files a study binds by
+  hash are read under the 256 MiB case-file limit (cable tables and harmonic-assess results under 16 MiB). Local files
+  within the limits are read exactly as before.
+- BREAKING CHANGE (B67): `dist-opt --mode phase-balance` holds its dist3ph-mesh case to the licence's bus
+  limit, as `dist3ph-mesh` does; a case over the limit was solved. Cases within the limit are unchanged.
+- BREAKING CHANGE (B68): `acopf-opt`, `acscopf` and `reconfig` write their `--out` table through the
+  output policy, as `dist-opt` does: a target that is an input of the same run (such as the ramp or outages file) is
+  refused (exit 2) instead of being replaced, and a missing folder is created. The table's contents are unchanged.
+- `audit keygen` creates each key file new (never through a name that appeared after its
+  check), writes the private key readable by its owner only on Linux and macOS (0600), and removes the private key
+  when the public key cannot be written, so no half pair is left behind.
+- BREAKING CHANGE (B69): `fault-series` fails loud on a model that carries no transformer winding
+  connection, as `fault`, `fault-simultaneous`, `iec60909` and `protection-check` do: a refused break says the cause is
+  missing data (exit 1 as before), and a model that solves prints its currents and exits 3, since they rest on every
+  transformer taken as a series path. Models with winding data are unchanged.
+- BREAKING CHANGE (B70): with an audit verification key configured (`--audit-verify-key`, or the web host's
+  `Audit:AnchorVerificationKeyPath`), an audit log whose anchor signature is present but whose anchor file is missing is
+  refused as tampered before the run starts; emptying or deleting a signed log together with its anchor used to pass as
+  a brand-new log and erase the signed history without a tamper error. A new log with no signature still starts.
+- BREAKING CHANGE (B71): an `emt3` (or co-simulation) fault whose `clear_s` is at or before its `at_s` is
+  refused; such a fault stayed applied for the rest of the run, or never appeared when the two times were equal, and
+  the run was reported as completed. Valid studies are unchanged.
+- BREAKING CHANGE (B72): a power-mode VSC HVDC station in `emt3` (or a co-simulation) holds its whole d-axis current
+  reference to `current_limit_a`; only the integral trim was held, and the feed-forward was added on top, so the
+  reference went past the limit (most in a deep voltage dip). A reference inside the limit is unchanged.
+- The connection rule engine (library) takes a quantity that is not a finite number, such as the THD an incomplete
+  G5/5 Stage 2C could not predict, as not supplied: the rule is reported not evaluated and the verdict incomplete,
+  where it failed (non-compliant) or, as a condition, was not applicable. The `connection-assess` verb is unchanged.
+- BREAKING CHANGE (B73): `substation-state` refuses a CGMES exchange whose numeric property is present but not a
+  finite number (a decimal comma, other text, NaN or Infinity), naming the object and property, as the bus-branch CIM
+  import does; such a value was read as absent, so its default (0 ohm, 0 MW, an unlimited Q) applied without a word,
+  or NaN and Infinity were taken as given. A malformed `gridsim:` model description, or one whose base or frequency is
+  not a finite number above 0, is refused too (it failed with an internal error, or was taken as read).
+- BREAKING CHANGE (B74): `breaking-change validate` refuses (CANNOT-REPLAY) a journal entry whose recorded
+  input, case-file or output path is a network (UNC) or device path, before anything is opened, and
+  `breaking-change import` skips a result document whose command line names one; such paths were opened where they
+  pointed (on Windows a UNC path opens a session to the named host). `--journal`, `--scratch` and the import paths
+  given on the command line were already refused.
+- BREAKING CHANGE (B75): `evidence` refuses a negative `--units` or `--stagger`, and a `--voll`, `--duration` or
+  `--cf-inertia` of 0 or less, as a usage error (exit 2) naming the flag. A negative count or stagger, and a VoLL or
+  duration of 0 or less where the avoided cost is computed, ended as an internal error; a 0 or negative counterfactual
+  inertia was simulated as given.
+- BREAKING CHANGE (B76): `fleet` refuses a negative `--total-inertia`, `--total-ffr`, `--stagger`, `--tau` or
+  `--deadband`, and an `--inertia` of 0 or less, as a usage error (exit 2) naming the flag, before any output. A
+  negative value ended as an internal error after the run metadata was written; a 0 or negative system inertia was
+  simulated as given.
+- BREAKING CHANGE (B77): `crossval` removes a `crossval-diff.json` left in its output folder by an earlier run before
+  the sidecar starts, so a run whose sidecar fails no longer prints (or audits) the earlier run's verdict as its own,
+  and a run whose sidecar exits 0 without a readable verdict exits 3 instead of 0.
+- BREAKING CHANGE (B78): `rpc --listen` confines an argument that starts with a single dash to the working folder,
+  as it confines every other value; such an argument was skipped as a flag, so a value such as `-../../../x.json`
+  read or wrote outside the folder. Only a `--` token is taken as a flag.
+- BREAKING CHANGE (B79): `rpc --listen` refuses a `run-verb` request for `interpose`, `licence`, `pmu-ingest --live`
+  or any verb given `--importLicence`: a client holding the token could make the host open a listener of its own,
+  connect out to any address the host can reach, or replace its installed licence.
+- BREAKING CHANGE (B80): `cgmes-export` of a node-breaker (`gridsim-substations/1`) file holds the projected case to
+  the licence's bus limit, as `substation-state` does (exit 2 above it); the file was exported, and solved with
+  `--sv solve`, with no check. A `--sv solve` that does not converge exits 3 (it was 1).
+- BREAKING CHANGE (B81): `reliability-network` refuses, naming the group and branch, a failure-group branch the
+  supply does not reach in the intact network (a dead section, or a branch from a bus to itself); such a study ended
+  as an internal error.
+- BREAKING CHANGE (B82): `acscopf` reads each post-outage branch flow at the taps (and impedance-corrected R / X or
+  phase shift) the OLTC loop settled; it stamped every branch at its case tap with the solved voltages, so a moved
+  transformer could pass or fail the rating check on a flow of no solved state. Cases with no OLTC or transformer flow
+  control are unchanged.
+- BREAKING CHANGE (B83): `nminus1 --ras`: the state the schemes act on after a bus outage drops the DC links, FACTS
+  devices, static var compensators, induction machines and OLTC records on the removed bus, as the screen's own row
+  does; they were kept on a bus no longer in the model, so a notConverged scheme could fire on a state the screen
+  never had. Bus outages with no such device are unchanged.
+- BREAKING CHANGE (B84): `dist3ph` on a positive-sequence case refuses (exit 1, naming each kind and count) a DC link,
+  FACTS device, static var compensator, induction machine, OLTC or transformer flow control, which the three-phase
+  lift left out without a word.
+- BREAKING CHANGE (B85): `emt3`, `cosim` and `emt-partition` stop at the first step whose node voltage is not a finite
+  number (status `NonFinite`, exit 3); a diverged run was reported completed with NaN or infinite traces.
+- BREAKING CHANGE (B86): `inertia-placement`: a budget fails criterion A when any of its loss runs loses synchronism
+  or gives no finite worst-bus RoCoF (the maximum skipped such a run, so the budget could be reported as the minimum
+  passing one); such a run's worst-bus RoCoF and angle jump read NaN instead of -1.
+- BREAKING CHANGE (B87): `modal-full` holds a generator bound to a grid-forming or grid-following inverter class at
+  its solved injection on every path, as `modal` does; with a flux-decay machine, a controller or an infinite bus it
+  was linearised as a swing machine. A machine bindings file that names such a unit is refused.
+- BREAKING CHANGE (B88): The CGMES node-breaker reader (`substation-state`) puts each transformer winding on the node
+  of the terminal its `TransformerEnd.Terminal` names (it took the terminals in sequence order), and refuses a ratio
+  or phase tap changer that sits off its neutral step with no step increment (a tap changer table), which it read at
+  nominal ratio. With `RequireSsh` off, each missing SSH value is noted, as documented.
+- BREAKING CHANGE (B89): `convert` to `.raw` / `.rawx` leaves out-of-service branches out of the round-trip
+  comparison, as the file's reader skips them; a model with an open branch was reported as not solving bit-identically
+  (exit 3). The written file is unchanged.
+- BREAKING CHANGE (B90): `breaking-change validate` masks the `timings` block of a result recorded with `--timings`
+  (wall-clock stage times, which a re-run does not write); such an entry was reported CHANGED with unexplained fields
+  (exit 3).
+- BREAKING CHANGE (B91): `reduce --method sc` decides per boundary bus whether its row sum is zero in exact arithmetic
+  (no machine or off-nominal tap, or for the zero sequence no earth path, in that bus's own part of the external
+  network); one flag for the whole external network gave a machine-less pocket a fictitious source with an enormous
+  reactance from rounding noise, or a "not inductive" refusal.
+- The breaking-change map entry B62 no longer claims an exit 0 -> 1 for the tap-ratio and UKF-variance refusals: no
+  case file or flag reaches them (every case loader refuses such a tap first), so they are library refusals only.
+- Reading a CGMES 3.0 short-circuit (SC) profile takes the synchronous machines' x2, r0 and x0 in ohms (on ratedU² /
+  ratedS), as the 3.0 profile and GridSim's own 3.0 writer hold them; they were read as per unit. CGMES 2.4.15 is read
+  as before.
+- BREAKING CHANGE (B92): `synth` refuses `--iters` below 1 and `--oltc` below 0, and `gda-replay --synth` refuses
+  `--steps` below 1 and a `--step-min` that is not above 0 (exit 2, naming the flag); `replay --seconds 2147483647`
+  reads the whole file instead of nothing.
+- BREAKING CHANGE (B93): `gic`, `harmonic-pf`, `harmonic-se` and `qv-modal` exit 2 (a usage error) for a case argument
+  that names no case, as every other verb does; they exited 1.
+- The CLI reference lists `raw36` and `rawx` among the `rpc` level 2 `save` formats.
+- BREAKING CHANGE (B94): `cgmes-export` of a node-breaker file reports a refusal of its projection or of the CGMES
+  exporter as an input error (exit 1), as the bus-branch route does; it ended as an internal error.
+- Refusal messages, notes and one model name in the dynamics engines (classical, RMS, EMT, swing, impedance scan,
+  inertia placement, plug-in and user-model adapters) format their numbers with the invariant culture, so a library
+  host with a decimal-comma culture gets the same text as the CLI (for example `canonical-scr2.50`, not
+  `canonical-scr2,50`).
+- Core refusal messages, result notes and problem lists outside the dynamics engines (model validation, asset
+  envelopes, the frequency-risk page, the three-phase lift and v2 round-trip check, live loop and GDA time steps,
+  physics and experimental-law details, harmonics, arc flash, cable rating and sizing, the EMT line study, the
+  distributed slack, HVDC, FDIA and estimator notes, and the LP, simplex, eigen, QR and LU solvers) format their
+  numbers with the invariant culture, as the CLI already shows them.
+- BREAKING CHANGE (B95): `simdcheck --expect` takes one tier name only: a number or a comma list (`2`,
+  `Sse128,Avx256`) is a usage error (exit 2); it was read as another tier (`Sse128,Avx256` as `Avx512`). An asset-class
+  provenance tag given as a number or a comma list is refused when the case loads (exit 1); it was read as another or
+  an undefined tag, so a curated placeholder could load without its `[VERIFY]` note. The same strict reading applies
+  to solve-export statuses, bridge winding connections and the workbench `rating` parameter.
+- Workbench transmission-security and QV-curve studies report a voltage band or step the engine cannot use
+  (`minPu` above `maxPu`, `step` 0, `vMin` not below `vMax`) as INVALID STUDY with the parameter named; they ended as
+  FAILED engine errors.
+- BREAKING CHANGE (B96): A JSON number beyond the range of a double (such as `1e400`) no longer ends a run as an
+  internal error: `emt3` (`band_hz`, `residual_flux_wb`), `modal-full` machine bindings and user-model documents
+  refuse it as an input error naming the place (exit 1), `case-diff` and `result-diff` compare such numbers by their
+  text, and `report` shows the gap. `emt3` refuses a study object that gives a key twice (exit 1); it took one copy.
+- BREAKING CHANGE (B97): `protection-check --cascade` assesses the state left by its last allowed trip, so a cascade
+  that settles exactly at the 12-step cap is reported settled, not "still cascading"; a cascade step cap below 1 is
+  refused. `restore` refuses a case with no slack (black-start) bus by name (exit 1); it ended as an internal error.
+- The Nelder-Mead minimiser judges the simplex left by its last allowed iteration, so a fit that met its tolerances
+  on that iteration is reported converged.
+- BREAKING CHANGE (B98): the opt-in state covariance (`serve`'s per-bus sigmas) reports every sigma as NaN when the
+  declared-weight gain of a converged estimate does not factor; the estimate threw an exception instead.
+- BREAKING CHANGE (B99): a PSS/E RAW case whose identification comment names a revision too large to be one, and a
+  Turtle file whose `\u` escape names a surrogate, are refused as input errors (exit 1); both ended as internal errors.
+- A PSS2A/PSS2B stabiliser with an M x N too large for an int is refused (the product wrapped and passed the check);
+  the RMS machine initialisation refuses a fault bus that is not in the model by name.
+- The small-signal linearisation of a user model names an `expr` block as having no closed-form linearisation (it
+  said the block was not combinational).
+- BREAKING CHANGE (B100): a licence key whose `GSK1` word is followed by a tab or a line break (a key wrapped at the
+  space) is read; it was refused as "not a GridSim licence key" and the run used the free tier.
+- The bridge client takes no query slot for a query whose timeout is out of range (each such call leaked one until
+  every query was refused), and an exception from a `Faulted` subscriber is reported as a subscriber failure, not as a
+  rejected server message.
+- A frequency trace whose samples are all NaN reports NaN extremes, not the scan's seed values; a computed provenance
+  tag may not claim Interpolated or Synthetic when its inputs mix the two (the mix is CuratedPlaceholder).
+- BREAKING CHANGE (B101): `interpose --protocol modbus` refuses a read request with trailing bytes or for 0 or more
+  than 125 registers as a decode error, and a response from another unit under a pending request's transaction id no
+  longer takes that request; `interpose --protocol iec104` starts data transfer only on a STARTDT con that answers its
+  own STARTDT act. An IEC 104 S-format frame's receive sequence outside 0..32767 is refused when written.
+- BREAKING CHANGE (B102): `emt3` refuses an LCC bridge whose source resistance is 0 (or whose voltage, frequency or
+  inductance is not finite) by name as an input error; it failed as an internal error. `flicker` refuses a
+  `transfer.fromKv` that is NaN, 0 or negative (it was scored with the 400 kV or LV row of Table 3).
+- Cable sizing refuses an infinite named correction factor and a fractional `loadedConductors` in the cable tables;
+  the classical multi-machine swing refuses a duration or nominal frequency that is not a finite number in range; the
+  lossy-line expansion lists every line's travel-time problem, not only the first line's; a passive plant fleet reads
+  a repeated bus id's first voltage, as its bus-type lookup does.
+- BREAKING CHANGE (B103): `pmu-ingest --live udp://<host name>:port` is a usage error naming the IP forms (exit 2; it
+  was an internal error). `harmonics --spectra` exits 1 for a file that cannot be loaded (it exited 2) and refuses a
+  repeated `--spectra` (exit 2). `crossval` names its default output folder after a case folder given with a trailing
+  separator or as `.` (it was `results/crossval-`). `breaking-change import` skips a document whose `schema`, `tool` or
+  `args` members are not strings, records an input it cannot read as missing (both ended the import as an internal
+  error), and infers the run's folder through a dot-folder output path. A journaled run records an output whose name
+  starts with the journal's name (it was dropped). A quoted `VIRTUAL_ENV` finds its interpreter.
+- BREAKING CHANGE (B104): `case-diff` and the study verbs that bind a case by SHA-256 refuse a `gridsim-case/2`
+  manifest whose `network`, `assets` or `imports` member has the wrong shape (a non-list, a non-string item, an import
+  with no string `library`) as an input error naming the member; it ended as an internal error. A journal snapshot that
+  cannot be written is recorded as skipped (`write-failed`) instead of ending the run.
+- `scopf --contingencies` names a branch index outside the case or listed twice (exit 1 as before, without the
+  internal parameter name in the message).
+- BREAKING CHANGE (B105): a study document's `case.builtIn` loads the built-in case even when the current folder
+  holds a case folder of that name (it studied the local folder). The `stress` warning names the failed load point at
+  the lowest load factor, the same on every run and for every `--parallel`. The cable tables list a number outside the
+  double range (`1e400`) as a problem naming its key.
+- BREAKING CHANGE (B106): `connection-assess` records the SHA-256 of the harmonic-assess result its study names
+  (`provenance.harmonicAssessSha256`), reads that file's members by their exact names, refuses a member given twice and
+  refuses a number outside the double range as an input error (exit 1; it was an internal error). A fault-level sweep
+  under outages and a dynamics study run in parallel report a failing state or row with the same error as a serial run.
+- BREAKING CHANGE (B107): `dist3ph-mesh` refuses a `branches`, `loads`, `earthing`, `grids` or `transformers` member
+  that is not a list as an input error (it was an internal error). `emt-partition` refuses a node named `GND` or
+  `Ground` (ground is `gnd` or `ground`; the node was taken as an ordinary floating node) and a key given twice, and
+  names the switch whose `events` member is not a list.
+- BREAKING CHANGE (B108): `stability` refuses a repeated `--fault-bus`, `--clear`, `--export` or `--dyn-data`, `modal` a
+  repeated `--damping`, `--export` or `--dyn-data` (and an empty `--dyn-data`), and `planning-study` / `study-case` a
+  repeated `--parallel` (exit 2; the first or the second copy was used). `line-constants` refuses a key given twice in its
+  geometry or cable file, and the harmonic order maps an order given twice in two spellings (`5` and `05`) (exit 1).
+  `modal-full` never looks a model id with `:` up as a path, and reads `machines.json` and its model files under the
+  16 MiB document limit. `line-constants` reports a solver domain refusal on an overhead line as an input error.
+- BREAKING CHANGE (B109): `transient` refuses `--minutes` with `--duration` (one setting; `--duration` was dropped) and
+  names `--duration` in its own errors. `gda-replay` refuses `--synth` with `--series` and the synthetic-day flags
+  (`--start`, `--steps`, `--step-min`) without `--synth`. A bare case run refuses `--ticks N` with `--once` or
+  `--enableExport` (all exit 2; the flag was ignored). `emt --dir <folder>` labels its outputs with the folder's name (it
+  said `uk`). `estimate-noise-floor` on Windows pools a file named twice in different case once.
+- BREAKING CHANGE (B110): `dcopf`, `acopf`, `scuc`, `scopf`, `qsts`, `iec60909`, `g74`, `sc-61363` and `ansi-sc`
+  refuse a value-less switch given twice (exit 2); the leftover copy could make the next value be read as the case.
+  `substation-state --sequence` reads its file under the 16 MiB document limit and reports a file it cannot open as an
+  input error (exit 1; it was an internal error).
+- BREAKING CHANGE (B111): exhaustive N-1-1 and the N-k screen with remedial action schemes refuse a candidate set
+  over the 20,000,000-combination limit, as N-k already did, before building the pairs. `--gic` and `--ras` files are
+  held to the input size limit. A `--model-assignments` parameter outside the double range is an input error naming it
+  (it was an internal error).
+- BREAKING CHANGE (B112): a secret set both by a variable of its own name and by its environment form is refused,
+  naming both variables, as two environment forms already were (the variable of its own name was used). A storage
+  chemistry name with white space around it (`" LFP"`) is read for every preset (it was unknown for lfp, nmc and lto).
+  A battery lookup table maps NaN to NaN (it threw). A plot axis over a span near the double range, or below about
+  1e-308, gets a finite, non-zero tick step (it looped or gave a zero step).
+- The IEC 61363 peak scan refuses a window needing more than 20,000,000 samples (a long window overflowed its sample
+  count, so the scan was skipped or ran unbounded). The continuation power flow documents that a loadability under 1
+  means the base case itself did not solve (it said 0).
+
+- BREAKING CHANGE (B113): `modal-full` refuses a `machines.json` or model file in the `--models` folder that is a
+  link to a network or device path, before opening it (the link was followed). An `emt-partition` voltage output on
+  `GND` or `Ground` is refused with the ground-word message, as a node of that name is (it was reported as a missing
+  node).
+- BREAKING CHANGE (B114): `dynamics-study` refuses `--frequency-hz` (exit 2), as it refuses the other RAW reading
+  switches: the study file says how its case is read (the flag was silently ignored). The verb's usage line names
+  `--unit-protection`, `--model-assignments` and `--model-plugins`.
+- BREAKING CHANGE (B115): `bench --estimate` refuses a positional that is not a JSON case folder (it was dropped
+  and the run reported success on the `--cases` list). `stress` refuses `--from` at or below 0, a `--step` below
+  0.0001 (load factors are rounded to 4 decimals) and more than 100,000 load points. `chain` refuses `--ramp-pct`
+  without `--mode ramp` (it was ignored) and a ramp that takes the load to 0 or below. All exit 2.
+- BREAKING CHANGE (B116): after an `--asset-dynamics` or `--inertia-model distributed` run, `trip`'s half-inertia
+  line says it is the plain lumped swing (no asset fleet, no speed domains), which it always was; a lumped trip prints
+  the line as before.
+- BREAKING CHANGE (B117): `hosting` refuses a bad `--max-mw`, `--tolerance-mw`, `--mva-per-mw`, `--load-pf`,
+  `--allowed-violation-s`, `--tap-increase-pct` or `--snapshots` value as a usage error before the case is loaded
+  (exit 2; it was exit 1 after the load), and refuses a negative `--reverse-allowance-mw` (it was not checked).
+- BREAKING CHANGE (B118): `nminus1 --csv <file>` with `--outage-types` or `--post-fault-rating` writes the
+  outages table to the named file and the outage details to `<stem>-outage_details.csv` (the details took the named
+  file and the outages moved to `<stem>-outages.csv`); in the JSON result the details follow the outages.
+- BREAKING CHANGE (B119): the `screen --csv` table writes its numbers round-trip (every digit; they were rounded to
+  1 to 4 decimals) and its breach columns as `true`/`false` (they were `True`/`False`), the CLI's CSV conventions.
+- BREAKING CHANGE (B120): `sc-trace` refuses a `--fraction` outside [0, 1] and a `--branch` the case does not have
+  (exit 2), as `protection-eval` does. `fault-line` exits 3 when no fault point could be evaluated (it exited 0).
+- A `dynamics-study` IEC 61400 number error names the sub-object (`iec61400[0].measurement: tufilt ...`), so
+  `measurement.tufilt` and `protection.tufilt` are told apart.
+- BREAKING CHANGE (B121): a case edit refuses a negative branch tap ratio or rating, a machine base at or below
+  0 MVA, and a `pmin`/`pmax` write that leaves `pmin` above `pmax` (they were accepted); one write may move both limits.
+- BREAKING CHANGE (B122): an asset class whose `headroomUpFraction`, `headroomDownFraction`, `socInit`, `socMin` or
+  `socMax` lies outside 0 to 1, or whose `socMin` is above its `socMax`, is refused with the other asset class
+  problems (it ran with a standing injection, a mid-run error or a frozen store).
+- BREAKING CHANGE (B123): the distributed inertia model uses delays supplied by the bridge (`ProvidedTauSeconds`)
+  even when fewer than two speed domains have a map position (they were all taken as 0), and refuses a wave-speed
+  band at or below 0 or out of order and a NaN or negative supplied delay.
+- `FdLineFitter` reports the least real part of Yc and the largest |A| on the check grid for the functions the
+  model uses: after a passivity correction they were the figures from before it (a negative Re(Yc), |A| = 1).
+- A partitioned EMT run accepts a node-voltage probe on ground and records 0, as the single-partition solver does
+  (it was refused as being in more than one partition).
+- BREAKING CHANGE (B124): `emt3` refuses a current output on an ideal source (`r_ohm` 0 and `l_h` 0), whose current
+  is not recorded (it wrote a column of NaN).
+- BREAKING CHANGE (B125): `emt3` refuses a branch, line, saturable transformer or bus-to-bus switch whose two ends
+  are one bus, and a shunt whose `r_ohm`, `c_f` and `l_h` are all 0 (each was accepted and did nothing).
+- `ImpedanceStabilityScan.Run` refuses a canonical Thevenin SCR or X/R that is not finite and positive (X/R may be 0)
+  and an SCR sweep that is out of order or reaches 0, as the `impedance-stability` flags already were (the sweep ran
+  downwards, threw mid-sweep or built a capacitive grid).
+- `RmsTransientStability.CriticalClearingBracket` (and `CriticalClearingTimeSeconds`) refuse a negative or non-finite
+  fault onset, as `Study` does (a negative onset shifted every trial and offset the CCT).
+- BREAKING CHANGE (B126): a plug-in model whose code throws any exception in the load-time replay check is refused
+  naming the model and the exception type (only argument and operation errors were; others escaped as internal errors).
+  A plug-in is held under the id the loader checked (it read the factory's `Id` again). A parameter declaration that is
+  null, has no name, has a NaN bound or repeats a name is refused.
+- A declarative model's unit with a time exponent of 2 or more either way is printed in the unit grammar (`s*s`,
+  `1/s/s`), so a unit in a compiler message can be written back as printed (it was `s^2`, which the grammar refuses).
+- BREAKING CHANGE (B127): an event catalogue is refused on load when a response service's knee is not finite, is
+  negative or has a fraction outside 0 to 1, or when the recorded outcome's RoCoF is not finite, its nadir or settle
+  frequency is not above 0 Hz, its nadir time is negative or its LFDD figure is negative (they were accepted).
+- BREAKING CHANGE (B128): an estimate export, a harmonic measurement set and a PyPSA-GB boundary file refuse a key
+  given twice in one object (one of the values was read), and a harmonic measurement set's `takenUtc` must be ISO 8601
+  (`01/07/2026` was read as 7 January).
+- BREAKING CHANGE (B129): a v2 library template revision above 2147483647 is refused on load, naming the template
+  (it saturated, so distinct revisions collided).
+- BREAKING CHANGE (B130): `validate case.json net.json` reports the network file once (it was reported twice when the
+  manifest came first).
+- BREAKING CHANGE (B131): a PSS/E RAWX file is refused when a section is given twice (also as names that differ
+  only in case or blanks) or a section lists a field twice (the later section, or the first field, was read silently).
+- `FilterDesign.AddSingleTunedTo` refuses a filter designed at a voltage other than the PCC bus's base voltage (it was
+  joined with no transformer and a mismatched per-unit base); a bus with no base voltage is not judged.
+- `breaking-change validate` no longer names a breaking change for a run of a verb the change does not touch: the
+  scopes of B4, B39, B45, B53, B61, B75, B76, B78, B79, B83, B91, B92, B101, B103 and B108 to B110, B119 and B123 listed
+  flags that other verbs also take (`--listen`, `--stagger`, `--method`, `--ticks`, ...), and B104 to B111, B122, B124,
+  B125, B127, B128 and B130 listed the `.json` input format, which every verb's JSON case matched. The bare case run
+  is named by its own verb (`run`) in B53 and B109.
+- A solve export whose `solve.status` contradicts its `converged` flag (`false` with `Converged`, or `true` with
+  another status) is refused on load, and so is a `lineFlows` list that is not one row per model branch in the model's
+  order (both were read as written; an empty list still reads).
+- BREAKING CHANGE (B132): null rows and lists are input errors (exit 1) naming the row, where they ended as internal
+  errors: a measurement set whose `measurements` is null, a harmonic source set with a null source, spectrum or spectrum
+  component, and a `[null]` row in a `reliability-network`, `probabilistic`, `harmonic-assess`, `flicker` or
+  `filter-design` study. A measurement with an integer `kind` or `end` that names no member is refused by the set's
+  validation (it failed inside the estimator). A one-order `filter-design` sweep reports its point (it crashed), and a
+  long-term input saved with a UTF-8 byte order mark is read (it was refused as not valid JSON).
+- BREAKING CHANGE (B133): `gridsim --dir ""` (or `--dir=`, and `--mpc` likewise) is a usage error (exit 2) naming the
+  flag (it crashed); `chain --bess` whose report cannot be written exits 1 (it was 2); an `rpc` run-verb request with a
+  `timeout_s` above 2147483.647 s is a bad argument before the child starts (it started the child, failed and left it
+  running), and `--json=`, `--csv=` and `--out=` in its arguments are refused as the spaced forms are.
+- BREAKING CHANGE (B134): a C37.118 integer FREQ or DFREQ field holding the 0x8000 no-data fill decodes as NaN (it
+  read as FNOM - 32.768 Hz and -327.68 Hz/s); an infinite h0-study RoCoF, nadir or net-fleet value is written as the
+  null sentinel (the export threw after the study ran); `emt3` reports a rank-deficient fd line fit, a geometry with no
+  sequence reduction or a singular machine step matrix as an input error, exit 1 (it was an internal error); and
+  `modal-full` exits 3 when the power flow does not converge (it exited 1).
+- `qsts` with `generationFollowsLoad` and a load-factor scaling of a case (the live loop, chain storage) on a case with
+  no slack bus say so by name (they failed with "Sequence contains no matching element").
+- BREAKING CHANGE (B135): a CIM or CGMES export of a name holding a control character XML 1.0 cannot carry is refused
+  as an input error naming it (the XML writer failed with an internal error after every check had passed).
+- A binary COMTRADE recording whose time stamps outgrow the 32-bit field is refused naming the sample and the limit
+  (it threw an overflow error); a three-phase EMT run of more than 2147483646 steps is refused by name, and a refused
+  call leaves the engine usable.
+- BREAKING CHANGE (B136): the MATPOWER writer treats a TapRatio of 0 as no tap, as the RAW and UCTE writers do: a
+  transformer is written with ratio 1 and reads back as a transformer (ratio 0 read back as a line).
+- A confined path (scripting `--confine`, a plug-in configuration, a journal snapshot) refuses a reserved Windows device
+  name such as `NUL.txt` or `COM1` inside the base folder.
+- The role guard records a denial whose operation holds a line break (the audit summary threw instead), and a role value
+  that names no role holds no permission (it outranked Administrator).
+- BREAKING CHANGE (B137): `interpose --protocol iec104` resyncs past a 0x68 whose length octet is above the 253-octet
+  APDU maximum (it waited for up to 257 octets and swallowed the start of the next real frame).
+- The input-file size limit also holds while a file is read, so a device, a FIFO or a `/proc` file (whose reported
+  length is 0) is refused at the limit instead of being read until memory runs out.
+- A relative `path` in the per-user journal config is resolved against the config file's folder (it was the working
+  folder of each run, so one configured journal was scattered across folders), and a journal entry that reached the
+  file whole but without its line feed counts for the next sequence number (the next entry repeated its number).
+- BREAKING CHANGE (B138): the experimental centre-of-inertia and K_ext row-sum laws and the converter band audit let a
+  NaN (or an infinite minimum) win, so the law is Violated, and report an empty model or band as NotApplicable (each read
+  Holds, or "passive over the swept band").
+- BREAKING CHANGE (B139): a PSS/E revision 34/35 impedance correction table line that ends in a partial
+  (T, Re F, Im F) triple is refused naming the line (the values were skipped, and a partial end marker made the next
+  table read as more points of this one).
+- A frozen parameter set compares a distributed configuration's supplied propagation delays by value, so a config
+  rebuilt with the same delays (a fresh map, re-read from the bridge) is not refused as changed by the blind prediction.
+- BREAKING CHANGE (B140): a model plug-in whose assembly cannot be loaded (a second file with the same assembly name,
+  a missing reference) or whose factory's `Id` or `Role` getter throws is refused naming its entry (the raw exception
+  escaped as an internal error).
+- BREAKING CHANGE (B141): `validate` treats a v2 manifest's network or asset file reached through a link out of the
+  case folder as outside it and does not read it, as the case loader does (the link was followed and the file read).
+- A PSS/E DYR machine ID character above U+00FF is escaped with four hex digits in its template id, so two different
+  IDs can no longer give one id (every other character is written as before).
+- BREAKING CHANGE (B142): an `emt3` machine's torque and field-current traces start at the machine's initial state (their
+  t = 0 row read 0), and its `rotor-angle` trace is the load angle the machines table reports, starting at
+  `initial_load_angle_rad` (it was the d-axis angle, off by the terminal-voltage phase and 90 degrees). The
+  three-phase engine of the scripting `EMT THREE_PHASE` replay records a source bus's EMF at t = 0 (it recorded 0 V).
+- BREAKING CHANGE (B143): RMS studies refuse a GGOV1 with the load limiter on whose start needs a fuel stroke above
+  1 pu (the limiter cut it from the first step), and machine data whose reactances are not ordered
+  Xd >= X'd >= X''d and Xq >= X'q >= X''q or whose damping or inertia is not finite. An adaptive `dynamics-study`
+  row's step statistics describe the steps taken when a relay event cuts a step short. `modal-full` lists the controllers
+  of a spec for a unit held at its injection, and a stabiliser whose exciter is not linearised, as not linearised.
+- BREAKING CHANGE (B144): a CIM / CGMES shunt compensator, equivalent shunt or static var compensator with more than one
+  connected terminal is refused naming it, as a load or machine is (it was placed on its first terminal's node).
+- BREAKING CHANGE (B145): the solved measured-injection prior of `estimate` keeps every island's slack bus as a
+  source (only the first was kept, so another island had no angle reference and the prior did not solve);
+  `filter-design` refines a resonance on an unequally spaced order grid by the three-point parabola vertex and
+  refuses orders that do not ascend.
+- `convert` to JSON v1 or v2 says how many OLTCs carry an impedance correction table it cannot write (it was dropped
+  without a note).
+- BREAKING CHANGE (B146): the v2 schema checks read `\s` and `\S` in a pattern as ECMA-262 does (JSON Schema's meaning): a
+  name of only byte-order marks (U+FEFF) is blank and refused, a name of only U+0085 is not blank.
+- BREAKING CHANGE (B147): `breaking-change validate` reports a change from a recorded NaN or infinity as such (it
+  said `(from 0)`), judges a change between -0 and 0 by the ratio of their signs, and `--accept` on a job accepted
+  before keeps the larger finite size and every accepted transition (a NaN size or two transitions made the job
+  unreviewable).
+- The UCTE writer's notes count the converter fault current, reactive cost curve and zero-sequence data of a unit,
+  and the neutral reactances, length and equipment type of a transformer, which UCTE-DEF cannot hold.
+- BREAKING CHANGE (B148): an AC/DC alternation (HVDC, FACTS, SVC or induction machines) that settles on its last
+  allowed AC solve is reported settled (that solve was never checked); a distributed-slack solve that ends not
+  settled keeps the device results and notes, sweep step and Newton retry of the solve it reports; a device-family
+  failure keeps the MTDC and induction-machine results; an area interchange stopped at its pass cap reports the
+  adjustments and limits of the solve it returns.
+- BREAKING CHANGE (B149): model validation reports a non-finite ZIP load coefficient, a negative branch tap ratio and
+  a NaN branch rating as errors; the induction-machine slip search steps out to slip 1 (it stopped at 0.537 and
+  refused a machine whose schedule needs a larger slip).
+- BREAKING CHANGE (B150): the earth-fault distance element (21N) wraps its loop angle to (-180, 180] before the
+  angle window, as the phase element does; a steady-mode QSTS study refuses line drop compensation in the OLTC
+  default timing; a node-breaker model refuses a negative transformer tap ratio and a NaN generator limit, and its
+  writer refuses a non-finite generator value by name.
+- The pre-solved replay checks a row's `time_utc` against the horizon also when the sidecar has a `t_seconds` column.
+- BREAKING CHANGE (B151): `estimate` and `serve` with the constrained or feasible method refuse a distrusted
+  `virtual-zero-injection` (those rows are hard equalities, so the demotion the run recorded changed nothing).
+- The map's experimental wave field starts by default at the largest generator by its own output (it compared the
+  net injection of each unit's bus, so a large unit at a load bus lost to a smaller one); a requested source bus that
+  is not in the case, and a case with no buses, are refused instead of falling back to the first bus.
+- BREAKING CHANGE (B152): under the default node-rank numbering a three-winding transformer's star point keeps its bus
+  id in every switching state (it moved down by one when a unit earlier in id order dropped out of the projection).
+- BREAKING CHANGE (B153): `breaking-change validate` re-runs a case folder from its recorded files when the folder now
+  holds a v1 case file the recorded run did not read (the added file changed the re-run's input, and the verdict put
+  that down to the build).
+- BREAKING CHANGE (B154): an output that is an input under another name is refused (exit 2): a symbolic link to an
+  input, a path through a linked folder, or, outside Windows, a name that differs from an input's only in letter case
+  (a case-insensitive macOS volume wrote over the input).
+- BREAKING CHANGE (B155): `filter-design` refuses a network check on mixed voltage bases: filters at different voltages
+  against `network.source`, or a filter whose voltage is not the base voltage of `network.bus`; and a source whose
+  `sscMva` is not above 0 or whose `xOverR` is negative (the resonances were computed on the first filter's voltage, or
+  were NaN).
+- BREAKING CHANGE (B156): `transient` reads a JSON case folder, a PSS/E RAW file and a UCTE-DEF file as its case, as
+  every other verb does (a case folder was refused as an unknown case).
+- BREAKING CHANGE (B157): `licence` and `ref` are found after a global switch and in any letter case, as every other
+  verb is (`gridsim --cpu licence status` and `gridsim Licence status` said the verb did not exist); `--gpu` and
+  `--frequency-hz` before them are refused by name.
+- BREAKING CHANGE (B158): `inertia-placement` refuses `--optimise-budget` at or below 0, refuses `--optimise-budget`
+  and `--optimise-passes` when `--placements` leaves out `optimised` (they were ignored), and reports a budget at or
+  below the residual fleet inertia as a usage error naming its flag (exit 2; it was exit 1 with the raw exception
+  text).
+- BREAKING CHANGE (B159): `rpc` refuses to solve a PSS/E RAW case whose regulating switched shunts, area interchange or
+  remote voltage controls the host's `--shunt-control`, `--area-control` or `--remote-vreg` kept (pf applies them; the
+  rpc solve is the bare engine, so its answer was not pf's).
+- BREAKING CHANGE (B160): the AC optimal power flows (`acopf-full`, `acopf-opt`, `acscopf`) report the multipliers of a
+  fixed variable (a unit with Pmin = Pmax or Qmin = Qmax, a bus with equal voltage limits) as MATPOWER does, and list
+  a non-zero one as binding (they read 0).
+- The DC distribution factors (PTDF, LODF, the DC power flow and the DC optimisations built on them) refuse a model with
+  a duplicated bus id by name (branches and injections were placed on different copies of the bus).
+- BREAKING CHANGE (B161): `taps` refuses a case with two on-load tap changer records for one transformer, naming it
+  (the second record overwrote the first in the search, and both got a recommendation).
+- BREAKING CHANGE (B162): a `gridsim-dist3ph/2` feeder is refused, as its v1 form is, when a line's series impedance
+  matrix is not symmetric or a bus name is empty; its bus names are checked for repeats in linear time.
+- BREAKING CHANGE (B163): `fit-frequency` scores a trial that the swing integrator refuses (a damping above its
+  stability bound, or a diverging responder mix) like a point outside the parameter box and searches on; the fit used
+  to end with the integrator's error about a value it had only tried.
+- BREAKING CHANGE (B164): `dist3ph <feeder> harmonics` refuses a branch with a capacitive (negative) self reactance,
+  naming it (its reactance was scaled by the order, as an inductive one is).
+- BREAKING CHANGE (B165): the CIM reader takes a CGMES 3.0 branch rating from `ApparentPowerLimit.normalValue` (the EQ
+  profile) when the SSH `value` is absent; an EQ-only 3.0 exchange was refused for want of `value`.
+- BREAKING CHANGE (B166): a unit's under- and over-voltage stages behind a unit transformer read not checkable when
+  the unit has no rating (MBase 0 or below), as its reverse-power and loss-of-excitation stages do (the system base
+  stood in for the rating).
+- BREAKING CHANGE (B167): `transient` refuses a run of more than 2147483647 steps (`--minutes` over `--dt-ms`) before
+  the case load (its tick numbers wrapped and a later trip fired at the last representable step).
+- BREAKING CHANGE (B168): `interpose --listen localhost:N` binds the IPv4 loopback, and another host name its first
+  IPv4 address (the resolver's first address was bound, often `::1` only, so an RTU set to 127.0.0.1 was refused); a
+  listen timeout above about 36 minutes no longer wraps to a wait without end.
+- BREAKING CHANGE (B169): the IEC 60909 asynchronous-motor breaking factor q is floored at 0 (for a small motor the
+  closed form is negative, and the motor subtracted from the breaking current).
+- The element-outage list of the contingency library leaves out branches that are already out of service, and a named
+  out-of-service branch outage is refused, as the branch screen does (removing it is the base case).
+- BREAKING CHANGE (B170): a VSC converter (AC voltage control) whose rating cannot be met inside its reactive limits
+  MINQ / MAXQ ends the solve as not converged, naming it (the AC engine was handed the converter with Qmin above Qmax).
+- BREAKING CHANGE (B171): `dynamics-study` reports a post-event network as islanded only when the events split it
+  (more islands than the case itself has); a case with a dead bus read 'NOT SOLVED (islanded)' on every row and the
+  post-event power flow never ran.
+- The desktop and web bridge client closes its connection when its receive loop ends on a fault (a frame past the
+  horizon, an oversized message, a subscriber error): its state no longer reads open, and a later query fails at once
+  instead of waiting out its timeout.
+- BREAKING CHANGE (B172): `modal-full` lists an exciter that does not hold efd0, or a governor that does not hold pm0, at
+  the operating point as NOT LINEARISED [not-at-equilibrium]; the exciter was linearised about a non-equilibrium and the
+  governor ended the run with an 'internal consistency' error.
+- BREAKING CHANGE (B173): `harmonic-pf` folds one coupling admittance into a bus per converter on it (two sources on one
+  bus behaved as one, with half the damping). `CoupledHarmonicPowerFlow.Solve` refuses a NaN or non-positive tolerance
+  and an iteration limit below 1. Its report reads "Norton coupling per source".
+- BREAKING CHANGE (B174): a CGMES remote voltage control's machine buses count as held, so a later remote control, SVC or
+  regulating shunt that regulates one (or a remote control whose machines sit at a bus another one regulates) is noted
+  and not applied; it was accepted and the controlled solve then failed on a singular sensitivity.
+- BREAKING CHANGE (B175): CGMES 3.0 DL, GL, SC and DY documents name their own objects `rdf:about="urn:uuid:..."` and
+  reference them so (they used the 2.4.15 `rdf:ID="_..."` form, and GridSim's own conformance check C06 failed them).
+  The conformance check counts such an element of a DL, GL or DY document, and every element of a 3.0 equipment boundary
+  (EQBD), as defining its object (C07 reported each, and every reference to it, as undefined). The CGMES object reader
+  used by the DY import counts a `urn:uuid:` description as a definition, so a 3.0 DY document is read.
+- BREAKING CHANGE (B176): `cgmes-shacl` reads the XSD lexical forms with ASCII digits only (non-ASCII digits passed
+  `sh:datatype`), compares INF and -INF as the infinities under range constraints (every range test failed on them),
+  refuses 'Infinity' as a number (it passed), and counts `sh:minLength` / `sh:maxLength` in characters, not UTF-16 units.
+- BREAKING CHANGE (B177): `convert --public` keeps a slack bus that had no in-service generator in the source model (a
+  bare infeed); it was refused as if the manifest had stripped its machines.
+- BREAKING CHANGE (B178): `ansi-sc` takes each source's E/X share from the magnitude of its transfer impedance; a phase
+  shifter in the reactance network rotated it, and its imaginary part alone understated the source's current and NACD.
+- BREAKING CHANGE (B179): `sc-dc` refuses (INCOMPLETE) a capacitor whose uV differs from the voltage the other sources
+  hold at its node: the prefault solve held it as an EMF behind R, so it carried a steady DC current and the transient
+  started from a state that is not a DC equilibrium.
+- BREAKING CHANGE (B180): the contingency screens leave to the solve a cut-off part that holds a DC-link converter, a
+  FACTS device or an induction machine: the shortcut that declares a part islanded without solving it used a power
+  balance of generator Pg and bus Pd only, which leaves those devices' real power out.
+- BREAKING CHANGE (B181): `motor-start`'s pre-start check adds back, at a generating bus, the real power its induction
+  machines, DC-link converter terminals and UPFC terminals draw (from the coupled solve's results); their power was
+  charged to the generators and the check failed with the generators at schedule.
+- BREAKING CHANGE (B182): the sparse interior-point LP under `scuc` calls an LP infeasible or unbounded only when its
+  iterates pass max(1e12, 1e6 x its largest cost, bound or right-hand side); a feasible, bounded LP with data past 1e6
+  was reported infeasible (even at iteration 0, its box midpoints above 1e12). A box's middle no longer overflows.
+- Manual ch. 37: as a Claude Code plugin, an empty plugin option replaces the `GRIDSIM_MCP_*` variable of the same name
+  set in the user's environment; the chapter says so and names `GRIDSIM_CLI`, which the plugin does not set.
+### Tests
+- Tests: `BugHunt1128SweepFollowUpTests` (new). The breaking-change map tests count B62 and the map hash.
+- Tests: `BugHunt1129QueueTests` (new). The breaking-change map tests count B63 and the map hash.
+- Tests: `BugHunt1129QueueTests` covers the 21N collapsed earth loop; the breaking-change map tests count B64.
+- Tests: a `BugHunt1129QueueTests` case pins the NaN-canonical stochastic digest; the breaking-change map tests count B65.
+- Tests: `BugHunt1129SideFileTests` (new): the side-file refusals in cable-size, arc-flash, transmission-security and a case manifest link; the breaking-change map tests count B66.
+- Tests: `BugHunt1129CliTests` (new): dist-opt phase-balance and the bus limit; the breaking-change map tests count B67.
+- Tests: `BugHunt1129CliTests`: the optimisation `--out` table and the output policy; the breaking-change map tests count B68.
+- Tests: `BugHunt1129CliTests`: `audit keygen` file creation and mode.
+- Tests: `BugHunt1129CliTests`: fault-series and missing winding data; the breaking-change map tests count B69.
+- Tests: a `BugHunt1129QueueTests` case: a signed audit log whose anchor was removed; the breaking-change map tests count B70.
+- Tests: a `BugHunt1129QueueTests` case: an emt3 fault that clears before it is applied; the breaking-change map tests count B71.
+- Tests: a `BugHunt1129QueueTests` case: a power-mode VSC reference held to its current limit; the breaking-change map tests count B72.
+- Tests: a `BugHunt1129QueueTests` case: a NaN THD from an incomplete Stage 2C is not evaluated by the rule engine.
+- Tests: `BugHunt1129QueueTests` cases: CGMES node-breaker numbers and model description; the breaking-change map tests count B73.
+- Tests: `BugHunt1129CliTests`: breaking-change validate and import with a recorded network or device path; the breaking-change map tests count B74.
+- Tests: `BugHunt1129CliTests`: evidence flag ranges; the breaking-change map tests count B75.
+- Tests: `BugHunt1129CliTests`: fleet flag ranges; the breaking-change map tests count B76.
+- Tests: `BugHunt1129CliTests`: crossval with a stale or unreadable diff (a stand-in sidecar); the breaking-change map tests count B77.
+- Tests: `BugHunt1129CliTests`: rpc --listen and a single-dash value outside the working folder; the breaking-change map tests count B78.
+- Tests: `BugHunt1129CliTests`: rpc --listen and the verbs it does not run for a client; the breaking-change map tests count B79.
+- Tests: `SubstationStateLicenceGateTests`: cgmes-export of a projected case above the free tier limit; the breaking-change map tests count B80.
+- Tests: an `R413ReliabilityNetworkTests` case: a failure-group branch off the supply; the breaking-change map tests count B81.
+- Tests: `BugHunt1129Queue3Tests` (new): the AC-SCOPF screen on a transformer whose OLTC moved; the breaking-change map tests count B82.
+- Tests: a `BugHunt1129Queue3Tests` case: a RAS bus outage with an induction machine on the bus; the breaking-change map tests count B83.
+- Tests: a `MultiPhaseGridModelAdapterTests` case: an induction machine and an OLTC are refused by the lift; the breaking-change map tests count B84.
+- Tests: a `BugHunt1129Queue3Tests` case: a nodal run whose source turns NaN stops at that step; the breaking-change map tests count B85.
+- Tests: an `InertiaPlacementTests` case: criterion A with a diverged or unsynchronised run; the breaking-change map tests count B86.
+- Tests: a `SmallSignalHeldUnitsTests` case: the full model with an infinite bus holds the bound unit; the breaking-change map tests count B87.
+- Tests: `BugHunt1129Queue3Tests` cases: CGMES transformer terminals out of order, a ratio changer with no increment, and the RequireSsh-off note; the breaking-change map tests count B88.
+- Tests: a `BugHunt1129Queue3Tests` case: the RAW writer's branch order with an open line; the breaking-change map tests count B89.
+- Tests: a `BreakingChangeValidateTests` case: a recorded timings block is timing, not a removed field; the breaking-change map tests count B90.
+- Tests: a `BugHunt1129Queue3Tests` case: a machine-less pocket behind one boundary bus of a short-circuit equivalent; the breaking-change map tests count B91.
+- Tests: a `BugHunt1129Queue3Tests` case: B62 claims no exit 0 -> 1 or 0 -> 2.
+- Tests: a `BugHunt1129Queue3Tests` case: a CGMES 3.0 SC document's machine x2 / r0 / x0 in ohms.
+- Tests: `BugHunt1129CliTests` cases: synth, gda-replay and replay count and step flags; the breaking-change map tests count B92.
+- Tests: a `BugHunt1129CliTests` theory: an unknown case name in gic, harmonic-pf, harmonic-se and qv-modal; the breaking-change map tests count B93.
+- Tests: the breaking-change map tests count B94.
+- Tests: `BugHunt1129CultureTests` (new): dynamics refusals, the canonical SCR model name and the live-step guard under de-DE.
+- Tests: `BugHunt1129CultureTests` cases: model validation, harmonic and row-scale refusals under de-DE.
+- Tests: `BugHunt1129Queue4Tests` (new): strict enum names and workbench parameter checks; a `BugHunt1129CliTests` theory: simdcheck --expect; the breaking-change map tests count B95.
+- Tests: `BugHunt1129Queue4Tests` cases: result-diff and user-model numbers beyond the double range; a `BugHunt1129CliTests` case: emt3 repeated key; the breaking-change map tests count B96.
+- Tests: `BugHunt1129Queue4Tests` cases: Nelder-Mead at its iteration cap, the cascade step cap and restoration with no slack bus; the breaking-change map tests count B97.
+- Tests: `BugHunt1129Queue5Tests` (new): the state covariance behind a short branch; the breaking-change map tests count B98.
+- Tests: `BugHunt1129Queue5Tests` cases: PSS2 M x N overflow, unknown fault bus, `expr` linearisation refusal, RAW comment revision and Turtle surrogate escapes; the breaking-change map tests count B99.
+- Tests: `BugHunt1129Queue5Tests` cases: all-NaN frequency trace, mixed provenance, wrapped licence keys, bridge query timeout slot and Faulted subscriber; the breaking-change map tests count B100.
+- Tests: `BugHunt1129Queue5Tests` cases: Modbus request framing and per-unit pairing, IEC 104 S-frame sequence and stray STARTDT con; the breaking-change map tests count B101.
+- Tests: `BugHunt1129Queue5Tests` cases: cable factor and conductor count, classical swing duration, LCC source resistance, lossy-line problem list and P28 transfer voltages; the breaking-change map tests count B102.
+- Tests: `BugHunt1129CliTests` cases: pmu-ingest udp host name, quoted VIRTUAL_ENV, breaking-change import of malformed documents and dot-folder paths, journal outputs named like the journal, harmonics --spectra exits; the breaking-change map tests count B103.
+- Tests: `BugHunt1129CliTests` cases: case-diff manifest items and scopf contingency indices; a `BugHunt1129Queue5Tests` case: an unwritable snapshot store; the breaking-change map tests count B104.
+- Tests: `BugHunt1129Queue6Tests` (new): provenance tags of the same rank, out-of-range cable-table numbers, a study's
+  built-in case beside a local folder of that name; the breaking-change map tests count B105.
+- Tests: `BugHunt1129Queue6Tests` cases: the bounded deterministic parallel loop, the connection-assess harmonic-assess
+  file; the breaking-change map tests count B106.
+- Tests: `BugHunt1129Queue6Tests` cases: dist3ph-mesh optional lists, emt-partition ground words, repeated keys and
+  switch events; the breaking-change map tests count B107.
+- Tests: `BugHunt1129Queue6Tests` cases: repeated harmonic orders, line-constants keys, `--parallel`, stability and modal
+  flags, an empty modal `--dyn-data`; the breaking-change map tests count B108.
+- Tests: `BugHunt1129Queue6Tests` cases: transient minutes and duration, gda-replay demand sources, ticks with a single
+  solve; the breaking-change map tests count B109.
+- Tests: `BugHunt1129Queue6Tests` cases: repeated switches in scuc, dcopf, iec60909 and g74; the breaking-change map
+  tests count B110.
+- Tests: `BugHunt1129Queue6Tests` cases: an out-of-range model-assignment parameter, GIC and RAS file size, the N-1-1
+  combination limit; the breaking-change map tests count B111.
+- Tests: `BugHunt1129Queue6Tests` cases: padded chemistry names, a NaN table lookup, extreme plot spans, a secret set
+  twice; the breaking-change map tests count B112.
+- Tests: a `BugHunt1129Queue6Tests` case: the IEC 61363 peak-window limit.
+- Tests: `BugHunt1129Queue7Tests` (new): the modal-full model link, the emt-partition ground-word target; the
+  breaking-change map tests count B113.
+- Tests: `BugHunt1129Queue7Tests` cases: `dynamics-study --frequency-hz` and its usage line; the breaking-change map
+  tests count B114.
+- Tests: `BugHunt1129Queue7Tests` cases: `bench --estimate` positionals, `stress` and `chain` load flags; the
+  breaking-change map tests count B115.
+- Tests: a `BugHunt1129Queue7Tests` case: the trip half-inertia line; the breaking-change map tests count B116.
+- Tests: `BugHunt1129Queue7Tests` cases: the hosting flag values; the breaking-change map tests count B117.
+- Tests: a `BugHunt1129Queue7Tests` case: the nminus1 CSV main table; the breaking-change map tests count B118.
+- Tests: a `BugHunt1129Queue7Tests` case: the screen CSV cells; the breaking-change map tests count B119.
+- Tests: `BugHunt1129Queue7Tests` cases: sc-trace fraction and branch; the breaking-change map tests count B120.
+- Tests: a `BugHunt1129Queue7Tests` case: the IEC 61400 sub-object in a number error.
+- Tests: a `BugHunt1129Queue7Tests` case: the case editor ranges; the breaking-change map tests count B121.
+- Tests: `BugHunt1129Queue7Tests` cases: asset class fractions; the breaking-change map tests count B122.
+- Tests: `BugHunt1129Queue7Tests` cases: supplied delays without positions, the distributed configuration checks;
+  the breaking-change map tests count B123.
+- Tests: a `BugHunt1129Queue7Tests` case: a ground probe in a partitioned EMT run.
+- Tests: a `BugHunt1129Queue7Tests` case: the emt3 ideal-source current output; the breaking-change map tests count
+  B124.
+- Tests: `BugHunt1129Queue7Tests` cases: emt3 degenerate elements; the breaking-change map tests count B125.
+- Tests: `BugHunt1129Queue7Tests` cases: the impedance scan's SCR sweep and X/R.
+- Tests: `BugHunt1129Queue7Tests` cases: the CCT search's onset.
+- Tests: `BugHunt1129Queue7Tests` cases: plug-in replay crash, the checked id, parameter declarations; the
+  breaking-change map tests count B126.
+- Tests: `BugHunt1129Queue7Tests` cases: model unit text round trip.
+- Tests: `BugHunt1129Queue7Tests` cases: event catalogue knee and outcome checks; the breaking-change map tests count
+  B127.
+- Tests: `BugHunt1129Queue7Tests` cases: repeated keys in three readers, a non-ISO `takenUtc`; the breaking-change map
+  tests count B128.
+- Tests: a `BugHunt1129Queue7Tests` case: the template revision limit; the breaking-change map tests count B129.
+- Tests: a `BugHunt1129Queue7Tests` case: a network file given after its manifest; the breaking-change map tests count
+  B130.
+- Tests: `BugHunt1129Queue7Tests` cases: RAWX repeated section and field; the breaking-change map tests count B131.
+- Tests: a `BugHunt1129Queue7Tests` case: the filter design voltage against the PCC bus.
+- Tests: `BugHunt1129Queue8Tests` (new): a verb-scoped breaking-change entry lists only options no other verb takes.
+- Tests: `BugHunt1129Queue8Tests` cases: a solve export's status against its converged flag, and its line-flow rows.
+- Tests: `BugHunt1129Queue8Tests` cases: null rows in measurement, harmonic source and study inputs, undefined
+  measurement kinds, a long-term input with a BOM; the breaking-change map tests count B132.
+- Tests: `BugHunt1129Queue8Tests` cases: an empty `--dir` / `--mpc`, an unwritable chain storage report, rpc timeout and
+  `--json=`; the breaking-change map tests count B133.
+- Tests: cases for the missing integer PMU frequency (`C37118IntegerScalingTests`), an infinite h0-study value
+  (`H0StudyExportContractTests`) and a marked line-constants refusal (`BugHunt1129Queue8Tests`); the breaking-change map
+  tests count B134.
+- Tests: a `BugHunt1129Queue8Tests` case: scaling a slack-less case.
+- Tests: cases for an XML-invalid name in a CGMES export and a binary COMTRADE stamp limit (`BugHunt1129Queue8Tests`)
+  and the EMT step-count limit (`BugHunt1029FrequencyTests`); the breaking-change map tests count B135.
+- Tests: cases for a MATPOWER TapRatio of 0 (`BugHunt1029IoMoreTests`), a reserved device name in a confined folder
+  (`BugHunt1129Queue8Tests`) and the role guard's operation text and undefined role (`RoleGuardTests`); the breaking-change
+  map tests count B136.
+- Tests: cases for an over-long IEC 104 length octet (`InterposeRobustnessTests`) and the input limit while reading
+  (`BugHunt1129Queue8Tests`); the breaking-change map tests count B137.
+- Tests: `RunJournalTests` cases: a config-relative journal path and an entry missing only its line feed.
+- Tests: a `PhysicsImpedanceTests` case: an empty band or model and a NaN row sum; the breaking-change map tests count
+  B138.
+- Tests: a `PsseImpedanceCorrectionTests` case: a partial complex table triple; the breaking-change map tests count
+  B139.
+- Tests: a `BugHunt1129Queue8Tests` case: supplied delays compared by value in the freeze.
+- Tests: the breaking-change map tests count B140.
+- Tests: a `BugHunt1129Queue8Tests` case: validate and a link out of the case folder; the breaking-change map tests
+  count B141.
+- Tests: `BugHunt1129Queue9Tests` (new): EMT t = 0 samples of a machine and a source bus, and the rotor-angle channel;
+  the breaking-change map tests count B142.
+- Tests: `BugHunt1129Queue9Tests` cases: GGOV1 ceiling, reactance order, EXST1 at t = 0, adaptive step statistics,
+  modal-full held units and orphan stabilisers; the breaking-change map tests count B143.
+- Tests: a `Gr640CimSingleTerminalTests` case: shunts and SVCs with two terminals; the breaking-change map tests count
+  B144.
+- Tests: `BugHunt1129Queue9Tests` cases: the prior on two islands, the resonance vertex, the OLTC table notes; the
+  breaking-change map tests count B145.
+- Tests: a `JsonSchemaSubsetTests` case: ECMA-262 whitespace classes; the breaking-change map tests count B146.
+- Tests: `BugHunt1129Queue9Tests` cases: UCTE notes, non-finite and signed-zero comparisons, accept merges; the
+  breaking-change map tests count B147.
+- Tests: the breaking-change map tests count B148 (no new test for the cap and failure paths: they need a case that
+  reaches them).
+- Tests: `BugHunt1129Queue9Tests` cases: model validation of ZIP, tap and rating faults; the slip search at slip
+  0.8; the breaking-change map tests count B149.
+- Tests: `BugHunt1129Queue9Tests` case: steady QSTS and default-timing LDC; a `Doc3HorizonGuardTests` case: time_utc
+  with t_seconds; the breaking-change map tests count B150.
+- Tests: a `BugHunt1129Queue9Tests` case: constrained methods and a distrusted zero-injection tag; the
+  breaking-change map tests count B151.
+- Tests: `BugHunt1130Queue10Tests` (new): the wave field's default and requested source.
+- Tests: a `BugHunt1130Queue10Tests` case: star point ids of two three-winding units; the breaking-change map tests
+  count B152.
+- Tests: a `BugHunt1130Queue10Tests` case: validate and a v1 file added to a case folder; the breaking-change map
+  tests count B153.
+- Tests: a `CliFilesTests` case: a link to an input and a letter-case variant of its name; the breaking-change map
+  tests count B154.
+- Tests: a `BugHunt1130Queue10Tests` case: filter-design voltage bases and the source checks; the breaking-change map
+  tests count B155.
+- Tests: a `BugHunt1130Queue10Tests` case: transient on a case folder; the breaking-change map tests count B156.
+- Tests: `BugHunt1130Queue10Tests` cases: transient's exit code on a case folder; licence and ref after a global switch;
+  the breaking-change map tests count B157.
+- Tests: a `BugHunt1130Queue10Tests` case: inertia-placement search flags; the breaking-change map tests count B158.
+- Tests: a `BugHunt1130Queue10Tests` case: rpc solve with `--shunt-control`; the breaking-change map tests count B159.
+- Tests: a `BugHunt1130Queue10Tests` case: a unit held at a fixed output in the AC-OPF; the breaking-change map tests
+  count B160.
+- Tests: a `BugHunt1130Queue10Tests` case: DC distribution factors and a duplicated bus id.
+- Tests: a `BugHunt1130Queue10Tests` case: two OLTC records for one transformer; the breaking-change map tests count
+  B161.
+- Tests: a `BugHunt1130Queue10Tests` case: a v2 feeder with a non-reciprocal line and an empty bus name; the
+  breaking-change map tests count B162.
+- Tests: the breaking-change map tests count B163 (no new test for the refused trial: it needs a tuned low-inertia
+  trace).
+- Tests: a `BugHunt1130Queue10Tests` case: three-phase harmonics and a capacitive series branch; the breaking-change
+  map tests count B164.
+- Tests: a `BugHunt1130Queue10Tests` case: a CGMES 3.0 rating given only as the EQ normal value; the breaking-change
+  map tests count B165.
+- Tests: a `BugHunt1130Queue10Tests` case: unit 59 behind a unit transformer with no unit rating; the breaking-change
+  map tests count B166.
+- Tests: a `BugHunt1130Queue10Tests` case: transient past the tick range; the breaking-change map tests count B167.
+- Tests: a `BugHunt1130Queue10Tests` case: interpose on localhost; the breaking-change map tests count B168.
+- Tests: a `BugHunt1130Queue10Tests` case: the motor factor q of a small machine; the breaking-change map tests count
+  B169.
+- Tests: a `BugHunt1130Queue10Tests` case: element outages and an out-of-service branch.
+- Tests: the breaking-change map tests count B170 (no new test for the inverted VSC range: it needs a RAW VSC case that
+  reaches it).
+- Tests: the breaking-change map tests count B171 (no new test for a case with a dead bus: it needs a RAW dynamics
+  study that holds one).
+- Tests: `BugHunt1130Queue11Tests` (new): controller operating outputs. The breaking-change map tests count B172.
+- Tests: `BugHunt1130Queue11Tests` cases: two converters on one bus, and the coupled solve's tolerance and iteration
+  limit. The breaking-change map tests count B173.
+- Tests: a `CimRemainingGapsTests` case: a remote control of another remote control's machine bus. The breaking-change
+  map tests count B174.
+- Tests: an `Rc5Wp24Cgmes30Tests` case: a 3.0 bundle with DL, GL and SC passes C06 and C07. The breaking-change map
+  tests count B175.
+- Tests: a `BugHunt1130Queue11Tests` case: SHACL lexical, range and length checks. The breaking-change map tests count
+  B176.
+- Tests: a `PublicExportGateTests` case: a slack bus with no generator. The breaking-change map tests count B177.
+- Tests: an `AnsiShortCircuitTests` case: a phase shifter between the source and the fault bus. The breaking-change map
+  tests count B178.
+- Tests: an `Iec61660DcShortCircuitTests` case: a capacitor off its node voltage. The breaking-change map tests count B179.
+- Tests: an `Lf2ContainedTests` case: a cut-off part with an induction machine. The breaking-change map tests count B180.
+- Tests: the breaking-change map tests count B181 (no new test for the device draw: it needs a motor-start case with an
+  induction machine or a converter on a generating bus whose draw the slack does not absorb).
+- Tests: a `SparseInteriorPointLpTests` case: a bounded LP at 1e12 scale. The breaking-change map tests count B182.
+- Tests: `B183EditorLicenceWarningTests` (new). The case editor's licence exit-code test now expects a case over the
+  licence to check and exit 0, as the editor needs no licence. The breaking-change map tests count B183.

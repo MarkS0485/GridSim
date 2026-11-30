@@ -61,6 +61,17 @@ public static class PropagationDelay
         int n = masses.Count;
         var tau = new double[n, n];
         if (n <= 1 || !dist.EnablePropagation) return (tau, 0.0, 0.0, Array.Empty<int>());
+        // leftovers-011 (#361): the configuration is judged before it is used. A wave-speed band at or below 0 gave infinite
+        // tau, MinWaveSpeedKmPerS above MaxWaveSpeedKmPerS threw an unexplained ArgumentException from Math.Clamp, and a
+        // NaN or negative supplied tau was used as 0 by the swing while MaxDelaySeconds reported it.
+        if (!(dist.MinWaveSpeedKmPerS > 0) || !double.IsFinite(dist.MaxWaveSpeedKmPerS) || !(dist.MinWaveSpeedKmPerS <= dist.MaxWaveSpeedKmPerS))
+            throw new ArgumentException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"the distributed model's wave-speed band [{dist.MinWaveSpeedKmPerS}, {dist.MaxWaveSpeedKmPerS}] km/s must be finite, above 0 and in order."), nameof(dist));
+        if (dist.ProvidedTauSeconds is { } given)
+            foreach (KeyValuePair<(int From, int To), double> kv in given)
+                if (!(kv.Value >= 0) || !double.IsFinite(kv.Value))
+                    throw new ArgumentException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"the supplied propagation delay for buses {kv.Key.From}-{kv.Key.To} is {kv.Value} s; a delay must be a finite number, 0 or more."), nameof(dist));
 
         // R240: only buses with a real position (anything but exactly (0, 0)).
         Dictionary<int, (double X, double Y)> pos = model.Buses
@@ -85,12 +96,18 @@ public static class PropagationDelay
             for (int j = i + 1; j < n; j++)
                 if (located[i] && located[j])
                     maxExtent = Math.Max(maxExtent, DistanceKm(cx[i], cy[i], cx[j], cy[j]));
-        if (maxExtent <= 0.0) return (tau, 0.0, 0.0, unlocated);   // no usable geography => no propagation
+        // No usable geography => no first-order propagation. dynamics3-011 (#338): a supplied tau needs no position, so with
+        // supplied delays the pairs still take them (they were all zero here); without, the result is as before.
+        if (maxExtent <= 0.0 && dist.ProvidedTauSeconds is null) return (tau, 0.0, 0.0, unlocated);
 
-        double totalE = masses.Sum(m => m.AggregateInertiaMwS);
-        double density = totalE / maxExtent;   // MW.s per km
-        double vProxy = RefWaveSpeedKmPerS * Math.Sqrt(RefInertiaDensityMwSPerKm / Math.Max(density, MinInertiaDensityMwSPerKm));
-        double v = Math.Clamp(vProxy, dist.MinWaveSpeedKmPerS, dist.MaxWaveSpeedKmPerS);
+        double v = 0.0;
+        if (maxExtent > 0.0)
+        {
+            double totalE = masses.Sum(m => m.AggregateInertiaMwS);
+            double density = totalE / maxExtent;   // MW.s per km
+            double vProxy = RefWaveSpeedKmPerS * Math.Sqrt(RefInertiaDensityMwSPerKm / Math.Max(density, MinInertiaDensityMwSPerKm));
+            v = Math.Clamp(vProxy, dist.MinWaveSpeedKmPerS, dist.MaxWaveSpeedKmPerS);
+        }
 
         // Representative bus per domain (its highest-inertia member) for looking up externally-provided tau
         // - e.g. GDA's propagation_delays lake product streamed over the bridge.
@@ -116,7 +133,7 @@ public static class PropagationDelay
                     // gets zero delay (R240) instead of a distance measured from the origin.
                     tau[i, j] = provided is not null && TryProvided(provided, rep[i], rep[j], out double pv)
                         ? pv
-                        : located[i] && located[j] ? DistanceKm(cx[i], cy[i], cx[j], cy[j]) / v : 0.0;
+                        : located[i] && located[j] && v > 0.0 ? DistanceKm(cx[i], cy[i], cx[j], cy[j]) / v : 0.0;
                     maxDelay = Math.Max(maxDelay, tau[i, j]);
                 }
         return (tau, v, maxDelay, unlocated);

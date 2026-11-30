@@ -251,7 +251,7 @@ public static class SubtransientMachine
         /// q-axis saturation scale reads it.</summary>
         public double LeakageReactance { get; } = double.IsFinite(LeakageReactance) && LeakageReactance >= 0.0 && LeakageReactance < Xdpp
             ? LeakageReactance : throw new ArgumentOutOfRangeException(nameof(LeakageReactance), LeakageReactance,
-                $"Xl must be a finite number >= 0 and below X''d (got Xl = {LeakageReactance}, X''d = {Xdpp}).");
+                FormattableString.Invariant($"Xl must be a finite number >= 0 and below X''d (got Xl = {LeakageReactance}, X''d = {Xdpp})."));
         /// <summary>External reactance Xe to the infinite bus (pu); must be &gt;= 0.</summary>
         public double ExternalReactance { get; } = ExternalReactance >= 0.0
             ? ExternalReactance : throw new ArgumentOutOfRangeException(nameof(ExternalReactance), "Xe must be >= 0.");

@@ -1101,6 +1101,6 @@ captured here.
 - [ch. 19, Harmonics](<0019 Harmonics.md>) - the `Y(h)` stack behind the real-network driving point
 - [ch. 21, Electromagnetic transient](<0021 Electromagnetic transient (EMT) simulation.md>) - the average-value converter, the third representation of a converter
 - [ch. 10, File and wire formats](<0010 File and wire formats.md>) - the schemas of the exports
-- [ch. 11, Validation](<0011 Validation.md>) and [ch. 16, Physics conformance](<0016 Physics conformance and the constrained estimator.md>) - how the engines are validated
+- [ch. 11, Validation](<0011 Validation.md>) and [ch. 16, Physics conformance](<0016 Physics conformance and the constrained estimator.md>) - how the engines are verified
 - [ch. 19, CLI reference](<../manual/0019 CLI reference.md#stability>), [`modal`](<../manual/0019 CLI reference.md#modal>) and [`impedance-stability`](<../manual/0019 CLI reference.md#impedance-stability>) - every flag and exit code
 - [ch. 27, Validation tools](<../manual/0027 Validation tools.md>) - running the three sidecars

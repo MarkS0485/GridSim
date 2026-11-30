@@ -55,7 +55,7 @@ public static class ClassicalInit
 
     /// <summary>The message <see cref="FromSolvedCase"/> fails with for a machine with no inertia constant.</summary>
     internal static string NoInertiaMessage(Generator gen) =>
-        $"Generator at bus {gen.Bus} has no inertia constant (H = {gen.H}); the classical stability " +
+        FormattableString.Invariant($"Generator at bus {gen.Bus} has no inertia constant (H = {gen.H}); the classical stability ") +
         "model needs H > 0 for every machine. This case carries no per-machine inertia data " +
         "(e.g. a MATPOWER case whose loader defaults H = 0) and cannot be screened.";
 
@@ -291,7 +291,7 @@ public static class ClassicalInit
             // anti-physical machine, and the NaN Kron reduction then read as "unstable at zero" (CCT = 0).
             if (!(xdpMachine > 0) || !double.IsFinite(xdpMachine))
                 throw new ArgumentOutOfRangeException(nameof(xdpMachineBase), xdpMachine,
-                    $"Machine {k} (bus {gen.Bus}) has X'd {xdpMachine} pu; a transient reactance must be a finite number above 0.");
+                    FormattableString.Invariant($"Machine {k} (bus {gen.Bus}) has X'd {xdpMachine} pu; a transient reactance must be a finite number above 0."));
             double xdpSys = xdpMachine * baseMva / mBase;
             Complex yGen = Complex.One / new Complex(0.0, xdpSys);        // 1/(jX'd) = -j/X'd
 
@@ -621,7 +621,7 @@ public static class ClassicalInit
         {
             int k = p.MachineIndex[i];
             if (!double.IsFinite(machineDamping[k]))
-                throw new ArgumentException($"machineDamping[{k}] is {machineDamping[k]}; damping must be finite.", nameof(machineDamping));
+                throw new ArgumentException(FormattableString.Invariant($"machineDamping[{k}] is {machineDamping[k]}; damping must be finite."), nameof(machineDamping));
             d[i] = machineDamping[k];
         }
         return d;
@@ -636,9 +636,9 @@ public static class ClassicalInit
     {
         // Pedantic gates: the step grid must exist and hold at least one whole step, or the search is meaningless.
         if (!(stepSeconds > 0.0) || !double.IsFinite(stepSeconds))
-            throw new ArgumentOutOfRangeException(nameof(stepSeconds), $"The CCT step must be positive and finite (got {stepSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(stepSeconds), FormattableString.Invariant($"The CCT step must be positive and finite (got {stepSeconds})."));
         if (!(maxSeconds > 0.0) || !double.IsFinite(maxSeconds))
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window must be positive and finite (got {maxSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window must be positive and finite (got {maxSeconds})."));
         if (iterations < 1)
             throw new ArgumentOutOfRangeException(nameof(iterations), $"The CCT bisection needs at least one halving (got {iterations}).");
         if (scanSteps < 0)
@@ -647,14 +647,14 @@ public static class ClassicalInit
         // not positive and finite would judge stability on no swing at all (or never stop), so it is refused.
         if (!(postClearWindowSeconds > 0.0) || !double.IsFinite(postClearWindowSeconds))
             throw new ArgumentOutOfRangeException(nameof(postClearWindowSeconds),
-                $"The CCT post-clear window must be positive and finite (got {postClearWindowSeconds} s).");
+                FormattableString.Invariant($"The CCT post-clear window must be positive and finite (got {postClearWindowSeconds} s)."));
 
         // R238: the nominal frequency is the model's own unless the caller overrides it. Resolved once, here, so every
         // trial of the search integrates at exactly the same synchronous speed.
         ArgumentNullException.ThrowIfNull(model);
         double nominalHz = f0 ?? model.FrequencyHz;
         if (!(nominalHz > 0.0) || !double.IsFinite(nominalHz))
-            throw new ArgumentOutOfRangeException(nameof(f0), $"The CCT nominal frequency must be positive and finite (got {nominalHz} Hz"
+            throw new ArgumentOutOfRangeException(nameof(f0), FormattableString.Invariant($"The CCT nominal frequency must be positive and finite (got {nominalHz} Hz")
                 + (f0 is null ? ", the model's FrequencyHz)." : ")."));
 
         // M = the number of whole steps inside the window. The millionth-of-a-step tolerance (the RMS
@@ -663,11 +663,11 @@ public static class ClassicalInit
         // number of steps keeps its last step.
         double stepsInWindow = maxSeconds / stepSeconds + Models.MultiMachineSubtransient.StageTimeToleranceSteps;
         if (stepsInWindow < 1.0)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s is shorter than "
-                + $"one integration step ({stepSeconds} s); there is no clearing time to search.");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s is shorter than ")
+                + FormattableString.Invariant($"one integration step ({stepSeconds} s); there is no clearing time to search."));
         if (stepsInWindow > int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s holds more than "
-                + $"{int.MaxValue} steps of {stepSeconds} s.");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s holds more than ")
+                + FormattableString.Invariant($"{int.MaxValue} steps of {stepSeconds} s."));
         int maxSteps = (int)Math.Floor(stepsInWindow);
 
         Prepared p = prepare();   // FromSolvedCase (or a FaultScreen's ForFault, the same bits)

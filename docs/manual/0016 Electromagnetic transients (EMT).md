@@ -4,7 +4,7 @@
 records the waveform itself: every sample of a bus voltage or branch current, not a phasor. You use it when the
 question is about what happens in the first milliseconds after something changes: a fault applied and cleared, a
 breaker or capacitor switched, the voltage that recovers across a switch, or a wave travelling along a line. The output
-is a trajectory of the model. It is never a statement about the real grid.
+is the full trajectory of your model, sample by sample, ready to plot or to check against another tool.
 
 ## When to use EMT, and when not to
 

@@ -68,7 +68,7 @@ internal static class GridCodeCommand
             string label = Str(r, "label");
             if (string.IsNullOrWhiteSpace(label)) throw new InvalidDataException("label must not be empty.");
 
-            string casePath = Path.GetFullPath(Str(r, "case"), dir);
+            string casePath = GridSim.Core.Security.SideFile.Resolve(Str(r, "case"), dir, "case");
             GridModel model = load(casePath);
             IReadOnlyList<SubtransientInit.MachineData>? data = null;
             string? dynName = null;
@@ -76,9 +76,9 @@ internal static class GridCodeCommand
             MachineDynamicsSet? dynSet = null;
             if (r.TryGetProperty("dynData", out JsonElement dd))
             {
-                string dynPath = Path.GetFullPath(Str(dd, "dynData"), dir);
+                string dynPath = GridSim.Core.Security.SideFile.Resolve(Str(dd, "dynData"), dir, "dynData");
                 string schemas = Gated.FindV2Schemas(root) ?? throw new InvalidDataException("grid-code: dynData needs the v2 schemas (schemas/v2 beside the program or above it), and none was found.");
-                dynBytes = File.ReadAllBytes(dynPath);
+                dynBytes = GridSim.Core.Security.SideFile.ReadAllBytes(dynPath, GridSim.Core.Security.SideFile.CaseMaxBytes, "dynData");
                 dynName = Path.GetFileName(dynPath);
                 MachineDynamicsSet dyn = dynPath.EndsWith(".dyr", StringComparison.OrdinalIgnoreCase)
                     ? Gated.PsseDynamics(dynPath, schemas, model) : MachineDynamicsLoader.Load(dynPath, schemas, model);

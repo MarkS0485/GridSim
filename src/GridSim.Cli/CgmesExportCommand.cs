@@ -15,7 +15,8 @@ namespace GridSim.Cli;
 /// (<c>gridsim-substations/1</c>) as separate CGMES EQ, TP, SSH (and, with <c>--sv solve</c>, SV) documents through
 /// <see cref="CgmesSubstationExporter"/>, and lists every omitted class (the structured omissions record). Existing files are never
 /// overwritten. Exit codes: 0 done; 1 the input cannot be read, is refused, or a file cannot be written; 2 usage.
-/// <c>cgmes-conform &lt;bundle.zip|folder&gt;</c> runs <see cref="CgmesConformance"/>: exit 0 when no check fails, 1 when one does.
+/// <c>cgmes-conform &lt;bundle.zip|folder&gt;</c> runs <see cref="CgmesConformance"/>: exit 0 when no check fails, 3 when one does
+/// (the verdict code, as manual ch. 19 says), 1 when the bundle cannot be read.
 /// </summary>
 internal static class CgmesExportCommand
 {
@@ -93,11 +94,17 @@ internal static class CgmesExportCommand
             string solveNote = "";
             try
             {
+                // Sweep cli-c-021: the licence choke point (Gated), as substation-state applies it to the same projection: the
+                // projected case is a user model, so the tier's bus limit applies before anything is solved or exported. This
+                // route read and projected the file with no gate. The exporter projects with the same states and policy, so
+                // a topology refusal is the one it gave.
+                SubstationProjectionResult p = SubstationProjection.Project(model, states, new SubstationProjectionOptions(policy));
+                Gated.AdmitProjected(input, p.Model);
                 if (solve)
                 {
-                    SubstationProjectionResult p = SubstationProjection.Project(model, states, new SubstationProjectionOptions(policy));
                     PowerFlowResult r = SolverBackend.Select(null).NewtonSolver(p.Model).Solve(p.Model);   // shared engine rule (CliEngineChoiceScan)
-                    if (!r.Converged) { Console.Error.WriteLine($"error: {verb}: --sv solve: the projected case did not converge, so there is no state to write."); return CliExit.InputError; }
+                    // Sweep cli-c-021: a solve that does not converge is exit 3, as everywhere else (it was 1, an input error).
+                    if (!r.Converged) { Console.Error.WriteLine($"error: {verb}: --sv solve: the projected case did not converge, so there is no state to write."); return CliExit.Verdict; }
                     var d = new Dictionary<int, (double, double)>();
                     for (int i = 0; i < r.BusIds.Count; i++) d[r.BusIds[i]] = (r.Vm[i], r.VaDeg[i]);
                     volts = d;
@@ -131,6 +138,9 @@ internal static class CgmesExportCommand
                 return CliExit.Ok;
             }
             catch (SubstationTopologyException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
+            // #286 (cli-c-022): a refusal of the projection or the exporter is an input error, as on the bus-branch route; it
+            // escaped as an internal error.
+            catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
         }
         catch (UsageException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.Usage; }
     }

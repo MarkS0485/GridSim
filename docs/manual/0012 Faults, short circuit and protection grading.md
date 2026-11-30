@@ -10,6 +10,15 @@ trips that it follows until the network settles or collapses, and it can compare
 bundle ships (loss-of-mains, low-frequency demand disconnection and the rest) act inside `trip --asset-dynamics`. Use
 this chapter when you need a fault level, a relay verdict, a breaker check or a grading margin.
 
+> **Not recommended yet: protection settings and short-circuit duty studies.** Do not rely on GridSim for protection
+> grading or breaker duty without checking the numbers another way. Two reasons, both known and documented. First, the
+> zero-sequence network covers two-winding transformers only: an autotransformer with a delta tertiary, a zigzag unit or an
+> earthing transformer is not represented, so earth-fault current through such a unit is understated, and single- and
+> double-line-to-ground duties there are non-conservative (too low). Second, GridSim's IEC 60909 duties are checked against
+> closed forms, hand networks and the WSCC 9-bus case; the values for that case are GridSim's own results, and they have not
+> been compared with the standard's published worked examples (IEC TR 60909-4). Power flow, contingency analysis and the
+> other studies are not affected by these two limits. Full list: technical chapters 25 and 36.
+
 ## Before you start
 
 - `fault` and `protection-check` solve the power flow first and refuse a case that does not converge (exit 3).

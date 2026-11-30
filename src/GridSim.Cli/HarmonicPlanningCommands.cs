@@ -56,8 +56,37 @@ internal static class HarmonicPlanningCommands
     private static T Read<T>(string studyPath, string verb, out byte[] bytes)
     {
         bytes = File.ReadAllBytes(studyPath);
-        using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes))) TransmissionSecurityCommand.CheckDuplicates(document.RootElement);
+        using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes)))
+        {
+            TransmissionSecurityCommand.CheckDuplicates(document.RootElement);
+            RejectNullRows(document.RootElement, "$");
+        }
         return JsonSerializer.Deserialize<T>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, Json) ?? throw new InvalidDataException("Study is null.");
+    }
+
+    /// <summary>
+    /// studies-013 (#375): the nullable annotations are not applied to array elements, so a [null] row (equipment,
+    /// stage3.sources, remoteBackground, filters, steps, ...) reached a member access and ended as an internal error
+    /// (NullReferenceException). No array of these three study documents may hold a null (none has nullable elements),
+    /// so a null anywhere in an array is refused, naming where, as the sibling study verbs refuse null rows.
+    /// </summary>
+    private static void RejectNullRows(JsonElement e, string at)
+    {
+        if (e.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty p in e.EnumerateObject()) RejectNullRows(p.Value, at + "." + p.Name);
+        }
+        else if (e.ValueKind == JsonValueKind.Array)
+        {
+            int i = 0;
+            foreach (JsonElement item in e.EnumerateArray())
+            {
+                string here = at + "[" + i.ToString(CultureInfo.InvariantCulture) + "]";
+                if (item.ValueKind == JsonValueKind.Null) throw new InvalidDataException($"Array rows cannot be null (at {here}).");
+                RejectNullRows(item, here);
+                i++;
+            }
+        }
     }
 
     private static string? OutPath(string? output)
@@ -77,7 +106,8 @@ internal static class HarmonicPlanningCommands
             if (!int.TryParse(k, NumberStyles.None, CultureInfo.InvariantCulture, out int h) || h < 2)
                 throw new InvalidDataException($"{what}: '{k}' is not a harmonic order of 2 or more.");
             if (!double.IsFinite(v) || v < 0.0) throw new InvalidDataException($"{what} at order {h} must be finite and not negative.");
-            d[h] = v;
+            // #206 cli-b-020: '2' and '02' are one order; the later silently replaced the earlier.
+            if (!d.TryAdd(h, v)) throw new InvalidDataException($"{what}: order {h} is given more than once ('{k}').");
         }
         return d;
     }
@@ -92,7 +122,7 @@ internal static class HarmonicPlanningCommands
         if (string.IsNullOrWhiteSpace(c.Sha256)) throw new InvalidDataException("case.sha256 is required.");
         if (c.Path is string relative)
         {
-            string path = Path.GetFullPath(relative, Path.GetDirectoryName(studyPath)!);
+            string path = GridSim.Core.Security.SideFile.Resolve(relative, Path.GetDirectoryName(studyPath)!, "case.path");
             var files = TransmissionSecurityCommand.Inputs(path, root);
             bool native = Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
             string identity = native
@@ -507,6 +537,14 @@ internal static class HarmonicPlanningCommands
                 if (req.Network.Source is SourceRowNet src)
                 {
                     if (req.Network.Case is not null) throw new InvalidDataException("network: give source or case, not both.");
+                    // studies-014 (#376): the source impedance is built at one voltage, so every filter must be at it (each
+                    // filter's own ohms are per-unitised on its own voltage), and the source must be a finite one.
+                    if (!(src.SscMva > 0) || !double.IsFinite(src.SscMva)) throw new InvalidDataException("network.source.sscMva must be a finite number above 0.");
+                    if (!(src.XOverR >= 0) || !double.IsFinite(src.XOverR)) throw new InvalidDataException("network.source.xOverR must be a finite number of at least 0.");
+                    foreach ((string id, FilterDesignResult d) in designs)
+                        if (d.VoltageKv != kv)
+                            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                                $"network.source: every filter must be at one voltage; filter '{id}' is at {d.VoltageKv} kV and the network is built at {kv} kV (study each voltage on its own)."));
                     baseMva = 100.0;
                     double z1 = kv * kv / src.SscMva / baseMva * baseMva;   // ohm
                     double r1 = z1 / Math.Sqrt(1.0 + src.XOverR * src.XOverR), x1 = r1 * src.XOverR;
@@ -519,6 +557,13 @@ internal static class HarmonicPlanningCommands
                     (GridModel model, object prov) = LoadCase(c, studyPath, root, load);
                     caseProvenance = prov;
                     baseMva = model.BaseMva;
+                    // studies-014 (#376): the driving-point impedance is per unit at the bus's own base voltage; a filter at
+                    // another voltage would be combined with it on a different base.
+                    if (model.Buses.FirstOrDefault(b => b.Id == bus) is Bus at && at.BaseKv > 0)
+                        foreach ((string id, FilterDesignResult d) in designs)
+                            if (Math.Abs(d.VoltageKv - at.BaseKv) > 1e-9 * at.BaseKv)
+                                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
+                                    $"network.case: filter '{id}' is at {d.VoltageKv} kV but bus {bus} is at {at.BaseKv} kV; a filter is studied at the bus voltage it connects to."));
                     FrequencySweepResult s = HarmonicFrequencySweep.DrivingPoint(model, bus, HarmonicModelOptions.Study,
                         new FrequencySweepOptions { MinOrder = min, MaxOrder = max, Step = step });
                     grid = s.Orders.ToArray();
@@ -538,7 +583,8 @@ internal static class HarmonicPlanningCommands
                         networkAloneParallelResonanceOrders = p0,
                         combinedAtOrders = new[] { 3, 5, 7, 11, 13 }.Where(h => h >= grid[0] && h <= grid[^1]).Select(h =>
                         {
-                            int k = (int)Math.Round((h - grid[0]) / (grid[1] - grid[0]));
+                            // studies-013 (#375): a one-point sweep (minOrder 5, maxOrder 5.01) has no grid[1]; its only point is k = 0.
+                            int k = grid.Length == 1 ? 0 : (int)Math.Round((h - grid[0]) / (grid[1] - grid[0]));
                             return new { order = h, gridOrder = grid[k], zPu = Z(comb[k]), networkZPu = Z(zNet[k]) };
                         }).ToArray(),
                     });

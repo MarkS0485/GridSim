@@ -43,7 +43,7 @@ public static class SynchronismFromTrajectory
         int n = run.Machines.Count;
         if (n == 0) throw new ArgumentException("the run has no machines; there is no synchronism to score.", nameof(run));
         if (h.Count != n) throw new ArgumentException($"{h.Count} inertia value(s) for a run of {n} machine(s).", nameof(h));
-        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException($"nominal frequency {nominalHz} Hz is not positive and finite.", nameof(nominalHz));
+        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException(FormattableString.Invariant($"nominal frequency {nominalHz} Hz is not positive and finite."), nameof(nominalHz));
         return Score(
             run.Machines.Select(m => m.DeltaRad).ToArray(),
             run.Machines.Select(m => m.SpeedPu).ToArray(),
@@ -70,7 +70,7 @@ public static class SynchronismFromTrajectory
         if (h.Count != traces) throw new ArgumentException($"{h.Count} inertia value(s) for a run of {traces} machine(s).", nameof(h));
         if (synchronismMachines < 1 || synchronismMachines > traces)
             throw new ArgumentException($"synchronism set of {synchronismMachines} machine(s) for a run of {traces}; it must be 1..{traces}.", nameof(synchronismMachines));
-        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException($"nominal frequency {nominalHz} Hz is not positive and finite.", nameof(nominalHz));
+        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException(FormattableString.Invariant($"nominal frequency {nominalHz} Hz is not positive and finite."), nameof(nominalHz));
         return Score(
             run.Machines.Select(m => m.DeltaRad).ToArray(),
             run.Machines.Select(m => m.SpeedPu).ToArray(),
@@ -93,7 +93,7 @@ public static class SynchronismFromTrajectory
         // The same COI sum as the integrator: in machine order, H_i then H_i * delta_i.
         double hSum = 0.0;
         for (int i = 0; i < n; i++) hSum += h[i];
-        if (!(hSum > 0)) throw new ArgumentException($"the inertia sum is {hSum}; the centre of inertia needs a positive total.", nameof(h));
+        if (!(hSum > 0)) throw new ArgumentException(FormattableString.Invariant($"the inertia sum is {hSum}; the centre of inertia needs a positive total."), nameof(h));
 
         double maxDev = 0.0, maxSpeed = 0.0;
         bool finite = true;

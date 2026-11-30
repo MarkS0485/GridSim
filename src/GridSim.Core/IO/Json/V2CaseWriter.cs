@@ -595,6 +595,10 @@ public static partial class V2CaseWriter
             notes.Add($"{lostWindings} branch(es) carry transformer winding data that cannot be written without reordering the branches (a v2 transformer element always follows every line); they are written as lines in place and their winding connections and neutral reactances are not written, so earth-fault studies of the written case will differ.");
         if (lostCosts > 0)
             notes.Add($"{lostCosts} generator(s) carry a MATPOWER cost curve (gencost), which JSON v2 cannot hold yet (F19); no solver uses it today.");
+        // io-012 (#189): an OLTC's impedance correction table (PSS/E TAB) has no place in the v2 OLTC row; said, not dropped silently.
+        int lostOltcTables = model.Oltcs.Count(o => o.ImpedanceCorrection is not null);
+        if (lostOltcTables > 0)
+            notes.Add($"{lostOltcTables} OLTC(s) carry an impedance correction table, which JSON v2 cannot hold yet; the written case's tap loop keeps each transformer's R and X fixed as its tap moves, so it can solve differently.");
         // N321: an element class is lost only when no bundle is written (none exists, or it cannot be written exactly; the
         // reason is in a note PlanBundles added) or when it names no class of the written bundle.
         if (lostGenTemplates + lostBranchTemplates > 0)

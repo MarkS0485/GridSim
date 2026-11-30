@@ -24,7 +24,8 @@ namespace GridSim.Core.Distribution;
 /// </list>
 /// What the three-phase sweep cannot represent is REFUSED (an <see cref="ArgumentException"/> naming it), never
 /// approximated: a voltage-controlled (PV) bus, an off-nominal tap or a phase shift, a bus shunt conductance or a
-/// shunt reactor (Bs below 0), a model that is not one radial tree from a single slack. Out-of-service branches are
+/// shunt reactor (Bs below 0), a model that is not one radial tree from a single slack, and any DC link, FACTS device,
+/// static var compensator, induction machine, OLTC or transformer flow control (#220). Out-of-service branches are
 /// left out (they carry nothing), as the power flow leaves them out.
 /// </summary>
 public static class MultiPhaseGridModelAdapter
@@ -41,6 +42,19 @@ public static class MultiPhaseGridModelAdapter
         Bus? pv = model.Buses.FirstOrDefault(b => b.Type == BusType.Pv);
         if (pv is not null)
             throw new ArgumentException($"{who}: bus {pv.Id} is voltage-controlled (PV); the three-phase sweep has no voltage control, so it cannot hold that bus's setpoint.");
+        // #220: the lift reads buses, generators and branches only; a device it would leave out is refused by kind and count.
+        var devices = new List<string>();
+        void Device(int count, string what) { if (count > 0) devices.Add($"{count} {what}"); }
+        Device(model.LccLinks.Count, "LCC DC link(s)");
+        Device(model.VscLinks.Count, "VSC DC link(s)");
+        Device(model.MtdcLinks.Count, "multi-terminal DC network(s)");
+        Device(model.FactsDevices.Count, "FACTS device(s)");
+        Device(model.StaticVarCompensators.Count, "static var compensator(s)");
+        Device(model.InductionMachines.Count, "induction machine(s)");
+        Device(model.Oltcs.Count, "OLTC(s)");
+        Device(model.TransformerFlowControls.Count, "transformer flow control(s)");
+        if (devices.Count > 0)
+            throw new ArgumentException($"{who}: the case has {string.Join(", ", devices)}, which the three-phase sweep does not model; remove them or study the case with a power flow.");
 
         double baseMva = model.BaseMva;
         var buses = new List<PhaseBus>(model.Buses.Count);
@@ -54,7 +68,7 @@ public static class MultiPhaseGridModelAdapter
             // The feeder reports volts and amps from each bus's kV base, so a bus without one is refused rather than
             // shown as 0 V.
             if (!(b.BaseKv > 0))
-                throw new ArgumentException($"{who}: bus {b.Id} has no base kV (BaseKv = {b.BaseKv}); the three-phase feeder needs it to report volts and amps.");
+                throw new ArgumentException(FormattableString.Invariant($"{who}: bus {b.Id} has no base kV (BaseKv = {b.BaseKv}); the three-phase feeder needs it to report volts and amps."));
             baseKv[b.Id] = b.BaseKv;
             if (b.Id == slack.Id)
             {
@@ -70,9 +84,9 @@ public static class MultiPhaseGridModelAdapter
             }
             buses.Add(new PhaseBus(b.Id, false));
             if (b.Gs != 0)
-                throw new ArgumentException($"{who}: bus {b.Id} has a shunt conductance Gs = {b.Gs} MW, which the three-phase sweep does not model.");
+                throw new ArgumentException(FormattableString.Invariant($"{who}: bus {b.Id} has a shunt conductance Gs = {b.Gs} MW, which the three-phase sweep does not model."));
             if (b.Bs < 0)
-                throw new ArgumentException($"{who}: bus {b.Id} has a shunt reactor Bs = {b.Bs} Mvar, which the three-phase sweep does not model (only capacitors).");
+                throw new ArgumentException(FormattableString.Invariant($"{who}: bus {b.Id} has a shunt reactor Bs = {b.Bs} Mvar, which the three-phase sweep does not model (only capacitors)."));
             if (b.Bs > 0)
             {
                 double q = b.Bs / baseMva;
@@ -117,7 +131,7 @@ public static class MultiPhaseGridModelAdapter
             // The power flow's own tap rule: a ratio of 0 or below means 1 (AdmittanceStamp).
             double tap = br.TapRatio <= 0 ? 1.0 : br.TapRatio;
             if (tap != 1.0 || br.PhaseShiftDeg != 0)
-                throw new ArgumentException($"{who}: branch {k + 1} ({br.From}-{br.To}) has tap {br.TapRatio} / phase shift {br.PhaseShiftDeg} deg; " +
+                throw new ArgumentException(FormattableString.Invariant($"{who}: branch {k + 1} ({br.From}-{br.To}) has tap {br.TapRatio} / phase shift {br.PhaseShiftDeg} deg; ") +
                                             "the three-phase sweep models rated-ratio branches only.");
             var z = new Complex(br.R, br.X);
             PhaseImpedance? y = br.B != 0 ? PhaseImpedance.Diagonal(new Complex(0.0, br.B)) : null;

@@ -260,7 +260,9 @@ public static class UnboundedChanges
         if (f.Kind == "number")
             return f.MaxAbsDiff is double fa && a.MaxAbs is double aa && Le(fa, aa)
                 && f.MaxRelDiff is double fr && a.MaxRel is double ar && Le(fr, ar);
-        return f.Count <= a.Count && f.Transition == a.Transition;
+        // corerest-007 (#103): an acceptance merged from runs with different transitions holds each of them (one per line).
+        return f.Count <= a.Count && (f.Transition == a.Transition
+            || (f.Transition is not null && a.Transition is not null && a.Transition.Split('\n').Contains(f.Transition, StringComparer.Ordinal)));
     }
 }
 
@@ -270,7 +272,7 @@ public sealed record AcceptedField(string File, string Field, string Kind, doubl
     /// <summary>The accepted size as text.</summary>
     public string Describe() => Kind == "number"
         ? "abs " + ReplayReport.Number(MaxAbs) + " rel " + ReplayReport.Number(MaxRel)
-        : Transition ?? Kind + " x" + Count.ToString(CultureInfo.InvariantCulture);
+        : Transition?.Replace("\n", " or ", StringComparison.Ordinal) ?? Kind + " x" + Count.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>One acknowledgement: an unbounded change on one job (sequence number and recorded time), the build it was
@@ -316,7 +318,7 @@ public sealed class AcceptFile
                     MaxAbs = Max(had.MaxAbs, f.MaxAbs),
                     MaxRel = Max(had.MaxRel, f.MaxRel),
                     Count = Math.Max(had.Count, f.Count),
-                    Transition = had.Transition == f.Transition ? f.Transition : null,
+                    Transition = MergeTransitions(had.Transition, f.Transition),
                 };
             else fields[(f.File, f.Field)] = f;
         }
@@ -328,7 +330,21 @@ public sealed class AcceptFile
         _records.Sort((a, b) => a.Seq != b.Seq ? a.Seq.CompareTo(b.Seq) : string.CompareOrdinal(a.Id, b.Id));
     }
 
-    private static double? Max(double? a, double? b) => a is double x && b is double y ? Math.Max(x, y) : a ?? b;
+    // corerest-007 (#103): Math.Max returns NaN when either is NaN, so an acceptance at NaN merged with a finite one became
+    // NaN and no later finite movement was within it. The larger finite size is kept; NaN only when both are NaN.
+    private static double? Max(double? a, double? b) => a is double x && b is double y
+        ? (double.IsNaN(x) ? y : double.IsNaN(y) ? x : Math.Max(x, y))
+        : a ?? b;
+
+    // corerest-007 (#103): two different transitions merged to null, which no later run (always one transition) matched, so
+    // the job could never be reviewed again. They merge to the set of both, one per line in (ordinal) order; null (a run
+    // whose changed values made different transitions) stays null.
+    private static string? MergeTransitions(string? a, string? b)
+    {
+        if (a == b) return b;
+        if (a is null || b is null) return null;
+        return string.Join('\n', a.Split('\n').Concat(b.Split('\n')).Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal));
+    }
 
     // SEC-30: JSON has no NaN or infinity, and WriteNumber throws on them; such a size is written as the text the result
     // files use ("NaN", "Infinity", "-Infinity") and read back from it.

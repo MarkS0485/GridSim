@@ -178,7 +178,7 @@ public static partial class RmsTransientStability
                     + "solved, undisturbed state).");
             if (ev.AtSeconds > durationSeconds + stageEps)
                 throw new ArgumentOutOfRangeException(nameof(events), ev.AtSeconds,
-                    $"events[{i}] ({ev.Describe()}) is after the end of the run ({durationSeconds} s); it would never happen.");
+                    FormattableString.Invariant($"events[{i}] ({ev.Describe()}) is after the end of the run ({durationSeconds} s); it would never happen."));
         }
 
         SubtransientInit.Prepared p = SubtransientInit.FromSolvedCase(model, result, data);   // N271: sparse

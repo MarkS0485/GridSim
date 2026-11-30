@@ -160,7 +160,7 @@ lives, so a later release can lift it deliberately.
 - **The exact LAV retry loop can repeat a step.** When the plain step is rejected and a weighted step predicts no
   decrease, the loop returns to the plain step, so it can alternate until its 40 retries are spent and then report
   failure; each retry warm-starts from the previous LP basis, so the repeats are not provably identical and the loop
-  is kept as validated. (`WlsStateEstimator`.)
+  is kept as it is. (`WlsStateEstimator`.)
 - **Test coverage gaps.** The dense GPU step is checked against the sparse step to solver tolerance only. (The exact
   dense-versus-sparse test of the constrained and feasible gates with a free weight of 1e8 beside pseudo rows is
   `Gr534ConstrainedDenseSparseParityTests`, GR-534.)
@@ -439,20 +439,34 @@ lives, so a later release can lift it deliberately.
   as part of the estate's trust boundary, not as a "decrypt-only" consumer. With the ring writable, GridSim can create a
   key in it (on first run or at the 90-day rollover) protected by its own account's DPAPI on Windows or in plain XML on
   Linux, where the estate may protect its keys with a certificate; mount the ring read-only or give GridSim the
-  estate's protection settings. (`KeyRingProtection`, `Program.cs`.)
-- **Sign-on flow.** `/sso/land` signs the browser in from a ticket in the query string with no state bound to the
-  browser that started the flow (a login CSRF is possible between estate users); `/sso/logout` is a GET (a page
-  elsewhere can sign a visitor out of GridSim when sign-on is on); the sign-in cookie slides over 8 hours
+  estate's protection settings. Off Windows, without a certificate (`Auth:KeyCertificatePath`), the keys stay
+  unencrypted at rest: they are the master keys of the sign-in cookie, the antiforgery tokens and the SSO tickets
+  (session state is held in memory and the licence file holds a signed key, not a secret). Since R5 (#422) a key folder
+  the host creates is owner-only (0700), and at start-up an unencrypted ring in a folder other accounts can enter is
+  named with the fix (`chmod 700`, or a certificate); an existing folder's mode is never changed, so a ring shared
+  with other estate apps keeps working. `Auth:RequireKeyProtection=true` makes an unencrypted ring a start-up
+  refusal. (`KeyRingProtection`, `Program.cs`.)
+- **Sign-on flow.** Since R5 (#419) `/sso/land` signs a browser in only with a ticket that comes back with the state
+  this app set in that browser (a `GridSim.SsoState` cookie, `__Host-GridSim.SsoState` over HTTPS, whose value travels
+  in the return address as `s`); a ticket that arrives without it (an estate link, or a page elsewhere planting its own
+  ticket: a login CSRF) is spent unused and the flow starts again at the authority, which gives a visitor signed in
+  there a ticket of their own. That restart needs `Sso:Authority`: a client with sign-on on and no authority set still
+  accepts a ticket that carries no state, as before, so set the authority. Two sign-ins started at once in one browser
+  share the state cookie, and the earlier one lands anonymous. Since R5 (#420) `/sso/logout` signs out only on a POST
+  carrying the antiforgery token of the confirmation form that `GET /sso/logout` shows (a GET by a visitor who is not
+  signed in redirects home, as before); the sign-in cookie slides over 8 hours
   (`Auth:SlidingHours`) and is capped at 14 days from sign-in (`Auth:AbsoluteDays`) since GR-732, but its roles are not
   re-checked against the authority: they are the ones in the ticket minted at sign-in, so a role removed at the authority
   takes effect at the next sign-in, which is at most 8 hours idle or 14 days in all. Re-validating against the
   authority on each request is deferred, because it needs a per-provider refresh. (Its `Secure` flag no longer follows the request
-  scheme: with sign-on on it is always set, GR-733.) The ticket and logout endpoints are the estate's shared sign-on
-  protocol, so binding the flow to the browser waits for a protocol version the authority also speaks. Run sign-on
-  only over HTTPS. (`EstateSso`, `Program.cs`.)
+  scheme: with sign-on on it is always set, GR-733.) The state rides in the return address's query, which the current
+  authority protocol already carries through (`/sso/bridge` appends `t` and `r` to it), so no new protocol version is
+  needed; an estate site that links to `/sso/logout` must now send its visitors to the confirmation page rather than
+  sign them out in one request. Run sign-on only over HTTPS. (`EstateSso`, `Program.cs`.)
 - **Resource limits are per instance, except the session count.** `/api/solve` and `/api/topology` are capped per instance
-  (`GridSim:MaxConcurrentSolves`, 503 when full; `GridSim:SolveTimeoutSeconds`, 504), but a solve cannot be interrupted,
-  so a timed-out one runs on and keeps its slot until it ends, and `/api/topology` still re-lays a non-replay model on
+  (`GridSim:MaxConcurrentSolves`, 503 when full; `GridSim:SolveTimeoutSeconds`, 504), but the web host passes the solver
+  no cancellation token (the solver itself can be stopped through `PowerFlowOptions.Cancellation`), so a timed-out solve
+  runs on and keeps its slot until it ends, and `/api/topology` still re-lays a non-replay model on
   every call; `/ws/sim` limits `step` and `start` frames with a token bucket per socket (`GridSim:WsControlBurst`,
   `GridSim:WsControlRatePerSecond`), not per client; since GR-235 one client (a signed-in subject, or an anonymous
   caller's remote address) holds at most `GridSim:MaxSessionsPerClient` sessions (default 16) inside the global
@@ -500,8 +514,12 @@ lives, so a later release can lift it deliberately.
   only the `.geojson` and `.json` files of its folder since GR-708; two `gda-*` folders that slug alike get distinct
   ids, the later one numbered, as `mp-*` and `run-*` ids do.)
   (`CaseCatalog`, `Program.cs`.)
-- **Licence checks trust the local machine.** Expiry and not-yet-valid checks read the local clock, so setting the
-  clock back extends a key (as the licensing chapter states); keys and signed anchors are written in the low-S
+- **Licence checks trust the local machine.** GridSim stays offline, so there is no trusted time. Since R5 (#421) the
+  expiry and not-yet-valid checks take "today" as the latest of the clock, the date of the build's source commit and a
+  high-water mark (`licence-seen.txt` beside the licence file, the latest date seen while a key was in use, only ever
+  moved forward), so setting the clock back no longer revives an expired key while that file is kept. Deleting or
+  editing the file, or running an older build with the clock set back, still extends a key, and a clock once set
+  forward by mistake keeps a key expired until the file is deleted (licensing chapter); keys and signed anchors are written in the low-S
   ECDSA form since GR-726, but verification still accepts the high-S twin (keys issued before were in either form),
   harmless while there is no revocation list; and a JSON case directory is parsed in full before the
   licence refuses it (a MATPOWER file is refused before the parse, from the bus rows its text declares, GR-712). (The bundled-network hashes are taken afresh on every check, before and after the model is
@@ -522,7 +540,7 @@ lives, so a later release can lift it deliberately.
 - **Some presentation physics lives in the desktop and web projects.** The desktop MACHINE view integrates its own
   narrative quantities (a droop-implied surplus, commanded and delivered torque, a mains-clock accumulator, a narrative
   battery state of charge) and the dashboard runs its own swing studies on a trip; the web has twins of some of them.
-  These are presentation, labelled as such, and not part of the validated Core results; moving them into Core
+  These are presentation, labelled as such, and not part of the verified Core results; moving them into Core
   presenters is a refactor for a later release. (`MachineVm`, `DashboardViewModel`.)
 - **The GENERATION tile shows net positive injection, by definition.** GENERATION is defined as the sum of the positive
   net bus injections, so generation at a bus with local load is reduced by that load, and the derived percentages

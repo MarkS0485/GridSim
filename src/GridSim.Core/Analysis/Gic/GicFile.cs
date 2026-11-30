@@ -70,7 +70,7 @@ public sealed record GicFile(
     public static GicFile Load(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Parse(File.ReadAllBytes(path), Path.GetFileName(path));
+        return Parse(GridSim.Core.IO.InputFileLimits.ReadAllBytes(path), Path.GetFileName(path));   // #366 studies-004: the input-size guard
     }
 
     /// <summary>Parse and check the bytes of a file (<paramref name="where"/> names it in messages).</summary>

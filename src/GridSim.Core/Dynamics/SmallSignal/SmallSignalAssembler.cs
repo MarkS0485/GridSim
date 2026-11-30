@@ -276,7 +276,7 @@ public static class SmallSignalAssembler
 
     /// <summary>The inverter class a generator is bound to, or null when it binds no grid-forming/following
     /// class. A binding that names a class missing from the library fails loud (Library.Get throws).</summary>
-    private static AssetClass? BoundInverterClass(AssetDynamicsModel spec, Generator gen)
+    internal static AssetClass? BoundInverterClass(AssetDynamicsModel spec, Generator gen)
     {
         string? className = spec.Bindings.Resolve(gen.DynamicsClass, gen.Type);
         if (className is null) return null;

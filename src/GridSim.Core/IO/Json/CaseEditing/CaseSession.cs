@@ -5,12 +5,30 @@ using GridSim.Core.Model;
 
 namespace GridSim.Core.IO.Json.CaseEditing;
 
-/// <summary>The licence gate refused a case (at open or at save). The message is the gate's own, naming the limit.</summary>
+/// <summary>The licence gate refused a case (at open or at save). The message is the gate's own, naming the limit.
+/// Only a session opened with <see cref="CaseLicenceRule.Refuse"/> throws it.</summary>
 internal sealed class CaseLicenceDeniedException : Exception
 {
     public CaseLicenceDeniedException() { }
     public CaseLicenceDeniedException(string message) : base(message) { }
     public CaseLicenceDeniedException(string message, Exception inner) : base(message, inner) { }
+}
+
+/// <summary>
+/// What a session does with the licence. The case editor needs no licence (B183): only GridSim needs one to RUN a user
+/// case over the free tier's bus cap, and that is enforced where cases run (the CLI, desktop, web, the solvers).
+/// </summary>
+internal enum CaseLicenceRule
+{
+    /// <summary>The licence gate refuses a case over the licence at open (<see cref="CaseLicenceDeniedException"/>) and
+    /// at save (an error, nothing written). Hosts inside GridSim (desktop authoring, the workbench) keep this.</summary>
+    Refuse,
+
+    /// <summary>The case editor's rule (GridSim.SchemaEditor and its GUI): any case of any size opens, is checked and
+    /// saves with no licence. A user case over the free tier's <see cref="Entitlement.FreeBusLimit"/> buses (bundled
+    /// networks never count) gets a WARNING note in the save gate's report (<see cref="SaveGate.LicenceWarning"/>); it
+    /// never blocks a save and never makes a check fail.</summary>
+    Warn,
 }
 
 /// <summary>One step of a transaction, in a form that can be applied and inverted.</summary>
@@ -91,8 +109,12 @@ internal sealed class CaseSession
     /// <summary>What kind of case this is.</summary>
     public CaseFormat Format { get; }
 
-    /// <summary>The licence gate checked at open and at save.</summary>
+    /// <summary>The licence gate checked at open and at save under <see cref="CaseLicenceRule.Refuse"/>; under
+    /// <see cref="CaseLicenceRule.Warn"/> it is only described (the editor's informational licence line).</summary>
     public LicenceGate Gate { get; }
+
+    /// <summary>What the session does with the licence: refuse (the default) or warn (the case editor, B183).</summary>
+    public CaseLicenceRule LicenceRule { get; private init; }
 
     /// <summary>True when the case is a Bundled Network (under data/ in the repository layout): it never counts toward a bus limit.</summary>
     public bool IsBundled { get; }
@@ -204,11 +226,12 @@ internal sealed class CaseSession
     /// <summary>
     /// Open a v1 case folder. Reads every loader file that exists (a malformed file is refused, naming it), lists the
     /// files the loader does not read and any leftover <c>*.gridsim-new</c>, checks the licence (bus count, bundled
-    /// path) and runs pre-flight (schema validation of every file, then the real loader). Throws
-    /// <see cref="CaseLicenceDeniedException"/> when the gate refuses, <see cref="DirectoryNotFoundException"/> or
+    /// path; only under <paramref name="licenceRule"/> <see cref="CaseLicenceRule.Refuse"/>) and runs pre-flight (schema
+    /// validation of every file, then the real loader). Throws <see cref="CaseLicenceDeniedException"/> when the gate
+    /// refuses (never under <see cref="CaseLicenceRule.Warn"/>), <see cref="DirectoryNotFoundException"/> or
     /// <see cref="InvalidDataException"/> for an unreadable case.
     /// </summary>
-    public static CaseSession OpenV1(string folder, LicenceGate gate)
+    public static CaseSession OpenV1(string folder, LicenceGate gate, CaseLicenceRule licenceRule = CaseLicenceRule.Refuse)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(gate);
@@ -234,9 +257,9 @@ internal sealed class CaseSession
             else if (!known.Contains(f)) others.Add(f);
         }
 
-        var session = new CaseSession(full, CaseFormat.V1Folder, gate, docs, others, leftovers, FieldCatalogue.V1);
+        var session = new CaseSession(full, CaseFormat.V1Folder, gate, docs, others, leftovers, FieldCatalogue.V1) { LicenceRule = licenceRule };
         session.Collections = session.BuildCollections();
-        session.CheckLicence("open");
+        if (licenceRule == CaseLicenceRule.Refuse) session.CheckLicence("open");
         session.Preflight = RunPreflightV1(session);
         return session;
     }
@@ -266,12 +289,12 @@ internal sealed class CaseSession
     /// (*.case.json, *.network.json) or, failing that, from the document's "schema" member. Every listed network file
     /// must lie inside the manifest's folder (fact 9: the schema's path pattern accepts "..", the editor refuses it)
     /// and be listed once; a listed file that does not exist is opened as absent and reported by pre-flight. Member
-    /// names compare Ordinal (v2 is case-sensitive). Licence and pre-flight as for v1, with the v2 semantic checks in
+    /// names compare Ordinal (v2 is case-sensitive). Licence (by <paramref name="licenceRule"/>) and pre-flight as for v1, with the v2 semantic checks in
     /// place of the loader (the editor does not run the v2 loader, <see cref="V2CaseLoader"/>; D-DOC-162, DOC-17).
     /// Phase 5b (2026-10-20): a manifest's asset overlay files ("assets", gridsim-assets/2) are opened as documents too,
     /// after the network files and under the same rules, so the overlay is edited, checked and saved with the case.
     /// </summary>
-    public static CaseSession OpenV2(string file, LicenceGate gate)
+    public static CaseSession OpenV2(string file, LicenceGate gate, CaseLicenceRule licenceRule = CaseLicenceRule.Refuse)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(gate);
@@ -341,9 +364,9 @@ internal sealed class CaseSession
         }
 
         var leftovers = Directory.EnumerateFiles(folder, "*" + NewFileSuffix).Select(p => Path.GetFileName(p)).OrderBy(n => n, StringComparer.Ordinal).ToList();
-        var session = new CaseSession(folder, isCase ? CaseFormat.V2Case : CaseFormat.V2Network, gate, docs, Array.Empty<string>(), leftovers, FieldCatalogue.V2);
+        var session = new CaseSession(folder, isCase ? CaseFormat.V2Case : CaseFormat.V2Network, gate, docs, Array.Empty<string>(), leftovers, FieldCatalogue.V2) { LicenceRule = licenceRule };
         session.Collections = session.BuildCollections();
-        session.CheckLicence("open");
+        if (licenceRule == CaseLicenceRule.Refuse) session.CheckLicence("open");
         session.Preflight = RunPreflightV2(session);
         return session;
     }

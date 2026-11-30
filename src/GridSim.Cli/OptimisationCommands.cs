@@ -113,7 +113,9 @@ internal static class OptimisationCommands
         FillReport(rows);
         if (path is null) return;
         string text = Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase) ? OptimisationReport.Json(verb, rows) : OptimisationReport.Csv(rows);
-        File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
+        // cli-c-024: through the output policy (D-DOC-072), as dist-opt writes the same table: a target that is an input of
+        // the run is refused (exit 2) instead of being replaced, and a missing folder is created.
+        File.WriteAllText(CliFiles.Output(path, $"{verb} result table"), text, new System.Text.UTF8Encoding(false));
         Console.WriteLine($"  result written to {path}");
     }
 

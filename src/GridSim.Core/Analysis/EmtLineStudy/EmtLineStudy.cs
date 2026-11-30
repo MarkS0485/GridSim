@@ -218,9 +218,9 @@ public static class EmtLineStudyRunner
     private static (double? Gamma, double? Value, string Text) Load(LineTermination t, double zc) => t.Kind switch
     {
         LineTerminationKind.Open => (1.0, null, "open circuit (no element; reflection +1)"),
-        LineTerminationKind.Short => ((ShortCircuitOhm - zc) / (ShortCircuitOhm + zc), ShortCircuitOhm, $"short represented as {ShortCircuitOhm:R} ohm to ground"),
-        LineTerminationKind.Resistance => ((t.Value!.Value - zc) / (t.Value.Value + zc), t.Value, $"{t.Value.Value:R} ohm to ground"),
-        _ => (null, t.Value, $"{t.Value!.Value:R} F to ground (reflection frequency dependent: -1 at the front, +1 at DC)"),
+        LineTerminationKind.Short => ((ShortCircuitOhm - zc) / (ShortCircuitOhm + zc), ShortCircuitOhm, FormattableString.Invariant($"short represented as {ShortCircuitOhm:R} ohm to ground")),
+        LineTerminationKind.Resistance => ((t.Value!.Value - zc) / (t.Value.Value + zc), t.Value, FormattableString.Invariant($"{t.Value.Value:R} ohm to ground")),
+        _ => (null, t.Value, FormattableString.Invariant($"{t.Value!.Value:R} F to ground (reflection frequency dependent: -1 at the front, +1 at DC)")),
     };
 
     private static string? Degenerate(EmtLineStudyRequest r)
@@ -235,7 +235,7 @@ public static class EmtLineStudyRunner
     private static void Validate(EmtLineStudyRequest r)
     {
         var bad = new List<string>(r.Line.Problems());
-        void Positive(string name, double v) { if (!(v > 0) || !double.IsFinite(v)) bad.Add($"{name} must be a positive finite number; got {v:R}"); }
+        void Positive(string name, double v) { if (!(v > 0) || !double.IsFinite(v)) bad.Add(FormattableString.Invariant($"{name} must be a positive finite number; got {v:R}")); }
         if (r.Segments < 1 || r.Segments > LossyLineExpansion.MaxSegments) bad.Add($"segments must be 1 to {LossyLineExpansion.MaxSegments}");
         Positive("source.amplitudeV", r.Source.AmplitudeV);
         if (r.Source.ResistanceOhm is double rsv) Positive("source.resistanceOhm", rsv);
@@ -287,7 +287,7 @@ public static class EmtLineStudyRunner
                     double s = r.Line.TravelTimeSeconds / (2.0 * seg) / (r.DtSeconds / div);
                     double w = Math.Round(s);
                     if (w < 1 || Math.Abs(s - w) > LossyLineExpansion.StepQuantisationTolerance * Math.Max(1.0, w))
-                        bad.Add($"with dt/{div} and {seg} section(s) the half-section travel time is {s:R} steps, not a whole number of at least 1");
+                        bad.Add(FormattableString.Invariant($"with dt/{div} and {seg} section(s) the half-section travel time is {s:R} steps, not a whole number of at least 1"));
                 }
         }
         if (bad.Count > 0) throw new ArgumentException("EMT line study refused: " + string.Join("; ", bad.Distinct()));

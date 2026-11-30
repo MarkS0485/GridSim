@@ -551,7 +551,15 @@ public static class ComtradeWriter
             {
                 Span<byte> rec = data.AsSpan(i * size, size);
                 BinaryPrimitives.WriteUInt32LittleEndian(rec, (uint)(i + 1));
-                BinaryPrimitives.WriteUInt32LittleEndian(rec[4..], checked((uint)Stamp(series.TimesSeconds[i] - t0, timemult)));
+                // io-010 (#166): a binary time stamp is a 32-bit count of timemult microseconds, and 0xFFFFFFFF is the
+                // missing-stamp code the reader honours. A longer recording threw an undocumented OverflowException (and a
+                // stamp of exactly 0xFFFFFFFF was written and read back as missing); it is refused as this method's other
+                // refusals are, naming the sample and the limit.
+                long stamp = Stamp(series.TimesSeconds[i] - t0, timemult);
+                if (stamp < 0 || stamp >= uint.MaxValue)
+                    throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                        $"Sample {i + 1} at {series.TimesSeconds[i] - t0:R} s needs a time stamp of {stamp} x {timemult:R} us, beyond the binary format's 32-bit field (at most {uint.MaxValue - 1}); write the ASCII file type, or a shorter recording."), nameof(series));
+                BinaryPrimitives.WriteUInt32LittleEndian(rec[4..], (uint)stamp);
                 for (int k = 0; k < na; k++)
                 {
                     double v = series.Analog[k].Values[i];

@@ -248,6 +248,9 @@ public sealed class Integrator
     /// <summary>Preset the state to a known output, clamped to the limits.</summary>
     public void Initialize(double output) => _x = Math.Clamp(output, _min, _max);
 
+    /// <summary>Back to the state of a new integrator (output +0, not clamped), bit for bit.</summary>
+    internal void Reset() => _x = 0.0;
+
     /// <summary>Advance one step with <paramref name="input"/> held across it, and return the new output.</summary>
     public double Step(double input, double dtSeconds)
     {
@@ -287,6 +290,9 @@ public sealed class PiController
     /// <summary>Preset the integral state so a held input <paramref name="input"/> yields output
     /// <paramref name="output"/> in equilibrium.</summary>
     public void Initialize(double input, double output) => _integral.Initialize(output - _kp * input);
+
+    /// <summary>Back to the state of a new controller (integral state +0), bit for bit.</summary>
+    internal void Reset() => _integral.Reset();
 
     /// <summary>Advance one step with <paramref name="input"/> held across it, and return the output.</summary>
     public double Step(double input, double dtSeconds)

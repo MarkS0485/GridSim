@@ -59,6 +59,12 @@ public sealed class KalmanStateEstimator
         // The Dynamics->Estimation review gate (UnderstandingRestrictions.md invariant #5): a recursive filter
         // with a predict step must be reviewed before it can run.
         RestrictionReview.AssertPermitted(MethodName, usesDynamicsModel: true);
+        // CBH-014 (bug hunt 2026-11-28): a prior variance must be a finite number above 0, as FrequencyRocofFilter requires.
+        // A negative one moved the first update away from the measurement and was reported as zero uncertainty; zero made
+        // the first update singular.
+        if (!(double.IsFinite(initialStateVariance) && initialStateVariance > 0))
+            throw new ArgumentOutOfRangeException(nameof(initialStateVariance), initialStateVariance,
+                "The initial state variance must be a finite number above 0.");
 
         _model = model;
         _n = model.BusCount;
@@ -158,6 +164,16 @@ public sealed class KalmanStateEstimator
         // GR-523: the Gauss-Jordan inverse is not exactly symmetric, and the asymmetry used to compound window after
         // window. The stored covariance is made exactly symmetric (after this window's state update, which is unchanged).
         DseLinAlg.SymmetriseInPlace(p, s);
+        // Sweep numerics-006: a non-finite posterior is not committed (every later window would predict from it); the
+        // step is refused like a singular inverse, leaving the filter state as it was. A finite posterior is unchanged.
+        for (int i = 0; i < s; i++)
+        {
+            bool bad = !double.IsFinite(xPost[i]);
+            for (int j = 0; j < s && !bad; j++) bad = !double.IsFinite(p[i, j]);
+            if (bad)
+                throw DomainRefusal.Mark(new InvalidOperationException(
+                    $"the DSE posterior is not finite at state {i}; the window is refused and the filter keeps its previous state."));
+        }
 
         // D-DOC-117: commit. Nothing below can throw, so the filter moves from the old window's state to this one's as a
         // whole or not at all.
@@ -373,8 +389,10 @@ internal static class DseLinAlg
                 double v = Math.Abs(m[r, col]);
                 if (v > max) { max = v; piv = r; }
             }
-            if (max <= floor)
-                throw DomainRefusal.Mark(new InvalidOperationException($"singular matrix in DSE covariance inverse (pivot {max:E3} at column {col})."));
+            // Sweep numerics-006 (CBH-013 sibling): !(>) refuses a NaN pivot too; max <= floor is false for NaN, so a NaN
+            // matrix used to come back as a NaN "inverse". A finite pivot takes the same branch as before.
+            if (!(max > floor))
+                throw DomainRefusal.Mark(new InvalidOperationException(FormattableString.Invariant($"singular matrix in DSE covariance inverse (pivot {max:E3} at column {col}).")));
             if (piv != col)
                 for (int j = col; j < 2 * n; j++) (m[col, j], m[piv, j]) = (m[piv, j], m[col, j]);
 
@@ -451,7 +469,7 @@ internal static class DseLinAlg
                     // !(sum > 0) also catches NaN.
                     if (!(sum > 0.0))
                         throw DomainRefusal.Mark(new InvalidOperationException(
-                            $"DSE covariance is not positive definite: Cholesky pivot {sum:E3} at row {i} is not positive."));
+                            FormattableString.Invariant($"DSE covariance is not positive definite: Cholesky pivot {sum:E3} at row {i} is not positive.")));
                     l[i, j] = Math.Sqrt(sum);
                 }
                 else
@@ -509,13 +527,13 @@ internal static class DseLinAlg
                     for (int k = 0; k < j; k++) sum -= l[i, k] * l[j, k];
                     if (Math.Abs(sum) > t)
                         throw DomainRefusal.Mark(new InvalidOperationException(
-                            $"the matrix is not positive semi-definite: row {j} has no variance left (pivot {d:E3}) but is still " +
-                            $"correlated with row {i} ({sum:E3})."));
+                            FormattableString.Invariant($"the matrix is not positive semi-definite: row {j} has no variance left (pivot {d:E3}) but is still ") +
+                            FormattableString.Invariant($"correlated with row {i} ({sum:E3}).")));
                 }
             }
             else
                 throw DomainRefusal.Mark(new InvalidOperationException(
-                    $"the matrix is not positive semi-definite: Cholesky pivot {d:E3} at row {j} is negative (beyond the floor {t:E3})."));
+                    FormattableString.Invariant($"the matrix is not positive semi-definite: Cholesky pivot {d:E3} at row {j} is negative (beyond the floor {t:E3}).")));
         }
         return l;
     }

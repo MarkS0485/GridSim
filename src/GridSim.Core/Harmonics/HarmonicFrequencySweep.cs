@@ -118,13 +118,13 @@ public static class HarmonicFrequencySweep
     private static void Validate(FrequencySweepOptions sw)
     {
         if (!(sw.MinOrder > 0.0) || !double.IsFinite(sw.MinOrder))
-            throw new ArgumentException($"MinOrder must be positive and finite; got {sw.MinOrder:R}.");
+            throw new ArgumentException(FormattableString.Invariant($"MinOrder must be positive and finite; got {sw.MinOrder:R}."));
         if (!(sw.MaxOrder > sw.MinOrder) || !double.IsFinite(sw.MaxOrder))
-            throw new ArgumentException($"MaxOrder ({sw.MaxOrder:R}) must be finite and above MinOrder ({sw.MinOrder:R}).");
+            throw new ArgumentException(FormattableString.Invariant($"MaxOrder ({sw.MaxOrder:R}) must be finite and above MinOrder ({sw.MinOrder:R})."));
         if (!(sw.Step > 0.0) || !double.IsFinite(sw.Step))
-            throw new ArgumentException($"Step must be positive and finite; got {sw.Step:R}.");
+            throw new ArgumentException(FormattableString.Invariant($"Step must be positive and finite; got {sw.Step:R}."));
         if (!(sw.RefineTolerance > 0.0) || !double.IsFinite(sw.RefineTolerance))
-            throw new ArgumentException($"RefineTolerance must be positive and finite; got {sw.RefineTolerance:R}.");
+            throw new ArgumentException(FormattableString.Invariant($"RefineTolerance must be positive and finite; got {sw.RefineTolerance:R}."));
         // GR-587: the count the grid is built with (the same 1e-9 nudge), so a span that is a whole number of steps
         // short by rounding cannot pass as MaxGridPoints and then be built with one point more.
         double count = GridPointCount(sw);

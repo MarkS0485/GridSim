@@ -14,7 +14,10 @@ public static class PathConfinement
         ArgumentNullException.ThrowIfNull(written);
         ArgumentNullException.ThrowIfNull(full);
         ArgumentNullException.ThrowIfNull(baseDirectory);
-        if (IsNetworkOrDevice(written) || IsNetworkOrDevice(full)) return "a network or device path";
+        // corerest-008 (#104): the device test is SideFile's (the UNC and device prefixes, and a reserved Windows device
+        // name such as NUL.txt or COM1, or /dev, /proc and /sys elsewhere); this class's own test missed the reserved
+        // names, so a NUL.txt inside the base passed and was opened as the device.
+        if (SideFile.IsNetworkOrDevice(written) || SideFile.IsNetworkOrDevice(full)) return "a network or device path";
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDirectory));
         string rel = Path.GetRelativePath(root, full);
         if (Path.IsPathRooted(rel) || rel == ".." || rel.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)

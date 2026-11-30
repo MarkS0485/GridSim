@@ -135,7 +135,7 @@ public static class MultiMachineFluxDecay
             throw new ArgumentException("h, eq0, delta0, xdMinusXdpSys, tdop and efd must all have the same length.");
         for (int i = 0; i < n; i++)
             if (!(tdop[i] > 0.0))
-                throw new ArgumentOutOfRangeException(nameof(tdop), $"T'do for machine {i} must be > 0 (got {tdop[i]}).");
+                throw new ArgumentOutOfRangeException(nameof(tdop), FormattableString.Invariant($"T'do for machine {i} must be > 0 (got {tdop[i]})."));
 
         // One exact-ZOH field flux-linkage lag per machine, preset to the initial EMF.
         var flux = new FirstOrderLag[n];

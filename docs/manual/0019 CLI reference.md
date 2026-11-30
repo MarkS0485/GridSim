@@ -1933,7 +1933,7 @@ the sum the congestion component; the DC model is lossless, so there is no loss 
 price is the cost saved per MW of extra rating. Each island is priced on its own; a dead island's buses get no price.
 At a degenerate optimum the duals are not unique and those of the optimal basis found are reported. **Degenerate dispatch (N240).** When several dispatches are equally cheap (every MATPOWER case on the fuel-type merit order prices all its units at 50 GBP/MWh) the LP has many optimal vertices. The simplex breaks ties between entering columns whose reduced costs are equal to within 1e-10 (relative) by taking the lowest index, so the dispatch reported does not depend on the last bits of the PTDF sums (before October 2026, a change in summation order could move pglib case588's dispatch by up to 251.7 MW at the same cost). Every LP whose path meets no such near-tie gives the same bits as before. The console prints
 the price range, the `--top` dearest buses and every binding line's shadow price; `prices: not available` when the
-dispatch is infeasible. Validated against the published PJM 5-bus example (Li and Bo, 2010;
+dispatch is infeasible. Verified against the published PJM 5-bus example (Li and Bo, 2010;
 `data/matpower/nesta/pglib_opf_case5_pjm.m`, whose header records the paper's dispatch 40 / 170 / 323.49 / 0 / 466.51
 MW: matched to the printed 0.01 MW) and against the HiGHS solver on pglib case3_lmbd, case5_pjm, case30_as and MATPOWER
 case9 / case30 (dispatch, cost and every LMP within 1e-6). `gridsim dcopf pglib_opf_case5_pjm.m --costs case --prices`
@@ -4620,7 +4620,7 @@ exit 2 unless they name the same folder, and a second positional case exits 2.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--rms` | off | Use the salient/subtransient **RMS engine** (six-state GENROU machines) instead of the classical swing. GENROU parameters are synthesised from X'd, so the result is INDICATIVE; the engine itself is validated (it reduces to the classical CCT). Works with `--screen`, `--fault-bus` and `--clear`; with `--clear` it also reports the converter fleet's fault ride-through. |
+| `--rms` | off | Use the salient/subtransient **RMS engine** (six-state GENROU machines) instead of the classical swing. GENROU parameters are synthesised from X'd, so the result is INDICATIVE; the engine itself is verified (it reduces to the classical CCT). Works with `--screen`, `--fault-bus` and `--clear`; with `--clear` it also reports the converter fleet's fault ride-through. |
 | `--avr` | `none` | With `--rms`: `none` (field held), `sexs` or `ieeet1` exciters on every synchronous machine (typical, indicative settings); any other value exits 2. |
 | `--pss` | off | With `--rms` and an AVR: add a PSS1A stabiliser to each exciter. Without an AVR it exits 2. |
 | `--dyn-data` | - | A machine dynamic data file (`gridsim-dynamics/2`, see `schemas/schemaNotes.md`), or a PSS/E `.dyr` file when the case is a PSS/E `.raw` file (its records are mapped onto the case's machines, then checked and bound the same way; [ch. 2](<0002 Loading networks.md#dynamic-data-dyr>); `--allow-unmodelled` leaves out what GridSim cannot represent; every `--dyn-data` verb takes a `.dyr` file this way). Classical engine (no `--rms`, single bus and `--screen`; N314, October 2026, it used to exit 2 there): the classical swing is built from X'd, H and the damping D, and each machine the file binds takes all three from it, exactly as [`modal`](#modal) does (X'd on the machine base; D per unit on the system base, the same quantity as the RMS study's; H the case's own where the template gives none); the other machines keep the X'd map (Anderson-Fouad on case9, else the synthetic 0.30 pu) and D = 0. The header says how many X'd values came from the file and adds a `machine data:` line with the loader's notes; the result stays INDICATIVE unless no X'd is synthetic and every value is tagged `Recorded` or `DerivedFromRecorded`. A file whose values equal the built-in ones gives the same clearing times. `--export` stays the undamped kernel check (the export records the file's H and X'd). With `--rms` (F23): Each machine it binds takes the file's GENROU reactances and time constants, inertia (the case's own H when the template gives none, said in a `note:` line), damping, saturation and leakage, and the exciter (SEXS, IEEET1, EXAC1, ESAC1A or ESST4B, with a PSS1A), and governor (TGOV1, IEEEG1, HYGOV or GAST) its template names; the other machines keep the synthesised data. A file exciter replaces `--avr` on its machine; `--avr` and `--pss` fill the rest. ([`modal`](#modal), [`trip`](#trip) and [`transient`](#transient) take the same file for the part of it their models use.) The header says how many machines the file covers, which governors it brought and the provenance tags of its values. The INDICATIVE footer goes only when the file covers every machine and every value is tagged `Recorded` or `DerivedFromRecorded`. On either engine a missing file or one that fails the v2 schema, kind-spec or binding checks exits 1 with every problem listed. |
@@ -4729,7 +4729,9 @@ or neither. Without them the study, its output and every number are exactly as b
 - `errorControl` (EXPERIMENTAL: opt-in, and not part of the verified contract): GridSim chooses the windows.
   Members, all optional: `relativeTolerance` (1e-3), `absoluteTolerance` (1e-4, pu, rad for angles), `maxStepSeconds`
   (0.02), `minStepSeconds` (1e-4), `segmentSeconds` (0.1), `maxPasses` (12) and `safetyFactor` (0.5, in (0, 1]). The run
-  is cut into segments, with one starting at every event time. Each pass runs the schedule and the same schedule with
+  is cut into segments, with one starting at every event time (two events however close each start their own). A segment
+  the returned run steps below `minStepSeconds` (one shorter than twice it, or limits that leave no power-of-two step
+  between them) is reported: the tolerance counts as not met and the note names it. Each pass runs the schedule and the same schedule with
   every step halved, compares every recorded state at every shared sample (the machine states, each converter's
   voltage, powers and currents, each network device's states), and halves the step of every segment whose scaled
   difference is above the safety factor. The error figure is a first-order step-doubling estimate, not a bound, and a
@@ -4759,8 +4761,11 @@ the same unit, and the member together with `adaptive`, `stepSchedule` or `error
 **Variable step and relays in the loop (RC4 R4-14).** An optional `adaptive` member of the version 1 study file adds a second,
 opt-in integration path beside the fixed-step one; without it the study, its output and every number are exactly as before.
 Its members are all optional: `relativeTolerance` (default 1e-6), `absoluteTolerance` (1e-8), `initialStepSeconds` (1e-3),
-`minStepSeconds` (1e-9), `maxStepSeconds` (0.05), `eventToleranceSeconds` (1e-6, the width relay events are located to),
-`cctToleranceSeconds` (1e-4, the width of the adaptive critical clearing time bracket), `devices` (`path` of a
+`minStepSeconds` (1e-9), `maxStepSeconds` (0.05; a step that would stop within a tenth of itself before an event or the
+end is stretched onto it, so the largest step taken can be up to 1.1 x this value), `eventToleranceSeconds` (1e-6, the
+width relay events are located to), `cctToleranceSeconds` (1e-4, the width of the adaptive critical clearing time bracket;
+a tolerance below the spacing of doubles at the critical time ends at two adjacent doubles, and the row's note says so),
+`devices` (`path` of a
 `gridsim-devices/1` placed device set, relative to the study file, and the `sha256` of its exact bytes) and `curves` (a
 curve library directory). Every row is then also run by the variable-step kernel and the result gains an `adaptive` section
 (and `effectiveOptions.adaptive`) that declares `integration: adaptive`, the scheme, the tolerances, the accepted and rejected
@@ -6804,7 +6809,7 @@ the system base and degrees.
   in the printed text. A case the JSON v2 writer refuses (a bus with no positive base kV, as in case14) cannot be studied
   after an edit: `save` it as RAW and use `run-verb`. `dynamics-study` names its files by SHA-256, so it too goes through
   `save` and `run-verb`.
-- `save` (`handle`, `path`, `format`: `raw33`, `raw34`, `raw35` or `v2`): write the case as it stands, never over a file
+- `save` (`handle`, `path`, `format`: `raw33`, `raw34`, `raw35`, `raw36`, `rawx` or `v2`): write the case as it stands, never over a file
   with other content (the same bytes are accepted) and never where a link stands; files are only ever created new. Over
   `--listen` every file written (for `v2`, the manifest and its sibling `.network.json`) must lie inside the host's
   working folder and must not be a link, and network and device paths are refused. Every target is checked before any is

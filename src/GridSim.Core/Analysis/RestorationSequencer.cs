@@ -86,7 +86,9 @@ public static class RestorationSequencer
         }
         var qdByBus = new Dictionary<int, double>();
         foreach (Bus b in model.Buses) qdByBus[b.Id] = b.Qd;
-        int slackId = model.Buses.First(b => b.Type == BusType.Slack).Id;
+        // #178 analysis-013: refused by name (First() threw a bare 'Sequence contains no matching element').
+        int slackId = (model.Buses.FirstOrDefault(b => b.Type == BusType.Slack)
+            ?? throw new ArgumentException($"Restoration model '{model.Name}' has no slack (black-start) bus; the sequence is energised from it.", nameof(model))).Id;
 
         var steps = new List<RestorationStepResult>(energizeOrder.Count);
         for (int step = 0; step < energizeOrder.Count; step++)

@@ -58,6 +58,7 @@
     <Compile Include="..\..\src\GridSim.Cli\ConformanceAllowances.cs" Link="Linked\ConformanceAllowances.cs" />
     <Compile Include="..\..\src\GridSim.Cli\PythonLocator.cs" Link="Linked\PythonLocator.cs" />
     <Compile Include="..\..\src\GridSim.Cli\RpcTokenFiles.cs" Link="Linked\RpcTokenFiles.cs" />
+    <Compile Include="..\..\src\GridSim.Cli\RpcListenLimits.cs" Link="Linked\RpcListenLimits.cs" />
     <Compile Include="..\..\src\GridSim.Cli\CliFailures.cs" Link="Linked\CliFailures.cs" />
     <!-- Bug hunt batch 5 (CLI-17): the WP27 result writer is pure apart from the file system. -->
     <Compile Include="..\..\src\GridSim.Cli\Wp27CliSupport.cs" Link="Linked\Wp27CliSupport.cs" />

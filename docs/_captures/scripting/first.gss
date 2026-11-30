@@ -1,0 +1,9 @@
+GRAMMAR 1
+# Lose line 5-6 of the WSCC 9-bus case and see what it does to bus 5.
+LOAD CASE "data/matpower/lib/case9.m" FREQUENCY 60 HZ
+SOLVE POWERFLOW
+PRINT VM OF BUS "5"
+TRIP LINE "5-6"
+SOLVE POWERFLOW
+PRINT VM OF BUS "5"
+PRINT LOSSES

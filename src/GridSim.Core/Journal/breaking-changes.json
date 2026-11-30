@@ -88,9 +88,7 @@
         "verbs": [
           "chain"
         ],
-        "options": [
-          "--bess"
-        ],
+        "options": [],
         "inputFormats": [],
         "condition": "a voltage-dependent load at the slack bus"
       },
@@ -1039,9 +1037,7 @@
         "verbs": [
           "rpc"
         ],
-        "options": [
-          "--listen"
-        ],
+        "options": [],
         "inputFormats": [],
         "condition": "rpc --listen only (the standard input transport is unchanged): every request, and a load or run-verb that names a file outside the working folder, through a link, or on a network or device path (a comma-list item and the value of --flag=value included)"
       },
@@ -1213,9 +1209,7 @@
           "cgmes-study",
           "rpc"
         ],
-        "options": [
-          "--listen"
-        ],
+        "options": [],
         "inputFormats": [],
         "condition": "a file named inside an input file (now also the raw, dyr, unitProtection, devices and curves of a dynamics study, the case, groups and devices of a network reliability study, the master and groups of a study case, the profile documents of a CGMES study, and a script's DYNAMICS and SCHEMAS) that is an NT-prefixed path (\\??\\), a path that on Windows does not start with a drive letter, a reserved device name with a colon or a superscript digit, a path under /dev, /proc or /sys in any case, or that reaches such a path through a link; an rpc --listen connection silent for 10 s before its first request or for --idle-seconds after it"
       },
@@ -1533,12 +1527,11 @@
           "batchsolve",
           "estimate",
           "transient",
-          "reconfig"
+          "reconfig",
+          "run"
         ],
         "options": [
-          "--ticks",
           "--runs",
-          "--count",
           "--n",
           "--noise",
           "--coverage-vm",
@@ -1789,6 +1782,3344 @@
           "kind": "qualitative",
           "from": "*",
           "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B61",
+      "version": "2.1.175",
+      "kind": "bug-fix",
+      "changelog": "2.1.175",
+      "title": "Bug hunt 2026-11-28 fixes: unscrambled QMC skips the Sobol origin; wrong answers at edge cases now refused or corrected",
+      "scope": {
+        "verbs": [
+          "probabilistic",
+          "dynamics-study",
+          "se",
+          "pmu-estimate",
+          "pf",
+          "dcopf",
+          "opf",
+          "uc",
+          "estimate",
+          "scuc",
+          "scopf"
+        ],
+        "options": [
+          "--engine"
+        ],
+        "inputFormats": [],
+        "condition": "an unscrambled quasi-Monte Carlo probabilistic method (qmc); a beta law with a quantile below 2^-80 or shapes from about 1e5; a capacity or load-flow lattice index beyond 2^53; an adaptive cctToleranceSeconds below the spacing of doubles at the critical time; errorControl with events closer than a millionth of a segment or a segment stepped below minStepSeconds; constrained estimation with a zero-injection bus behind a branch of X about 1e-4 pu or less; a PMU estimate whose state is not finite; a fast-decoupled power flow whose magnitude step crosses zero; a DC OPF whose structured simplex drifts outside a bound; a MILP whose continuous snap breaks an equality row"
+      },
+      "magnitude": "every unscrambled-QMC adequacy and probabilistic load-flow number changes (the point set starts at Sobol point 1, not the origin; LOLE of a reliable system was exactly 1/N); the other conditions give a correct result, a refusal or a not-met or not-converged status where they gave a wrong answer or never ended; every number of every other run is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "*",
+          "kind": "qualitative",
+          "from": "unscrambled QMC over Sobol points 0 .. N-1",
+          "to": "unscrambled QMC over Sobol points 1 .. N"
+        },
+        {
+          "field": "*status*",
+          "kind": "qualitative",
+          "from": "Unobservable, Converged, COMPLETE or tolerance met",
+          "to": "Converged, not converged, INCOMPLETE or tolerance not met"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B62",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Bug hunt follow-ups: edge cases that threw, failed or gave a wrong answer now give a correct result or a refusal",
+      "scope": {
+        "verbs": [
+          "estimate",
+          "se",
+          "serve",
+          "pmu-estimate",
+          "pf",
+          "reconfig",
+          "uc",
+          "scuc",
+          "modal",
+          "modal-full",
+          "qv-modal"
+        ],
+        "options": [
+          "--engine"
+        ],
+        "inputFormats": [
+          ".raw"
+        ],
+        "condition": "constrained or feasible estimation with a zero-injection row behind a branch of X 1e-4 pu or less and a redundant measurement (the bad-data stage threw); a dynamic state estimate whose covariance inverse meets a NaN pivot or whose EKF posterior is not finite, or a UKF initial state variance that is not a finite number above 0; a negative or NaN transformer tap ratio in the backward/forward sweep or the linear PMU estimator; a PSS/E reactive-power transformer flow control (COD 2) on a branch stored with tap ratio 0; a MILP whose rejected bound snap is followed by a clamp that breaks a row; a general eigensolve of a matrix whose largest entry is outside [2^-500, 2^500], or a Decompose of a matrix whose largest entry is below 2^-20 or above 2^500"
+      },
+      "magnitude": "such runs, which threw, failed to converge or gave a wrong answer (another matrix's eigenvalues, NaN in every later DSE window, a first reactive tap step to 0.0125:1, an incumbent that breaks a row), give the correct result; a negative or NaN tap ratio in the sweep or the linear PMU estimator, and an invalid UKF initial variance, are refused in the library (no case file reaches them: every case loader refuses such a tap first, and no verb takes a UKF initial variance, so no exit code moves to 1); every number of every other run is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "*",
+          "kind": "qualitative",
+          "from": "a wrong answer at the edge case",
+          "to": "the correct value"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B63",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A measurement or harmonic source set stamp written with a UTC offset is held as UTC",
+      "scope": {
+        "verbs": [
+          "estimate",
+          "serve",
+          "pmu-estimate",
+          "harmonics",
+          "harmonic-pf"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a gridsim-measurements or gridsim-harmonics file whose takenUtc carries a UTC offset (such as +01:00) rather than Z or no zone"
+      },
+      "magnitude": "the stamp is written back (estimate export, a re-saved set) as the same instant in UTC with a Z, where it was written with the host's own offset, so the bytes depended on the machine's time zone and DST; a Z or naive stamp, and every other run, is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "takenUtc",
+          "kind": "qualitative",
+          "from": "the instant with the host's offset",
+          "to": "the same instant in UTC (Z)"
+        }
+      ]
+    },
+    {
+      "id": "B64",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "21N earth-fault distance does not measure a collapsed earth loop",
+      "scope": {
+        "verbs": [
+          "protection-check",
+          "protection-eval",
+          "protection-grade",
+          "fault"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an unbalanced earth fault (single or double line to ground) at a line-end bus whose relay sees residual current there, so a phase-to-earth loop voltage is at or below 1e-6 pu (a bolted fault at the relay point)"
+      },
+      "magnitude": "that loop is not measured, so the line's 21N zone, direction, apparent impedance and margin come from its other loops or the other end, where they were decided by rounding noise; every loop above 1e-6 pu, and every other run, is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(21N earth-fault distance verdicts)",
+          "kind": "qualitative",
+          "from": "a rounding-noise zone and direction on a collapsed earth loop",
+          "to": "the loop not measured, as the phase-to-phase distance element already does"
+        }
+      ]
+    },
+    {
+      "id": "B65",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The stochastic result digest hashes every NaN as the canonical quiet NaN",
+      "scope": {
+        "verbs": [
+          "probabilistic",
+          "reliability-network"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a probabilistic or network-reliability result whose digested values (samples or results) include a NaN"
+      },
+      "magnitude": "the provenance sample and result digests hash each NaN as 0x7FF8000000000000, where they hashed its raw bits (0xFFF8000000000000 for .NET's NaN on x64, and a sign and payload that vary by CPU and JIT tier for an arithmetic NaN), so the digest changes for such a result and is then the same on every machine; a digest of values with no NaN is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "*Digest*",
+          "kind": "qualitative",
+          "from": "SHA-256 of the raw NaN bits",
+          "to": "SHA-256 with every NaN as the canonical quiet NaN"
+        }
+      ]
+    },
+    {
+      "id": "B66",
+      "version": "2.1.176",
+      "kind": "security",
+      "changelog": "2.1.176",
+      "title": "Files a study document names are side files in every study verb: no network or device path, no link to one, a size limit",
+      "scope": {
+        "verbs": [
+          "planning-study",
+          "harmonic-assess",
+          "filter-design",
+          "probabilistic",
+          "transfer-capability",
+          "motor-start",
+          "cable-size",
+          "connection-assess",
+          "arc-flash",
+          "transmission-security",
+          "corrective-sequence",
+          "restoration-study",
+          "grid-code",
+          "reliability-network",
+          "case-diff",
+          "rpc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a study document whose case, table, dynamic-data or harmonic-assess path is a network (UNC) or device path; a case folder or v2 manifest entry reached through a link to a network or device path; a case file over 256 MiB, or a cable table or harmonic-assess result over 16 MiB, bound by a study's case identity"
+      },
+      "magnitude": "no number changes for a local file within the limits: such inputs, which were opened (a network connection, a device, or a file read whole into memory), are refused with exit 1 before anything opens them",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B67",
+      "version": "2.1.176",
+      "kind": "security",
+      "changelog": "2.1.176",
+      "title": "dist-opt phase-balance holds its mesh case to the licence's bus limit",
+      "scope": {
+        "verbs": [
+          "dist-opt"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "dist-opt --mode phase-balance with a gridsim-dist3ph-mesh/1 case larger than the licence's bus limit"
+      },
+      "magnitude": "no number changes: such a case, which was solved, is refused by the licence gate with exit 2, as dist3ph-mesh refuses it; every case within the limit is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B68",
+      "version": "2.1.176",
+      "kind": "behaviour",
+      "changelog": "2.1.176",
+      "title": "acopf-opt, acscopf and reconfig write --out through the output policy",
+      "scope": {
+        "verbs": [
+          "acopf-opt",
+          "acscopf",
+          "reconfig"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "--out naming a file that is an input of the same run (the case manifest, the ramp, outages or controls file), or a file in a folder that does not exist"
+      },
+      "magnitude": "no number changes and the table's bytes are unchanged: a target that is an input of the run, which was replaced, is refused with exit 2; a missing folder, which failed with exit 1, is created and the table written (exit 0)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "2"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "1",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B69",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "fault-series fails loud on a model with no transformer winding data",
+      "scope": {
+        "verbs": [
+          "fault-series"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a model in which no branch carries a transformer winding connection (MATPOWER, JSON v1, or a v2 or RAW case without winding data)"
+      },
+      "magnitude": "no number changes: a break whose zero sequence reaches no earthed neutral is still refused with exit 1 and now says the cause is missing data; a model that solves prints the same currents and exits 3, where it exited 0 on currents that rest on every transformer taken as a series path",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "3"
+        }
+      ]
+    },
+    {
+      "id": "B70",
+      "version": "2.1.176",
+      "kind": "security",
+      "changelog": "2.1.176",
+      "title": "A signed audit log whose anchor was removed is refused when a verification key is configured",
+      "scope": {
+        "verbs": [],
+        "options": [
+          "--audit-verify-key"
+        ],
+        "inputFormats": [],
+        "condition": "an audited run with a verification key whose audit log has an anchor signature file but no anchor file (the log emptied or deleted and the anchor removed)"
+      },
+      "magnitude": "no number changes: such a run, which started a fresh log (and with a signing key replaced the old signature), is refused as a tampered log with exit 1 before it does any work; a new log with no anchor and no signature still starts",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B71",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "An emt3 fault that clears at or before it is applied is refused",
+      "scope": {
+        "verbs": [
+          "emt3",
+          "cosim"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an emt3 study (or a co-simulation's EMT side) with a fault whose clear_s is at or before its at_s"
+      },
+      "magnitude": "no number changes for a valid study: such a fault, which stayed applied for the rest of the run (or never appeared, when the times were equal) in a run reported as Completed, is refused with exit 1",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B72",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A power-mode VSC station holds its whole d-axis current reference to its current limit",
+      "scope": {
+        "verbs": [
+          "emt3",
+          "cosim"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an emt3 study (or a co-simulation's EMT side) with a VSC HVDC station in power mode whose feed-forward plus integral trim d-axis current reference goes past its current_limit_a (a low limit, or a deep PCC voltage dip through the 0.1 v_d floor)"
+      },
+      "magnitude": "the d-axis current reference is held to +/- current_limit_a, where only the integral trim was held and the feed-forward was added on top, so the station's currents, powers and DC voltage change in those samples; a reference inside the limit (with the default 1e6 A, every ordinary run) is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(VSC power-mode d-axis current reference)",
+          "kind": "qualitative",
+          "from": "a d-axis current reference past current_limit_a",
+          "to": "the reference held to current_limit_a"
+        }
+      ]
+    },
+    {
+      "id": "B73",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The CGMES node-breaker reader refuses a number that is not a finite number and a malformed model description",
+      "scope": {
+        "verbs": [
+          "substation-state"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a CGMES exchange read by substation-state whose numeric property is present but not a finite number (a decimal comma, other text, NaN or Infinity), or whose EQ Model.description gridsim: JSON is malformed, has a member of the wrong type, or gives a baseMva or frequencyHz that is not a finite number above 0"
+      },
+      "magnitude": "such an exchange is refused with exit 1, naming the object and property; it was read with the property's default (0 ohm, 0 MW, an unlimited Q) or with the NaN or Infinity as given, or failed with an internal error for a malformed description; every exchange of finite numbers is read unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B74",
+      "version": "2.1.176",
+      "kind": "security",
+      "changelog": "2.1.176",
+      "title": "breaking-change validate and import never open a network or device path recorded in a journal line or a result document",
+      "scope": {
+        "verbs": [
+          "breaking-change"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "breaking-change validate on a journal entry whose recorded token, case-file or output path is a network (UNC) or device path; breaking-change import of a result document whose command line names one, or whose input or named dynamics file is a device"
+      },
+      "magnitude": "no number changes. Such a validate entry, which was opened where it pointed (IDENTICAL, CHANGED or CANNOT-REPLAY by its contents), is CANNOT-REPLAY naming the path; such an imported document, which was imported, is skipped with the reason (an import that imports nothing exits 1)",
+      "claims": [
+        {
+          "field": "*status*",
+          "kind": "qualitative",
+          "from": "IDENTICAL or CHANGED",
+          "to": "CANNOT-REPLAY"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B75",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "evidence refuses an out-of-range --units, --stagger, --voll, --duration or --cf-inertia as a usage error",
+      "scope": {
+        "verbs": [
+          "evidence"
+        ],
+        "options": [
+          "--voll",
+          "--cf-inertia"
+        ],
+        "inputFormats": [],
+        "condition": "an evidence run with a negative --units or --stagger, or a --voll, --duration or --cf-inertia of 0 or less"
+      },
+      "magnitude": "no number changes for a valid run. Such a run, which ended as an internal error (a negative count or stagger, and a VoLL or duration of 0 or less on the avoided-cost path) or ran (a 0 or negative counterfactual inertia, or a VoLL or duration that the run never used), is refused with exit 2 naming the flag",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B76",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "fleet refuses a negative budget, stagger, time constant or deadband, and a system inertia of 0 or less, as a usage error",
+      "scope": {
+        "verbs": [
+          "fleet"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a fleet run with a negative --total-inertia, --total-ffr, --stagger, --tau or --deadband, or an --inertia of 0 or less"
+      },
+      "magnitude": "no number changes for a valid run. Such a run, which ended as an internal error after run-metadata.json was written (a negative value) or ran (a 0 or negative system inertia), is refused with exit 2 naming the flag, before any output",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B77",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "crossval takes its verdict only from the diff this run's sidecar wrote, and a run with no readable verdict fails",
+      "scope": {
+        "verbs": [
+          "crossval"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a crossval run whose output folder holds a crossval-diff.json from an earlier run while this run's sidecar fails (a traceback, or an exit other than 0, 2, 3, 4 or 77), or whose sidecar exits 0 with a diff that cannot be read"
+      },
+      "magnitude": "no number changes. The earlier run's diff is removed before the sidecar starts, so its verdict is no longer printed or audited as this run's; a run whose sidecar exits 0 without a readable verdict exits 3 instead of 0",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "3"
+        }
+      ]
+    },
+    {
+      "id": "B78",
+      "version": "2.1.176",
+      "kind": "security",
+      "changelog": "2.1.176",
+      "title": "rpc --listen confines a single-dash argument value to the working folder",
+      "scope": {
+        "verbs": [
+          "rpc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an rpc --listen run-verb or load request with an argument that starts with a single dash and names a path outside the host's working folder (such as -../../../x.json)"
+      },
+      "magnitude": "no number changes. Such a request, which was served and could read or write outside the working folder, is refused as a bad argument; a single-dash value inside the folder (a negative number) passes as before",
+      "claims": [
+        {
+          "field": "(rpc --listen request)",
+          "kind": "qualitative",
+          "from": "served, with a single-dash value not checked",
+          "to": "a single-dash value outside the working folder refused as a bad argument"
+        }
+      ]
+    },
+    {
+      "id": "B79",
+      "version": "2.1.176",
+      "kind": "security",
+      "changelog": "2.1.176",
+      "title": "rpc --listen does not run interpose, pmu-ingest --live, licence or --importLicence for a client",
+      "scope": {
+        "verbs": [
+          "rpc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an rpc --listen run-verb (or level 2 study) request for interpose, licence, pmu-ingest with --live, or any verb with --importLicence in its arguments"
+      },
+      "magnitude": "no number changes. Such a request, which the host ran with its own identity (a listener on any interface, a connection out to any address, a change to the installed licence), is refused as a bad argument",
+      "claims": [
+        {
+          "field": "(rpc --listen request)",
+          "kind": "qualitative",
+          "from": "run by the host",
+          "to": "refused as a bad argument"
+        }
+      ]
+    },
+    {
+      "id": "B80",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "cgmes-export holds a node-breaker case to the licence's bus limit, and a non-converged --sv solve exits 3",
+      "scope": {
+        "verbs": [
+          "cgmes-export"
+        ],
+        "options": [
+          "--sv"
+        ],
+        "inputFormats": [],
+        "condition": "cgmes-export of a gridsim-substations/1 file whose projected case is above the tier's bus limit, or with --sv solve on a projected case that does not converge"
+      },
+      "magnitude": "no number changes. A projected case above the limit, which was exported (and solved with --sv solve), is refused with exit 2 and the licence message, as substation-state refuses it; a non-converged --sv solve exits 3 instead of 1",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "2"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "1",
+          "to": "3"
+        }
+      ]
+    },
+    {
+      "id": "B81",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "reliability-network refuses a failure-group branch the supply does not reach, by name",
+      "scope": {
+        "verbs": [
+          "reliability-network"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a reliability-network study whose failure-data groups hold an in-service branch the supply tree does not reach from the source in the intact network (a dead section, or a branch from a bus to itself)"
+      },
+      "magnitude": "no number changes. Such a study, which ended as an internal error (IndexOutOfRangeException), is refused with exit 1 naming the group and the branch",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B82",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "acscopf's post-outage screen reads branch flows at the taps the OLTC loop settled",
+      "scope": {
+        "verbs": [
+          "acscopf"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an acscopf case with OLTC records or transformer flow controls whose post-outage solve moves a tap (or an impedance-corrected R / X, or a phase shift)"
+      },
+      "magnitude": "the post-outage branch MVA of a moved transformer and of the branches it feeds is the flow of the solved state, not the case-tap flow at the solved voltages; an outage can pass or fail the screen differently, so the secured set, the status and the exit code can change. Cases with no OLTC or flow control are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(acscopf post-outage branch flows and screen verdicts)",
+          "kind": "qualitative",
+          "from": "post-outage branch flows stamped at the case taps",
+          "to": "post-outage branch flows stamped at the settled taps"
+        }
+      ]
+    },
+    {
+      "id": "B83",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "nminus1 --ras: a bus-outage state drops the devices on the removed bus, as the screen's own row does",
+      "scope": {
+        "verbs": [
+          "nminus1"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a bus outage screened with remedial action schemes on a case with an LCC / VSC / multi-terminal DC link, FACTS device, static var compensator, induction machine or OLTC on (or controlling) the outaged bus"
+      },
+      "magnitude": "the schemes' triggers and the post-RAS row are judged on the screen's post-outage model; such a state solved with the devices left on a missing bus (a solver error read as not converged, so notConverged schemes fired, or the device silently dropped). Armed / fired schemes, actions, the post-RAS row and its status can change. Bus outages with no such device are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(nminus1 --ras bus-outage scheme states)",
+          "kind": "qualitative",
+          "from": "a RAS bus-outage state that kept the removed bus's devices",
+          "to": "the devices dropped with the bus"
+        }
+      ]
+    },
+    {
+      "id": "B84",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "dist3ph refuses a positive-sequence case whose devices the three-phase lift would leave out",
+      "scope": {
+        "verbs": [
+          "dist3ph"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "dist3ph on a positive-sequence case (a MATPOWER file or a JSON case folder) that carries a DC link, FACTS device, static var compensator, induction machine, OLTC record or transformer flow control"
+      },
+      "magnitude": "no number changes for any case the lift can represent. Such a case was solved without those devices and reported; it is refused with exit 1 naming each kind and its count",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B85",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "emt3, cosim and emt-partition stop at the first non-finite node voltage",
+      "scope": {
+        "verbs": [
+          "emt3",
+          "cosim",
+          "emt-partition"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a nodal or partitioned EMT run with no nonlinear element whose step solve gives a NaN or infinite node voltage (a diverged machine, converter or control loop, or an element source that is not finite)"
+      },
+      "magnitude": "every run whose node voltages stay finite is unchanged bit for bit. Such a run was reported completed (exit 0) with NaN / infinite traces and maxima; it stops at that step with status NonFinite, the traces end at the last good step, and the verb exits 3",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "3"
+        }
+      ]
+    },
+    {
+      "id": "B86",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "inertia-placement: a budget with a diverged or unsynchronised loss run fails criterion A",
+      "scope": {
+        "verbs": [
+          "inertia-placement"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an inertia-placement scan in which a loss run at some budget loses synchronism or gives no finite worst-bus RoCoF"
+      },
+      "magnitude": "that budget no longer passes criterion A on its other losses, so the reported minimum budget (and its interpolation) can move up or become none; such a run's worst-bus RoCoF and angle jump read NaN, not the -1 start of the search. Scans whose runs all stay in synchronism with finite measures are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(inertia-placement criterion A minimum budgets)",
+          "kind": "qualitative",
+          "from": "a diverged loss run skipped by criterion A",
+          "to": "the budget fails criterion A"
+        }
+      ]
+    },
+    {
+      "id": "B87",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "modal-full holds a unit bound to an inverter class on every path, as modal does",
+      "scope": {
+        "verbs": [
+          "modal-full"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a modal-full study of a case whose asset dynamics bind a generator with H above 0 to a grid-forming or grid-following inverter class"
+      },
+      "magnitude": "with a flux-decay machine, a linearisable controller or an infinite bus, the bound unit is held at its solved injection instead of being a swing machine, so the state matrix, its modes and the machine list change; on the classical (delegated) path the matrix is unchanged and the machine list now matches it. A bindings file naming such a unit is refused. Cases with no bound inverter unit are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(modal-full machine set, state matrix and modes)",
+          "kind": "qualitative",
+          "from": "an inverter-bound unit linearised as a rotor",
+          "to": "the unit held, as by modal"
+        }
+      ]
+    },
+    {
+      "id": "B88",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "the CGMES node-breaker reader puts each transformer winding on its own terminal's node and refuses an unread tap changer table",
+      "scope": {
+        "verbs": [
+          "substation-state"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a CGMES node-breaker EQ whose two-winding transformer terminals' sequence numbers do not follow the ends' TransformerEnd.Terminal, or whose RatioTapChanger / PhaseTapChangerLinear sits off its neutral step with no step increment (a tap changer table)"
+      },
+      "magnitude": "the first: the windings (impedance referral, rated voltages, tap) are on the right nodes, so the transformer's ends, impedance and ratio change. The second: such a file, read at nominal ratio without a word, is refused (exit 1). Files whose transformer terminals follow their ends are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(CGMES node-breaker transformer ends and tap changers)",
+          "kind": "qualitative",
+          "from": "windings by terminal order; an off-neutral tap changer with no increment read at nominal ratio",
+          "to": "windings by TransformerEnd.Terminal; such a tap changer refused"
+        }
+      ]
+    },
+    {
+      "id": "B89",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "convert to .raw / .rawx compares the read-back without the out-of-service branches the file does not rebuild",
+      "scope": {
+        "verbs": [
+          "convert"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "convert to a PSS/E .raw or .rawx file of a model with an out-of-service branch or transformer"
+      },
+      "magnitude": "the written file is unchanged. The round-trip check compared a read-back that has no such branch with a model that had it, and reported a failure (exit 3); it now compares like with like",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "3",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B90",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "breaking-change validate masks the --timings block of a recorded result",
+      "scope": {
+        "verbs": [
+          "breaking-change"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "breaking-change validate of a journal entry recorded with --timings and a --json result"
+      },
+      "magnitude": "no number changes. The wall-clock timings block (which the journal does not re-create) counted as removed fields, so the entry was CHANGED with unexplained fields (exit 3); it is masked as timing, as the result schema defines it",
+      "claims": [
+        {
+          "field": "*status*",
+          "kind": "qualitative",
+          "from": "CHANGED",
+          "to": "IDENTICAL"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "3",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B91",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "reduce --method sc judges each boundary bus's shunt part from its own part of the external network",
+      "scope": {
+        "verbs": [
+          "reduce"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "reduce --method sc where a boundary bus's part of the external network has no machine and no off-nominal tap (or, for the zero sequence, no earth path) while another part has"
+      },
+      "magnitude": "that boundary bus gets no fictitious SC: source (and no zero-sequence shunt) and an infinite Thevenin impedance, where it got one from rounding noise with an enormous reactance or a 'not inductive' refusal. Reductions in which every boundary bus's part has a source are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(reduce --method sc boundary shunts and Thevenin impedances)",
+          "kind": "qualitative",
+          "from": "a boundary shunt written from rounding noise",
+          "to": "no shunt where the exact row sum is zero"
+        }
+      ]
+    },
+    {
+      "id": "B92",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "synth, gda-replay --synth and replay check their count and step flags",
+      "scope": {
+        "verbs": [
+          "synth",
+          "gda-replay",
+          "replay"
+        ],
+        "options": [
+          "--iters",
+          "--oltc",
+          "--step-min",
+          "--seconds"
+        ],
+        "inputFormats": [],
+        "condition": "synth --iters below 1 or --oltc below 0; gda-replay --synth --steps below 1 or --step-min not above 0; replay --seconds 2147483647"
+      },
+      "magnitude": "no number changes for any accepted value. The first two are refused as usage errors (exit 2) where synth reported DID NOT CONVERGE (exit 3) or ran no OLTC pass, and gda-replay replayed nothing or built repeated or backward timestamps (exit 0); replay --seconds 2147483647 reads the whole file where it read nothing (exit 1, 'No data.')",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "1",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B93",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "gic, harmonic-pf, harmonic-se and qv-modal exit 2 for an unknown case name",
+      "scope": {
+        "verbs": [
+          "gic",
+          "harmonic-pf",
+          "harmonic-se",
+          "qv-modal"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case argument that names no case (not a built-in name, folder or case file)"
+      },
+      "magnitude": "no number changes. The run is refused as a usage error (exit 2), as every other verb refuses an unknown case name; it was an input error (exit 1). Every other load failure keeps exit 1",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "1",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B94",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "cgmes-export (node-breaker) reports a projection or exporter refusal as an input error",
+      "scope": {
+        "verbs": [
+          "cgmes-export"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "cgmes-export of a gridsim-substations/1 file the reader accepts but whose projection or CGMES export refuses it with an InvalidDataException"
+      },
+      "magnitude": "no number changes. Such a run, which ended as an internal error, exits 1 with the refusal's message, as the bus-branch route does",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B95",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "simdcheck --expect and asset-class provenance tags take a member name only",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [
+          "--expect"
+        ],
+        "inputFormats": [],
+        "condition": "simdcheck --expect given a number or a comma list of tiers (such as 2 or Sse128,Avx256); a case whose asset-classes.json gives a parameter provenance tag as a number or a comma list of tags"
+      },
+      "magnitude": "no number changes. simdcheck refuses such an --expect as a usage error (exit 2), where Enum.TryParse read it as another tier (Sse128,Avx256 as Avx512) and ran the gate; the case load refuses such a provenance tag as an input error (exit 1), where it was read as another tag (CuratedPlaceholder,DerivedFromRecorded as Synthetic) or an undefined one. Every tier or tag given by name is read as before",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B96",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A JSON number beyond the double range is refused or compared by text; emt3 refuses a repeated key",
+      "scope": {
+        "verbs": [
+          "emt3",
+          "modal-full",
+          "user-model",
+          "dynamics-study",
+          "case-diff",
+          "result-diff",
+          "report"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a JSON number that overflows a double (such as 1e400) in an emt3 band_hz or residual_flux_wb, a modal-full machine binding, a user-model document, a case or result compared by case-diff or result-diff, or a result rendered by report; an emt3 study object that gives a key twice"
+      },
+      "magnitude": "no number changes. Each such run ended as an internal error (a FormatException); emt3, modal-full, user-model and dynamics-study now refuse it as an input error (exit 1) naming the place, case-diff and result-diff compare such numbers by their text, and report shows the gap. An emt3 key given twice is refused (exit 1); one copy was taken silently",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1|3"
+        }
+      ]
+    },
+    {
+      "id": "B97",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "protection-check --cascade judges the state after its last allowed trip; restore refuses a case with no slack bus",
+      "scope": {
+        "verbs": [
+          "protection-check",
+          "restore"
+        ],
+        "options": [
+          "--cascade"
+        ],
+        "inputFormats": [],
+        "condition": "protection-check --cascade whose 12th trip leaves a state on which no branch relay operates; restore of a case with no slack bus"
+      },
+      "magnitude": "no number changes. Such a cascade reports 'settled - no further branch trips' where it said 'reached the 12-step cap (still cascading)'; its steps are unchanged. restore refuses a case with no slack (black-start) bus as an input error (exit 1) naming the case; it ended as an internal error",
+      "claims": [
+        {
+          "field": "(cascade outcome)",
+          "kind": "qualitative",
+          "from": "reached the 12-step cap (still cascading)",
+          "to": "settled - no further branch trips"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B98",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "serve reports NaN state sigmas when the declared-weight gain does not factor",
+      "scope": {
+        "verbs": [
+          "serve"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a serve window whose estimate converges but whose declared-weight gain collapses under the pivot floor (such as a very precise row behind a very short branch)"
+      },
+      "magnitude": "no estimate changes. The run ended with an exception from the state covariance; the window is now reported with its estimate and every state sigma NaN",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B99",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A RAW comment revision beyond int and a Turtle escape naming a surrogate are refused as input errors",
+      "scope": {
+        "verbs": [],
+        "options": [],
+        "inputFormats": [
+          ".raw",
+          ".ttl"
+        ],
+        "condition": "a PSS/E RAW case with no REV field whose identification comment names a revision too large for an int (PSS/E-99999999999); a Turtle (SHACL shapes) file with a u-escape naming a surrogate code point (U+D800..U+DFFF)"
+      },
+      "magnitude": "no number changes. Each such file ended as an internal error (an OverflowException or ArgumentOutOfRangeException); it is refused as an input error (exit 1) naming the line",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B100",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A licence key wrapped or tab-separated after GSK1 is read",
+      "scope": {
+        "verbs": [
+          "licence"
+        ],
+        "options": [
+          "--importLicence"
+        ],
+        "inputFormats": [],
+        "condition": "a licence key in GRIDSIM_LICENCE, a licence file, --importLicence or licence import whose GSK1 word is followed by a tab or a line break instead of one space (a key wrapped at the space)"
+      },
+      "magnitude": "no number changes. Such a key was refused as 'not a GridSim licence key' and the run used the free tier; it is now verified and read like the same key with one space",
+      "claims": [
+        {
+          "field": "(licence tier)",
+          "kind": "qualitative",
+          "from": "free tier (key refused)",
+          "to": "the key's tier"
+        }
+      ]
+    },
+    {
+      "id": "B101",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "interpose: stricter Modbus request framing, per-unit request pairing, and IEC 104 STARTDT con only when asked",
+      "scope": {
+        "verbs": [
+          "interpose"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "interpose --protocol modbus seeing a read request with trailing bytes or for 0 or more than 125 registers, or a response from another unit under a pending request's transaction id; interpose --protocol iec104 receiving a STARTDT con that answers no STARTDT act of its own"
+      },
+      "magnitude": "no number changes. Such a Modbus request is a decode error (it was taken as one request, the trailing bytes lost, or remembered with an impossible quantity); a response from another unit no longer takes the pending request, so the right unit's response keeps its absolute addresses; a stray STARTDT con no longer restarts a link the station stopped",
+      "claims": [
+        {
+          "field": "(interpose decode errors and point addresses)",
+          "kind": "qualitative",
+          "from": "accepted or positional",
+          "to": "decode error or absolute"
+        }
+      ]
+    },
+    {
+      "id": "B102",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "emt3 refuses an LCC bridge with zero source resistance by name; flicker refuses a transfer voltage that is not above 0",
+      "scope": {
+        "verbs": [
+          "emt3",
+          "flicker"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an emt3 hvdc_lcc element with source_r_ohm 0 (or a non-finite voltage, frequency or inductance); a flicker study whose transfer.fromKv is NaN, 0 or negative and gives no transfer.coefficient"
+      },
+      "magnitude": "no number changes. The emt3 case failed as an internal error from the floating source; it is refused as an input error (exit 1) naming the bridge. The flicker case was scored with the 400 kV (NaN) or LV (0 or below) row of Table 3; it is refused as an input error (exit 1)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B103",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "CLI edge fixes: pmu-ingest udp host names, harmonics --spectra exits, crossval folder names, breaking-change import and journal outputs, a quoted VIRTUAL_ENV",
+      "scope": {
+        "verbs": [
+          "pmu-ingest",
+          "harmonics",
+          "crossval",
+          "breaking-change"
+        ],
+        "options": [
+          "--live",
+          "--journal"
+        ],
+        "inputFormats": [],
+        "condition": "pmu-ingest --live udp://<host name>:port; harmonics --spectra naming a missing, unreadable or invalid file, or given twice; crossval of a case folder given with a trailing separator or as '.'; breaking-change import of a document whose schema, tool or args members are not strings, whose input cannot be read, or whose --json/--out path starts with a dot-folder or ../; a journaled run whose output beside the journal starts with the journal's name; a quoted VIRTUAL_ENV"
+      },
+      "magnitude": "no number changes. pmu-ingest refuses a udp host name as a usage error (exit 2; it was an internal error). harmonics: a bad spectra file exits 1 (was 2) and a repeated --spectra exits 2 (the first was used). crossval names its default folder after the case folder (it was results/crossval-). breaking-change import skips such a document or records the unreadable input as missing (it ended as an internal error), and infers the run folder through a dot-folder (and keeps the document's folder for a ../ path). The journal records an output named like the journal (it was dropped, so validate said CANNOT-REPLAY). The venv interpreter of a quoted VIRTUAL_ENV is found",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1|2"
+        },
+        {
+          "field": "(journal outputs and import working folder)",
+          "kind": "qualitative",
+          "from": "dropped or the document's folder",
+          "to": "recorded or the run's folder"
+        }
+      ]
+    },
+    {
+      "id": "B104",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "case-diff and the case-binding study verbs refuse a malformed v2 manifest list; a journal snapshot that cannot be written is recorded as write-failed",
+      "scope": {
+        "verbs": [
+          "case-diff",
+          "planning-study",
+          "transmission-security",
+          "corrective-sequence",
+          "restoration-study",
+          "rpc"
+        ],
+        "options": [
+          "--journal"
+        ],
+        "inputFormats": [],
+        "condition": "a gridsim-case/2 manifest whose network or assets list is not a list or holds a non-string (or empty) item, or whose imports entry is not an object with a string library; a journaled run whose snapshot store cannot be created or written (a read-only volume, a full disk)"
+      },
+      "magnitude": "no number changes. Such a manifest is refused as an input error (exit 1) naming the member; it ended as an internal error. The snapshot is recorded as skipped (write-failed); the run ended with an I/O exception",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1"
+        }
+      ]
+    },
+    {
+      "id": "B105",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A study document's case.builtIn always loads the built-in case, never a folder of that name in the current directory",
+      "scope": {
+        "verbs": [
+          "transmission-security",
+          "corrective-sequence",
+          "restoration-study",
+          "reliability-network",
+          "transfer-capability",
+          "probabilistic",
+          "arc-flash",
+          "harmonic-assess",
+          "filter-design"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a study document whose case.builtIn names a built-in case (such as case14) run from a folder that holds a case folder of the same name (case14/system.json)"
+      },
+      "magnitude": "the local folder was studied (and its numbers reported under the built-in label and identity rule); the built-in case is studied, so the results are the built-in case's and its SHA-256 binding is checked against it",
+      "claims": [
+        {
+          "field": "(case studied)",
+          "kind": "qualitative",
+          "from": "the local folder of that name",
+          "to": "the built-in case"
+        }
+      ]
+    },
+    {
+      "id": "B106",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "connection-assess binds its harmonic-assess file by SHA-256 and reads its members exactly",
+      "scope": {
+        "verbs": [
+          "connection-assess"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a connection-assess study that names a harmonicAssess result file"
+      },
+      "magnitude": "no number changes for a file GridSim wrote. The result's provenance gains harmonicAssessSha256. A member written in another case (Result, ThdPlanningLevelPct) is no longer found, a member given twice is refused, and a number outside the double range is refused by name (exit 1; it was an internal error)",
+      "claims": [
+        {
+          "field": "provenance.harmonicAssessSha256",
+          "kind": "qualitative",
+          "from": "absent",
+          "to": "the file's SHA-256"
+        },
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B107",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "dist3ph-mesh refuses an optional list that is not a list; emt-partition refuses mis-cased ground words and repeated keys",
+      "scope": {
+        "verbs": [
+          "dist3ph-mesh",
+          "emt-partition"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a dist3ph-mesh case whose branches, loads, earthing, grids or transformers member is not an array; an emt-partition study or cut file with a key given twice in one object, or a node named GND, Ground (any case other than gnd / ground)"
+      },
+      "magnitude": "no number changes for a valid file. The dist3ph-mesh case ended as an internal error; it is an input error (exit 1). The emt-partition study was solved with the mis-cased ground as a floating node, or with one copy of the repeated key; it is refused (exit 1). A bad switch events member is named by its switch",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B108",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Repeated flags and keys are refused in stability, modal, planning-study, study-case, line-constants and the harmonic order maps; modal-full model ids and files are held to names and the size limit",
+      "scope": {
+        "verbs": [
+          "stability",
+          "modal",
+          "planning-study",
+          "study-case",
+          "line-constants",
+          "harmonic-assess",
+          "modal-full"
+        ],
+        "options": [
+          "--clear",
+          "--damping",
+          "--models"
+        ],
+        "inputFormats": [],
+        "condition": "stability given --fault-bus, --clear, --export or --dyn-data twice; modal given --damping, --export or --dyn-data twice, or --dyn-data with an empty value; planning-study or study-case given --parallel twice; a line-constants geometry or cable file with a key given twice; a harmonic-assess order map naming one order twice ('5' and '05'); a modal-full binding naming a model id with ':' or a rooted path, or a machines.json / model file over the 16 MiB document limit"
+      },
+      "magnitude": "no number changes for a run without these inputs. The repeated flag was ignored (the first or, for --parallel 1, the second won) and the run went on; it is a usage error (exit 2). The repeated key or order silently took one value; it is an input error (exit 1). The modal-full id is not looked up as a path (it read a file outside the --models folder on Windows); an oversized file is refused (exit 1)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B109",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "transient, gda-replay and a bare case run refuse flags that were silently ignored; emt --dir labels its folder; estimate-noise-floor pools one file once on Windows",
+      "scope": {
+        "verbs": [
+          "transient",
+          "gda-replay",
+          "emt",
+          "estimate-noise-floor",
+          "run"
+        ],
+        "options": [
+          "--minutes",
+          "--series",
+          "--start",
+          "--step-min"
+        ],
+        "inputFormats": [],
+        "condition": "transient given both --minutes and --duration; gda-replay given --synth with --series, or --start / --steps / --step-min without --synth; a bare case run given --ticks N with --once or --enableExport; emt --dir <folder>; estimate-noise-floor naming one file twice in different case on Windows"
+      },
+      "magnitude": "no number changes for any other run. The ignored flag is a usage error (exit 2). emt labels a --dir run with the folder's name in run-metadata.json, summary.md, the CSV header and the console line (it said uk). estimate-noise-floor pools such a file once (it was pooled twice, so its residuals counted double)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "2"
+        },
+        {
+          "field": "case",
+          "kind": "qualitative",
+          "from": "uk",
+          "to": "the --dir folder's name"
+        }
+      ]
+    },
+    {
+      "id": "B110",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A repeated switch is refused in the optimisation and short-circuit verbs; substation-state reads its sequence file under the size limit",
+      "scope": {
+        "verbs": [
+          "dcopf",
+          "acopf",
+          "scuc",
+          "scopf",
+          "qsts",
+          "iec60909",
+          "g74",
+          "sc-61363",
+          "ansi-sc",
+          "substation-state"
+        ],
+        "options": [
+          "--no-limits",
+          "--no-line-limits",
+          "--full-lp",
+          "--allow-unsettled",
+          "--all-buses",
+          "--corrections",
+          "--no-unit-oltc",
+          "--no-decay",
+          "--sequence"
+        ],
+        "inputFormats": [],
+        "condition": "one of these switches given twice; substation-state --sequence naming a file that cannot be opened (access denied, in use) or is over the 16 MiB document limit"
+      },
+      "magnitude": "no number changes. The repeated switch was left in the argument list, where the case reader could take the next token (such as a --top value) as the case; it is a usage error (exit 2). The unreadable sequence file ended as an internal error; it is an input error (exit 1)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B111",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Exhaustive N-1-1 and the N-k screen with schemes are held to the combination limit; GIC and RAS files to the input size limit; an out-of-range model-assignment parameter is an input error",
+      "scope": {
+        "verbs": [
+          "n-1-1",
+          "nminus2",
+          "gic",
+          "nminus1",
+          "dynamics-study"
+        ],
+        "options": [
+          "--exhaustive",
+          "--ras",
+          "--gic",
+          "--model-assignments"
+        ],
+        "inputFormats": [],
+        "condition": "n-1-1 --exhaustive (or nminus2 --ras --exhaustive) on a case whose candidate set gives more than 20,000,000 ordered pairs (or combinations); a --gic or --ras file over the input size limit; a --model-assignments parameter outside the double range (1e400)"
+      },
+      "magnitude": "no number changes. The screen built every pair and the corrective LPs before any solve (memory, no word about the size); it is refused naming the count. An oversized file is refused before it is read. The parameter ended as an internal error; it is an input error naming it",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B112",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A secret set both as named and in its environment form is refused; a padded chemistry name is read",
+      "scope": {
+        "verbs": [
+          "chain",
+          "gda-replay"
+        ],
+        "options": [
+          "--bess"
+        ],
+        "inputFormats": [],
+        "condition": "the web host (or any GridSim.Core host) reading a secret (such as Auth:KeyCertificatePassword) set by an environment variable of its own name and also by its ASP.NET double-underscore (or older) form; a --bess storage chemistry name with white space around it (' LFP', or 'nmc' followed by a line break)"
+      },
+      "magnitude": "no number changes. The secret was read from the variable of its own name without a word; the lookup refuses, naming both variables (never their values), as it does for the two environment forms (GR-719). The padded chemistry name was refused as unknown for lfp, nmc and lto; it is read like the alias names",
+      "claims": [
+        {
+          "field": "(secret lookup)",
+          "kind": "qualitative",
+          "from": "the variable of the name as given",
+          "to": "refused naming both variables"
+        },
+        {
+          "field": "(chemistry name)",
+          "kind": "qualitative",
+          "from": "unknown chemistry",
+          "to": "the preset"
+        }
+      ]
+    },
+    {
+      "id": "B113",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "modal-full refuses a model link to a network or device path; emt-partition checks the ground word in a voltage output",
+      "scope": {
+        "verbs": [
+          "modal-full",
+          "emt-partition"
+        ],
+        "options": [
+          "--models"
+        ],
+        "inputFormats": [],
+        "condition": "a --models folder whose machines.json or <id>.model.json is a link to a network or device path; an emt-partition voltage output whose target is 'GND', 'Ground' or another case of the ground word"
+      },
+      "magnitude": "no number changes. modal-full opened the linked file (a device was read up to the 16 MiB limit, a network path was opened); it is refused as a network or device path before anything opens it (exit 1). The emt-partition target was refused as a missing node; it is refused with the ground-word message (exit 1 both)",
+      "claims": [
+        {
+          "field": "(model link)",
+          "kind": "qualitative",
+          "from": "opened",
+          "to": "refused as a network or device path"
+        },
+        {
+          "field": "(ground-word output target)",
+          "kind": "qualitative",
+          "from": "no node",
+          "to": "ground is written 'gnd' or 'ground'"
+        }
+      ]
+    },
+    {
+      "id": "B114",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "dynamics-study refuses --frequency-hz; its usage line names every option",
+      "scope": {
+        "verbs": [
+          "dynamics-study"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "dynamics-study given --frequency-hz (before or after the verb, or as --frequency-hz=<value>)"
+      },
+      "magnitude": "no number changes. The flag was taken by the early-verb block and silently ignored by the study (the RAW case is read as the study file says); it is refused, exit 2, as the other RAW reading switches are",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B115",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "bench --estimate refuses a positional that is not a case folder; stress and chain refuse bad load flags",
+      "scope": {
+        "verbs": [
+          "bench",
+          "stress",
+          "chain"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "bench --estimate with a positional that is not a JSON case folder; stress --from 0 or below, --step below 0.0001, or more than 100,000 load points; chain --ramp-pct without --mode ramp, or a ramp that takes the load to 0 or below within --steps"
+      },
+      "magnitude": "no number changes for a run that was accepted and meaningful. bench --estimate dropped the positional and ran the --cases list (exit 0); stress solved zero or negative load factors, repeated points, or allocated an unbounded factor list; chain ignored --ramp-pct outside ramp mode and solved negative demand. Each is refused, exit 2, before any output",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B116",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "trip names the plain lumped model on its half-inertia line after an asset-fleet or distributed run",
+      "scope": {
+        "verbs": [
+          "trip"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "trip with --asset-dynamics on a case with an asset bundle or protections, or with --inertia-model distributed"
+      },
+      "magnitude": "no number changes. The '...at HALF the inertia' line ran the plain lumped swing while reading as the model above it; it now says 'plain lumped swing (no asset fleet, no speed domains; not the model above)'. A lumped trip prints the line exactly as before",
+      "claims": [
+        {
+          "field": "(half-inertia line)",
+          "kind": "qualitative",
+          "from": "unlabelled lumped swing",
+          "to": "labelled plain lumped swing"
+        }
+      ]
+    },
+    {
+      "id": "B117",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "hosting refuses bad flag values before the case load; the reverse-power allowance is checked",
+      "scope": {
+        "verbs": [
+          "hosting"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "hosting with --max-mw 0 or below, --tolerance-mw 0 or below or not below --max-mw, --mva-per-mw below 1, --load-pf outside (0, 1], --allowed-violation-s or --tap-increase-pct below 0, a negative or non-finite --snapshots multiplier, or --reverse-allowance-mw below 0"
+      },
+      "magnitude": "no number changes for an accepted run. These values were refused by Core after the case load (exit 1, 'hosting-capacity study refused'); they are usage errors before the load (exit 2). A negative --reverse-allowance-mw was not checked and judged every flow; it is refused",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B118",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "nminus1 --csv names the outages table whatever --outage-types or --post-fault-rating",
+      "scope": {
+        "verbs": [
+          "nminus1"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "nminus1 with --outage-types or --post-fault-rating and --csv <file> (or --out <file.csv>); the JSON result's table order for the same runs"
+      },
+      "magnitude": "no number changes. The named CSV held outage_details and the outages table was written to <stem>-outages.csv; the named CSV holds the outages table and outage_details is written to <stem>-outage_details.csv. In the JSON result outage_details follows outages",
+      "claims": [
+        {
+          "field": "(csv main table)",
+          "kind": "qualitative",
+          "from": "outage_details",
+          "to": "outages"
+        }
+      ]
+    },
+    {
+      "id": "B119",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "screen --csv writes lower-case booleans and round-trip numbers",
+      "scope": {
+        "verbs": [
+          "screen"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "screen --csv <file>"
+      },
+      "magnitude": "the values are the same doubles: lost_mw, remaining_inertia_gva_s, peak_rocof_hz_per_s and nadir_hz were rounded to 1, 2, 4 and 3 decimals and are written round-trip (every digit); the three breach columns read true/false instead of True/False. The console table is unchanged",
+      "claims": [
+        {
+          "field": "(screen csv)",
+          "kind": "qualitative",
+          "from": "F1..F4 and True/False",
+          "to": "round-trip and true/false"
+        }
+      ]
+    },
+    {
+      "id": "B120",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "sc-trace checks --fraction and --branch; fault-line with no fault point evaluated exits 3",
+      "scope": {
+        "verbs": [
+          "sc-trace",
+          "fault-line"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "sc-trace --branch <i> with --fraction outside [0, 1] or a branch index not in the case; fault-line where every fault point is 'not evaluated'"
+      },
+      "magnitude": "no number changes. sc-trace passed the fraction and branch to the trace unchecked; they are usage errors (exit 2) as in protection-eval and fault-line. fault-line exited 0 with no point evaluated; it exits 3, as sc-trace does for one point",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2|3"
+        }
+      ]
+    },
+    {
+      "id": "B121",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The case editor refuses a negative tap or rating, a machine base at or below 0, and pmin above pmax",
+      "scope": {
+        "verbs": [
+          "rpc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case edit (the object model's Set: rpc set, the MCP case_edit, the desktop editor) of a branch tap or rating below 0, a generator mbase at or below 0, or a pmin/pmax write that leaves pmin above pmax"
+      },
+      "magnitude": "no number changes for an accepted edit. These writes were accepted (GridModel.Validate does not check them) and a later solve broke or ran on them; they are refused, naming the value, and change nothing",
+      "claims": [
+        {
+          "field": "(case edit)",
+          "kind": "qualitative",
+          "from": "accepted",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B122",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "An asset class with a headroom or state-of-charge fraction outside [0, 1], or socMin above socMax, is refused",
+      "scope": {
+        "verbs": [
+          "trip",
+          "freq",
+          "evidence"
+        ],
+        "options": [
+          "--asset-dynamics",
+          "--envelope"
+        ],
+        "inputFormats": [],
+        "condition": "a case folder whose asset-classes.json (or an --envelope sweep) gives headroomUpFraction, headroomDownFraction, socInit, socMin or socMax outside [0, 1], or socMin above socMax"
+      },
+      "magnitude": "no number changes for a class in range (every shipped class is). Such a class ran: a negative headroom forced a standing injection inside the deadband or threw from Math.Clamp mid-run, and socMin above socMax froze the store; it is refused with the other R073 asset class problems",
+      "claims": [
+        {
+          "field": "(asset class fractions)",
+          "kind": "qualitative",
+          "from": "accepted",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B123",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Supplied propagation delays apply without bus positions; the distributed configuration is judged",
+      "scope": {
+        "verbs": [
+          "trip",
+          "freq"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "the distributed inertia model with propagation on and delays supplied in DistributedConfig.ProvidedTauSeconds (the GDA bridge's propagation corridors) on a model with fewer than two located speed domains; a configuration with a wave-speed band at or below 0 or out of order, or a NaN or negative supplied delay"
+      },
+      "magnitude": "the supplied delays were all replaced by 0 when fewer than two domains had a position; they are used (arrival times move by the supplied delays). With no supplied delay nothing changes. A bad configuration threw an unexplained Math.Clamp error, gave infinite delays or used NaN as 0; it is refused naming the value",
+      "claims": [
+        {
+          "field": "(supplied delays without positions)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "the supplied delay"
+        }
+      ]
+    },
+    {
+      "id": "B124",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "emt3 refuses a current output on an ideal source",
+      "scope": {
+        "verbs": [
+          "emt3"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an emt3 study with a current output whose target is a source with r_ohm 0 and l_h 0"
+      },
+      "magnitude": "no number changes. The output was accepted and recorded a column of NaN (an ideal source's current probe is NaN by design); it is refused as an input error naming the output",
+      "claims": [
+        {
+          "field": "(ideal source current output)",
+          "kind": "qualitative",
+          "from": "NaN column",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B125",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "emt3 refuses an element whose two ends are one bus, and a shunt with no R, C or L",
+      "scope": {
+        "verbs": [
+          "emt3"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an emt3 study with a branch, line, saturable transformer or bus-to-bus switch whose two ends are the same bus, or a shunt whose r_ohm, c_f and l_h are all 0"
+      },
+      "magnitude": "no number changes for an accepted study. These elements were accepted and did nothing; they are refused as input errors naming the element",
+      "claims": [
+        {
+          "field": "(degenerate element)",
+          "kind": "qualitative",
+          "from": "accepted, inert",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B126",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Plug-in models: a crash in the replay check is a refusal, the checked id is held, parameter declarations are judged",
+      "scope": {
+        "verbs": [
+          "dynamics-study",
+          "stability"
+        ],
+        "options": [
+          "--model-plugins"
+        ],
+        "inputFormats": [],
+        "condition": "a plug-in model (--model-plugins) whose code throws an exception other than ArgumentException / InvalidOperationException in the load-time replay check, whose factory Id answers differently on a second read, or whose parameter declarations hold a null entry, a missing name, a NaN bound or a name given twice"
+      },
+      "magnitude": "no number changes for a well-formed plug-in. The replay exception escaped raw (an internal error); it is a plug-in refusal naming the model and the exception type. The model is held under the id the loader checked. A bad declaration escaped as NullReferenceException, silently disabled a bound or bound one value to two names; it is refused",
+      "claims": [
+        {
+          "field": "(plug-in refusals)",
+          "kind": "qualitative",
+          "from": "raw exception or accepted",
+          "to": "refused naming the model"
+        }
+      ]
+    },
+    {
+      "id": "B127",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "An event catalogue's response service knee and recorded outcome are judged on load",
+      "scope": {
+        "verbs": [
+          "replay-event",
+          "evidence",
+          "scenario",
+          "h0-study"
+        ],
+        "options": [
+          "--catalog"
+        ],
+        "inputFormats": [],
+        "condition": "an event catalogue (--catalog) whose response service has a non-finite or negative knee deviation or a knee fraction outside 0 to 1, or whose outcome has a non-finite RoCoF, a nadir or settle frequency not above 0 Hz, a negative nadir time or a negative LFDD figure"
+      },
+      "magnitude": "no number changes for a catalogue in range (both shipped catalogues are). Such an event loaded and was scored against NaN or negative figures (or failed later in the swing); it is refused on load naming the event",
+      "claims": [
+        {
+          "field": "(event catalogue)",
+          "kind": "qualitative",
+          "from": "accepted",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B128",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Estimate exports, harmonic measurement sets and PyPSA boundary files refuse a key given twice; takenUtc is ISO 8601",
+      "scope": {
+        "verbs": [
+          "estimate-noise-floor",
+          "harmonic-se",
+          "import"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an estimate-export.json, a gridsim-harmonic-meas/1 file or a PyPSA-GB boundaries.json with a key given twice in one object; a harmonic measurement set whose takenUtc is not ISO 8601 (such as 01/07/2026)"
+      },
+      "magnitude": "no number changes for a file without repeated keys and with an ISO 8601 stamp (every shipped and documented file). A repeated key was read as one of its values and a non-ISO stamp was read by the culture's rules; both are refused as input errors",
+      "claims": [
+        {
+          "field": "(repeated key, non-ISO takenUtc)",
+          "kind": "qualitative",
+          "from": "one value read",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B129",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A v2 library template revision above 2147483647 is refused",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".json"
+        ],
+        "condition": "a v2 case whose imported library (or local template) gives a template rev above 2147483647"
+      },
+      "magnitude": "no number changes for a revision in range. Such a revision saturated to 2147483647, so distinct revisions collided ('defined twice' or imported once) and a pinned id@rev did not resolve; it is refused on load naming the template",
+      "claims": [
+        {
+          "field": "(template revision)",
+          "kind": "qualitative",
+          "from": "saturated",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B130",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "validate reports a v2 network file once when it is given after its manifest",
+      "scope": {
+        "verbs": [
+          "validate"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "validate given a v2 case manifest and, after it on the command line, a network file the manifest names"
+      },
+      "magnitude": "no number changes. The network file was reported twice (once pulled in by the manifest, once as given); it is reported once, as when it is given first",
+      "claims": [
+        {
+          "field": "(validate report rows)",
+          "kind": "qualitative",
+          "from": "the network file twice",
+          "to": "once"
+        }
+      ]
+    },
+    {
+      "id": "B131",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A PSS/E RAWX file refuses a section given twice and a field listed twice",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".rawx"
+        ],
+        "condition": "a PSS/E RAWX file whose network object gives one section twice (or two names that differ only in case or blanks), or whose section lists one field name twice"
+      },
+      "magnitude": "no number changes for a file without repeats. The later section replaced the earlier one and a repeated field kept the first, both silently; each is refused on load naming the section or field",
+      "claims": [
+        {
+          "field": "(RAWX repeats)",
+          "kind": "qualitative",
+          "from": "one copy read",
+          "to": "refused"
+        }
+      ]
+    },
+    {
+      "id": "B132",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Null rows and lists in measurement, harmonic source, reliability, probabilistic and harmonic planning inputs, and undefined measurement kinds, are input errors",
+      "scope": {
+        "verbs": [
+          "estimate",
+          "pmu-estimate",
+          "serve",
+          "harmonics",
+          "harmonic-pf",
+          "reliability-network",
+          "probabilistic",
+          "harmonic-assess",
+          "flicker",
+          "filter-design",
+          "long-term"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a measurement set whose measurements member is null or which holds an integer kind or end that names no member; a harmonic source set with a null source, spectrum or spectrum component; a reliability-network, probabilistic, harmonic-assess, flicker or filter-design study with a null array row; a filter-design sweep of one order; a long-term input saved with a UTF-8 byte order mark"
+      },
+      "magnitude": "no number changes for a valid file. Each null ended as an internal error (NullReferenceException) or, for an undefined measurement kind, as a failure inside the estimator; each is refused as an input error (exit 1) naming the row. A one-order filter-design sweep crashed; it now reports its one point. A long-term input with a BOM was refused as not valid JSON; it is read",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1"
+        }
+      ]
+    },
+    {
+      "id": "B133",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "An empty --dir or --mpc is a usage error; an unwritable chain storage report exits 1; rpc refuses an unrepresentable timeout and --json= forms",
+      "scope": {
+        "verbs": [
+          "run",
+          "chain",
+          "rpc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a bare case run given --dir or --mpc with an empty value (--dir=); chain --bess whose report, CSV or run metadata cannot be written; an rpc run-verb request with timeout_s above 2147483.647 s, or with --json=, --csv= or --out= in its arguments"
+      },
+      "magnitude": "no number changes. The empty --dir crashed (internal error); it is exit 2. The chain storage write failure was exit 2; it is exit 1. The rpc timeout started the child and then failed with an internal error, leaving the child running; the '=' forms ran and wrote to the client's file. Both are bad-argument responses before anything starts",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B134",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A missing integer PMU frequency is NaN; an infinite h0-study value is null; emt3 domain refusals are input errors; modal-full non-convergence exits 3",
+      "scope": {
+        "verbs": [
+          "pmu-ingest",
+          "pmu-estimate",
+          "h0-study",
+          "emt3",
+          "modal-full"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a C37.118 integer-format DATA frame whose FREQ or DFREQ field carries the 0x8000 no-data fill; an h0-study cell whose RoCoF, nadir or net-fleet value is infinite; an emt3 study whose fd line fit is rank deficient, whose geometry has no sequence reduction or whose machine step matrix becomes singular; a modal-full case whose power flow does not converge"
+      },
+      "magnitude": "no number changes for a frame with data, a finite cell or a solvable study. The missing FREQ was read as FNOM - 32.768 Hz and DFREQ as -327.68 Hz/s; both are NaN (as a float field transmits them). The infinite h0-study value made the export throw after the study ran; it is written as the null sentinel. The emt3 refusals were internal errors; they exit 1. modal-full exited 1 for a non-converged power flow; it exits 3",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1|3"
+        },
+        {
+          "field": "(missing integer PMU frequency)",
+          "kind": "qualitative",
+          "from": "FNOM - 32.768 Hz",
+          "to": "NaN"
+        }
+      ]
+    },
+    {
+      "id": "B135",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A CIM/CGMES export of a name holding an XML-invalid control character is refused as an input error",
+      "scope": {
+        "verbs": [
+          "convert",
+          "cgmes-export"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case whose bus, branch, generator or transformer name (or other written text) holds a control character other than tab, line feed or carriage return, exported to CIM or CGMES"
+      },
+      "magnitude": "no number changes. The XmlWriter threw an ArgumentException after every check had passed (an internal error); the export is refused as an input error (exit 1) naming the character",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B136",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A MATPOWER export writes a TapRatio of 0 as no tap, so a transformer reads back as one",
+      "scope": {
+        "verbs": [
+          "convert"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case with a branch whose TapRatio is 0 (no tap), written as a MATPOWER .m file"
+      },
+      "magnitude": "no number changes for a branch with a stated tap. A transformer with TapRatio 0 was written with ratio 0, which MATPOWER reads as a line, and a line with TapRatio 0 was noted as off-nominal; the transformer is written with ratio 1 and the line as a line",
+      "claims": [
+        {
+          "field": "(MATPOWER branch ratio for TapRatio 0)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1 for a transformer"
+        }
+      ]
+    },
+    {
+      "id": "B137",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "interpose --protocol iec104 resyncs past a start octet whose length is above the 253-octet APDU maximum",
+      "scope": {
+        "verbs": [
+          "interpose"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "interpose --protocol iec104 receiving 0x68 followed by a length octet of 254 or 255 (line noise or a hostile client)"
+      },
+      "magnitude": "no number changes for a clean stream. The transport took such a lead-in as a frame of up to 257 octets and so swallowed the start of the next real frame; it now discards the start octet and reads the real frame, counting the discarded octets",
+      "claims": [
+        {
+          "field": "(iec104 frames after an over-long length octet)",
+          "kind": "qualitative",
+          "from": "swallowed",
+          "to": "read"
+        }
+      ]
+    },
+    {
+      "id": "B138",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The experimental small-signal and converter-band laws let a NaN win and call an empty input NotApplicable",
+      "scope": {
+        "verbs": [
+          "physics-check"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "physics-check --experimental on a dynamics case whose swing-only A has an infinite eigenvalue or whose K_ext holds a NaN, an empty A or K_ext, or a converter band audit with a NaN admittance or no frequency"
+      },
+      "magnitude": "no number changes for a finite, non-empty model. Such laws read Holds (or 'passive over the swept band'); a NaN or infinite value is Violated (the converter band shows it as -Infinity) and an empty input NotApplicable",
+      "claims": [
+        {
+          "field": "(experimental law status)",
+          "kind": "qualitative",
+          "from": "Holds",
+          "to": "Violated|NotApplicable"
+        }
+      ]
+    },
+    {
+      "id": "B139",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A PSS/E rev 34/35 impedance correction table line ending in a partial triple is refused",
+      "scope": {
+        "verbs": [],
+        "options": [],
+        "inputFormats": [
+          ".raw"
+        ],
+        "condition": "a PSS/E revision 34 or 35 RAW file whose impedance correction table line ends with one or two values of a (T, Re F, Im F) triple, such as the end marker written 0.0, 0.0"
+      },
+      "magnitude": "no number changes for a table of whole triples (every file PSS/E writes). The partial triple was skipped, and a partial end marker made the next record (the next table) read as more points of this one; the file is refused as an input error naming the line",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B140",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A model plug-in whose assembly will not load, or whose Id or Role getter throws, is refused naming its entry",
+      "scope": {
+        "verbs": [
+          "dynamics-study",
+          "stability",
+          "user-model"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a gridsim-plugins/1 configuration listing two files with one assembly name, an assembly referencing a missing assembly, or a factory whose Id or Role getter throws"
+      },
+      "magnitude": "no number changes. The raw loader or plug-in exception escaped (an internal error); it is the plug-in refusal naming assemblies[i] and its path, an input error",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B141",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "validate does not read a v2 manifest's network or asset file reached through a link out of the case folder",
+      "scope": {
+        "verbs": [
+          "validate"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "validate of a gridsim-case/2 manifest whose network or asset-overlay file, or a folder on its way, is a symbolic link or junction leading out of the case folder"
+      },
+      "magnitude": "no number changes. The linked file was read and validated, and its values quoted in schema errors; it is reported as outside the case folder and not read, as the case loader already does (IO-17)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B142",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "emt3 machine traces start at the initial state, and rotor-angle is the reported load angle",
+      "scope": {
+        "verbs": [
+          "emt3",
+          "cosim"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an emt3 study (or a co-simulation's EMT side) with a synchronous machine and a torque, field-current or rotor-angle output (or a library probe of a machine's power or terminal voltage)"
+      },
+      "magnitude": "only the t = 0 row of torque, field-current, power and voltage changes: it read 0 and reads the initialised state (the machines table's initial_mechanical_torque_pu and initial_field_current_pu). The rotor-angle trace is shifted by a constant so it starts at initial_load_angle_rad: it was the d-axis angle in the synchronous frame (off by the terminal-voltage phase and 90 degrees, so -pi at a no-load machine at angle 0); its change over the run is the same swing to the last few bits. The max_abs_<name> summary of those outputs follows its trace; every other output is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(machine trace at t = 0)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "the initial state"
+        },
+        {
+          "field": "(rotor-angle trace)",
+          "kind": "qualitative",
+          "from": "d-axis angle",
+          "to": "load angle"
+        }
+      ]
+    },
+    {
+      "id": "B143",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "RMS and modal studies: GGOV1 and reactance-order starts refused; held-unit and orphan-stabiliser controllers listed; adaptive step statistics corrected",
+      "scope": {
+        "verbs": [
+          "stability",
+          "dynamics-study",
+          "modal-full"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an RMS study (stability --rms, dynamics-study) with a GGOV1 whose load limiter is on and whose start needs a fuel stroke above 1 pu, or machine data with Xd < X'd, X'd < X''d, Xq < X'q, X'q < X''q, a non-finite damping or an infinite H; an adaptive dynamics-study run with relays in the loop whose relay event cuts a step short; a modal-full run with a machine spec for a generator held at its injection (no inertia, power-flow-only or converter plant) or a stabiliser whose exciter is not linearised"
+      },
+      "magnitude": "no number changes for an ordinary run. The GGOV1 and machine-data starts ran off equilibrium or with an unphysical machine; they are refused as input errors naming the unit. An adaptive row's minStepSeconds and maxStepSeconds are those of the steps taken (an event-cut step was counted at its full trial size). modal-full lists such controllers in notLinearised (the result is then not all-linearised) and no longer lists the orphan stabiliser among the blocks used",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        },
+        {
+          "field": "(adaptive step statistics)",
+          "kind": "qualitative",
+          "from": "trial step sizes",
+          "to": "the steps taken"
+        },
+        {
+          "field": "(modal-full controllers)",
+          "kind": "qualitative",
+          "from": "linearised",
+          "to": "not linearised"
+        }
+      ]
+    },
+    {
+      "id": "B144",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A CIM shunt or SVC with two connected terminals is refused",
+      "scope": {
+        "verbs": [],
+        "options": [],
+        "inputFormats": [
+          ".xml",
+          ".zip"
+        ],
+        "condition": "a CIM / CGMES document in which a LinearShuntCompensator, NonlinearShuntCompensator, EquivalentShunt or StaticVarCompensator has two or more connected terminals"
+      },
+      "magnitude": "no number changes for a document whose shunts and SVCs have one connected terminal. Such a device was placed on its first terminal's node and the others dropped without a word; it is refused naming the device and its terminals, as a load or machine already is (GR-640)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B145",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "estimate --prior solve keeps a slack per island; filter-design refines a resonance on an unequal order grid",
+      "scope": {
+        "verbs": [
+          "estimate",
+          "filter-design"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "estimate with the solved measured-injection prior on a model with more than one island, each with its own slack bus; filter-design whose network impedance curve comes from orders that are not equally spaced (or do not ascend)"
+      },
+      "magnitude": "a single-slack estimate and an equally spaced filter-design sweep (to 1e-9 relative, which every built-in sweep is) are unchanged bit for bit. The second island's slack was rebuilt as a PQ or PV bus, so the prior did not solve; every slack is kept. A resonance order on an unequal grid was the equal-spacing vertex scaled by the forward step; it is the vertex of the parabola through the three points. Orders that do not ascend are refused",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1"
+        },
+        {
+          "field": "(resonance order on an unequal grid)",
+          "kind": "qualitative",
+          "from": "equal-spacing vertex",
+          "to": "three-point parabola vertex"
+        }
+      ]
+    },
+    {
+      "id": "B146",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A v2 schema's \\s and \\S patterns follow ECMA-262",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".json"
+        ],
+        "condition": "a gridsim-case/2 (or other v2 schema-checked) document whose value checked by a \\S or \\s pattern (the non-blank name rule) is made only of U+FEFF or only of U+0085 characters"
+      },
+      "magnitude": "no number changes. A name of only U+FEFF passed the non-blank rule and is refused; a name of only U+0085 was refused and passes, as JSON Schema (ECMA-262 patterns) decides. Every other value is judged as before",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1"
+        }
+      ]
+    },
+    {
+      "id": "B147",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "breaking-change validate tells a non-finite recorded value from 0, judges a signed-zero flip, and merges acceptances",
+      "scope": {
+        "verbs": [
+          "breaking-change"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "breaking-change validate of a job with a field whose recorded value is NaN or infinite, or whose only change is -0 to 0 (or back) under a sign-flip transform claim; breaking-change validate --accept on a job accepted before with a NaN size or another transition"
+      },
+      "magnitude": "no number changes. A change from a non-finite value is reported '(from a non-finite value)', not '(from 0)', and is not explained by a transform claim; a signed-zero change has the ratio -1 (it had none, so a sign-flip claim was judged exceeded). Merged acceptances keep the larger finite size (a NaN made every later finite movement exceed it) and both transitions (they merged to none, so the job could never be reviewed again)",
+      "claims": [
+        {
+          "field": "(validate verdict)",
+          "kind": "qualitative",
+          "from": "EXCEEDS-CLAIM or needs review",
+          "to": "EXPLAINED or REVIEWED"
+        }
+      ]
+    },
+    {
+      "id": "B148",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Power flows that stop unsettled keep their device results; the last AC/DC alternation solve is checked; capped area interchange outcomes describe the returned solve",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a power flow on a model with LCC/VSC/MTDC links, FACTS, SVCs or induction machines whose AC/DC alternation settles on its last allowed AC solve, or fails in one device family; a distributed-slack solve that ends not settled on such a model or after a Newton retry; an area interchange solve stopped at its pass cap"
+      },
+      "magnitude": "every solve that settles before its cap is unchanged bit for bit. An alternation that settled on its 50th AC solve was reported not settled (exit 3); it is settled. A not-settled distributed-slack result keeps the engine's device results and notes, sweep step and Newton retry (they were dropped); a device-family failure keeps the MTDC and induction-machine results of the last solve. A capped area interchange reports each area's adjustment and AT LIMIT from the set points of the solve it returns",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "3",
+          "to": "0"
+        },
+        {
+          "field": "(not-settled device results)",
+          "kind": "qualitative",
+          "from": "null",
+          "to": "the last solved state"
+        },
+        {
+          "field": "(capped area interchange outcomes)",
+          "kind": "qualitative",
+          "from": "the next pass's set points",
+          "to": "the returned solve's set points"
+        }
+      ]
+    },
+    {
+      "id": "B149",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "Model validation refuses a NaN ZIP coefficient, a negative tap ratio and a NaN rating; the induction-machine slip search reaches slip 1",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a model (built in code, by the bridge or GDA builder, or by a reader that does not pre-check) with a non-finite ZIP coefficient, a negative branch tap ratio or a NaN branch rating; a power flow with an induction machine whose schedule needs a slip between 0.537 and 1"
+      },
+      "magnitude": "no number changes for a valid model or a machine bracketed below slip 0.537. The model faults reached the solve (NaN voltages, an exception in the admittance stamp, a branch never reported overloaded); they are validation errors. The machine was refused as 'the motor would stall'; it is solved",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1"
+        }
+      ]
+    },
+    {
+      "id": "B150",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "21N wraps its angle; steady QSTS refuses default-timing LDC; node-breaker files refuse a negative tap ratio and NaN generator limits",
+      "scope": {
+        "verbs": [
+          "protection-check",
+          "fault",
+          "qsts",
+          "hosting",
+          "substation-state",
+          "scl-import"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an unbalanced fault assessed by the earth-fault distance element (21N) with a loop whose angle differs from the line angle by more than 180 degrees before wrapping; a steady-mode QSTS study (or a hosting study's base) whose oltc default gives line drop compensation; a gridsim-substations/1 model with a negative transformer tap ratio or a NaN generator limit, or a non-finite generator value to write"
+      },
+      "magnitude": "no number changes for a 21N loop within 180 degrees of the line (the wrap subtracts 0), a study without default LDC or a valid node-breaker model. Such a loop's angle is wrapped as the phase element's is, so its direction and zone follow the true angle; the LDC was ignored and is refused; the tap ratio failed in the first solve and the NaN limit was never tested, both refused by name; a non-finite generator value is refused by name when written (it threw a raw exception)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0|1"
+        },
+        {
+          "field": "(21N direction and zone)",
+          "kind": "qualitative",
+          "from": "the unwrapped angle",
+          "to": "the wrapped angle"
+        }
+      ]
+    },
+    {
+      "id": "B151",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The constrained and feasible estimators refuse a distrusted virtual-zero-injection",
+      "scope": {
+        "verbs": [
+          "estimate",
+          "serve"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "estimate or serve with --method constrained or feasible and --distrust naming virtual-zero-injection (or the web host's Realtime:DistrustedSources naming it under those methods)"
+      },
+      "magnitude": "no number changes. The fit was unchanged (the rows are hard equalities whose sigma is never read) while the run recorded them as demoted and left them out of the redundancy; the run is refused naming the tag and the method. Other methods may distrust the tag as before",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B152",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A three-winding star point keeps its bus id when an earlier unit drops out of a switching state",
+      "scope": {
+        "verbs": [
+          "substation-state",
+          "cgmes-export",
+          "scl-import"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a node-breaker model with two or more three-winding transformers, projected with the default node-rank numbering in a switching state where a unit earlier in ordinal id order has fewer than two windings on buses"
+      },
+      "magnitude": "the later units' star point buses keep the id they have in the normal state (node count + the unit's rank among all three-winding units + 1); they moved down by one per dropped unit. Bus ids only: no number changes, and a state in which no unit drops out is numbered as before",
+      "claims": [
+        {
+          "field": "(three-winding star point bus id)",
+          "kind": "qualitative",
+          "from": "node count + projected units so far + 1",
+          "to": "node count + rank among all units + 1"
+        }
+      ]
+    },
+    {
+      "id": "B153",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "breaking-change validate re-runs a case folder from its recorded files when a v1 file was added since",
+      "scope": {
+        "verbs": [
+          "breaking-change"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "breaking-change validate on a journal entry whose case folder now holds a v1 case file (one of the eleven directory files) that the recorded run did not read, while every recorded file is unchanged"
+      },
+      "magnitude": "the entry is re-run on a folder assembled from the recorded files, so the added file no longer changes the re-run's input; the verdict was CHANGED, UNEXPLAINED or a failed re-run, put down to the build. Entries whose folders hold only the recorded files are re-run in place as before",
+      "claims": [
+        {
+          "field": "(validate verdict)",
+          "kind": "qualitative",
+          "from": "CHANGED, UNEXPLAINED or a failed re-run",
+          "to": "the verdict on the recorded input"
+        }
+      ]
+    },
+    {
+      "id": "B154",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "An output that is an input under another name (a link, or a letter-case variant) is refused",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an output path that exists and is a symbolic link to a file the command line names as an input (or reaches it through a linked folder), or, outside Windows, differs from such an input only in letter case"
+      },
+      "magnitude": "the run is refused with exit 2 before anything is written; the input was replaced by the output (on a case-insensitive macOS volume, or through the link). Outputs that are not inputs are written as before",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B155",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "filter-design refuses a network check whose filters are not at the network's voltage, and a bad source",
+      "scope": {
+        "verbs": [
+          "filter-design"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a filter-design study with a network block whose filters are at different voltages (network.source), or a filter whose voltage differs from the base voltage of network.bus (network.case), or a network.source whose sscMva is not above 0 or whose xOverR is below 0 or not finite"
+      },
+      "magnitude": "such a study is refused with exit 1 naming the filter or the field; its resonance orders and combined impedances were computed on mixed voltage bases (or were NaN), with no warning. Studies whose filters are all at the network's voltage are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B156",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "transient reads a case folder, a RAW and a UCTE file like every other verb",
+      "scope": {
+        "verbs": [
+          "transient"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "transient given a JSON case folder (or a PSS/E RAW or UCTE-DEF file) as its positional case or in --cases"
+      },
+      "magnitude": "the case is loaded and run; it was refused as an unknown case (exit 2, or a 'load fail' line and exit 1 in a batch). Built-in names and MATPOWER files load as before",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "1|2",
+          "to": "*"
+        }
+      ]
+    },
+    {
+      "id": "B157",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "licence and ref are found after a global switch and in any letter case",
+      "scope": {
+        "verbs": [
+          "licence",
+          "ref"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "licence or ref given after --cpu, --gpu or --frequency-hz, or spelt with capital letters"
+      },
+      "magnitude": "after --cpu, or in another case, the verb runs; after --gpu or --frequency-hz it is refused naming the switch (exit 2). Both used to end as 'unknown command or case' (exit 2)",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "2",
+          "to": "*"
+        }
+      ]
+    },
+    {
+      "id": "B158",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "inertia-placement checks its search budget and refuses search flags without the optimised placement",
+      "scope": {
+        "verbs": [
+          "inertia-placement"
+        ],
+        "options": [
+          "--optimise-budget",
+          "--optimise-passes",
+          "--budgets"
+        ],
+        "inputFormats": [],
+        "condition": "inertia-placement with --optimise-budget at or below 0, or --optimise-budget / --optimise-passes while --placements leaves out optimised, or a --budgets / --optimise-budget value at or below the residual fleet inertia"
+      },
+      "magnitude": "each is a usage error (exit 2) naming the flag: the first reached Core, the second was silently ignored, and the third was exit 1 with the raw exception text. Runs with valid budgets are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B159",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "rpc refuses to solve a RAW case whose switched shunts, area interchange or remote voltage controls pf would apply",
+      "scope": {
+        "verbs": [
+          "rpc"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".raw"
+        ],
+        "condition": "rpc (or rpc --listen) started with --shunt-control, --area-control or --remote-vreg, a PSS/E RAW case loaded that carries such controls, and a solve (or a level 2 get of flows or solved output)"
+      },
+      "magnitude": "the operation answers an error of kind not-supported naming the controls; it answered the bare engine's solve as 'the pf solve', whose numbers differ from pf's on that command line (and exit 0 where pf says 3). Cases without such controls solve as before bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B160",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The AC-OPF reports the multipliers of fixed variables (a unit held at one output, an equal voltage band)",
+      "scope": {
+        "verbs": [
+          "acopf-full",
+          "acopf-opt",
+          "acscopf"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case with a generator whose Pmin equals Pmax or whose Qmin equals Qmax, or a bus whose voltage limits are equal"
+      },
+      "magnitude": "the variable's mu_Pmin/mu_Pmax (mu_Qmin/mu_Qmax, mu_Vmin/mu_Vmax) carry the price of its fixed-value row as mips.m maps it, and a non-zero one is listed as binding; they read 0 and the variable was never listed. The solved point and every other multiplier are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(fixed-variable multipliers and binding list)",
+          "kind": "qualitative",
+          "from": "0, not listed",
+          "to": "the fixed row's price, listed when non-zero"
+        }
+      ]
+    },
+    {
+      "id": "B161",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "taps refuses two on-load tap changer records for one transformer",
+      "scope": {
+        "verbs": [
+          "taps"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case whose on-load tap changer list holds two or more records naming the same transformer"
+      },
+      "magnitude": "the case is refused before any solve (exit 1) naming the transformer; the schedule searched a redundant variable (the second record overwrote the first) and reported two tap settings for one transformer. Cases with one record per transformer are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0|3",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B162",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The dist3ph/2 reader refuses a non-reciprocal line and an empty bus name, as the v1 reader does",
+      "scope": {
+        "verbs": [
+          "dist3ph",
+          "dist3ph-mesh",
+          "convert",
+          "validate"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a gridsim-dist3ph/2 feeder whose line series impedance matrix is not symmetric (beyond the v1 line-code tolerance), or whose bus has an empty name"
+      },
+      "magnitude": "the file is refused (exit 1) naming the entry; it was read and solved (a non-reciprocal line) or kept an empty name, where the same feeder as v1 was refused. Feeders that pass the v1 checks read unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0|3",
+          "to": "1"
+        }
+      ]
+    },
+    {
+      "id": "B163",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "fit-frequency moves past a trial the swing integrator refuses instead of ending the fit",
+      "scope": {
+        "verbs": [
+          "fit-frequency"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a frequency-constant fit (typically of damping on a low-inertia system) whose search tries a point inside the parameter box that the swing integrator refuses (a damping above its explicit-Euler bound, or a diverging responder mix)"
+      },
+      "magnitude": "the trial scores the box penalty and the search moves away, so the fit can finish at a point that integrates; the whole fit used to end with the integrator's error (an unhandled exception) about a trial value the user never chose. Fits whose trials all integrate are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B164",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "dist3ph harmonics refuses a series branch with a capacitive self reactance",
+      "scope": {
+        "verbs": [
+          "dist3ph"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "dist3ph <feeder> harmonics on a feeder with a line whose series impedance has a negative self reactance on any phase (a series capacitor written as a line)"
+      },
+      "magnitude": "the study is refused naming the branch and phase; it scaled the capacitive reactance by the order (it scales as 1/h), so that element's harmonic impedance was wrong by h^2. Feeders with inductive branches are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "0",
+          "to": "1|2"
+        }
+      ]
+    },
+    {
+      "id": "B165",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The CIM reader takes a CGMES 3.0 rating from ApparentPowerLimit.normalValue when the SSH value is absent",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".xml"
+        ],
+        "condition": "a CGMES 3.0 exchange (an EQ-only document, or one whose SSH leaves out the limit) whose permanent ApparentPowerLimit gives normalValue and no value"
+      },
+      "magnitude": "the branch rating is read from normalValue; the exchange was refused as having no ApparentPowerLimit.value. When value is present it is read as before, bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "1",
+          "to": "*"
+        }
+      ]
+    },
+    {
+      "id": "B166",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A unit's 27/59 behind a unit transformer is not checkable when the unit has no rating",
+      "scope": {
+        "verbs": [
+          "protection-check"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "unit protection with under- or over-voltage stages on a generator whose unit transformer reactance is above 0 and whose MBase is 0 or below"
+      },
+      "magnitude": "the stage reads not checkable, naming the missing rating, as the unit's 32 and 40 do; it was judged on a terminal voltage formed with the system base in place of the unit rating. Units with a rating are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(unit 27/59 verdict without a unit rating)",
+          "kind": "qualitative",
+          "from": "operate or not, on the system base",
+          "to": "not checkable"
+        }
+      ]
+    },
+    {
+      "id": "B167",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "transient refuses a run of more steps than its tick counter holds",
+      "scope": {
+        "verbs": [
+          "transient"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "transient whose --minutes (or --duration) over --dt-ms gives more than 2147483647 steps"
+      },
+      "magnitude": "the run is refused before the case load (exit 2) naming both flags; it ran with wrapped tick numbers past step 2147483647 and a trip time beyond it fired at that step. Every shorter run is unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "2"
+        }
+      ]
+    },
+    {
+      "id": "B168",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "interpose --listen localhost binds the IPv4 loopback; a host name binds its first IPv4 address",
+      "scope": {
+        "verbs": [
+          "interpose"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "interpose --listen with the host localhost, or another host name that resolves to several addresses"
+      },
+      "magnitude": "localhost binds 127.0.0.1 (as rpc does) and a name its first IPv4 address, so an RTU configured with 127.0.0.1 connects; the resolver's first address was bound (often ::1, IPv6 only), which depended on the machine. A client that reached the old ::1 bind now uses 127.0.0.1. Literal addresses bind as before",
+      "claims": [
+        {
+          "field": "(listen address)",
+          "kind": "qualitative",
+          "from": "the resolver's first address",
+          "to": "127.0.0.1 for localhost, else the first IPv4 address"
+        }
+      ]
+    },
+    {
+      "id": "B169",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "The IEC 60909 motor breaking factor q is floored at 0",
+      "scope": {
+        "verbs": [
+          "g74"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an asynchronous motor whose rated power per pole pair is small enough that the IEC 60909 closed form for q is negative at the break time (for example 0.02 MW per pole pair at 0.25 s), with the iec60909-q decay"
+      },
+      "magnitude": "the motor contributes 0 to the breaking current at that time; it subtracted a negative contribution from the summed breaking current. Motors whose q is in [0, 1] are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(motor breaking contribution)",
+          "kind": "qualitative",
+          "from": "negative",
+          "to": "0"
+        }
+      ]
+    },
+    {
+      "id": "B170",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "A VSC converter whose rating cannot be met inside its reactive limits fails loud",
+      "scope": {
+        "verbs": [
+          "*"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".raw",
+          ".rawx"
+        ],
+        "condition": "a PSS/E case with a VSC link whose AC-voltage-controlling converter exceeds its rating so that the reduced reactive cap falls below a positive MINQ (or rises above a negative MAXQ)"
+      },
+      "magnitude": "the solve is reported not converged with a note naming the converter and its limits; the AC engine was handed the converter with Qmin above Qmax, so its result could sit outside the rating it had just enforced. Converters whose reduced cap stays within their limits are unchanged bit for bit",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "*",
+          "to": "3"
+        }
+      ]
+    },
+    {
+      "id": "B171",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "dynamics-study calls a post-event network islanded only when the events split it",
+      "scope": {
+        "verbs": [
+          "dynamics-study"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a dynamics study on a case that already has more than one island (a dead bus, or a section whose branches are all out of service) with an events row that trips a branch without splitting the network further"
+      },
+      "magnitude": "the row's post-event power flow is run and reported; every such row read 'NOT SOLVED (islanded)' without that solve. Cases with one island, and rows whose events split the network, are unchanged",
+      "claims": [
+        {
+          "field": "(post-event power flow status)",
+          "kind": "qualitative",
+          "from": "NOT SOLVED (islanded)",
+          "to": "the post-event solve's status"
+        }
+      ]
+    },
+    {
+      "id": "B172",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "modal-full reports an exciter or governor that does not hold its operating output as not linearised",
+      "scope": {
+        "verbs": [
+          "modal-full"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a user exciter whose initialised output differs from efd0, or a user governor whose initialised output differs from pm0 (machine base)"
+      },
+      "magnitude": "the controller is listed NOT LINEARISED [not-at-equilibrium] and held at its operating output, and the result is INCOMPLETE; the exciter was linearised about a point that is not an equilibrium, and the governor ended the run with an 'internal consistency' error. Controllers that hold their operating output are unchanged",
+      "claims": [
+        {
+          "field": "(controller linearisation status)",
+          "kind": "qualitative",
+          "from": "linearised (exciter) or an internal-consistency error (governor)",
+          "to": "NOT LINEARISED [not-at-equilibrium]"
+        }
+      ]
+    },
+    {
+      "id": "B173",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "harmonic-pf adds one coupling admittance per converter, not per bus",
+      "scope": {
+        "verbs": [
+          "harmonic-pf"
+        ],
+        "options": [
+          "--norton-g",
+          "--norton-b"
+        ],
+        "inputFormats": [],
+        "condition": "a spectra file with two or more sources on one bus, solved with a non-zero coupling admittance (--norton-g / --norton-b)"
+      },
+      "magnitude": "each converter is its own Norton branch: n sources on a bus add n times the coupling admittance (one was added per bus), so the harmonic voltages there are lower. Cases with at most one source per bus, or with no coupling admittance, are unchanged",
+      "claims": [
+        {
+          "field": "(harmonic bus voltages)",
+          "kind": "qualitative",
+          "from": "one coupling admittance per source bus",
+          "to": "one coupling admittance per source"
+        }
+      ]
+    },
+    {
+      "id": "B174",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "a CGMES remote voltage control of another remote control's machine bus is not applied",
+      "scope": {
+        "verbs": [
+          "cgmes-study"
+        ],
+        "options": [],
+        "inputFormats": [
+          ".xml",
+          ".zip"
+        ],
+        "condition": "CGMES data where a remote voltage control (a machine, an SVC or a regulating shunt) regulates a bus whose machines another remote control uses, or whose machines sit at a bus another remote control regulates"
+      },
+      "magnitude": "the later claimant is noted and held at its q (or its sections) and the controlled solve applies the others; it was accepted and the controlled solve failed on a singular sensitivity. Data without such a pair is unchanged",
+      "claims": [
+        {
+          "field": "(controlled solve status)",
+          "kind": "qualitative",
+          "from": "failed (singular sensitivity, two controls on one voltage)",
+          "to": "solved, the later control noted and not applied"
+        }
+      ]
+    },
+    {
+      "id": "B175",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "CGMES 3.0 DL / GL / SC / DY documents name their objects by urn:uuid, and the conformance check counts them as defined",
+      "scope": {
+        "verbs": [
+          "cgmes-export",
+          "cgmes-conform"
+        ],
+        "options": [
+          "--profiles",
+          "--cgmes-version",
+          "--model"
+        ],
+        "inputFormats": [],
+        "condition": "cgmes-export --model bus-branch --cgmes-version 3.0 with --profiles dl, gl, sc or dy; cgmes-conform over a CGMES 3.0 bundle with an equipment boundary or DL / GL / DY documents that name their objects rdf:about=\"urn:uuid:...\""
+      },
+      "magnitude": "the 3.0 extra-profile documents write rdf:about=\"urn:uuid:<uuid>\" and reference those objects as urn:uuid: (they wrote rdf:ID=\"_<uuid>\" and \"#_<uuid>\", which C06 failed); C07 no longer reports those objects, and every reference to them, as undefined. 2.4.15 documents are byte-identical",
+      "claims": [
+        {
+          "field": "(3.0 extra-profile object identifiers)",
+          "kind": "qualitative",
+          "from": "rdf:ID=\"_<uuid>\"",
+          "to": "rdf:about=\"urn:uuid:<uuid>\""
+        },
+        {
+          "field": "(conformance checks C06 and C07)",
+          "kind": "qualitative",
+          "from": "FAIL",
+          "to": "PASS for such a bundle"
+        }
+      ]
+    },
+    {
+      "id": "B176",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "cgmes-shacl checks numbers, dates and string lengths as XSD and SHACL define them",
+      "scope": {
+        "verbs": [
+          "cgmes-shacl"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "data holding non-ASCII digits in an integer, decimal, double or date literal; an INF or -INF value, or the text 'Infinity', under a range constraint; or a string with characters outside the Basic Multilingual Plane under sh:minLength or sh:maxLength"
+      },
+      "magnitude": "non-ASCII digits are not a valid XSD lexical form (they passed sh:datatype); INF / -INF are compared as the infinities (every range test failed on them) and 'Infinity' is not a number (it passed); string lengths count characters, so a surrogate pair counts once (it counted twice). Data in ASCII with finite numbers is unchanged",
+      "claims": [
+        {
+          "field": "(SHACL results)",
+          "kind": "qualitative",
+          "from": "a violation, or none, per .NET parsing and UTF-16 length",
+          "to": "a violation, or none, per the XSD lexical spaces and the code-point length"
+        }
+      ]
+    },
+    {
+      "id": "B177",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "convert --public keeps a slack bus that never had a generator",
+      "scope": {
+        "verbs": [
+          "convert"
+        ],
+        "options": [
+          "--public"
+        ],
+        "inputFormats": [],
+        "condition": "a public export of a case whose slack bus carries no in-service generator in the source model (an infeed written as a bare slack bus)"
+      },
+      "magnitude": "the public model is written with that bus still the slack; it was refused with 'none of its in-service generators is (no published source)'. A slack whose machines the manifest strips is still refused",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "refused",
+          "to": "written"
+        }
+      ]
+    },
+    {
+      "id": "B178",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "ansi-sc divides the fault current among the sources by the transfer impedance magnitude",
+      "scope": {
+        "verbs": [
+          "ansi-sc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case with an in-service phase-shifting transformer between a source and the fault bus"
+      },
+      "magnitude": "each such source's momentary and interrupting current (and NACD) uses |Z_gk|; it used Im(Z_gk), |Z_gk| cos(shift), and was understated. Cases without a phase shift are bit-identical",
+      "claims": [
+        {
+          "field": "(per-source momentary and interrupting kA, NACD)",
+          "kind": "qualitative",
+          "from": "E |Im(Z_gk)| / (|Z_kk| X_src)",
+          "to": "E |Z_gk| / (|Z_kk| X_src)"
+        }
+      ]
+    },
+    {
+      "id": "B179",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "sc-dc refuses a capacitor whose voltage differs from its node's prefault voltage",
+      "scope": {
+        "verbs": [
+          "sc-dc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a DC network where a capacitor's uV differs from the voltage the batteries, rectifiers or motors hold at its node"
+      },
+      "magnitude": "the study is INCOMPLETE, naming the capacitor and both voltages; it was solved from a prefault state in which the capacitor carried a steady DC current, which is not a DC equilibrium. Networks whose capacitors sit at their node voltage, and capacitor-only networks, are unchanged",
+      "claims": [
+        {
+          "field": "(status)",
+          "kind": "qualitative",
+          "from": "OK (from a non-equilibrium prefault state)",
+          "to": "INCOMPLETE"
+        }
+      ]
+    },
+    {
+      "id": "B180",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "contingency screens solve a cut-off part that holds a DC-link converter, FACTS device or induction machine",
+      "scope": {
+        "verbs": [
+          "nminus1",
+          "nminus2",
+          "nminus1minus1",
+          "nminus1-sweep"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "an outage that leaves a part without a reference bus that holds an LCC, VSC or multi-terminal DC converter, a FACTS device or an induction machine, whose generation and demand alone look unbalanced"
+      },
+      "magnitude": "the part is solved and its result reported; the screen had declared it islanded and not converged without a solve, from a power balance that left those devices' real power out. Parts without such devices are unchanged",
+      "claims": [
+        {
+          "field": "(outage row status)",
+          "kind": "qualitative",
+          "from": "islanded (not converged, not solved)",
+          "to": "the solve's result"
+        }
+      ]
+    },
+    {
+      "id": "B181",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "motor-start's pre-start check adds back the power of the other devices at a generating bus",
+      "scope": {
+        "verbs": [
+          "motor-start"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a case whose generating or slack bus also holds an induction machine, a DC-link converter terminal (LCC, VSC, multi-terminal) or a UPFC terminal"
+      },
+      "magnitude": "the bus's realised generation is the net injection plus its demand plus those devices' draw; their power was charged to the generators, so the bus read 'realised X MW differs from the scheduled Y MW' (or the slack 'moved') and the study ended INCOMPLETE with the generators at schedule. Buses without such devices are bit-identical",
+      "claims": [
+        {
+          "field": "(pre-start realised MW and status)",
+          "kind": "qualitative",
+          "from": "net injection + demand",
+          "to": "net injection + demand + device draw"
+        }
+      ]
+    },
+    {
+      "id": "B182",
+      "version": "2.1.176",
+      "kind": "bug-fix",
+      "changelog": "2.1.176",
+      "title": "the sparse interior-point LP's divergence limit scales with the data",
+      "scope": {
+        "verbs": [
+          "scuc"
+        ],
+        "options": [],
+        "inputFormats": [],
+        "condition": "a unit-commitment problem whose costs, bounds or right-hand sides pass 1e6 (a big-M or VOLL-sized cost, large bounds)"
+      },
+      "magnitude": "a node relaxation is called infeasible or unbounded only when its iterates pass 1e6 times its largest datum (1e12 for data up to 1e6, as before); a feasible, bounded relaxation whose optimum or multipliers passed 1e12 was reported infeasible, even at iteration 0. A box's middle no longer overflows for huge finite bounds",
+      "claims": [
+        {
+          "field": "(node relaxation status)",
+          "kind": "qualitative",
+          "from": "InfeasibleOrUnbounded above 1e12",
+          "to": "InfeasibleOrUnbounded above max(1e12, 1e6 x the largest datum)"
+        }
+      ]
+    },
+    {
+      "id": "B183",
+      "version": "2.1.176",
+      "kind": "behaviour",
+      "changelog": "2.1.176",
+      "title": "The case editor needs no licence: a case over 1,500 buses saves with a warning instead of being refused",
+      "scope": {
+        "verbs": [],
+        "options": [],
+        "inputFormats": [],
+        "condition": "GridSim.SchemaEditor (console and desktop) opening, checking (--check) or saving a user case over the licence's bus cap; no gridsim verb is affected, and the licence is still enforced wherever GridSim runs a case"
+      },
+      "magnitude": "such a case opens, checks and saves; over the free tier's 1,500 buses the report carries the note 'WARNING: This case has N buses. GridSim needs a licence to run cases over 1,500 buses (the case editor does not).' The editor's --check exits 0 or 3 by the other checks alone; exit 2 is usage only",
+      "claims": [
+        {
+          "field": "(exit code)",
+          "kind": "qualitative",
+          "from": "2",
+          "to": "0|3"
         }
       ]
     }

@@ -239,6 +239,9 @@ public static class SubtransientInit
         YBus? ybus = sparse ? null : YBus.Build(model);
         var busIndex = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) busIndex[model.Buses[i].Id] = i;
+        // #250 dynamics2-005: a fault bus that is not in the model escaped later as a raw KeyNotFoundException.
+        if (faultBusId is int fbCheck && !busIndex.ContainsKey(fbCheck))
+            throw new ArgumentException($"The fault bus {fbCheck.ToString(System.Globalization.CultureInfo.InvariantCulture)} is not a bus of the model.", nameof(faultBusId));
 
         var vByBus = new Dictionary<int, Complex>(result.BusIds.Count);
         var pInjByBus = new Dictionary<int, double>(result.BusIds.Count);
@@ -489,6 +492,16 @@ public static class SubtransientInit
                 if (!(md.Xdpp > 0.0) || !double.IsFinite(md.Xdpp) || !(md.Xqpp > 0.0) || !double.IsFinite(md.Xqpp))
                     throw new ArgumentException(FormattableString.Invariant(
                         $"Generator {machineIdx[mi]} at bus {gen.Bus}: X''d = {md.Xdpp} and X''q = {md.Xqpp}; each must be a finite reactance above 0 pu."), nameof(data));
+                // dynamics2-008 (#261): the reactance order and a finite inertia and damping, as the SMIB model's Parameters
+                // refuses them (D-DOC-056). A reversed order flips the sign of a flux-decay driver (an unphysical, possibly
+                // self-exciting machine), a NaN damping makes every speed NaN and an infinite H freezes the rotor.
+                if (!(md.Xd >= md.Xdp && md.Xdp >= md.Xdpp && md.Xq >= md.Xqp && md.Xqp >= md.Xqpp)
+                    || !double.IsFinite(md.Xd) || !double.IsFinite(md.Xq))
+                    throw new ArgumentException(FormattableString.Invariant(
+                        $"Generator {machineIdx[mi]} at bus {gen.Bus}: the reactances must be finite and ordered Xd >= X'd >= X''d and Xq >= X'q >= X''q (got Xd {md.Xd}, X'd {md.Xdp}, X''d {md.Xdpp}, Xq {md.Xq}, X'q {md.Xqp}, X''q {md.Xqpp} pu)."), nameof(data));
+                if (!double.IsFinite(md.H) || !double.IsFinite(md.Damping))
+                    throw new ArgumentException(FormattableString.Invariant(
+                        $"Generator {machineIdx[mi]} at bus {gen.Bus}: H = {md.H} s and damping = {md.Damping} pu must be finite."), nameof(data));
                 double xppScale = Math.Max(Math.Abs(md.Xdpp), Math.Abs(md.Xqpp));
                 if (!(Math.Abs(md.Xdpp - md.Xqpp) <= SubtransientSaliencyRelativeTolerance * xppScale))
                     throw new ArgumentException(
@@ -532,7 +545,7 @@ public static class SubtransientInit
             double? satScale = md.Saturation is null ? null
                 : SubtransientMachine.QAxisSaturationRatio(md.Xd, md.Xq, md.Xdpp, md.Xl);
             if (!double.IsFinite(md.SaturationKis))
-                throw new ArgumentException($"Generator {k} at bus {gen.Bus}: the GENTPJ saturation term Kis must be finite (got {md.SaturationKis}).", nameof(data));
+                throw new ArgumentException(FormattableString.Invariant($"Generator {k} at bus {gen.Bus}: the GENTPJ saturation term Kis must be finite (got {md.SaturationKis})."), nameof(data));
             double kisSys = md.SaturationKis * toSys;   // WP3a: Kis |It| is a flux, so Kis converts like a reactance
             machines[k] = new MultiMachineSubtransient.Machine(
                 xd, xdp, xdpp, xq, xqp, xqpp, md.Tdop, md.Tdopp, md.Tqop, md.Tqopp, md.Saturation, satScale)

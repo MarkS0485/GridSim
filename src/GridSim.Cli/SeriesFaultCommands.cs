@@ -118,12 +118,27 @@ internal static class SeriesFaultCommands
         PowerFlowResult? pre = Prefault("fault-series", m, solve, out exit);
         if (pre is null) return exit;
 
+        // studies-017: fail loud on missing earthing data, as fault, fault-simultaneous, iec60909 and protection-check do.
+        // Both open-conductor forms use Zs0, the zero-sequence impedance across the break, and a model that carries no
+        // transformer winding connection anywhere (MATPOWER and JSON v1 cannot hold them) has no data for it: either the
+        // zero sequence reaches no earthed neutral (refused below, exit 1 as before, now naming the missing data) or every
+        // transformer is taken as a series path (the currents are printed, then exit 3, as iec60909 does).
+        bool noEarthingData = !m.Branches.Any(b => b.FromWinding is not null || b.ToWinding is not null);
+        const string missingData = "the model carries no transformer winding connections at all (MATPOWER and JSON v1 cannot hold them), "
+            + "so the zero-sequence impedance across the break";
         SeriesBreakNetwork net;
         SeriesFaultResult r;
         try
         {
             net = FaultAnalysis.SeriesBreak(m, pre, branch);
             r = SeriesFault.OpenConductors(net.IPrePositive, net.Zs1, net.Zs2, net.Zs0, open);
+        }
+        catch (InvalidOperationException ex) when (noEarthingData)
+        {
+            // The refusal keeps its exit code (1, as before); it now also says that the cause is missing data.
+            Console.Error.WriteLine($"fault-series: {CliExit.UserMessage(ex)}");
+            Console.Error.WriteLine($"fault-series: {missingData} cannot be formed: the network reflects missing data, not an unearthed system.");
+            return CliExit.InputError;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException)
         {
@@ -163,6 +178,12 @@ internal static class SeriesFaultCommands
                 t.Row(PhaseNames[p], phaseI[p].Real, phaseI[p].Imaginary, phaseI[p].Magnitude, ToKa(phaseI[p].Magnitude, m.BaseMva, kv),
                     phaseV[p].Real, phaseV[p].Imaginary, phaseV[p].Magnitude);
             rep.Complete();
+        }
+        if (noEarthingData)
+        {
+            // The currents are printed (they are what the data gives), then the reason, and the run exits 3, as iec60909 does.
+            Console.Error.WriteLine($"fault-series: {missingData} takes every transformer as a series path, so the currents above reflect missing data. Exit 3.");
+            return CliExit.Verdict;
         }
         return CliExit.Ok;
     }

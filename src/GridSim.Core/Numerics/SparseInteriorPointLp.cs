@@ -13,7 +13,8 @@ public enum SparseLpStatus
 {
     /// <summary>Primal feasibility, dual feasibility and the duality gap all met the tolerance.</summary>
     Optimal,
-    /// <summary>The iterates grew without bound (above 1e12): the LP is infeasible or unbounded. No optimum is returned.</summary>
+    /// <summary>The iterates grew without bound (above 1e12, or 1e6 times the largest datum when that is more): the LP is
+    /// infeasible or unbounded. No optimum is returned.</summary>
     InfeasibleOrUnbounded,
     /// <summary>The iteration cap was reached first.</summary>
     IterationCap,
@@ -66,6 +67,14 @@ public static class SparseInteriorPointLp
     private const double Regularisation = 1e-9;
     private const double DivergenceLimit = 1e12;
 
+    // leftovers-002 (#347): the middle of [lo, hi] without overflow: (lo + hi) / 2 when that is finite (the same bits as
+    // before), else lo / 2 + hi / 2.
+    private static double Middle(double lo, double hi)
+    {
+        double m = (lo + hi) / 2;
+        return double.IsFinite(m) ? m : lo / 2 + hi / 2;
+    }
+
     /// <summary>Solve <paramref name="lp"/>. Throws <see cref="ArgumentException"/> for a malformed problem (sizes that
     /// do not agree, an entry outside A, a value that is not finite, a lower bound above its upper bound or an infinite
     /// bound on the wrong side).</summary>
@@ -99,7 +108,7 @@ public static class SparseInteriorPointLp
         var y = new double[m];
         for (int j = 0; j < n; j++)
         {
-            x[j] = hasLo[j] && hasHi[j] ? (lo[j] + hi[j]) / 2 : hasLo[j] ? lo[j] + 1 : hasHi[j] ? hi[j] - 1 : 0.0;
+            x[j] = hasLo[j] && hasHi[j] ? Middle(lo[j], hi[j]) : hasLo[j] ? lo[j] + 1 : hasHi[j] ? hi[j] - 1 : 0.0;
             if (hasLo[j]) { s[j] = Math.Max(x[j] - lo[j], 1.0); z[j] = 1.0; }
             if (hasHi[j]) { t[j] = Math.Max(hi[j] - x[j], 1.0); w[j] = 1.0; }
         }
@@ -114,6 +123,10 @@ public static class SparseInteriorPointLp
             if (hasHi[j]) boundNorm = Math.Max(boundNorm, Math.Abs(hi[j]));
         }
         double cNorm = NormInf(c);
+        // leftovers-002 (#347): the divergence test is relative to the data: an LP whose bounds or costs pass 1e6 (so its
+        // optimum or multipliers may pass 1e12) has the limit 1e6 x its largest datum; it was reported InfeasibleOrUnbounded
+        // even at iteration 0 (a box midpoint above 1e12). Data up to 1e6 keep the limit 1e12.
+        double divergenceLimit = Math.Max(DivergenceLimit, 1e6 * Math.Max(Math.Max(bNorm, cNorm), boundNorm));
 
         var rb = new double[m];
         var rc = new double[n];
@@ -156,10 +169,10 @@ public static class SparseInteriorPointLp
                 message = $"optimal after {it} iteration(s)";
                 break;
             }
-            if (NormInf(x) > DivergenceLimit || NormInf(y) > DivergenceLimit || NormInf(z) > DivergenceLimit || NormInf(w) > DivergenceLimit)
+            if (NormInf(x) > divergenceLimit || NormInf(y) > divergenceLimit || NormInf(z) > divergenceLimit || NormInf(w) > divergenceLimit)
             {
                 status = SparseLpStatus.InfeasibleOrUnbounded;
-                message = $"the iterates passed {DivergenceLimit.ToString("E0", CultureInfo.InvariantCulture)} after {it} iteration(s): the LP is infeasible or unbounded";
+                message = $"the iterates passed {divergenceLimit.ToString("E0", CultureInfo.InvariantCulture)} after {it} iteration(s): the LP is infeasible or unbounded";
                 break;
             }
             if (it == maxIterations) break;
@@ -313,8 +326,8 @@ public static class SparseInteriorPointLp
             if (!double.IsFinite(lp.C[j])) throw new ArgumentException($"LP: c[{j}] is not a finite number.", nameof(lp));
             double l = lp.Lower[j], h = lp.Upper[j];
             if (double.IsNaN(l) || double.IsNaN(h) || double.IsPositiveInfinity(l) || double.IsNegativeInfinity(h))
-                throw new ArgumentException($"LP: variable {j} has bounds {l} .. {h}; a bound must be a number, a lower one finite or -inf, an upper one finite or +inf.", nameof(lp));
-            if (l > h) throw new ArgumentException($"LP: variable {j} has its lower bound {l} above its upper bound {h}.", nameof(lp));
+                throw new ArgumentException(FormattableString.Invariant($"LP: variable {j} has bounds {l} .. {h}; a bound must be a number, a lower one finite or -inf, an upper one finite or +inf."), nameof(lp));
+            if (l > h) throw new ArgumentException(FormattableString.Invariant($"LP: variable {j} has its lower bound {l} above its upper bound {h}."), nameof(lp));
         }
     }
 

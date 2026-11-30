@@ -108,9 +108,10 @@ public sealed record FullMachineBindings(IReadOnlyList<FullMachineSpec> Specs, s
             pars = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (JsonProperty kv in pe.EnumerateObject())
             {
-                if (kv.Value.ValueKind != JsonValueKind.Number || !double.IsFinite(kv.Value.GetDouble()))
+                // #60: TryGetDouble, as GetDouble throws a FormatException for a number beyond the double range (1e400).
+                if (kv.Value.ValueKind != JsonValueKind.Number || !kv.Value.TryGetDouble(out double pv) || !double.IsFinite(pv))
                     throw new FullBindingException($"{path}.parameters.{kv.Name}", "must be a finite number.");
-                pars[kv.Name] = kv.Value.GetDouble();
+                pars[kv.Name] = pv;
             }
         }
         try
@@ -149,8 +150,8 @@ public sealed record FullMachineBindings(IReadOnlyList<FullMachineSpec> Specs, s
     private static double Num(JsonElement m, string name, string p, double dflt)
     {
         if (!m.TryGetProperty(name, out JsonElement e)) return dflt;
-        if (e.ValueKind != JsonValueKind.Number || !double.IsFinite(e.GetDouble()))
+        if (e.ValueKind != JsonValueKind.Number || !e.TryGetDouble(out double v) || !double.IsFinite(v))   // #60: not GetDouble (1e400 throws)
             throw new FullBindingException($"{p}.{name}", "must be a finite number (got " + e.ToString().ToString(CultureInfo.InvariantCulture) + ").");
-        return e.GetDouble();
+        return v;
     }
 }

@@ -44,8 +44,13 @@ public static class JournalSnapshot
             // R3-05: a damaged object that cannot be removed is reported, not claimed as kept.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "damaged"; }
         }
-        JournalFile.CreateUserOnlyDirectory(objectsDir);
-        JournalFile.CreateUserOnlyDirectory(Path.GetDirectoryName(path)!);
+        // #101 corerest-005: a store folder that cannot be made (a read-only volume) is "write-failed", not an exception.
+        try
+        {
+            JournalFile.CreateUserOnlyDirectory(objectsDir);
+            JournalFile.CreateUserOnlyDirectory(Path.GetDirectoryName(path)!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "write-failed"; }
         // SEC-06: written to a temporary sibling, flushed to disk, then moved into place, so the final name only ever holds
         // a whole object.
         string temp = path + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -77,6 +82,12 @@ public static class JournalSnapshot
         catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && File.Exists(path))
         {
             // Another writer kept the same bytes first: the object is content-addressed, so it is the same object.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // #101 corerest-005: writing the temporary object failed (a full disk, a read-only volume): reported as the
+            // doc says, instead of escaping from Put.
+            return "write-failed";
         }
         finally
         {

@@ -141,4 +141,28 @@ public class Iec61660DcShortCircuitTests
     [InlineData("{\"schema\":\"gridsim-dc-network/1\",\"sources\":[{\"name\":\"B\",\"kind\":\"flywheel\",\"node\":\"1\",\"eV\":10,\"rOhm\":1,\"lH\":0.1}],\"fault\":{\"node\":\"1\",\"rOhm\":0}}")]
     [InlineData("{\"schema\":\"gridsim-dc-network/1\",\"sources\":[{\"name\":\"B\",\"kind\":\"battery\",\"node\":\"1\",\"eV\":10,\"rOhm\":1,\"lH\":0.1}],\"fault\":{\"node\":\"7\",\"rOhm\":0}}")]
     public void Strict_parser_refuses_incomplete_networks(string json) => Assert.Throws<FormatException>(() => DcNetwork.Parse(json));
+
+    /// <summary>protection-007 (#148): a capacitor whose uV differs from the voltage a battery holds at its node would carry a steady
+    /// DC current before the fault (it was held as an EMF behind R); the study is refused, naming it. At the battery's voltage it
+    /// carries none and the study runs.</summary>
+    [Theory]
+    [InlineData(230.0, false)]
+    [InlineData(220.0, true)]
+    public void Protection007_a_capacitor_off_its_node_voltage_is_refused(double capV, bool runs)
+    {
+        DcNetwork n = Net(
+            $"{{\"name\":\"B1\",\"kind\":\"battery\",\"node\":\"1\",\"eV\":220,\"rOhm\":0.01,\"lH\":0.001}},"
+            + $"{{\"name\":\"C1\",\"kind\":\"capacitor\",\"node\":\"1\",\"uV\":{F(capV)},\"rOhm\":0.1,\"lH\":0.0001,\"cF\":0.01}}",
+            "", "0");
+        DcResult res = Iec61660.Compute(n, new DcOptions(new[] { 0.0, 0.01 }, 1e-6, 0.05));
+        if (runs)
+        {
+            Assert.Equal(DcStatus.Ok, res.Status);
+        }
+        else
+        {
+            Assert.Equal(DcStatus.Incomplete, res.Status);
+            Assert.Contains(res.Reasons, r => r.StartsWith("capacitor C1:", StringComparison.Ordinal) && r.Contains("220", StringComparison.Ordinal));
+        }
+    }
 }

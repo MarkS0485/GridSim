@@ -183,10 +183,12 @@ public static class H0StudyExport
         return JsonSerializer.Serialize(doc, Json.H0Doc);
     }
 
-    /// <summary>NaN -> null (an explicit JSON sentinel for an undefined/un-formable quantity), else the value.</summary>
+    /// <summary>NaN or infinity -> null (an explicit JSON sentinel for an undefined/un-formable quantity), else the value.
+    /// io-020 (#233): an infinite RoCoF (a forming denominator that underflows to 0 with a non-zero imbalance) made
+    /// Serialize throw after the whole study had run; it is the null sentinel, as NaN is.</summary>
     /// <remarks>Phase 0.1: typed double? (it was object?, a boxed double or null). Both write the same: null, or the
     /// number through the same double converter.</remarks>
-    private static double? Nn(double v) => double.IsNaN(v) ? null : v;
+    private static double? Nn(double v) => double.IsFinite(v) ? v : null;
 
     // ---- Phase 0.1: the document as named types ----------------------------------------------------------------------
     // These replace the anonymous objects ToJson used to build, so the source-generated context can describe them

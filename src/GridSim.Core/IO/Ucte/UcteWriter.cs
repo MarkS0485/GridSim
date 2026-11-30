@@ -289,7 +289,10 @@ public static class UcteWriter
                 if (!double.IsNegativeInfinity(g.Qmin)) row.Num(F.NodeGenQMin, 0.0 - g.Qmin, $"{who} minimum permissible reactive generation (Mvar)");
                 if (!double.IsPositiveInfinity(g.Qmax)) row.Num(F.NodeGenQMax, 0.0 - g.Qmax, $"{who} maximum permissible reactive generation (Mvar)");
                 if (g.MBase != UcteParser.BaseMva || g.H != 0 || g.Type.Length > 0 || g.SubtransientXdPu > 0 || g.NegativeSeqXPu != 0 || g.Cost is not null
-                    || g.ConverterInterfaced is not null || g.UnitTransformerXPu != 0 || g.GridForming || g.PowerFlowOnly || g.DynamicsClass is not null)
+                    || g.ConverterInterfaced is not null || g.UnitTransformerXPu != 0 || g.GridForming || g.PowerFlowOnly || g.DynamicsClass is not null
+                    // io-004 (#116): the reactive cost curve, converter fault current and zero-sequence data are not written either (a
+                    // unit's name is not counted: the reader names a unit by its node code, which is written).
+                    || g.ReactiveCost is not null || g.ConverterFaultCurrentPu is not null || g.ZeroSequenceZPu is not null)
                     genExtras++;
             }
             sb.Append(row).Append('\n');
@@ -385,7 +388,8 @@ public static class UcteWriter
             sb.Append(row).Append('\n');
             if (br.InService) order.Add(k); else open++;
             if (br.RateBMva != 0 || br.RateCMva != 0) ratesBc++;
-            if (br.R0 != 0 || br.X0 != 0 || br.LengthKm != 0 || br.Equipment is not null || br.DynamicsClass is not null) branchExtras++;
+            if (br.R0 != 0 || br.X0 != 0 || br.LengthKm != 0 || br.Equipment is not null || br.DynamicsClass is not null
+                || br.FromNeutralXPu != 0 || br.ToNeutralXPu != 0) branchExtras++;   // io-004 (#116): neutral reactances too
         }
         SkippedLinesUpTo(int.MaxValue);
 
@@ -445,7 +449,8 @@ public static class UcteWriter
             sb.Append(row).Append('\n');
             if (br.InService) order.Add(k); else open++;
             if (br.RateBMva != 0 || br.RateCMva != 0) ratesBc++;
-            if (br.R0 != 0 || br.X0 != 0 || br.FromWinding is not null || br.ToWinding is not null || br.DynamicsClass is not null) branchExtras++;
+            if (br.R0 != 0 || br.X0 != 0 || br.FromWinding is not null || br.ToWinding is not null || br.DynamicsClass is not null
+                || br.FromNeutralXPu != 0 || br.ToNeutralXPu != 0 || br.LengthKm != 0 || br.Equipment is not null) branchExtras++;   // io-004 (#116)
 
             if (rec is not null)
             {
@@ -522,7 +527,7 @@ public static class UcteWriter
         if (source is not null && xfmrs.Count > keptCount)
             notes.Add($"{xfmrs.Count - keptCount} transformer(s) differ from the source read (ends, ratio or phase shift) and are written as from another format: rated voltages of the bus levels, nominal power from rating A (the system base when it is 0), one-step ##R regulation.");
         if (ratesBc > 0) notes.Add($"{ratesBc} branch(es) carry ratings B or C, which UCTE-DEF cannot hold (one current limit); not written.");
-        if (branchExtras > 0) notes.Add($"{branchExtras} branch(es) carry sequence data, winding connections, a length, an equipment type or a dynamics class, which UCTE-DEF cannot hold; not written.");
+        if (branchExtras > 0) notes.Add($"{branchExtras} branch(es) carry sequence data, winding connections, neutral reactances, a length, an equipment type or a dynamics class, which UCTE-DEF cannot hold; not written.");
         if (model.Oltcs.Count > 0 || model.TransformerFlowControls.Count > 0)
             notes.Add($"{model.Oltcs.Count + model.TransformerFlowControls.Count} tap changer(s) or flow control(s) written at their present tap only; the reader applies no regulation target.");
         if (model.ZeroSequenceMutuals.Count > 0) notes.Add($"{model.ZeroSequenceMutuals.Count} zero-sequence mutual coupling(s) not written.");

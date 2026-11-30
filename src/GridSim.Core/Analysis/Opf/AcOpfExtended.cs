@@ -1754,6 +1754,15 @@ public static class AcOpfExtended
             double v = mu[2 * nFlow + r] / scale;
             if (br.Sign > 0) muHi[br.Var] = v; else muLo[br.Var] = v;
         }
+        // analysis-006 (#120): the multipliers of fixed variables (equal bounds: equality rows after the balance rows), as
+        // mips.m maps them: lambda > 0 is the upper bound's, lambda < 0 (sign flipped) the lower bound's.
+        int fixedRow0 = 2 * p.Nb * p.K;
+        for (int r = 0; r < p.Fixed.Length; r++)
+        {
+            double l = lam[fixedRow0 + r] / scale;
+            int v = p.Fixed[r].Var;
+            if (l > 0) muHi[v] = l; else if (l < 0) muLo[v] = -l;
+        }
         double totalLoad = 0;
         foreach (Bus b in m.Buses) totalLoad += b.Pd;
 

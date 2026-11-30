@@ -328,7 +328,7 @@ public sealed class LiveSim
         // positive step (the web transport ignores a non-positive pick; WPF and the CLI use fixed positive steps).
         if (!double.IsFinite(stepMinutes) || !(stepMinutes > 0.0))
             throw new ArgumentOutOfRangeException(nameof(stepMinutes), stepMinutes,
-                $"LiveSim.Step: the step must be a finite number of minutes above zero (got {stepMinutes:R}).");
+                FormattableString.Invariant($"LiveSim.Step: the step must be a finite number of minutes above zero (got {stepMinutes:R})."));
 
         double hour = (_minutes / 60.0) % 24.0;
         // Hold-steady mode (IEEE/MATPOWER cases with no GB demand profile): keep the base

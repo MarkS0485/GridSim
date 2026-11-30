@@ -66,9 +66,13 @@ internal static class PsseRawx
 
             var tables = new Dictionary<string, Table>(StringComparer.Ordinal);
             Table? caseId = null;
+            var sectionNames = new Dictionary<string, string>(StringComparer.Ordinal);   // io-003 (#111): key -> the name as written
             foreach (JsonProperty p in net.EnumerateObject())
             {
                 string key = p.Name.Trim().ToLowerInvariant();
+                // io-003 (#111): a section given twice (or differing only in case or blanks) replaced the earlier one.
+                if (!sectionNames.TryAdd(key, p.Name))
+                    throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' is given twice (as '{sectionNames[key]}' too).");
                 if (p.Value.ValueKind != JsonValueKind.Object) continue;
                 if (!p.Value.TryGetProperty("fields", out JsonElement fields) || fields.ValueKind != JsonValueKind.Array
                     || !p.Value.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Array)
@@ -77,7 +81,11 @@ internal static class PsseRawx
                 foreach (JsonElement f in fields.EnumerateArray())
                 {
                     if (f.ValueKind != JsonValueKind.String) throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' has a field name that is not text.");
-                    names.Add(PsseFieldRemap.Key(f.GetString() ?? ""));
+                    string fieldKey = PsseFieldRemap.Key(f.GetString() ?? "");
+                    // io-003 (#111): a field listed twice kept the first silently.
+                    if (names.Contains(fieldKey, StringComparer.Ordinal))
+                        throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' lists the field '{f.GetString()}' twice.");
+                    names.Add(fieldKey);
                 }
                 var rows = new List<List<string?>>();
                 if (key == "caseid")

@@ -27,7 +27,7 @@ converged or not valid is never reported as success. Each cross-cutting rule bel
 | `src/GridSim.Cli` | console exe `gridsim`, `net10.0` | Argv parsing, the unknown-flag gate, every verb, the licence choke point for model loads, backend selection, run metadata, result files, the TCP transports of the interposer. Server GC, concurrent GC and tiered PGO are on for the compute loops. | Core, Gda, Gpu | none |
 | `src/GridSim.Gda` | class library, `net10.0` | Maps the GB data lake (NESO and the DNO LTDS tables) onto a `GridModel`: `Ltds/`, `Neso/`, `Npg/`, `Ukpn/`, `Csv/`, `Geo/`, the case writer and the interposer's quarantine store. Embeds no data. Not packable: it ships inside the CLI. | Core | `Parquet.Net` |
 | `src/GridSim.Gpu` | class library, `net10.0` | The GPU linear-solver backends behind the Core seams: ILGPU (CUDA and OpenCL) and native ROCm/HIP. | Core | `ILGPU`, `ILGPU.Algorithms` |
-| `src/GridSim.Web` | web exe (`Microsoft.NET.Sdk.Web`), `net10.0` | Blazor Server dashboard, the REST API under `/api`, the `/ws/sim` WebSocket, sessions, the resident real-time estimator host, estate SSO consumer, deployment settings. | Core | none |
+| `src/GridSim.Web` | web exe (`Microsoft.NET.Sdk.Web`), `net10.0` | Blazor Server dashboard, the REST API under `/api`, the `/ws/sim` WebSocket, sessions, the resident estimator host, estate SSO consumer, deployment settings. | Core | none |
 | `src/GridSim.Wpf` | WinExe, `net10.0-windows` | The desktop dashboard: view-models, views, and the schematic renderer. Runs on Windows only; `EnableWindowsTargeting` lets it compile on Linux. | Core | none |
 | `src/GridSim.SchemaEditor` | console exe, `net10.0` | The full-screen text-mode case editor: key map, renderer, views. The format engine it drives is in Core under `IO/Json/Lossless` and `IO/Json/CaseEditing`. Not packable. | Core | none |
 | `tests/GridSim.Tests` | xUnit, `net10.0` | The test suite, including source scans of Cli and Wpf and four linked Cli source files. | Core, Gda, Gpu, Web, SchemaEditor, and Cli with `ReferenceOutputAssembly=false` | `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing` |
@@ -71,13 +71,13 @@ Three things sit outside the solution:
    re-projects each `SimFrame` into DTOs on the server (`Web/Projection/FrameProjector.cs`) and Wpf binds views to the
    frame. Formatting rules, thresholds and fuel and carbon tables that both dashboards use live in `Core/Presentation/`.
    The rule is not yet complete. Some display arithmetic still lives in the shells, written twice (Wpf view-model and Web
-   service) and off any validated path: THE MACHINE's narrative read-outs (the droop-implied surplus, commanded and
+   service) and off any verified path: THE MACHINE's narrative read-outs (the droop-implied surplus, commanded and
    delivered torque, the Hz.s and regeneration accumulators and the illustrative BESS state of charge, in
    `Wpf/Views/MachineVm.cs` and `Web/Sessions/MachineService.cs`), the per-unit reactive estimate on the generator pages
    (bus injection shared by output), the per-end circuit currents `S / (sqrt(3) x V)`, and the intrinsic-inertia sum on
    FREQUENCY SECURITY (the former NESO RP1 tab). The trip studies (`FrequencyDynamics.Simulate`, `TsgbSizer`, `InertiaEstimator`) are Core calls that the
    shells invoke. Until that arithmetic moves into Core presenters, a desktop or web number of this kind is a display
-   estimate, not a validated Core result.
+   estimate, not a verified Core result.
 5. **Capability lives in Core and Cli.** A verb's arithmetic is a Core call; `Program.cs` parses, calls, formats and sets
    the exit code.
 6. **Internals are opened by name.** Core grants `InternalsVisibleTo` to `GridSim.Tests` and `GridSim.SchemaEditor`; Web
@@ -185,7 +185,7 @@ takes a `CancellationToken` parameter and aborts between outages.
 |---|---|---|
 | `DenseLuSolver` | `src/GridSim.Core/PowerFlow/DenseLuSolver.cs` | Partial-pivot Gaussian elimination over a flat row-major copy with SIMD row updates (`DenseLuKernels.SubtractScaledRow`): a separate multiply then subtract, never FMA, so it equals the scalar textbook order bit for bit. Throws `InvalidOperationException` on a pivot at or below `NumericTolerances.RelativePivotFloor` (`1e-12`) times max abs of `A`. `Name` is `dense-lu (cpu)`. |
 | `CpuSparseLuSolver` | `src/GridSim.Core/PowerFlow/CpuSparseLuSolver.cs` | The canonical Newton step solver on the CPU. Gilbert-Peierls LU over a minimum-degree ordering (reverse Cuthill-McKee before 2.1.073), caching the ordering while the sparsity pattern is unchanged (a deterministic function of the pattern, so reuse is bit-identical). `Name` is `sparse-lu (cpu)`. |
-| `CpuBatchedLuSolver` | `src/GridSim.Core/PowerFlow/CpuBatchedLuSolver.cs` | Loops `DenseLuSolver.FactorSolveInPlace` across the batch in parallel, each system on its own segment. The reference the GPU batched kernel is validated against. `Name` is `batched-dense-lu (cpu)`. |
+| `CpuBatchedLuSolver` | `src/GridSim.Core/PowerFlow/CpuBatchedLuSolver.cs` | Loops `DenseLuSolver.FactorSolveInPlace` across the batch in parallel, each system on its own segment. The reference the GPU batched kernel is verified against. `Name` is `batched-dense-lu (cpu)`. |
 | `DenseComplexLuSolver`, `RealExpandedComplexSolver`, `SparseComplexBiCgStabSolver` | `src/GridSim.Core/Numerics/ComplexLinearSolvers.cs` | The complex backends that cross-validate. |
 | `GpuDenseLinearSolver` | `src/GridSim.Gpu/GpuDenseLinearSolver.cs` | ILGPU elimination over an augmented `[A\|b]`, selectable by `AcceleratorType` (CUDA or OpenCL, same kernels); defers to `DenseLuSolver` when no such device exists. `EliminateKernel` runs one GPU thread per row; the pivot search (`PivotKernel`) is a one-block, 256-thread shared-memory argmax; a device flag records the first column whose pivot is at or below `NumericTolerances.PivotFloor(aNorm)` (`1e-12` times the matrix scale `aNorm`); the host synchronises exactly twice, once to read that flag and once to read the solution. |
 | `GpuSparseLinearSolver` | `src/GridSim.Gpu/GpuSparseLinearSolver.cs` | ILGPU Jacobi-preconditioned BiCGSTAB with the `4n + 200` iteration cap; returns `null` on breakdown, stagnation, non-convergence or a non-finite result; defers to `CpuSparseLuSolver` when no device exists or a diagonal is missing. |

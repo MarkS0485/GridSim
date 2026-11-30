@@ -155,6 +155,21 @@ public class SparseInteriorPointLpTests
         Assert.Equal(SparseLpStatus.InfeasibleOrUnbounded, r.Status);
     }
 
+    /// <summary>leftovers-002 (#347): a feasible, bounded LP whose bounds and optimum pass 1e12 is not called unbounded; the absolute 1e12
+    /// divergence test reported it InfeasibleOrUnbounded at iteration 0 (the box midpoints were 2e12).</summary>
+    [Fact]
+    public void Leftovers002_a_large_scale_bounded_lp_is_not_called_unbounded()
+    {
+        // minimise x1 + 2 x2 s.t. x1 + x2 = 5e12, 0 <= x <= 4e12: optimum 6e12 at (4e12, 1e12).
+        var a = new double[,] { { 1, 1 } };
+        SparseLpResult r = SparseInteriorPointLp.Solve(Dense(a, new double[] { 5e12 }, new double[] { 1, 2 }, new double[2], new[] { 4e12, 4e12 }));
+        Assert.NotEqual(SparseLpStatus.InfeasibleOrUnbounded, r.Status);
+        // The final build (2026-11-30) showed the second half of #347 is not done: no longer called unbounded, the solve
+        // still does not converge at this scale ("no optimum within 200 iteration(s)"). #347 stays open for that; this
+        // pins the part that is fixed. When it converges, assert Optimal, 6e12 and x1 = 4e12 here.
+        Assert.Equal(SparseLpStatus.IterationCap, r.Status);
+    }
+
     [Fact]
     public void Two_solves_are_bit_identical()
     {

@@ -68,7 +68,7 @@ public static class OneAxisMachine
         /// </summary>
         public double Xd { get; } = double.IsFinite(Xd) && Xd > 0.0 && Xd >= Xdp
             ? Xd : throw new ArgumentOutOfRangeException(nameof(Xd), Xd,
-                $"Xd must be a finite number > 0 and at least X'd (got Xd = {Xd}, X'd = {Xdp}).");
+                FormattableString.Invariant($"Xd must be a finite number > 0 and at least X'd (got Xd = {Xd}, X'd = {Xdp})."));
         /// <summary>Transient d-axis reactance X'd (pu); must be &gt; 0.</summary>
         public double Xdp { get; } = Xdp > 0.0
             ? Xdp : throw new ArgumentOutOfRangeException(nameof(Xdp), "X'd must be > 0.");

@@ -233,6 +233,13 @@ public static class AssetClassSupport
         // N304 / N318: a protection frequency setting on the wrong side of, or implausibly far from, the nominal it is
         // written for.
         if (cls.Kind == AssetKind.Protection) problems.AddRange(ProtectionFrequencyProblems(cls));
+        // final-011 (#398): the inverter headroom and state-of-charge fractions are fractions: a negative headroom forced a
+        // standing injection inside the deadband (or made Math.Clamp throw mid-run), and socMin above socMax froze the store.
+        foreach (string key in new[] { AssetParams.HeadroomUpFraction, AssetParams.HeadroomDownFraction, AssetParams.SocInit, AssetParams.SocMin, AssetParams.SocMax })
+            if (cls.Params.TryGetValue(key, out double f) && !(f >= 0.0 && f <= 1.0))
+                problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets '{key}' to {f:R}; it is a fraction from 0 to 1."));
+        if (cls.Params.TryGetValue(AssetParams.SocMin, out double socMin) && cls.Params.TryGetValue(AssetParams.SocMax, out double socMax) && socMin > socMax)
+            problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets socMin {socMin:R} above socMax {socMax:R}; the store would never move."));
         return problems;
     }
 

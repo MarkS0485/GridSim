@@ -107,7 +107,10 @@ public static class IslandPartition
         double lostLoad = 0, lostGen = 0;
         int energized = 0, blackedOut = 0;
 
-        foreach (List<int> comp in components.Values)
+        // #228 numerics-015: islands in the order of their lowest bus index (the order the dictionary was filled in), and
+        // the blacked-out buses in the order they were found, by rule rather than by .NET's enumeration order.
+        var deadInOrder = new List<int>();
+        foreach (List<int> comp in components.Values.OrderBy(c => c[0]))
         {
             bool hasSlack = comp.Any(i => model.Buses[i].Type == BusType.Slack);
             bool hasGen = comp.Any(i => genOnBus.ContainsKey(i) && genOnBus[i].Sum(g => Math.Abs(g.Pg)) > 0);
@@ -147,7 +150,7 @@ public static class IslandPartition
                 blackedOut++;
                 foreach (int i in comp)
                 {
-                    deadBusIdx.Add(i);
+                    if (deadBusIdx.Add(i)) deadInOrder.Add(i);
                     lostLoad += model.Buses[i].Pd;
                     if (genOnBus.TryGetValue(i, out List<Generator>? gl)) lostGen += gl.Sum(g => g.Pg);
                 }
@@ -161,6 +164,10 @@ public static class IslandPartition
         // Rebuild the model: promote elected slack buses, drop dead-island buses + their branches + generators.
         var electedIds = new HashSet<int>(elected);
         var deadIds = new HashSet<int>(deadBusIdx.Select(i => model.Buses[i].Id));
+        var deadIdList = new List<int>(deadIds.Count);
+        var listed = new HashSet<int>();
+        foreach (int i in deadInOrder)
+            if (listed.Add(model.Buses[i].Id)) deadIdList.Add(model.Buses[i].Id);
 
         var buses = new List<Bus>(model.Buses.Count);
         foreach (Bus b in model.Buses)
@@ -261,7 +268,7 @@ public static class IslandPartition
             droppedGeneratorRows: model.DroppedGeneratorRows + (model.AllGenerators.Count - gens.Count),
             generatorsAreWholeFleet: true);
         return (adjusted, new IslandReport(components.Count, energized, blackedOut,
-            elected, deadIds.ToList(), lostLoad, lostGen) { ElectedIslands = electedIslands, DroppedDevices = droppedDevices });
+            elected, deadIdList, lostLoad, lostGen) { ElectedIslands = electedIslands, DroppedDevices = droppedDevices });
     }
 
     private static IslandReport Empty(int islands) =>

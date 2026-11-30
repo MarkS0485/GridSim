@@ -1,0 +1,10 @@
+{
+  "build": {
+    "version": "2.1.174",
+    "commit": "ffe9f8a2",
+    "buildHash": "99EA5272E59B0AF9EF6F26F11D0E643F5C679D8218DA6177093E193D8824A245",
+    "buildStatus": "UNSUPPORTED BUILD",
+    "simdTier": "Avx256"
+  },
+  "licence": "Personal | unregistered | 1,500 buses | no expiry"
+}

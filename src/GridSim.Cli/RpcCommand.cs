@@ -45,6 +45,9 @@ internal static partial class RpcCommand
     /// <summary>The protocol label carried by every response.</summary>
     public const string Protocol = "gridsim-rpc/1";
 
+    /// <summary>The largest run-verb <c>timeout_s</c>: Process.WaitForExit takes int milliseconds (cli-b-002).</summary>
+    internal const double MaxTimeoutSeconds = int.MaxValue / 1000.0;
+
     /// <summary>The longest request line accepted, in characters.</summary>
     public const int MaxLineChars = 16 * 1024 * 1024;
 
@@ -63,6 +66,31 @@ internal static partial class RpcCommand
         public GridSim.Core.Api.CaseEditor? Editor { get; set; }
         /// <summary>Protocol level 2: the pf solve of the current revision, for the branch flow attributes.</summary>
         public (int Revision, PowerFlowResult Result)? Flows { get; set; }
+        /// <summary>cli-b-021 (#211): the RAW controls the host's switches kept for this case at load (switched shunts, area
+        /// interchange, remote voltage control), which pf applies and the rpc solve does not; null when there are none.</summary>
+        public string? UnappliedControls { get; init; }
+    }
+
+    /// <summary>cli-b-021 (#211): what <see cref="Gated"/> kept for <paramref name="model"/> under --shunt-control,
+    /// --area-control or --remote-vreg, in words; null when it kept nothing.</summary>
+    private static string? RawControlsOf(GridModel model)
+    {
+        var parts = new List<string>();
+        if (Gated.ShuntsOf(model) is { Count: > 0 }) parts.Add("regulating switched shunts (--shunt-control)");
+        if (Gated.AreasOf(model) is { Areas.Count: > 0 }) parts.Add("area interchange control (--area-control)");
+        if (Gated.RemoteControlsOf(model) is { Count: > 0 }) parts.Add("remote voltage controls (--remote-vreg)");
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
+    /// <summary>cli-b-021 (#211): the rpc solve is the bare engine (the pf default options); pf wraps it in the control
+    /// loops of these RAW controls, so a solve here would give other numbers (and exit 0 where pf says 3). Refused, naming
+    /// them, rather than answered as 'the pf solve'.</summary>
+    private static void RefuseUnappliedControls(HeldCase held)
+    {
+        if (held.UnappliedControls is string what)
+            throw new RpcError("not-supported",
+                $"the case carries {what}, which pf applies and the rpc solve does not, so its numbers would not be pf's; "
+                + "start the host without that switch, or run pf through run-verb.", CliExit.Usage, held.Sha);
     }
 
     /// <summary>An operation failed: <see cref="Exit"/> is the CLI exit-code equivalent.</summary>
@@ -168,10 +196,11 @@ internal static partial class RpcCommand
         using var onTerminate = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM, _ => RemoveTokenFile());
         using var onHangUp = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGHUP, _ => RemoveTokenFile());
         AppDomain.CurrentDomain.ProcessExit += (_, _) => RemoveTokenFile();
-        // R1-07: a connection must present its first request within FirstRequestSeconds (so an idle peer cannot hold the
-        // single accept loop without the token), then may stay silent for --idle-seconds (default 120; 0 never times out).
+        // R1-07: a connection must present its first request within RpcListenLimits.FirstRequestSeconds (so an idle peer
+        // cannot hold the single accept loop without the token), then may stay silent for --idle-seconds (default 120; 0
+        // never times out).
         int idleMs = (idleSeconds ?? DefaultIdleSeconds) * 1000;
-        int firstMs = idleMs == 0 ? FirstRequestSeconds * 1000 : Math.Min(FirstRequestSeconds * 1000, idleMs);
+        int firstMs = RpcListenLimits.FirstRequestMs(idleMs);
 
         try
         {
@@ -237,9 +266,6 @@ internal static partial class RpcCommand
 
     /// <summary>R1-07: the default of <c>--idle-seconds</c>, as <c>interpose</c> uses.</summary>
     internal const int DefaultIdleSeconds = 120;
-
-    /// <summary>R1-07: the time a new connection has to send its first (authenticating) request.</summary>
-    internal const int FirstRequestSeconds = 10;
 
     /// <summary>CLI-03: the folder of the <c>rpc --listen</c> token files, <c>GridSim/rpc</c> in the per-user local
     /// application-data folder (<c>%LOCALAPPDATA%</c> on Windows, whose permissions admit only the user; created 0700
@@ -507,10 +533,14 @@ internal static partial class RpcCommand
 
         /// <summary>The values an argument may name a file by: the argument itself (or the value of <c>--flag=value</c>; a bare
         /// flag names none), split at commas, each trimmed.</summary>
+        /// <remarks>Sweep cli-b-001: only a <c>--</c> token is a flag. A single-dash token is a value to the CLI (FlagString
+        /// takes one, and the global check refuses only a dash followed by a letter), so "-../../x" names a path and is
+        /// confined like any other; it used to be skipped as a flag, and "-.." (an ordinary folder name) climbed out of the
+        /// working folder. A negative number or other value still resolves inside the folder and passes.</remarks>
         private static IEnumerable<string> Pieces(string arg)
         {
             string v;
-            if (arg.StartsWith('-'))
+            if (arg.StartsWith("--", StringComparison.Ordinal))
             {
                 if (arg.IndexOf('=') is > 0 and int eq) v = arg[(eq + 1)..];
                 else yield break;
@@ -610,7 +640,7 @@ internal static partial class RpcCommand
             }
             (string sha, string identity) = Identify(arg);
             string handle = HandleFor(_nextHandle++);
-            _cases[handle] = new HeldCase(arg, model, sha, identity);
+            _cases[handle] = new HeldCase(arg, model, sha, identity) { UnappliedControls = RawControlsOf(model) };
             _loads++;
             return Respond(id, "load", "ok", 0, sha, w =>
             {
@@ -670,6 +700,7 @@ internal static partial class RpcCommand
             Allow(req, "solve", "handle");
             HeldCase held = Held(req, out _);
             AdmitHeld(held);
+            RefuseUnappliedControls(held);
             PowerFlowResult r;
             try
             {
@@ -740,15 +771,37 @@ internal static partial class RpcCommand
             {
                 if (tv.ValueKind != JsonValueKind.Number || !tv.TryGetDouble(out timeoutS) || !(timeoutS > 0) || !double.IsFinite(timeoutS))
                     throw new RpcError("bad-argument", "\"timeout_s\" must be a number above 0.", CliExit.Usage);
+                // cli-b-002 (#86): Process.WaitForExit takes whole milliseconds as an int, so a timeout above int.MaxValue ms
+                // (about 24.8 days) threw after the child had started, skipping the kill and leaving it running. Refused
+                // before anything starts.
+                if (timeoutS > MaxTimeoutSeconds)
+                    throw new RpcError("bad-argument", string.Create(CultureInfo.InvariantCulture,
+                        $"\"timeout_s\" must be at most {MaxTimeoutSeconds:R} s (about 24.8 days); omit it for no limit."), CliExit.Usage);
             }
             string lowered = verb.ToLowerInvariant();
             if (lowered is "rpc" or "serve")
                 throw new RpcError("bad-argument", $"'{verb}' cannot be run through rpc (it is a resident process of its own).", CliExit.Usage);
             if (verb.StartsWith('-') || verb.Length == 0)
                 throw new RpcError("bad-argument", "\"verb\" must be a verb name.", CliExit.Usage);
+            // Sweep cli-c-015: over --listen a client must not turn the host into a network endpoint or change it beyond the
+            // working folder: interpose (a listener of its own), pmu-ingest --live (a connection out to any address the host
+            // can reach), licence and --importLicence anywhere in the arguments (the host's installed licence). Each was run
+            // with the host's identity. Matched without regard to case, as the plug-in refusal above is.
+            if (network)
+            {
+                static bool Named(string arg, string flag) => arg.Equals(flag, StringComparison.OrdinalIgnoreCase) || arg.StartsWith(flag + "=", StringComparison.OrdinalIgnoreCase);
+                if (lowered is "interpose" or "licence")
+                    throw new RpcError("bad-argument", $"'{verb}' is not run over --listen (it opens a network endpoint or changes the host's licence).", CliExit.Usage);
+                if (lowered == "pmu-ingest" && args.Any(arg => Named(arg, "--live")))
+                    throw new RpcError("bad-argument", "pmu-ingest --live is not run over --listen (it connects out from the host); ingest a recorded capture instead.", CliExit.Usage);
+                if (args.Prepend(verb).Any(arg => Named(arg, "--importLicence")))
+                    throw new RpcError("bad-argument", "--importLicence is not accepted over --listen (it changes the host's installed licence).", CliExit.Usage);
+            }
             bool writer = CliOutput.WriterVerbs.Contains(verb);
             foreach (string flag in new[] { "--json", "--csv", "--out" })
-                if (writer && args.Contains(flag) && !(flag == "--out" && CliOutput.VerbsWithoutOut.Contains(verb) && !verb.Equals("convert", StringComparison.OrdinalIgnoreCase)))
+                // cli-b-003 (#87): the '=' form (--json=mine.json) is split into the spaced form by the child's normaliser, so
+                // it is refused here as the spaced form is.
+                if (writer && args.Any(a => a == flag || a.StartsWith(flag + "=", StringComparison.Ordinal)) && !(flag == "--out" && CliOutput.VerbsWithoutOut.Contains(verb) && !verb.Equals("convert", StringComparison.OrdinalIgnoreCase)))
                     throw new RpcError("bad-argument", $"{flag} is the endpoint's to give: it writes the result to a temporary file and returns the document.", CliExit.Usage);
 
             string work = Path.Combine(Path.GetTempPath(), "gridsim-rpc-" + Guid.NewGuid().ToString("N"));

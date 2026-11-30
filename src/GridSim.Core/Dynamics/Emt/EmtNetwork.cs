@@ -146,7 +146,7 @@ public sealed class EmtNetwork
             // R078: refuse, by name, what a real-valued single-phase EMT network cannot represent.
             if (br.PhaseShiftDeg != 0)
                 throw new ArgumentException(
-                    $"EMT build: {BranchLabel(bi, br)} is a phase-shifting transformer (shift {br.PhaseShiftDeg:R} deg). A phase " +
+                    FormattableString.Invariant($"EMT build: {BranchLabel(bi, br)} is a phase-shifting transformer (shift {br.PhaseShiftDeg:R} deg). A phase ") +
                     "shift multiplies the voltage phasor by a complex number, which a real-valued single-phase time-domain " +
                     "network cannot represent; it would be silently dropped. Remove the shift or use a phasor study.",
                     nameof(model));
@@ -213,7 +213,7 @@ public sealed class EmtNetwork
             {
                 var negative = new List<string>();
                 foreach (Bus b in model.Buses)
-                    if (b.Pd < 0) negative.Add($"bus {b.Id} (Pd = {b.Pd:R} MW)");
+                    if (b.Pd < 0) negative.Add(FormattableString.Invariant($"bus {b.Id} (Pd = {b.Pd:R} MW)"));
                 if (negative.Count > 0)
                     throw new ArgumentException(
                         $"EMT build: {negative.Count} bus(es) carry negative real demand, which a constant-impedance load " +

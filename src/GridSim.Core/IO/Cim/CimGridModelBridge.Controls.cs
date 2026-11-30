@@ -165,9 +165,22 @@ public static partial class CimGridModelBridge
             }
         }
         var remote = new List<CimRemoteVoltageControl>();
+        // io3-002 (#316): the controlled solve makes a remote control's machine buses PV (their voltage is its set-point), so they
+        // are held too: a later remote control that regulates one, or whose machines sit at a bus an earlier one regulates, is
+        // not applied (it was accepted, and the controlled solve then failed on a singular sensitivity), and an SVC or a
+        // regulating shunt below sees them as held.
+        var remoteHeld = new HashSet<int>();
         foreach ((int rb, var e) in byRegulated)
         {
+            if (remoteHeld.Contains(rb) || e.GenBuses.Any(remoteHeld.Contains))
+            {
+                log.Add($"Remote voltage control of {string.Join(", ", e.Machines)}: bus '{busName[rb - 1]}' or the machines' bus is already " +
+                        "held by another remote voltage control; one bus has one controller, so this one is not applied (held at its q).");
+                continue;
+            }
             held.Add(rb);
+            remoteHeld.Add(rb);
+            foreach (int gb in e.GenBuses) { held.Add(gb); remoteHeld.Add(gb); }
             // N307 (LF3, October 2026; ruled by main under Ruling R1): a shared control (machines at several buses) shares
             // its reactive output in proportion to each bus's machines' reactive range (maxQ - minQ): powsybl's rule for a
             // shared remote control, and the PSS/E RMPCT default (a percentage per machine; with no data each machine

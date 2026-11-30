@@ -50,7 +50,7 @@ public static class GridImpedanceAssembler
     {
         if (Math.Abs(hSigned) < DcArmGuardFraction)
             throw new InvalidOperationException(
-                $"driving-point solve at h={hSigned:E3} is the DC arm (h -> 0): the network is singular there; the dq transform must skip f_p ~ f0.");
+                FormattableString.Invariant($"driving-point solve at h={hSigned:E3} is the DC arm (h -> 0): the network is singular there; the dq transform must skip f_p ~ f0."));
 
         int n = model.BusCount;
         int k = -1;
@@ -64,7 +64,7 @@ public static class GridImpedanceAssembler
         Complex[]? x = solver.Solve(y, e);
         if (x is null)
             throw new InvalidOperationException(
-                $"singular driving-point solve at bus {busId}, h={hSigned:E3} (no ground path / resonance); reported as an explicit error, not Z=0.");
+                FormattableString.Invariant($"singular driving-point solve at bus {busId}, h={hSigned:E3} (no ground path / resonance); reported as an explicit error, not Z=0."));
         return x[k];
     }
 
@@ -153,7 +153,7 @@ public static class GridImpedanceAssembler
             Generators = gens,
             Branches = branches,
             FrequencyHz = f0Hz,
-            Name = $"canonical-scr{scr:F2}",
+            Name = FormattableString.Invariant($"canonical-scr{scr:F2}"),
         };
     }
 }

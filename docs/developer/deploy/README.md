@@ -29,7 +29,7 @@ which is still to come. Everything below applies to a locally built image.
 - **Replay-only in Production.** `appsettings.Production.json` sets `GridSim:ReplayOnly=true`: only the public-data
   replay is offered, and the solve API (`/api/*`) and the simulation WebSocket (`/ws/sim`) are not mapped. Every
   other dashboard address (`/dashboard/case9`, `/dashboard/live-bridge`, any bridge source but `@raw`) answers 404,
-  and no live session can be opened by any route. The API and socket have no authorisation or rate limit yet
+  and no live session can be opened by any route. The API and socket are role-gated and rate-limited per client but have no per-user quota
   (release register F14); set `GridSim__ReplayOnly=false` only on a trusted network.
 - **Session cap.** At most `GridSim:MaxSessions` sessions (dashboard tabs plus `/ws/sim` connections) run at once,
   64 by default; one more is refused with a message until another closes.
