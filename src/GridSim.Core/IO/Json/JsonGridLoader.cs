@@ -375,7 +375,7 @@ public static class JsonGridLoader
     };
 
     private static ProvenanceTag ParseProvenanceTag(string s, string className, string key)
-        => Enum.TryParse<ProvenanceTag>(s, ignoreCase: true, out ProvenanceTag tag)
+        => EnumNames.TryParse(s, ignoreCase: true, out ProvenanceTag tag)   // a name only: not "7" or a comma list (#399)
             ? tag
             : throw new InvalidDataException($"asset class '{className}' parameter '{key}' has unknown provenance tag '{s}'.");
 
@@ -511,13 +511,31 @@ public static class JsonGridLoader
     private static T? ReadOne<T>(string dir, string file, JsonTypeInfo<T> info) where T : class
     {
         string path = Path.Combine(dir, file);
-        return File.Exists(path) ? Deserialize(path, file, info) ?? throw NullDocument(file, "an object") : null;
+        return Present(path, file) ? Deserialize(path, file, info) ?? throw NullDocument(file, "an object") : null;
+    }
+
+    /// <summary>#974: true when the case file is there. <see cref="File.Exists"/> alone is false too when the path cannot be
+    /// inspected (access denied, an I/O fault), which dropped an unreadable optional file's loads or branches as if the
+    /// file were absent; only a path that is truly not there (or is a folder, as before) is absent.</summary>
+    private static bool Present(string path, string file)
+    {
+        if (File.Exists(path)) return true;
+        try
+        {
+            if ((File.GetAttributes(path) & FileAttributes.Directory) != 0) return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"{file}: cannot tell whether the file is there ({ex.Message}); the case is not loaded without it.", ex);
+        }
+        return true;   // there, but not visible to File.Exists: reading it reports why
     }
 
     private static List<T> ReadArray<T>(string dir, string file, JsonTypeInfo<List<T>> info)
     {
         string path = Path.Combine(dir, file);
-        if (!File.Exists(path)) return new List<T>();
+        if (!Present(path, file)) return new List<T>();
         // A file that IS present but whose whole content is the JSON literal null used to load as an empty list, so
         // demand.json = null dropped every load and transformer.json = null every transformer, without a word. An
         // absent file still means "none"; an explicit null is a wrong type like any other and is refused by name.

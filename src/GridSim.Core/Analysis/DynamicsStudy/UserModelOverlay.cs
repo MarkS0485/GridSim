@@ -112,12 +112,14 @@ public static class UserModelOverlay
         var units = binding.Report.Units.ToList();
         var notes = binding.Report.ReaderNotes.ToList();
         var seen = new HashSet<(int, string, string)>();
+        var assignedGenerators = new HashSet<int>();
         foreach ((DynamicsMachineId machine, IAssignableModel model, bool replaces) a in all)
         {
             string role = Role(a.machine, a.model);
             if (!seen.Add((a.machine.Bus, a.machine.Id, role)))
                 throw new InvalidDataException($"user models: {a.machine} is given two {role} models.");
             int gi = GeneratorIndex(raw.Model, raw, a.machine);
+            assignedGenerators.Add(gi);
             int ei = entries.FindIndex(e => e.GeneratorIndex == gi);
             if (ei < 0) throw new InvalidDataException($"user models: {a.machine} has no bound machine data (no GENROU or GENSAL record), so a controller cannot be attached.");
             string tag = a.model.Tag;
@@ -142,9 +144,49 @@ public static class UserModelOverlay
             }
             notes.Add(a.model.Note(a.machine, role));
         }
-        var report = binding.Report with { Records = records, Units = units, ReaderNotes = notes };
+        // Bug #386: the verdict re-derived from the rewritten rows, so the report never lists a record as SUPPORTED while its
+        // blocking reasons still cite it. A unit that was APPROXIMATED and was given a model here becomes BOUND when every
+        // number it keeps is Recorded / DerivedFromRecorded and none of its remaining records is APPROXIMATED, SKIPPED or OUT
+        // OF SCOPE (Build's own rule, read from the rows); no other unit changes. Then the blocking reasons (Build's words and
+        // order), the status and the like-for-like flag follow. The overlay only ever lifts a record or a unit, so a binding
+        // that was simulable stays simulable (Simulable is kept); the caller applies a Refuse policy to the new verdict.
+        for (int k = 0; k < units.Count; k++)
+        {
+            DynamicsUnitCoverage u = units[k];
+            if (u.Status != "APPROXIMATED" || !assignedGenerators.Contains(u.GeneratorIndex)) continue;
+            bool recorded = u.Provenance.All(t => t is nameof(GridSim.Core.Diagnostics.ProvenanceTag.Recorded)
+                or nameof(GridSim.Core.Diagnostics.ProvenanceTag.DerivedFromRecorded));
+            bool open = records.Any(r => r.Bus == u.Bus && r.Id == u.Id && r.Status is DyrRecordStatus.Approximated
+                or DyrRecordStatus.Skipped or DyrRecordStatus.OutOfScope);
+            if (recorded && !open) units[k] = u with { Status = "BOUND" };
+        }
+        List<string> blocking = DynamicsModelCoverage.BlockingReasonsOf(records, units);
+        bool complete = blocking.Count == 0;
+        var report = binding.Report with
+        {
+            Status = complete ? "COMPLETE" : "BLOCKED",
+            LikeForLike = complete,
+            BlockingReasons = blocking,
+            Records = records,
+            Units = units,
+            ReaderNotes = notes,
+        };
         MachineDynamicsSet set = new MachineDynamicsSet(binding.Set.Name, binding.Set.Path, entries).WithRenewables(binding.Set.Renewables);
         return new DynamicsModelBinding(report, set);
+    }
+
+    /// <summary>
+    /// Bug #386: the study's unmodelled policy applied to a binding after the overlay. The runner builds the coverage with the
+    /// LeaveOut policy whenever user or plug-in models are assigned (the policy changes nothing in the report but
+    /// <see cref="DynamicsModelCoverageReport.Simulable"/> and whether the machine data is returned), so a model that replaces
+    /// the record that blocked the coverage is bound and can lift the block. Under Refuse, a report that is still BLOCKED
+    /// after the overlay is then not simulable, exactly as <see cref="DynamicsModelCoverage"/> would have made it.
+    /// </summary>
+    internal static DynamicsModelBinding ApplyPolicy(DynamicsModelBinding binding, DynamicsUnmodelledPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        if (policy == DynamicsUnmodelledPolicy.LeaveOut || binding.Report.LikeForLike || !binding.Report.Simulable) return binding;
+        return new DynamicsModelBinding(binding.Report with { Simulable = false }, null);
     }
 
     /// <summary>Place the exciter-role assignments into the study's exciter list (aligned to <c>model.Generators</c>), each as a

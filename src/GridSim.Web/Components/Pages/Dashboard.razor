@@ -349,7 +349,11 @@ else
             _session = Sessions.Create(CaseId, SolverChoice.Parse(Solver),
                 Access.ClientKeyFor(CurrentUser(), HttpAccessor.HttpContext?.Connection.RemoteIpAddress));
             _frame = _session.Current;
-            _session.FrameProduced += OnFrame;
+            // #969: a per-session handler, so a frame an old session emits after it was replaced (its emit captured the
+            // delegate before the unsubscribe) is recognised and dropped instead of overwriting the new case's display.
+            SimSession owner = _session;
+            _frameHandler = f => OnFrame(owner, f);
+            _session.FrameProduced += _frameHandler;
             _session.StateChanged += OnStateChanged;
             _presenceHandle = Presence.Register(CaseId, _session.IsRaw);
             StartPresenceHeartbeat();
@@ -360,8 +364,11 @@ else
         }
     }
 
-    private void OnFrame(FrameEnvelope f)
+    private Action<FrameEnvelope>? _frameHandler;
+
+    private void OnFrame(SimSession from, FrameEnvelope f)
     {
+        if (!ReferenceEquals(from, _session)) return;   // #969: a late frame from a replaced session
         _frame = f;
         TouchPresence();
         _ = InvokeAsync(StateHasChanged);
@@ -441,7 +448,8 @@ else
         Presence.Unregister(_presenceHandle);
         _presenceHandle = null;
         if (_session is null) return;
-        _session.FrameProduced -= OnFrame;
+        if (_frameHandler is not null) _session.FrameProduced -= _frameHandler;
+        _frameHandler = null;
         _session.StateChanged -= OnStateChanged;
         SimSession s = _session;
         _session = null;

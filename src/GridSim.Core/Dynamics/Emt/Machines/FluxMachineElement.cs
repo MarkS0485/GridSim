@@ -39,6 +39,11 @@ public abstract class FluxMachineElement : NodalElement
     private protected double Omega, Alpha, Theta, EfdNow, Te;
     private double[] _initPsi = Array.Empty<double>(), _initF = Array.Empty<double>();
     private double _initOmega, _initTheta;
+    // dynamics-012 (#128): the initial currents, stator (d, q, 0) voltages and torque, so the t = 0 probes read the state the
+    // machine was initialised to rather than zeros.
+    private double[] _initX = Array.Empty<double>();
+    private readonly double[] _initVs = new double[3];
+    private double _initTe;
     private protected bool Initialised;
 
     // step workspace
@@ -98,7 +103,7 @@ public abstract class FluxMachineElement : NodalElement
         Lam = Invert(Lmat, N);
         _k = new double[N * N]; _kinv = new double[N * N]; _rhs = new double[N]; _psiH = new double[N]; _dPsi = new double[N * NS];
         _iH = new double[NS]; _y = new double[NS * NS]; _x = new double[N]; _col = new double[N];
-        Psi = new double[N]; FPrev = new double[N]; _initPsi = new double[N]; _initF = new double[N];
+        Psi = new double[N]; FPrev = new double[N]; _initPsi = new double[N]; _initF = new double[N]; _initX = new double[N];
         _lu = new DenseLu(N);
     }
 
@@ -131,6 +136,9 @@ public abstract class FluxMachineElement : NodalElement
             for (int m = 0; m < N; m++) sp += Smat[j * N + m] * psi[m];
             _initF[j] = W0 * (-Rd[j] * x[j] + omega * sp + u);
         }
+        Array.Copy(x, _initX, N);
+        _initVs[0] = vd; _initVs[1] = vq; _initVs[2] = NS == 3 ? v0 : 0.0;
+        _initTe = Torque(psi, x);
         Initialised = true;
         Reset();
     }
@@ -162,8 +170,17 @@ public abstract class FluxMachineElement : NodalElement
         if (!Initialised) return;
         Array.Copy(_initPsi, Psi, N);
         Array.Copy(_initF, FPrev, N);
-        Omega = _initOmega; Theta = _initTheta; Alpha = 0.0; Te = 0.0; _tNow = 0.0;
+        Omega = _initOmega; Theta = _initTheta; Alpha = 0.0; Te = _initTe; _tNow = 0.0;
         Array.Clear(_iAbc);
+        // CBH-018 (bug hunt 2026-11-28): the solved currents and stator voltages are read by the t = 0 probes (field
+        // current, power, voltage) before the first step writes them, so they go back to their initial values on every run;
+        // a second run on the same network used to start from the previous run's last values. dynamics-012 (#128): the
+        // initial values are the initialised state (currents from the initial fluxes, the initial stator voltages and
+        // torque), not zeros, so the t = 0 sample of torque, field current, power and voltage is the initial steady state.
+        // Nothing in a step reads these before writing them, so every later sample is unchanged.
+        Array.Copy(_initX, _x, N);
+        Array.Clear(_vs);
+        Array.Copy(_initVs, _vs, NS);
         ResetMechanics();
     }
 
@@ -181,7 +198,10 @@ public abstract class FluxMachineElement : NodalElement
                 double a = W0 * (-Rd[i] * Lam[i * n + j] + wp * Smat[i * n + j]);
                 _k[i * n + j] = (i == j ? 1.0 : 0.0) - c * dt * a;
             }
-        if (!_lu!.Factor(_k)) throw new InvalidOperationException(FormattableString.Invariant($"{Name}: the machine step matrix is singular at t = {t:R} s."));
+        // dynamics2-018 (#311): a domain refusal (the numerical state cannot be stepped), marked so the emt3 verb reports it
+        // as the study's error rather than an internal one. Type and message unchanged.
+        if (!_lu!.Factor(_k))
+            throw GridSim.Core.Diagnostics.DomainRefusal.Mark(new InvalidOperationException(FormattableString.Invariant($"{Name}: the machine step matrix is singular at t = {t:R} s.")));
         for (int j = 0; j < n; j++)
         {
             Array.Clear(_col);

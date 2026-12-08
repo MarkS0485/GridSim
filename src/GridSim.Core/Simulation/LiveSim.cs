@@ -50,6 +50,11 @@ public sealed class LiveSim
     private readonly PowerFlowOptions? _opt;
     private readonly int _oltcPasses;
     private readonly Random _rng = new(LiveSolveSettings.LiveSimSeed);
+    // D4 (#1288 / #1293): an ambient draw a failed step consumed, handed to the retry so the noise sequence is the one an
+    // unfailed run sees (a seeded Random cannot be wound back).
+    private double? _carriedAmbientMw;
+    private double? _stepAmbientMw;      // the ambient this attempt used, once drawn (null before)
+    private double _stepFoldedTripMw;    // the pending trips this attempt folded into the deficit
 
     private double _minutes = LiveSolveSettings.StartMinuteOfDay;   // start at 08:00
     private PowerFlowResult? _lastResult;   // warm-start seed for the hold-steady path
@@ -171,7 +176,9 @@ public sealed class LiveSim
     public Assets.PassivePlantFleet? PassivePlant => _passivePlant;
 
     /// <summary>The passive-plant updates that will be applied before the next solve (null before the first observation).</summary>
-    public IReadOnlyList<Assets.BranchPlantState>? PassivePlantState => _passiveState;
+    /// <remarks>#1287: a read-only wrapper, so a caller cannot cast it back and edit what the next solve applies.</remarks>
+    public IReadOnlyList<Assets.BranchPlantState>? PassivePlantState =>
+        _passiveState is null ? null : new System.Collections.ObjectModel.ReadOnlyCollection<Assets.BranchPlantState>(_passiveState.ToArray());
 
     private readonly Assets.AssetDynamicsFleet? _assetFleet;
     private readonly Storage.StorageFleet? _storage;
@@ -302,6 +309,26 @@ public sealed class LiveSim
             throw new InvalidOperationException(
                 "LiveSim.ReplaceNetwork: the authored asset fleet binds units by position among the in-service generators, so the number "
                 + "of in-service generators cannot change while it runs; build the loop without asset dynamics to trip or close a generator.");
+        // #591: the fleet binds by position, so each in-service generator must still be the same unit (bus and name): two
+        // units at one bus swapped in the list would hand each the other's dispatch.
+        if (_assetFleet is not null)
+            for (int i = 0; i < network.Generators.Count; i++)
+            {
+                Generator g = network.Generators[i], g0 = _base.Generators[i];
+                if (g.Bus != g0.Bus || !string.Equals(g.Name, g0.Name, StringComparison.Ordinal))
+                    throw new InvalidOperationException(FormattableString.Invariant(
+                        $"LiveSim.ReplaceNetwork: in-service generator {i} is '{g.Name}' at bus {g.Bus}, but the authored asset fleet bound '{g0.Name}' at bus {g0.Bus} there; the generator order cannot change while it runs."));
+            }
+        // #817: the passive plant keys each controller by branch name and ends, so a renamed or rewired branch would
+        // silently lose its delayed taps and thermal state.
+        if (_passivePlant is not null)
+            for (int i = 0; i < network.Branches.Count; i++)
+            {
+                Branch b = network.Branches[i], b0 = _base.Branches[i];
+                if (b.From != b0.From || b.To != b0.To || !string.Equals(b.Name, b0.Name, StringComparison.Ordinal))
+                    throw new InvalidOperationException(FormattableString.Invariant(
+                        $"LiveSim.ReplaceNetwork: branch {i} is '{b.Name}' ({b.From} -> {b.To}), but the passive plant bound '{b0.Name}' ({b0.From} -> {b0.To}) there; branch identity cannot change while it runs."));
+            }
         _base = network;
     }
 
@@ -328,8 +355,74 @@ public sealed class LiveSim
         // positive step (the web transport ignores a non-positive pick; WPF and the CLI use fixed positive steps).
         if (!double.IsFinite(stepMinutes) || !(stepMinutes > 0.0))
             throw new ArgumentOutOfRangeException(nameof(stepMinutes), stepMinutes,
-                $"LiveSim.Step: the step must be a finite number of minutes above zero (got {stepMinutes:R}).");
+                FormattableString.Invariant($"LiveSim.Step: the step must be a finite number of minutes above zero (got {stepMinutes:R})."));
+        // #1010: the step is taken in seconds (x 60); a finite step that overflows there was refused by the integrator only
+        // after the pending trips had been folded in and decayed, so a retry lost them. Refused here, before any state moves.
+        if (!double.IsFinite(stepMinutes * 60.0))
+            throw new ArgumentOutOfRangeException(nameof(stepMinutes), stepMinutes,
+                FormattableString.Invariant($"LiveSim.Step: the step of {stepMinutes:R} minutes overflows when taken in seconds."));
 
+        // D4 (#1288 / #1293): the step is a transaction. Everything it moves (storage packs and books, the frequency integrator
+        // with its responders and every asset-fleet controller, the trip deficit and blackout, the warm start, the passive
+        // plant state, the clock) is captured first and put back if anything throws, so a retry of the same tick starts from
+        // exactly the state before the failed attempt. Before, a solve exception left the storage advanced over the interval
+        // while the clock and frequency stayed put (a retry advanced it twice), and an asset refusing part way through the
+        // fleet left the responders and the earlier assets stepped. A step that does not throw runs the same operations in
+        // the same order as before (the passive plant now advances after the frequency step instead of before it: the two
+        // read nothing of each other, so every number is the same), so its frame is bit for bit as before.
+        StepState before = CaptureStep();
+        _stepAmbientMw = null;
+        _stepFoldedTripMw = 0.0;
+        try
+        {
+            return StepCore(tick, stepMinutes, trace);
+        }
+        catch
+        {
+            RestoreStep(before);
+            throw;
+        }
+    }
+
+    /// <summary>D4 (#1288 / #1293): what <see cref="Step(int, double, Diagnostics.SolveTrace?)"/> captures before a tick.</summary>
+    private sealed record StepState(
+        Storage.StorageFleet.State? StorageState, object? Frequency, double TripDeficitMw, double LastBlackoutNetMw,
+        PowerFlowResult? LastResult, IReadOnlyList<Assets.BranchPlantState>? PassiveState, double Minutes,
+        IReadOnlySet<string> OpenBranches, double? CarriedAmbientMw);
+
+    private StepState CaptureStep() => new(
+        _storage?.Capture(),
+        _freqSim switch
+        {
+            AssetAwareFrequencyIntegrator a => a.CaptureState(),
+            FrequencyIntegrator p => p.CaptureState(),
+            _ => null,
+        },
+        _tripDeficitMw, _lastBlackoutNetMw, _lastResult, _passiveState, _minutes, _openBranches, _carriedAmbientMw);
+
+    private void RestoreStep(StepState s)
+    {
+        if (s.StorageState is not null) _storage!.Restore(s.StorageState);
+        switch (_freqSim)
+        {
+            case AssetAwareFrequencyIntegrator a when s.Frequency is not null: a.RestoreState(s.Frequency); break;
+            case FrequencyIntegrator p when s.Frequency is not null: p.RestoreState(s.Frequency); break;
+        }
+        _tripDeficitMw = s.TripDeficitMw;
+        _lastBlackoutNetMw = s.LastBlackoutNetMw;
+        _lastResult = s.LastResult;
+        _passiveState = s.PassiveState;
+        _minutes = s.Minutes;
+        _openBranches = s.OpenBranches;
+        // The trips folded in by the failed attempt go back to the pending slot (with any injected since), and an ambient
+        // draw it made is carried to the retry.
+        lock (_tripGate) _pendingTripMw += _stepFoldedTripMw;
+        _carriedAmbientMw = _stepAmbientMw ?? s.CarriedAmbientMw;
+    }
+
+    /// <summary>The body of one tick (see <see cref="Step(int, double, Diagnostics.SolveTrace?)"/>).</summary>
+    private SimFrame StepCore(int tick, double stepMinutes, Diagnostics.SolveTrace? trace)
+    {
         double hour = (_minutes / 60.0) % 24.0;
         // Hold-steady mode (IEEE/MATPOWER cases with no GB demand profile): keep the base
         // model's own loads constant and re-solve the same operating point, warm-started from
@@ -373,7 +466,7 @@ public sealed class LiveSim
         // for islanding/blackout before solving. The net load lost to a blackout becomes a one-off frequency
         // perturbation (load lost = surplus = frequency up). Empty set = no work (fully-connected solve).
         // Fold in any trips injected from another thread since the last step, atomically.
-        lock (_tripGate) { _tripDeficitMw += _pendingTripMw; _pendingTripMw = 0; }
+        lock (_tripGate) { _stepFoldedTripMw = _pendingTripMw; _tripDeficitMw += _pendingTripMw; _pendingTripMw = 0; }
 
         if (_openBranches.Count > 0)
         {
@@ -427,17 +520,23 @@ public sealed class LiveSim
         // shows real RoCoF/recovery; at coarse dt it just settles.
         double dtSeconds = stepMinutes * 60.0;
 
-        // Passive plant (R058): advance every controller by this tick against the state just solved, and keep the
-        // updates for the next tick. Only a CONVERGED solve is an observation (R039); otherwise the previous
-        // updates are held unchanged.
-        if (_passivePlant is not null && r.Converged)
-            _passiveState = _passivePlant.Advance(dtSeconds, _minutes * 60.0, r, solved);
-
         _tripDeficitMw *=DetMath.Exp(-dtSeconds / SecondaryTauS);        // secondary restoration
         if (Math.Abs(_tripDeficitMw) < LiveSolveSettings.TripDeficitZeroMw) _tripDeficitMw = 0;
-        double ambient = (_rng.NextDouble() - 0.5) * 2.0 * _ambientMw;
+        // D4 (#1288 / #1293): a retry after a failed attempt uses the ambient that attempt drew (see _carriedAmbientMw).
+        double ambient;
+        if (_carriedAmbientMw is double carried) { ambient = carried; _carriedAmbientMw = null; }
+        else ambient = (_rng.NextDouble() - 0.5) * 2.0 * _ambientMw;
+        _stepAmbientMw = ambient;
         _freqSim.Step(dtSeconds, ambient + _tripDeficitMw);
         double freq = _freqSim.FrequencyHz;
+
+        // Passive plant (R058): advance every controller by this tick against the state just solved, and keep the
+        // updates for the next tick. Only a CONVERGED solve is an observation (R039); otherwise the previous
+        // updates are held unchanged. D4: after the frequency step (it reads nothing the frequency step writes, nor the
+        // other way round), so it is the tick's last move: it checks its inputs before any plant moves, so nothing after
+        // it can throw and leave it advanced.
+        if (_passivePlant is not null && r.Converged)
+            _passiveState = _passivePlant.Advance(dtSeconds, _minutes * 60.0, r, solved);
 
         _minutes += stepMinutes;
 

@@ -23,6 +23,7 @@ public static class PhaseShifterSensitivity
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(factors);
+        factors.RequireBuiltFor(model, "Phase-shifter sensitivity");   // #1267 (P3)
         if (branch < 0 || branch >= model.Branches.Count)
             throw new ArgumentOutOfRangeException(nameof(branch), branch, $"the model has {model.Branches.Count} branches.");
         Branch br = model.Branches[branch];

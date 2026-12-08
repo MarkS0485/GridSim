@@ -167,6 +167,14 @@ The lint refuses, by name, wherever the plug-in's IL, signatures or metadata ref
 - Environment readings: `OperatingSystem`, the current culture (`CultureInfo.CurrentCulture` and its relatives,
   `NumberFormatInfo.CurrentInfo`, `RegionInfo.CurrentRegion`), `TimeZoneInfo`, `JitInfo`, `GCSettings`, `RuntimeFeature`,
   weak references.
+- The framework members that read the current culture inside: `string.Compare`, `StartsWith`, `EndsWith`, `IndexOf`,
+  `LastIndexOf` (the `string` overloads), `ToUpper` and `ToLower` (of `string` and `char`) without a `StringComparison`,
+  `IFormatProvider` or `CultureInfo`; `string.CompareTo`; `string.Format` and `StringBuilder.AppendFormat` without an
+  `IFormatProvider`; `StringBuilder.Append` and `Insert` of a `double`, `float`, `decimal` or `Half`; an interpolated
+  string with a formatted value (`$"{x}"`; write `string.Create(CultureInfo.InvariantCulture, $"{x}")`);
+  `Comparer<string>.Default` and `List<string>.Sort()`. The ordinal and invariant overloads, `CompareOrdinal`,
+  `ToUpperInvariant` and `ToLowerInvariant`, and the `char` overloads of `StartsWith`, `EndsWith`, `IndexOf` and
+  `LastIndexOf` stay allowed.
 - Reflection: `System.Type`, the `System.Reflection` namespace (its attribute types excepted: the SDK writes them on every
   assembly), expression trees (`System.Linq.Expressions`), `Delegate.DynamicInvoke`, `UnsafeAccessor`, an
   `IgnoresAccessChecksTo` attribute (defined or referenced), and any method without a body of its own (extern).

@@ -171,13 +171,17 @@ public static class C37118Decoder
         C37118CommonHeader h = C37118CommonHeader.Parse(frame);
         if (h.FrameType != C37118FrameType.Data)
             return new C37118DataFrame(FrameDecodeStatus.NotDataFrame, default, 0, Array.Empty<Phasor>(), 0, 0);
+        // #686: protocol version 0 is defined by no edition (the CONFIG parser refuses it, GR-826); such a frame is not read.
+        if (h.Version == 0)
+            return new C37118DataFrame(FrameDecodeStatus.Malformed, default, 0, Array.Empty<Phasor>(), 0, 0);
 
         int off = 14;
         // header + STAT + phasors + FREQ/DFREQ + analogues + digital words + CHK
         int need = off + BlockSize(phasorCount, format, analogCount, digitalCount) + 2;
         // GR-831: the frame must be exactly the size this configuration describes, as on the stream overload. A longer
         // one (a multi-PMU frame, or extra channels) decoded its first block as Ok and dropped the rest silently.
-        if (frame.Length < need || h.FrameSize != need)
+        // #683: and the span must be exactly that frame: bytes after it (another frame, or junk) are not silently ignored.
+        if (frame.Length != need || h.FrameSize != need)
             return new C37118DataFrame(FrameDecodeStatus.Malformed, default, 0, Array.Empty<Phasor>(), 0, 0);
         // D-DOC-111 companion: a FRACSEC of TIME_BASE or more is not a fraction of a second; the frame is malformed.
         if (!FracSecInRange(h, timeBase))
@@ -320,8 +324,12 @@ public static class C37118Decoder
         {
             // Integer (Table 5): FREQ = deviation from FNOM in millihertz, DFREQ = ROCOF x 100 (R293). 'pmu' is
             // never null here: the float-only overload refuses an integer FREQ format before calling Decode.
-            freq = pmu!.NominalHz + BinaryPrimitives.ReadInt16BigEndian(frame[off..]) / 1000.0;
-            dfreq = BinaryPrimitives.ReadInt16BigEndian(frame[(off + 2)..]) / 100.0;
+            // numerics-008 (#187): the 0x8000 no-data fill the phasor branch honours applies to these 16-bit fields too; it
+            // used to decode as FNOM - 32.768 Hz and -327.68 Hz/s with status Ok. A missing field is NaN, as a float one is.
+            short rawFreq = BinaryPrimitives.ReadInt16BigEndian(frame[off..]);
+            short rawDfreq = BinaryPrimitives.ReadInt16BigEndian(frame[(off + 2)..]);
+            freq = rawFreq == short.MinValue ? double.NaN : pmu!.NominalHz + rawFreq / 1000.0;
+            dfreq = rawDfreq == short.MinValue ? double.NaN : rawDfreq / 100.0;
             off += 4;
         }
 
@@ -362,6 +370,8 @@ public static class C37118Decoder
         C37118CommonHeader h = C37118CommonHeader.Parse(frame);
         if (h.FrameType != C37118FrameType.Data)
             return new C37118StreamDataFrame(FrameDecodeStatus.NotDataFrame, default, h.IdCode, Array.Empty<C37118PmuBlock>());
+        if (h.Version == 0)   // #686, as on the single-PMU path
+            return new C37118StreamDataFrame(FrameDecodeStatus.Malformed, default, h.IdCode, Array.Empty<C37118PmuBlock>());
         // GR-304: a parsed configuration knows its stream's IDCODE. A DATA frame from any other stream is refused before
         // its size is even compared: two streams whose frames happen to be the same length used to decode one with the
         // other's configuration (other phasors, other scale factors) and report the result as Ok.
@@ -371,7 +381,7 @@ public static class C37118Decoder
         int need = 14 + 2;
         foreach (PmuConfig pmu in config.Pmus) need += BlockSize(pmu.PhasorCount, pmu.Format, pmu.AnalogCount, pmu.DigitalCount);
         // A multi-PMU frame of the wrong length means the configuration does not describe it: refuse it whole.
-        if (frame.Length < need || h.FrameSize != need)
+        if (frame.Length != need || h.FrameSize != need)   // #683: exactly one frame, no trailing bytes
             return new C37118StreamDataFrame(FrameDecodeStatus.Malformed, default, h.IdCode, Array.Empty<C37118PmuBlock>());
         // D-DOC-111 companion: a FRACSEC of TIME_BASE or more is not a fraction of a second; the frame is malformed.
         if (!FracSecInRange(h, config.TimeBase))

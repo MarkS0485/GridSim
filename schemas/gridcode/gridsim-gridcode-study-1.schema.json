@@ -9,8 +9,14 @@
   "properties": {
     "schema": { "const": "gridsim-gridcode-study/1" },
     "label": { "type": "string", "minLength": 1 },
-    "case": { "type": "string", "description": "The case, read as any case argument." },
-    "dynData": { "type": "string", "description": "A gridsim-dynamics/2 file, or a .dyr file for a .raw case, binding every in-service generator." },
+    "case": {
+      "description": "The case, read as any case argument: a path relative to the study file, or { path, sha256 } binding it to its identity (the SHA-256 of a single case file; of the consumed-file list for a case folder or .json case; of the build identity and serialised model for a built-in name). The identity is recorded as provenance.caseSha256.",
+      "oneOf": [ { "type": "string" }, { "$ref": "#/$defs/boundFile" } ]
+    },
+    "dynData": {
+      "description": "A gridsim-dynamics/2 file, or a .dyr file for a .raw case, binding every in-service generator: a path, or { path, sha256 } binding it to the SHA-256 of its bytes.",
+      "oneOf": [ { "type": "string" }, { "$ref": "#/$defs/boundFile" } ]
+    },
     "unit": {
       "type": "object", "additionalProperties": false, "required": ["bus"],
       "properties": { "bus": { "type": "integer" }, "name": { "type": "string" } }
@@ -36,6 +42,13 @@
     "checks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/check" } }
   },
   "$defs": {
+    "boundFile": {
+      "type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "description": "Relative to the study file." },
+        "sha256": { "type": "string", "pattern": "^[0-9A-Fa-f]{64}$", "description": "The identity the file must have; a mismatch is refused, naming the resolved identity." }
+      }
+    },
     "fault": {
       "type": "object", "additionalProperties": false,
       "properties": {

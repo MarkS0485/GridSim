@@ -103,12 +103,17 @@ internal static class ProbabilisticCommand
             string? outPath = output is null ? null : Path.GetFullPath(output);
             if (outPath is not null && (File.Exists(outPath) || Directory.Exists(outPath)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] bytes = File.ReadAllBytes(studyPath);
+            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(studyPath);
             using JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes));
             TransmissionSecurityCommand.CheckDuplicates(document.RootElement);
             Request req = JsonSerializer.Deserialize<Request>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, TransmissionSecurityCommand.Json) ?? throw new InvalidDataException("Study is null.");
             if (req.SchemaVersion != 1) throw new InvalidDataException("schemaVersion must be 1.");
             if (req.Methods is null || req.Methods.Length == 0) throw new InvalidDataException("At least one method is required.");
+            // studies-011 (#373): the nullable annotations are not applied to array elements, so a [null] row reached a member
+            // access below and ended as an internal error (NullReferenceException); refused as the sibling study verbs do.
+            // #373: the refusal names the first null row's place, as the harmonic planning reader does.
+            string? nullRow = FirstNullRow(req);
+            if (nullRow is not null) throw new InvalidDataException($"Array rows cannot be null (at {nullRow}).");
             string domain = req.Domain ?? req.Study;
             var methodResults = new List<object>();
             bool allComplete = true;
@@ -216,7 +221,7 @@ internal static class ProbabilisticCommand
         if (string.IsNullOrWhiteSpace(c.Sha256)) throw new InvalidDataException("case.sha256 is required.");
         if (c.Path is string relative)
         {
-            string path = Path.GetFullPath(relative, Path.GetDirectoryName(studyPath)!);
+            string path = GridSim.Core.Security.SideFile.Resolve(relative, Path.GetDirectoryName(studyPath)!, "case.path");
             var files = TransmissionSecurityCommand.Inputs(path, root);
             bool native = Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
             string identity = native
@@ -300,15 +305,48 @@ internal static class ProbabilisticCommand
         }).ToArray();
     }
 
+    /// <summary>The JSON path of the first null array row ($.methods[0], $.inputs[2].distribution.atoms[1], ...), or null.</summary>
+    private static string? FirstNullRow(Request req)
+    {
+        for (int i = 0; i < req.Methods.Length; i++) if (req.Methods[i] is null) return $"$.methods[{i}]";
+        if (req.Inputs is not null)
+            for (int i = 0; i < req.Inputs.Length; i++)
+            {
+                if (req.Inputs[i] is null) return $"$.inputs[{i}]";
+                AtomInput[]? atoms = req.Inputs[i].Distribution.Atoms;
+                if (atoms is not null)
+                    for (int k = 0; k < atoms.Length; k++) if (atoms[k] is null) return $"$.inputs[{i}].distribution.atoms[{k}]";
+            }
+        if (req.Correlation is not null)
+            for (int i = 0; i < req.Correlation.Length; i++) if (req.Correlation[i] is null) return $"$.correlation[{i}]";
+        if (req.Units is not null)
+            for (int i = 0; i < req.Units.Length; i++)
+            {
+                if (req.Units[i] is null) return $"$.units[{i}]";
+                StateRow[]? states = req.Units[i].States;
+                if (states is not null)
+                    for (int k = 0; k < states.Length; k++) if (states[k] is null) return $"$.units[{i}].states[{k}]";
+            }
+        return null;
+    }
+
+    /// <summary>#373: the most load hours an adequacy study takes (a hundred years of 8,760 hours), for hourlyMw and hours alike.</summary>
+    internal const int MaxLoadHours = 876_000;
+
     private static double[] BuildLoad(Request req)
     {
         LoadRow l = req.Load ?? throw new InvalidDataException("An adequacy study needs a load.");
         if (l.HourlyMw is not null)
         {
             if (l.ConstantMw.HasValue || l.Hours.HasValue) throw new InvalidDataException("load: give hourlyMw, or constantMw with hours, not both.");
+            if (l.HourlyMw.Length > MaxLoadHours)
+                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"load.hourlyMw has {l.HourlyMw.Length} hours; an adequacy study takes at most {MaxLoadHours}."));
             return l.HourlyMw;
         }
         if (!l.ConstantMw.HasValue || !l.Hours.HasValue || l.Hours.Value < 1) throw new InvalidDataException("load: give hourlyMw, or constantMw with hours (at least 1).");
+        // #373: hours was unbounded ("hours": 2147483647 asked for a 16 GB array, an internal out-of-memory error).
+        if (l.Hours.Value > MaxLoadHours)
+            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"load.hours is {l.Hours.Value}; an adequacy study takes at most {MaxLoadHours}."));
         return Enumerable.Repeat(l.ConstantMw.Value, l.Hours.Value).ToArray();
     }
 }

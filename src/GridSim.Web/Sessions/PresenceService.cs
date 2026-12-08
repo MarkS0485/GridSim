@@ -171,7 +171,15 @@ public sealed class PresenceService : IDisposable
             string stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
             string target = Path.Combine(dir, $"{stem}-{stamp}.jsonl");
             for (int k = 2; File.Exists(target); k++) target = Path.Combine(dir, $"{stem}-{stamp}-{k}.jsonl");
-            File.Move(_logPath, target);
+            try { File.Move(_logPath, target); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // GR-482: the live log was not moved, so its visits are still counted from it; put the sidecar back to
+                // the rotated count it held, or the next start-up counts these visits twice (sidecar plus live file).
+                File.WriteAllText(tmp, _rotatedVisits.ToString(CultureInfo.InvariantCulture));
+                File.Move(tmp, side, overwrite: true);
+                throw;
+            }
             File.AppendAllText(_logPath, string.Empty);
             _rotatedVisits = rotated;
             _liveVisits = 0;
@@ -253,8 +261,9 @@ public sealed class PresenceService : IDisposable
     {
         DateTime cutoff = DateTime.UtcNow - StaleAfter;
         foreach (KeyValuePair<string, Viewer> kv in _viewers)
-            if (kv.Value.LastSeenUtc < cutoff && _viewers.TryRemove(kv.Key, out Viewer? gone))
-                LogLeave(gone);
+            // #1000: remove only the stale entry seen here; a heartbeat that replaced it since keeps the viewer.
+            if (kv.Value.LastSeenUtc < cutoff && _viewers.TryRemove(kv))
+                LogLeave(kv.Value);
         return _viewers.Values.OrderBy(v => v.ConnectedUtc).ToList();
     }
 

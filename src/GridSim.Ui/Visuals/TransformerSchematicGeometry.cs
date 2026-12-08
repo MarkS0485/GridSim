@@ -60,7 +60,7 @@ public readonly record struct TransformerSchematicInput
 /// <para>This is the arithmetic of the WPF <c>Visuals/TransformerSchematic.cs</c> <c>OnRender</c>, moved here
 /// operation for operation and call for call: <see cref="Compute"/> returns the very drawing calls the old code made,
 /// in the same order, with the same numbers, colours, layers and text, so the WPF control (which now only replays them)
-/// draws the same pixels. <c>UiAssetVisualsParityTests</c> pins this against a verbatim copy of the old WPF code, bit
+/// draws the same pixels. <c>UiAssetVisualsParityTests</c> (retired with WPF, 2026-12-01) pinned this against a verbatim copy of the old WPF code, bit
 /// for bit. The text is formatted with the current culture, as the old interpolated strings were.</para>
 ///
 /// <para>No trigonometry beyond one square root (the phase voltage, V_LL / sqrt(3)).</para>

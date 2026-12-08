@@ -127,10 +127,24 @@ public sealed record FrozenParameterSet(string AnchorEventId, DynamicsConfig Sha
         Num(nameof(DynamicsConfig.FormingSetpointMw), f.FormingSetpointMw, candidate.FormingSetpointMw);
         Same(nameof(DynamicsConfig.Forming), f.Forming, candidate.Forming);
         Same(nameof(DynamicsConfig.InertiaModel), f.InertiaModel, candidate.InertiaModel);
-        Same(nameof(DynamicsConfig.Distributed), f.Distributed, candidate.Distributed);
+        // final-007 (#394): DistributedConfig's record equality compares its ProvidedTauSeconds map by reference, so a
+        // config rebuilt from the same values (a fresh dictionary, re-read from GDA) read as changed and BlindPredict
+        // refused it. The map is compared by content (same keys, same doubles); every other member as before.
+        if (!SameDistributed(f.Distributed, candidate.Distributed))
+            d.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{nameof(DynamicsConfig.Distributed)} ({f.Distributed} -> {candidate.Distributed})"));
         Same(nameof(DynamicsConfig.EnableAssetDynamics), f.EnableAssetDynamics, candidate.EnableAssetDynamics);
         Same(nameof(DynamicsConfig.EnablePassivePlant), f.EnablePassivePlant, candidate.EnablePassivePlant);
         return d;
+    }
+
+    private static bool SameDistributed(GridSim.Core.Dynamics.Distributed.DistributedConfig? a, GridSim.Core.Dynamics.Distributed.DistributedConfig? b)
+    {
+        if (a is null || b is null) return a is null && b is null;
+        if (!EqualityComparer<GridSim.Core.Dynamics.Distributed.DistributedConfig>.Default.Equals(a with { ProvidedTauSeconds = null }, b with { ProvidedTauSeconds = null }))
+            return false;
+        IReadOnlyDictionary<(int From, int To), double>? x = a.ProvidedTauSeconds, y = b.ProvidedTauSeconds;
+        if (x is null || y is null) return x is null && y is null;
+        return x.Count == y.Count && x.All(kv => y.TryGetValue(kv.Key, out double v) && v.Equals(kv.Value));
     }
 }
 
@@ -168,6 +182,7 @@ public static class AssetValidation
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(recorded);
         tol ??= ValidationTolerance.Default;
+        RequireValidTolerance(tol);
         double simStepS = sim.Points.Count >= 2 ? (sim.Points[1].Time - sim.Points[0].Time).TotalSeconds : 0.0;
         double cadenceS = recorded.SampleIntervalS();
         // "Coarser" means by more than half a step, so a trace sampled AT the simulation step (whose gaps differ from the
@@ -202,6 +217,7 @@ public static class AssetValidation
         ArgumentNullException.ThrowIfNull(shared);
         ArgumentNullException.ThrowIfNull(blindEvent);
         ArgumentNullException.ThrowIfNull(recorded);
+        if (tol is not null) RequireValidTolerance(tol);   // #897: before the replay runs
         if (string.Equals(blindEvent.Id, frozen.AnchorEventId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 $"Blind prediction refused: '{blindEvent.Id}' is the anchor event the parameters were frozen on. Predicting it " +
@@ -216,5 +232,16 @@ public static class AssetValidation
         DynamicsConfig cfg = ReplayValidator.ExtendToCover(blindEvent.ApplyRecordedServices(shared), events);
         FrequencyResponse sim = FrequencyDynamics.Simulate(blindEvent.PreEventInertiaMwS, blindEvent.PreEventDemandMw, events, cfg);
         return Compare(sim, recorded, tol);
+    }
+
+    /// <summary>#897: each acceptance tolerance must be a finite number, 0 or more. An infinite one passed every finite
+    /// residual (so any prediction "passed"), a NaN one failed every residual, and a negative one failed even a perfect
+    /// match.</summary>
+    private static void RequireValidTolerance(ValidationTolerance tol)
+    {
+        foreach ((string name, double v) in new[] { ("NadirHz", tol.NadirHz), ("RocofHzPerS", tol.RocofHzPerS), ("NadirTimeS", tol.NadirTimeS) })
+            if (!(v >= 0.0) || !double.IsFinite(v))
+                throw new ArgumentOutOfRangeException(nameof(tol), v,
+                    $"The validation tolerance {name} must be a finite number, 0 or more.");
     }
 }

@@ -54,7 +54,7 @@ public static class OneAxisMachine
     {
         /// <summary>Inertia constant H (s); must be &gt; 0 (the swing divides by 2H).</summary>
         public double InertiaSeconds { get; } = InertiaSeconds > 0.0
-            ? InertiaSeconds : throw new ArgumentOutOfRangeException(nameof(InertiaSeconds), "H must be > 0.");
+            ? Finite(InertiaSeconds, nameof(InertiaSeconds)) : throw new ArgumentOutOfRangeException(nameof(InertiaSeconds), "H must be > 0.");
         /// <summary>
         /// Synchronous d-axis reactance Xd (pu); must be finite, &gt; 0 and at least <see cref="Xdp"/>.
         /// <para>N321 (LF7, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the D-DOC-056 rule that
@@ -68,19 +68,28 @@ public static class OneAxisMachine
         /// </summary>
         public double Xd { get; } = double.IsFinite(Xd) && Xd > 0.0 && Xd >= Xdp
             ? Xd : throw new ArgumentOutOfRangeException(nameof(Xd), Xd,
-                $"Xd must be a finite number > 0 and at least X'd (got Xd = {Xd}, X'd = {Xdp}).");
+                FormattableString.Invariant($"Xd must be a finite number > 0 and at least X'd (got Xd = {Xd}, X'd = {Xdp})."));
         /// <summary>Transient d-axis reactance X'd (pu); must be &gt; 0.</summary>
         public double Xdp { get; } = Xdp > 0.0
-            ? Xdp : throw new ArgumentOutOfRangeException(nameof(Xdp), "X'd must be > 0.");
+            ? Finite(Xdp, nameof(Xdp)) : throw new ArgumentOutOfRangeException(nameof(Xdp), "X'd must be > 0.");
         /// <summary>Synchronous q-axis reactance Xq (pu); must be &gt; 0.</summary>
         public double Xq { get; } = Xq > 0.0
-            ? Xq : throw new ArgumentOutOfRangeException(nameof(Xq), "Xq must be > 0.");
+            ? Finite(Xq, nameof(Xq)) : throw new ArgumentOutOfRangeException(nameof(Xq), "Xq must be > 0.");
         /// <summary>Open-circuit field time constant T'do (s); must be &gt; 0.</summary>
         public double Tdop { get; } = Tdop > 0.0
-            ? Tdop : throw new ArgumentOutOfRangeException(nameof(Tdop), "T'do must be > 0.");
+            ? Finite(Tdop, nameof(Tdop)) : throw new ArgumentOutOfRangeException(nameof(Tdop), "T'do must be > 0.");
         /// <summary>External reactance Xe to the infinite bus (pu); must be &gt;= 0.</summary>
         public double ExternalReactance { get; } = ExternalReactance >= 0.0
-            ? ExternalReactance : throw new ArgumentOutOfRangeException(nameof(ExternalReactance), "Xe must be >= 0.");
+            ? Finite(ExternalReactance, nameof(ExternalReactance)) : throw new ArgumentOutOfRangeException(nameof(ExternalReactance), "Xe must be >= 0.");
+        /// <summary>Damping D (pu); must be finite (#571: a NaN damping made the swing NaN even at zero speed).</summary>
+        public double DampingPu { get; } = Finite(DampingPu, nameof(DampingPu));
+        /// <summary>Infinite-bus voltage magnitude (pu); must be finite (#571).</summary>
+        public double InfiniteBusVoltagePu { get; } = Finite(InfiniteBusVoltagePu, nameof(InfiniteBusVoltagePu));
+
+        // #571: the sign checks above pass positive infinity (and some pass NaN); every physical value must also be finite.
+        // A finite value passes through unchanged, so every valid machine is built exactly as before.
+        private static double Finite(double value, string name) => double.IsFinite(value)
+            ? value : throw new ArgumentOutOfRangeException(name, value, FormattableString.Invariant($"{name} must be a finite number (got {value})."));
     }
 
     /// <summary>Trajectory: one entry per sample of each state and the derived terminal quantities.</summary>
@@ -149,11 +158,16 @@ public static class OneAxisMachine
     {
         if (!(stepSeconds > 0.0) || !double.IsFinite(stepSeconds)) throw new ArgumentOutOfRangeException(nameof(stepSeconds), stepSeconds, "the step must be a finite number of seconds above 0 (NaN used to pass this check).");
         if (!(durationSeconds >= 0.0) || !double.IsFinite(durationSeconds)) throw new ArgumentOutOfRangeException(nameof(durationSeconds), durationSeconds, "the duration must be a finite number of seconds, 0 or more.");
-        if (exciter is not null && double.IsNaN(voltageReferencePu))
+        // #1404: this was a NaN-only check, so an infinite reference passed although the message asks for a finite one.
+        if (exciter is not null && !double.IsFinite(voltageReferencePu))
             throw new ArgumentException("An exciter needs a finite voltageReference.", nameof(voltageReferencePu));
+        // #1404: a non-finite start state, forcing or frequency ran through the equations into a trace that looked complete.
+        foreach ((double v, string n) in new[] { (delta0, nameof(delta0)), (omega0, nameof(omega0)), (eqp0, nameof(eqp0)), (mechanicalPowerPu, nameof(mechanicalPowerPu)), (fieldVoltagePu, nameof(fieldVoltagePu)), (f0, nameof(f0)) })
+            if (!double.IsFinite(v)) throw new ArgumentOutOfRangeException(n, v, FormattableString.Invariant($"{n} must be a finite number (got {v})."));
+        if (!(f0 > 0.0)) throw new ArgumentOutOfRangeException(nameof(f0), f0, "f0 must be a nominal frequency above 0 Hz.");
 
         double ws = 2.0 * Math.PI * f0;
-        int steps = (int)Math.Round(durationSeconds / stepSeconds);
+        int steps = (int)MultiMachineSubtransient.CoveringStepCount(durationSeconds, stepSeconds);   // #927: covers the duration (was Math.Round)
 
         // E'q lives in the exact-ZOH first-order lag: T'do dE'q/dt = u - E'q, u = Efd - (Xd - X'd)*Id.
         var flux = new FirstOrderLag(gain: 1.0, timeConstantSeconds: p.Tdop);

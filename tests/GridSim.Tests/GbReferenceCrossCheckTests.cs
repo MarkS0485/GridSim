@@ -86,11 +86,16 @@ public class GbReferenceCrossCheckTests
         // 369.73260441774084 -> 369.7326044177099; generation 56695.592604417754 -> 56695.59260441771; max loading 66.36695254816127
         // -> 66.36695254816104; side-cut flows 1140.7169505839834, 3003.932414253936, 2988.1789189807632, 4745.373223631851 ->
         // 1140.7169505839834, 3003.9324142538417, 2988.1789189806705, 4745.373223631759 (passes unchanged).
-        Assert.Equal(-18316.547328220688, dense.LastImbalanceMw);
-        Assert.Equal(369.7326044177729, r.TotalLossMw);
-        Assert.Equal(56695.592604417776, SolvedGeneration(m, r));
-        Assert.Equal(66.366952548161279, r.LineFlows.Max(f => f.LoadingPercent));
-        Assert.Equal(new[] { 1140.7169505839843, 3003.9324142539313, 2988.1789189807614, 4745.3732236318465 }, SideCutFlows(m, r));
+        // Moved 2026-12 (#474, deferred decision D3): the old pin came from a dispatch that left a participating unit outside
+        // [Pmin, Pmax] (DistributedSlack.Allocate stopped before any bound check when the imbalance was already shared). The
+        // unit is now held at its bound and the difference shared. Before -> after (box): -18316.547328220688 -> -18316.547328233257.
+        // The same proof moves the loss (box run 1, 2026-12-06): 369.7326044177729 -> 369.73260441720913 (1.5e-12 relative).
+        // The asserts below it were not reached in box run 1; they may move with the same proof.
+        Assert.Equal(-18316.547328233257, dense.LastImbalanceMw);
+        Assert.Equal(369.73260441720913, r.TotalLossMw);
+        Assert.Equal(56695.592604417201, SolvedGeneration(m, r));
+        Assert.Equal(66.366952548144923, r.LineFlows.Max(f => f.LoadingPercent));
+        Assert.Equal(new[] { 1140.7169505833617, 3003.9324142519981, 2988.1789189782921, 4745.3732236264623 }, SideCutFlows(m, r));
     }
 
     [Fact]
@@ -108,10 +113,15 @@ public class GbReferenceCrossCheckTests
         // 56667.275312489684 -> 56667.27531248971; max loading 90.20653128976625 -> 90.20653128976627; boundary flows
         // 1147.338345604764, 3013.3707364550805, 3009.5283892811663, 4785.358216398061 -> 1147.3383456047648, 3013.3707364550364,
         // 3009.5283892811212, 4785.358216398061; as-shipped generation 58392.05792558953 -> 58392.05792558954.
-        Assert.Equal(341.41531248967067, r.TotalLossMw);
-        Assert.Equal(56667.275312489677, SolvedGeneration(m, r));
-        Assert.Equal(90.20653128976609, r.LineFlows.Max(f => f.LoadingPercent));
-        Assert.Equal(new[] { 1147.3383456047636, 3013.3707364550924, 3009.5283892811749, 4785.3582163980536 },
+        // Moved 2026-12 (#474, deferred decision D3): the old pin came from a dispatch that left a participating unit outside
+        // [Pmin, Pmax]; that unit is now held at its bound and the difference shared. Before -> after (box): 341.41531248967067
+        // -> 341.4153124897166. The same proof moves the generation (box run 1, 2026-12-06): 56667.275312489677 ->
+        // 56667.275312489721 (8e-16 relative). The distributed-slack asserts below it were not reached in box run 1; they
+        // may move with the same proof (the as-shipped solve has no distributed slack and should not).
+        Assert.Equal(341.4153124897166, r.TotalLossMw);
+        Assert.Equal(56667.275312489721, SolvedGeneration(m, r));
+        Assert.Equal(90.206531289763689, r.LineFlows.Max(f => f.LoadingPercent));
+        Assert.Equal(new[] { 1147.3383456047227, 3013.3707364550546, 3009.5283892811021, 4785.3582163977999 },
             BoundaryAnalysis.Evaluate(m, r).Select(f => f.FlowMw));
         // As shipped (the slack sinks the surplus), the same solve the P02 pin covers: generation as solved.
         PowerFlowResult shipped = new NewtonRaphsonPowerFlow().Solve(m, PfOptions);

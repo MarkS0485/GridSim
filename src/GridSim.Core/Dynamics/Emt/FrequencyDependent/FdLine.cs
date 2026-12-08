@@ -66,7 +66,9 @@ public sealed class FdLine : NodalElement
         for (int i = 0; i < _np; i++)
             if (endA[i] < 0 && endB[i] < 0) throw new ArgumentException($"{name}: conductor {i} has both ends at ground.");
         _nodes = [(int[])endA.Clone(), (int[])endB.Clone()];
-        _modes = modes.ToArray();
+        // #843: the modes are copied deep (pole and residue arrays included), so a caller cannot change a validated pole or
+        // residue after the checks below; Modes returns a fresh deep copy.
+        _modes = modes.Select(CopyMode).ToArray();
         _t = new double[_np, _np];
         if (transform is null)
         {
@@ -76,6 +78,9 @@ public sealed class FdLine : NodalElement
         else
         {
             if (transform.GetLength(0) != _np || transform.GetLength(1) != _np) throw new ArgumentException($"{name}: the transformation must be {_np} by {_np}.");
+            // #624: a NaN entry made every dot product NaN, which passed the orthonormality test below.
+            foreach (double x in transform)
+                if (!double.IsFinite(x)) throw new ArgumentException($"{name}: the modal transformation has an entry that is not finite.");
             for (int i = 0; i < _np; i++)
                 for (int j = 0; j < _np; j++)
                 {
@@ -92,16 +97,31 @@ public sealed class FdLine : NodalElement
                 if (!(p < 0) || !double.IsFinite(p)) throw new ArgumentException($"{name}: mode '{m.Name}' has a pole that is not strictly negative (unstable).");
             if (m.Yc.Poles.Length != m.Yc.Residues.Length || m.Amin.Poles.Length != m.Amin.Residues.Length)
                 throw new ArgumentException($"{name}: mode '{m.Name}' has poles and residues of different counts.");
+            // #843: the constant terms and residues must be finite too.
+            if (!double.IsFinite(m.Yc.D) || !double.IsFinite(m.Amin.D) || m.Yc.Residues.Concat(m.Amin.Residues).Any(r => !double.IsFinite(r)))
+                throw new ArgumentException($"{name}: mode '{m.Name}' has a constant term or residue that is not finite.");
         }
     }
 
-    /// <summary>The modes.</summary>
-    public IReadOnlyList<FdMode> Modes => _modes;
+    private static FdMode CopyMode(FdMode m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        static RationalFunction Copy(RationalFunction f) => new(f.D, (double[])f.Poles.Clone(), (double[])f.Residues.Clone());
+        return m with { Yc = Copy(m.Yc), Amin = Copy(m.Amin) };
+    }
+
+    /// <summary>#621: the most whole steps a mode's delay may span (its history ring holds that plus four doubles).</summary>
+    internal const double MaxDelaySteps = 100_000_000.0;
+
+    /// <summary>The modes (#843: a fresh deep copy at each read, so the line's own poles and residues cannot be changed).</summary>
+    public IReadOnlyList<FdMode> Modes => Array.AsReadOnly(_modes.Select(CopyMode).ToArray());
 
     internal override int CurrentChannels => 2 * _np;
+    internal override bool HasStateProbe => false;
 
     internal override void Validate(double dt, int nodeCount)
     {
+        CheckNodes(nodeCount, _nodes[0]); CheckNodes(nodeCount, _nodes[1]);
         for (int m = 0; m < _modes.Length; m++)
             if (_modes[m].DelaySeconds < dt * (1.0 - 1e-12))
                 throw new ArgumentException(FormattableString.Invariant($"mode '{_modes[m].Name}' has a travel time of {_modes[m].DelaySeconds:R} s, shorter than the step {dt:R} s; the step must not exceed the shortest travel time."));
@@ -114,6 +134,8 @@ public sealed class FdLine : NodalElement
             double q = _modes[m].DelaySeconds / dt;
             double rq = Math.Round(q);
             if (Math.Abs(q - rq) < 1e-9) q = rq;
+            if (!(q <= MaxDelaySteps))
+                throw new ArgumentException(FormattableString.Invariant($"mode '{_modes[m].Name}' has a travel time of {_modes[m].DelaySeconds:R} s, {q:R} steps of {dt:R} s, more than the {MaxDelaySteps:R} its history may hold."));
             _qFloor[m] = (int)Math.Floor(q);
             _qFrac[m] = q - _qFloor[m];
             _ringLen[m] = _qFloor[m] + 4;

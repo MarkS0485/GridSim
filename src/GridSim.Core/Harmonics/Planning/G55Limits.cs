@@ -113,12 +113,34 @@ public static class G55Limits
     {
         if (!(alpha >= 1.0) || !double.IsFinite(alpha)) throw new ArgumentOutOfRangeException(nameof(alpha), alpha, "The summation exponent must be finite and at least 1.");
         double sum = 0.0;
+        var seen = new List<double>();
         foreach (double v in values)
         {
             if (!(v >= 0.0) || !double.IsFinite(v)) throw new ArgumentOutOfRangeException(nameof(values), v, "A summed distortion must be finite and not negative.");
             sum += alpha == 1.0 ? v : DetMath.Pow(v, alpha);
+            seen.Add(v);
         }
-        return alpha == 1.0 ? sum : DetMath.Pow(sum, 1.0 / alpha);
+        if (double.IsFinite(sum)) return alpha == 1.0 ? sum : DetMath.Pow(sum, 1.0 / alpha);
+        return ScaledPowerSum(seen, alpha, 1.0, nameof(values));
+    }
+
+    /// <summary>
+    /// #1459: <c>(scale x sum (v / max)^alpha)^(1/alpha) x max</c>, the power sum taken relative to the largest value, for
+    /// when the plain sum of powers overflowed (every call whose plain sum is finite returns that, bit for bit as before).
+    /// <paramref name="divisor"/> divides the scaled sum (the n of a mean). A result that is still not finite is not
+    /// representable and is refused rather than published as infinity.
+    /// </summary>
+    internal static double ScaledPowerSum(IReadOnlyList<double> values, double alpha, double divisor, string paramName)
+    {
+        double max = 0.0;
+        foreach (double v in values) max = Math.Max(max, v);
+        double sum = 0.0;
+        foreach (double v in values) sum += alpha == 1.0 ? v / max : DetMath.Pow(v / max, alpha);
+        sum /= divisor;
+        double result = max * (alpha == 1.0 ? sum : DetMath.Pow(sum, 1.0 / alpha));
+        if (!double.IsFinite(result))
+            throw new ArgumentOutOfRangeException(paramName, result, "The summed values are too large: the result is not a representable number.");
+        return result;
     }
 
     /// <summary>

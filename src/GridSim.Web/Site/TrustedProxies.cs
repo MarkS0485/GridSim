@@ -11,7 +11,7 @@ namespace GridSim.Web.Site;
 /// <c>X-Forwarded-Proto</c>. Before N226 the app cleared ASP.NET's known-proxy lists, which makes the forwarded-headers
 /// middleware believe those headers from ANY caller: harmless only while the app is reachable from the proxy alone.
 /// A published port, a LAN binding or a container network shared with other services would let any client claim to be
-/// HTTPS (satisfying the sign-on cookie's Secure policy) or claim any client address.
+/// HTTPS (satisfying the sign-in cookie's Secure policy) or claim any client address.
 ///
 /// <para><b>The setting.</b> <c>GridSim:TrustedProxies</c> (environment variable <c>GridSim__TrustedProxies</c>): a
 /// comma-separated list of entries, each one of</para>

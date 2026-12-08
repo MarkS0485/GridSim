@@ -150,6 +150,8 @@ public static class SolverSelector
     public static (IPowerFlowSolver solver, SolverKind resolved, string label) Create(
         SolverKind kind, GridModel m, int sparseThreshold = DefaultSparseThreshold)
     {
+        // #911: an undefined kind used to fall to the dense Newton arm and be labelled as such.
+        if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind), kind, "SolverKind must be Auto, DenseNewton, SparseNewton or DistributionSweep.");
         SolverKind resolved = kind == SolverKind.Auto ? Resolve(m, sparseThreshold) : kind;
         IPowerFlowSolver solver = resolved switch
         {
@@ -165,6 +167,7 @@ public static class SolverSelector
     {
         SolverKind.DistributionSweep => "Backward-forward sweep",
         SolverKind.SparseNewton => "Newton-Raphson (sparse)",
+        _ when !Enum.IsDefined(kind) => throw new ArgumentOutOfRangeException(nameof(kind), kind, "SolverKind must be Auto, DenseNewton, SparseNewton or DistributionSweep."),   // #911
         _ => "Newton-Raphson (dense)",
     };
 }

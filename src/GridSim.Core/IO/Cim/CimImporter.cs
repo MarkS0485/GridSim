@@ -321,6 +321,16 @@ public sealed record CimNetwork(
 
     /// <summary><see cref="ShuntCompensators"/>, never null.</summary>
     public IReadOnlyList<CimShunt> Shunts => ShuntCompensators ?? Array.Empty<CimShunt>();
+
+    /// <summary>
+    /// #499: the lines whose two ConnectivityNodes closed switches join into one bus (N253). They are not branches (no
+    /// series current flows), but their pi-model shunts (bch, gch) are still energised at the joined bus, so the bridge
+    /// adds them there. Each entry's FromNode and ToNode are that bus. Null or empty when there are none.
+    /// </summary>
+    public IReadOnlyList<CimBranch>? BypassedLines { get; init; }
+
+    /// <summary><see cref="BypassedLines"/>, never null.</summary>
+    public IReadOnlyList<CimBranch> Bypassed => BypassedLines ?? Array.Empty<CimBranch>();
 }
 
 /// <summary>
@@ -915,6 +925,7 @@ public static partial class CimImporter
 
         // ---- lines ---------------------------------------------------------------------------------------
         var branches = new List<CimBranch>();
+        var bypassed = new List<CimBranch>();   // #499
         // N295 (CIM3, 2026-10): a SeriesCompensator (a series capacitor or reactor) is read here too: it is a series
         // branch of SeriesCompensator.r + j SeriesCompensator.x ohm with no charging, per-unitised exactly as a line.
         // CGMES 2.4.15 / 3.0 EQ: "A Series Compensator is a series capacitor or reactor or an AC transmission line
@@ -945,6 +956,19 @@ public static partial class CimImporter
                 // ConnectivityNode are a data error and still reach the bridge, which refuses the self-loop.)
                 notes.Add($"{line.Describe}: both its ends are on bus {ends[0]} once the closed switches are joined (the " +
                           "switches bypass it); it carries no current and is left out.");
+                // #499: its series path carries no current, but its two pi-model shunts are still energised at the joined
+                // bus (I_from + I_to = (g + j b) V): kept, for the bridge to add to that bus. A series compensator has none.
+                if (line.Class == "ACLineSegment")
+                {
+                    double bch = line.Number("ACLineSegment.bch") ?? 0.0, gch = line.Number("ACLineSegment.gch") ?? 0.0;
+                    if (bch != 0.0 || gch != 0.0)
+                    {
+                        double byKv = line.Resource("ConductingEquipment.BaseVoltage") is string byRef
+                                      && baseVoltage.TryGetValue(byRef, out double bk) ? bk : 0.0;
+                        bypassed.Add(new CimBranch(line.Mrid, line.Name, ends[0], ends[1], 0.0, 0.0, bch, byKv, G: gch));
+                        notes.Add($"{line.Describe}: its charging (bch) and shunt conductance (gch) stay on bus {ends[0]} as bus shunts.");
+                    }
+                }
                 continue;
             }
             // The line's own base voltage (ConductingEquipment.BaseVoltage), carried for the bridge's per-unit
@@ -1139,7 +1163,7 @@ public static partial class CimImporter
             branches = branches.Select(b => rating.TryGetValue(b.MRID, out double r) ? b with { RateAMva = r } : b).ToList();
             transformers = transformers.Select(t => rating.TryGetValue(t.MRID, out double r) && t.Ends.Count == 2 ? t with { RateAMva = r } : t).ToList();
         }
-        return new CimNetwork(buses, branches, loads, generators, transformers, notes, couplers, shunts, svcs);
+        return new CimNetwork(buses, branches, loads, generators, transformers, notes, couplers, shunts, svcs) { BypassedLines = bypassed };
     }
 
     /// <summary>

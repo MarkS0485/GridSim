@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- GridSim.Compute.Client (compute service phase 1, technical ch. 50): computes for a GridSim.Compute.Server. It
+       claims a partition, fetches the job's inputs by digest, runs the installed `gridsim study-case` over one job range as a child
+       process in a scratch folder, checks the contract id the run records, and returns each job's result. It carries
+       no solver of its own, so the bytes it returns are exactly what standalone GridSim writes. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>GridSim.Compute.Client</RootNamespace>
+    <AssemblyName>GridSim.Compute.Client</AssemblyName>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GridSim.Core\GridSim.Core.csproj" />
+  </ItemGroup>
+
+</Project>

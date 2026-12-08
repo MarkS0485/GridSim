@@ -9,7 +9,7 @@ public sealed class NonConvergedStateException : InvalidOperationException
 {
     public NonConvergedStateException(string study, PowerFlowResult state)
         : base($"{study}: the power-flow state it starts from did not converge (status {state.Status}, " +
-               $"max mismatch {state.MaxMismatch:E3} p.u. after {state.Iterations} iterations). A non-converged " +
+               FormattableString.Invariant($"max mismatch {state.MaxMismatch:E3} p.u. after {state.Iterations} iterations). A non-converged ") +
                "state is not a network state, so no result can be computed from it.")
     {
         Study = study;
@@ -37,6 +37,20 @@ public static class ConvergenceContract
     {
         ArgumentNullException.ThrowIfNull(state);
         if (!state.Converged) throw new NonConvergedStateException(study, state);
+        return state;
+    }
+
+    /// <summary>
+    /// P3 (deferred decisions D7; #726, #738, #1267): throw <see cref="Model.ModelMismatchException"/> naming
+    /// <paramref name="study"/> when <paramref name="state"/> records the model it was solved from and
+    /// <paramref name="model"/> is a different one (another <see cref="Model.ModelFingerprint"/>). A state that records
+    /// no model is accepted, exactly as before. Returns the state for fluent use.
+    /// </summary>
+    public static PowerFlowResult RequireSolvedFrom(this PowerFlowResult state, Model.GridModel model, string study)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(model);
+        Model.ModelFingerprint.Require(state.SolvedFrom, model, study, "solved state");
         return state;
     }
 }

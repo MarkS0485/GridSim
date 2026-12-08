@@ -167,7 +167,7 @@ internal static class ReduceCommand
                     string fullPath = Path.GetFullPath(outPath);
                     Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                     using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write))
-                    using (var sw = new StreamWriter(fs))
+                    using (var sw = new StreamWriter(fs) { NewLine = "\n" })
                         sw.Write(w.Text);
                     wnotes = w.Notes;
                 }
@@ -392,9 +392,26 @@ internal static class ReduceCommand
         if (outPath is not null)
         {
             WriteCase(red, outPath);
-            using (var fs = new FileStream(dynOut!, FileMode.CreateNew, FileAccess.Write))
-            using (var sw = new StreamWriter(fs))
+            // #816: the reduced case and its dynamics file are one set. If the dynamics file cannot be written, the case just
+            // written (and the partial dynamics file, once created) is removed again, so no case is left without its machine
+            // data and a retry is not refused by the leftovers. The error still reaches the caller.
+            bool dynCreated = false;
+            try
+            {
+                using var fs = new FileStream(dynOut!, FileMode.CreateNew, FileAccess.Write);
+                dynCreated = true;
+                using var sw = new StreamWriter(fs) { NewLine = "\n" };
                 sw.Write(eq.DynamicsJson);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (dynCreated) TryDelete(dynOut!);
+                string caseFull = Path.GetFullPath(outPath);
+                TryDelete(caseFull);
+                if (!Path.GetExtension(outPath).Equals(".m", StringComparison.OrdinalIgnoreCase))
+                    TryDelete(Path.Combine(Path.GetDirectoryName(caseFull)!, GridSim.Core.IO.Json.V2CaseWriter.NetworkFileNameFor(caseFull)));
+                throw;
+            }
             Console.WriteLine($"  machine dynamics (gridsim-dynamics/2) written to {dynOut}");
         }
         CliResult? rep = CliOutput.Report;
@@ -466,6 +483,12 @@ internal static class ReduceCommand
     private static string Z(Complex z) => double.IsInfinity(z.Real) || double.IsInfinity(z.Imaginary)
         ? "infinite" : $"{z.Real.ToString("R", Inv)} + j({z.Imaginary.ToString("R", Inv)})";
 
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort: the original error is reported */ }
+    }
+
     /// <summary>Write the reduced case as MATPOWER (.m) or a v2 JSON case (.json), never over an existing file.</summary>
     private static void WriteCase(GridModel red, string outPath)
     {
@@ -476,7 +499,7 @@ internal static class ReduceCommand
             string fullPath = Path.GetFullPath(outPath);
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
             using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write))
-            using (var sw = new StreamWriter(fs))
+            using (var sw = new StreamWriter(fs) { NewLine = "\n" })
                 sw.Write(w.Text);
             wnotes = w.Notes;
         }
@@ -495,7 +518,7 @@ internal static class ReduceCommand
         if (!File.Exists(path)) throw new UsageException($"--groups file '{path}' does not exist");
         var groups = new List<IReadOnlyList<int>>();
         int line = 0;
-        foreach (string raw in File.ReadAllLines(path))
+        foreach (string raw in GridSim.Core.IO.InputFile.ReadAllLines(path))
         {
             line++;
             string text = raw.Trim();
@@ -522,7 +545,7 @@ internal static class ReduceCommand
     /// new lines.</summary>
     internal static IReadOnlyList<int> ParseKeep(string keep)
     {
-        string text = File.Exists(keep) ? File.ReadAllText(keep) : keep;
+        string text = File.Exists(keep) ? GridSim.Core.IO.InputFile.ReadAllText(keep) : keep;
         var ids = new List<int>();
         foreach (string tok in text.Split(new[] { ',', ' ', '\t', '\r', '\n', ';' }, StringSplitOptions.RemoveEmptyEntries))
         {

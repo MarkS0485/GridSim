@@ -531,7 +531,12 @@ public sealed class Rc5Wp3bDynamicLibraryTests
         Assert.True(Math.Abs(pm - want) <= bound, $"Rselect 1: {pm:R} against Pm0 - dw / R = {want:R} (bound {bound:R})");
 
         // Rselect -1 (fuel valve stroke feedback), Flag 1, Dm 0.01: R valve = Pref - dw with Pref = R fsr0, so the stroke settles
-        // at fsr0 - dw / R and the power at Kturb (valve (1 + dw) - Wfnl) - Dm (1 + dw) (the turbine lag Tb 0.1 s settled).
+        // at fsr0 - dw / R and the power at Kturb (valve (1 + dw) - Wfnl) - Dm dw (the turbine lag Tb 0.1 s settled).
+        // Re-pinned 2026-12-01 for #248 / B213. GGOV1's damping for Dm >= 0 is Dm times the speed DEVIATION, zero at
+        // synchronous speed, and the initial stroke is Wfnl + Pm0 / Kturb with no Dm in it (GridKit's GGOV1 reference:
+        // P_damp = Dm w for Dm >= 0, (1 + w)^Dm only for Dm < 0; initialisation sets P_damp = 0). The old expectation
+        // charged Dm (1 + dw), a damping power of Dm at rated speed, which the definition makes zero. The two differ by
+        // exactly Dm = 0.01, the box run's measured move (0.66307 -> 0.67307).
         Ggov1 v = Ggov1Ref(-1, 1, 0.01);
         v.Initialize(0.6);
         double fsr0 = v.EquilibriumStroke(0.6);
@@ -540,7 +545,7 @@ public sealed class Rc5Wp3bDynamicLibraryTests
         double stroke = fsr0 - dw / r;
         double strokeBound = IntegralStall(v.GovernorOutput, 2.0, dt) / r + 8 * Eps / r;
         Assert.True(Math.Abs(v.ValveStroke - stroke) <= strokeBound, $"Rselect -1: stroke {v.ValveStroke:R} against {stroke:R} (bound {strokeBound:R})");
-        double wantV = 1.5 * (stroke * (1.0 + dw) - 0.2) - 0.01 * (1.0 + dw);
+        double wantV = 1.5 * (stroke * (1.0 + dw) - 0.2) - 0.01 * dw;
         double powerBound = 1.5 * strokeBound + LagStall(pv, 0.1, dt) + 8 * Eps;
         Assert.True(Math.Abs(pv - wantV) <= powerBound, $"Rselect -1: {pv:R} against {wantV:R} (bound {powerBound:R})");
 
@@ -701,7 +706,7 @@ public sealed class Rc5Wp3bDynamicLibraryTests
         MachineDynamicsSet set = LoadJson(r with { Json = tight }, raw.Model);
         GridModel m = raw.Model;
         PowerFlowResult pf = new NewtonRaphsonPowerFlow().Solve(m);
-        var ex = Assert.Throws<InvalidOperationException>(() => RmsTransientStability.Study(m, pf, m.Generators.Select((_, k) => set.For(k)!.Data).ToList(), 4, 0.1, 0.05,
+        var ex = Assert.Throws<RmsRefusedException>(() => RmsTransientStability.Study(m, pf, m.Generators.Select((_, k) => set.For(k)!.Data).ToList(), 4, 0.1, 0.05,
             stepSeconds: 0.005, durationSeconds: 0.1));
         Assert.Contains("GGOV1", ex.Message, StringComparison.Ordinal);
     }

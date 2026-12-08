@@ -118,16 +118,17 @@ public sealed class CaseCatalog
     /// <see cref="PrivateListingRole"/> and above; below it, the entries not found under <c>results/</c> or <c>gda-out/</c>.
     /// Listing only: opening a case by id is decided where it is opened.</summary>
     public IReadOnlyList<CaseEntry> EntriesFor(GridSim.Core.Security.OperationRole role) =>
-        role >= PrivateListingRole ? _entries : _entries.Where(e => !_privateIds.Contains(e.Id)).ToList();
+        role >= PrivateListingRole ? _entries.AsReadOnly() : _entries.Where(e => !_privateIds.Contains(e.Id)).ToList().AsReadOnly();
 
     /// <summary>Everything loadable, in a stable order (built-ins, GB JSON, MATPOWER, replays).</summary>
-    public IReadOnlyList<CaseEntry> Entries => _entries;
+    /// <remarks>#833: a read-only view; the backing list could be cast back and edited past the private-id index.</remarks>
+    public IReadOnlyList<CaseEntry> Entries => _entries.AsReadOnly();
 
     private readonly List<string> _skippedFolders = new();
 
     /// <summary>gda-out/ and results/ folders the scan could not read, each as "folder: reason" (empty when all
     /// were readable). Skipping keeps one bad folder from hiding every model; recording it keeps the skip visible.</summary>
-    public IReadOnlyList<string> SkippedFolders => _skippedFolders;
+    public IReadOnlyList<string> SkippedFolders => _skippedFolders.AsReadOnly();
 
     public CaseEntry? Find(string id) =>
         _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -181,7 +182,7 @@ public sealed class CaseCatalog
     // MATPOWER entry used to be bundled by its kind alone ("_ => true"), so any .m file the catalogue listed was exempt;
     // a shipped GB JSON id now also needs its folder to hold the shipped content. Built-in cases never touch a file and
     // stay bundled. Every shipped entry is unchanged (its files match the manifest).
-    // Bug #178: the model and its bundled verdict from checks made before AND after the load (BundledAcrossLoad).
+    // Bug #178 / #65: the model and its bundled verdict from the bytes the load read (BundledNetworks.LoadJudged).
     // GR-712 (November 2026): for a MATPOWER file the bundled verdict (a content hash) is taken FIRST, the file's bytes are
     // read ONCE, and when the file is not bundled the licence is checked against the bus rows its text declares BEFORE
     // the parser runs, so an oversize user model is refused without being parsed in full (a large file used to be parsed
@@ -192,10 +193,13 @@ public sealed class CaseCatalog
     private GridModel LoadEntry(CaseEntry e, out bool bundled, bool refuseBeforeParse = false)
     {
         string? matpowerText = null;
+        bool matpowerBundled = false;
         if (refuseBeforeParse && e.Kind == CaseKind.Matpower)
         {
-            bool bundledFirst = IsBundled(e);
-            byte[] bytes = File.ReadAllBytes(e.Path);
+            // #65: the bytes are read once, and the bundled verdict is taken from them (the same rule as IsBundled's for a
+            // MATPOWER file: in a data folder and listed in the manifest with this content's hash).
+            byte[] bytes = GridSim.Core.Licensing.BundledNetworks.ReadOnceBundled(e.Path, out bool bundledFirst);
+            matpowerBundled = bundledFirst;
             using (var reader = new StreamReader(new MemoryStream(bytes), detectEncodingFromByteOrderMarks: true))
                 matpowerText = reader.ReadToEnd();
             int rows = CountMatpowerBusRows(matpowerText);
@@ -212,10 +216,11 @@ public sealed class CaseCatalog
             _ => throw new InvalidOperationException($"Unhandled case kind {e.Kind}."),
         };
         if (e.Kind == CaseKind.BuiltIn) { bundled = true; return Load(); }   // built in: no file to check
-        bool before = IsBundled(e);
-        GridModel model = Load();
-        bundled = before && IsBundled(e);
-        return model;
+        // #65: the text read above was judged as it was read; parse it, and keep that verdict.
+        if (matpowerText is not null) { GridModel parsed = Load(); bundled = matpowerBundled; return parsed; }
+        // #65: every other file-backed case is judged on the bytes its loader read (one read; the content parsed is the
+        // content judged).
+        return GridSim.Core.Licensing.BundledNetworks.LoadJudged(() => Load(), () => IsBundled(e), out bundled);
     }
 
     /// <summary>

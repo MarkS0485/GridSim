@@ -47,6 +47,22 @@ public abstract class DataSourceTable : IDisposable
     public abstract IEnumerable<IRow> Rows();
     public virtual void Dispose() => GC.SuppressFinalize(this);
 
+    /// <summary>#1418 (D7, rule 6): the default limit on the Parquet bytes one table reads (the sum of its parts' file
+    /// sizes): 2 GiB.</summary>
+    public const long DefaultMaxParquetBytes = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>#1418 (D7, rule 6): the default limit on the cells (rows x columns) one Parquet table holds in memory:
+    /// 100 million (each cell is a boxed value, so several GB).</summary>
+    public const long DefaultMaxParquetCells = 100_000_000;
+
+    /// <summary>#1418: the Parquet byte limit in force (default <see cref="DefaultMaxParquetBytes"/>); set it to read a larger
+    /// dataset. A table over it is refused with <see cref="InvalidDataException"/> naming the limit.</summary>
+    public static long MaxParquetBytes { get; set; } = DefaultMaxParquetBytes;
+
+    /// <summary>#1418: the Parquet cell limit in force (default <see cref="DefaultMaxParquetCells"/>); set it to read a larger
+    /// dataset. A table over it is refused with <see cref="InvalidDataException"/> naming the limit.</summary>
+    public static long MaxParquetCells { get; set; } = DefaultMaxParquetCells;
+
     /// <summary>
     /// Open a dataset by path: a <c>.parquet</c> file, a directory of
     /// <c>part-*.parquet</c> (read and concatenated), or a <c>.csv</c> file.
@@ -155,6 +171,15 @@ internal sealed class ParquetDataTable : DataSourceTable
         var fields = new List<DataField>();
         int rows = 0;
 
+        // #1418 (D7, rule 6): the parts' total size is checked before any is read, and the cells as each part is added, so
+        // a dataset far larger than memory is refused by name instead of exhausting the process.
+        long maxBytes = MaxParquetBytes, maxCells = MaxParquetCells;
+        long totalBytes = 0;
+        foreach (string file in files) totalBytes += new FileInfo(file).Length;
+        if (totalBytes > maxBytes)
+            throw new InvalidDataException(FormattableString.Invariant(
+                $"The Parquet dataset ({files.Count} part(s), {totalBytes} bytes) is over the Parquet byte limit of {maxBytes} bytes (DataSourceTable.MaxParquetBytes); set a larger limit to read it."));
+
         foreach (string file in files)
         {
             using Stream stream = File.OpenRead(file);
@@ -167,6 +192,10 @@ internal sealed class ParquetDataTable : DataSourceTable
                 colData[df.Name] = new List<object?>(Enumerable.Repeat<object?>(null, rows));
                 fields.Add(df);
             }
+            long cells = (long)(rows + result.Data.Count) * fields.Count;
+            if (cells > maxCells)
+                throw new InvalidDataException(FormattableString.Invariant(
+                    $"The Parquet dataset holds {rows + result.Data.Count} rows of {fields.Count} columns ({cells} cells) by {Path.GetFileName(file)}, over the Parquet cell limit of {maxCells} (DataSourceTable.MaxParquetCells); set a larger limit to read it."));
             foreach (Dictionary<string, object> row in result.Data)
             {
                 // Nested/list leaves (e.g. geo shapes) don't surface as top-level cells: they read as null.
@@ -187,7 +216,8 @@ internal sealed class ParquetDataTable : DataSourceTable
         _rowCount = rows;
     }
 
-    public override IReadOnlyList<string> Headers => _headers;
+    // #1419: a read-only view (the lookup index is built once from these names; the list must not be cast back and changed).
+    public override IReadOnlyList<string> Headers => _headers.AsReadOnly();
 
     // N185 (October 2026): the row count and the raw typed cell (Cell, below) are exposed inside the assembly so the
     // UKPN reader can read a Parquet copy with exactly the CSV reader's semantics (UkpnSource.CsvEquivalentRow).

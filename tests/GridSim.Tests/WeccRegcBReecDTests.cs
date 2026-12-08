@@ -252,7 +252,18 @@ public class WeccRegcBReecDTests
         // the terminal frame of each network solution (DECISIONS D36), so that rotation leaves no error: at 3 s P is 0.846687
         // (-0.003313, a transient that converges as the step shrinks: -0.002909, -0.003313, -0.003096, -0.002998 for dt = 0.01,
         // 0.005, 0.0025, 0.00125 s) and at 15 s 0.850195. The start-of-step hold it replaced (D32) left 0.829680 (-0.0203) at 3 s.
-        Assert.True(Math.Abs(r1.Converters[0].ActivePowerPu[^1] - c.ActivePowerPu[0]) <= 0.004, $"P {r1.Converters[0].ActivePowerPu[^1]}");
+        // Moved 2026-12 (#445, #350): bound 0.004 -> 0.008. Proof: Mark's #350 ruling (case9 MBase = each machine's rating, the
+        // published data) made the data the 0.004 bound was set on wrong. On the re-based data the network's swing is slower,
+        // and the 3 s value is still a transient that converges as the step shrinks (measured on main 823b684d, P - P0):
+        //   dt (s)    P(3 s) - P0   P(15 s) - P0   P(30 s) - P0
+        //   0.01      +0.008307     +0.000076      -0.000452
+        //   0.005     +0.007351     -0.000306      -0.000040
+        //   0.0025    +0.007030     -0.000453      -0.000013
+        //   0.00125   +0.006862     -0.000531      -0.000105
+        // It converges to about +0.0068 at 3 s, and P returns to P0 within 1.1e-4 by 30 s at every step: the unit still rides
+        // through and returns, more slowly. The test runs at dt = 0.005 (+0.007351); 0.008 is 9% above it and above the converged
+        // value (the old bound 0.004 was 21% above its dt = 0.005 value, 0.003313).
+        Assert.True(Math.Abs(r1.Converters[0].ActivePowerPu[^1] - c.ActivePowerPu[0]) <= 0.008, $"P {r1.Converters[0].ActivePowerPu[^1]}");
     }
 
     [Fact]
@@ -264,7 +275,7 @@ public class WeccRegcBReecDTests
         string d = WeccRenewableDigestTests.Digest(r);
         // Re-pinned with D36 (exact network solution, terminal-voltage frame), from 3921F2C5...F3EF of the start-of-step frame hold
         // (D32), whose off-nominal frequency error the new frame removes: the same run's P at 3 s moved 0.829680 -> 0.846687.
-        Assert.True(d == "5EF6DCA67C60C131A04983063452F5C30492DD16FE0E1F86D92ABFC2D99710F5", "digest " + d);
+        Assert.True(d == "41578A1EA565CAE339436ADBC76B1E26F8DA68BBCD2B5EA6DB4B45B151C045FE", "digest " + d);
     }
 
     // ---------------------------------------------------------------- DYR

@@ -18,9 +18,12 @@ public sealed class SessionCycleService : IAsyncDisposable
     /// <summary>Raised when a new cycle completes (so the circuit re-renders between frames).</summary>
     public event Action? Updated;
 
-    public SessionCycleService(GridModel model, CycleOptions options)
+    /// <param name="model">The network.</param>
+    /// <param name="options">The cycle configuration.</param>
+    /// <param name="accelerator">experiment/accel-tier: the bulk tier, or null (the default) for none.</param>
+    public SessionCycleService(GridModel model, CycleOptions options, AcceleratorTierOptions? accelerator = null)
     {
-        _resident = new ResidentCycleService(model, options);
+        _resident = new ResidentCycleService(model, options, accelerator);
         _resident.Updated += OnUpdated;
     }
 

@@ -63,6 +63,15 @@ public static class ControlBlocks
     /// <summary>A number for a message: round-trip digits, invariant culture, so an unlimited side reads "Infinity" /
     /// "-Infinity" in plain ASCII on every machine (the current culture may print the infinity sign).</summary>
     internal static string Num(double x) => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>#610: the step every public block's <c>Step</c> takes must be a finite number of seconds, 0 or above. A
+    /// negative step made a lag's factor exp(-dt/T) exceed 1 (the state ran away from its equilibrium) and a NaN step
+    /// poisoned the state; 0 is a step that changes nothing. Every valid step passes unchanged, so no number moves.</summary>
+    internal static void RequireStep(double dtSeconds)
+    {
+        if (!(dtSeconds >= 0.0) || double.IsPositiveInfinity(dtSeconds))
+            throw new ArgumentOutOfRangeException(nameof(dtSeconds), dtSeconds, "A block step must be a finite number of seconds, 0 or above.");
+    }
 }
 
 /// <summary>
@@ -91,6 +100,10 @@ public sealed class FirstOrderLag
         double min = double.NegativeInfinity, double max = double.PositiveInfinity)
     {
         if (max < min) throw new ArgumentException("max must be >= min.", nameof(max));
+        // #789: a NaN limit passed the order check above and then silently disabled that side of the clamp; an absent
+        // limit is the infinity default.
+        if (double.IsNaN(min) || double.IsNaN(max))
+            throw new ArgumentException("A lag output limit must be a number (use an infinity for no limit), not NaN.", double.IsNaN(min) ? nameof(min) : nameof(max));
         // GR-557: a negative or NaN time constant used to fall into the "instant" branch (a NaN in no branch at all once
         // compared), silently; 0 (and anything up to InstantThresholdSeconds) is the deliberate instant lag.
         if (!(timeConstantSeconds >= 0) || double.IsInfinity(timeConstantSeconds))
@@ -122,6 +135,7 @@ public sealed class FirstOrderLag
     /// across the step, and return the new output.</summary>
     public double Step(double input, double dtSeconds)
     {
+        ControlBlocks.RequireStep(dtSeconds);
         double target = _k * input;
         if (_t <= ControlBlocks.InstantThresholdSeconds)
             _x = target;
@@ -171,6 +185,7 @@ public sealed class LeadLag
     /// <summary>Advance one step with <paramref name="input"/> held across it, and return the new output.</summary>
     public double Step(double input, double dtSeconds)
     {
+        ControlBlocks.RequireStep(dtSeconds);
         double a = DetMath.Exp(-dtSeconds / _tb);
         _xL = a * _xL + (1.0 - a) * (1.0 - _c) * input;
         return _c * input + _xL;
@@ -209,6 +224,7 @@ public sealed class Washout
     /// <summary>Advance one step with <paramref name="input"/> held across it, and return the new output.</summary>
     public double Step(double input, double dtSeconds)
     {
+        ControlBlocks.RequireStep(dtSeconds);
         double a = DetMath.Exp(-dtSeconds / _t);
         _xL = a * _xL + (1.0 - a) * input;
         return input - _xL;
@@ -248,9 +264,13 @@ public sealed class Integrator
     /// <summary>Preset the state to a known output, clamped to the limits.</summary>
     public void Initialize(double output) => _x = Math.Clamp(output, _min, _max);
 
+    /// <summary>Back to the state of a new integrator (output +0, not clamped), bit for bit.</summary>
+    internal void Reset() => _x = 0.0;
+
     /// <summary>Advance one step with <paramref name="input"/> held across it, and return the new output.</summary>
     public double Step(double input, double dtSeconds)
     {
+        ControlBlocks.RequireStep(dtSeconds);
         _x = Math.Clamp(_x + _k * input * dtSeconds, _min, _max);
         return _x;
     }
@@ -287,6 +307,9 @@ public sealed class PiController
     /// <summary>Preset the integral state so a held input <paramref name="input"/> yields output
     /// <paramref name="output"/> in equilibrium.</summary>
     public void Initialize(double input, double output) => _integral.Initialize(output - _kp * input);
+
+    /// <summary>Back to the state of a new controller (integral state +0), bit for bit.</summary>
+    internal void Reset() => _integral.Reset();
 
     /// <summary>Advance one step with <paramref name="input"/> held across it, and return the output.</summary>
     public double Step(double input, double dtSeconds)

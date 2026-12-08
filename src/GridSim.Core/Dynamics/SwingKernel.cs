@@ -66,7 +66,7 @@ public static class SwingKernel
     // Kept out of line so the inlined hot path stays small.
     private static void ThrowBadGovernorTimeConstant(double governorTimeConstantS) =>
         throw new ArgumentOutOfRangeException(nameof(governorTimeConstantS),
-            $"The governor time constant (DynamicsConfig.GovernorTimeConstantS) must be zero or positive seconds (got {governorTimeConstantS}).");
+            FormattableString.Invariant($"The governor time constant (DynamicsConfig.GovernorTimeConstantS) must be zero or positive seconds (got {governorTimeConstantS})."));
 
     // ---- The engine-side helpers of the one swing kernel (R080, stream B1). The responder states live in
     // SwingResponders; these are the small pieces every engine of the family also repeated: the inertia it divides by,
@@ -83,6 +83,12 @@ public static class SwingKernel
     public static (double Floored, double Forming) SwingInertia(double realInertiaMwS, DynamicsConfig cfg)
     {
         RefuseDroopWithVirtualInertia(cfg);
+        // #597 #1382: a NaN or infinite inertia (an overflowed unit conversion, an infinite virtual inertia) would give a
+        // NaN or zero swing gain: zero RoCoF and a nominal nadir for a real loss. It is refused before any step.
+        if (!double.IsFinite(realInertiaMwS))
+            throw new ArgumentOutOfRangeException(nameof(realInertiaMwS), realInertiaMwS, "The swing's real inertia must be a finite number of MW.s.");
+        if (cfg.Forming != FormingMode.None && !double.IsFinite(cfg.VirtualInertiaMwS))
+            throw new ArgumentOutOfRangeException(nameof(cfg), cfg.VirtualInertiaMwS, "DynamicsConfig.VirtualInertiaMwS must be finite.");
         double e = Math.Max(MinInertiaMwS, realInertiaMwS);
         double eForming = cfg.Forming != FormingMode.None
             ? FormingKernel.EffectiveFormingInertiaMwS(realInertiaMwS, cfg.VirtualInertiaMwS)
@@ -106,7 +112,7 @@ public static class SwingKernel
         ArgumentNullException.ThrowIfNull(cfg);
         if (cfg.Forming == FormingMode.Droop && !(cfg.VirtualInertiaMwS == 0.0))
             throw new ArgumentException(
-                $"DynamicsConfig.VirtualInertiaMwS = {cfg.VirtualInertiaMwS:R} MW.s with Forming = Droop: a droop former is a pure "
+                FormattableString.Invariant($"DynamicsConfig.VirtualInertiaMwS = {cfg.VirtualInertiaMwS:R} MW.s with Forming = Droop: a droop former is a pure ")
                 + "P-f droop and carries no virtual inertia (N311). Set VirtualInertiaMwS = 0 for droop, or use Forming = Vsm "
                 + "(virtual inertia plus damping) if the former should carry inertia.", nameof(cfg));
     }
@@ -132,7 +138,7 @@ public static class SwingKernel
         if (config is null) return new DynamicsConfig { NominalHz = model.FrequencyHz };
         if (!config.NominalHz.Equals(model.FrequencyHz))
             throw new ArgumentException(
-                $"{entryPoint}: the config's nominal frequency ({config.NominalHz:R} Hz) is not the model's ({model.FrequencyHz:R} Hz, "
+                FormattableString.Invariant($"{entryPoint}: the config's nominal frequency ({config.NominalHz:R} Hz) is not the model's ({model.FrequencyHz:R} Hz, ")
                 + $"'{model.Name}'). A model-based study runs at the model's own nominal: set DynamicsConfig.NominalHz = "
                 + "model.FrequencyHz (or pass no config).", nameof(config));
         return config;
@@ -140,7 +146,26 @@ public static class SwingKernel
 
     /// <summary>The events in time order, the order every batch engine sums them in (a stable sort: equal times keep
     /// their given order).</summary>
-    public static FrequencyEvent[] SortedEvents(IEnumerable<FrequencyEvent> events) => events.OrderBy(x => x.AtSeconds).ToArray();
+    public static FrequencyEvent[] SortedEvents(IEnumerable<FrequencyEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        FrequencyEvent[] given = events.ToArray();
+        RequireEventTimes(given);
+        return given.OrderBy(x => x.AtSeconds).ToArray();
+    }
+
+    /// <summary>#1330: an event time that is NaN or infinite is never reached, so the event was dropped from the run without
+    /// a word; it is refused instead. (A time before 0 or after the run's end is a time, and is kept as before.)</summary>
+    public static void RequireEventTimes(IReadOnlyList<FrequencyEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        for (int i = 0; i < events.Count; i++)
+        {
+            if (events[i] is null) throw new ArgumentException($"event {i} is null.", nameof(events));
+            if (!double.IsFinite(events[i].AtSeconds))
+                throw new ArgumentOutOfRangeException(nameof(events), events[i].AtSeconds, $"event {i}: the time must be a finite number of seconds.");
+        }
+    }
 
     /// <summary>The summed power (MW) of every event that has happened by <paramref name="t"/>, added left to right from
     /// +0.0 in <paramref name="sortedEvents"/> order. An event has happened when
@@ -168,7 +193,20 @@ public static class SwingKernel
 
     /// <summary>The number of steps a batch run takes after its start point: round(DurationSeconds / StepSeconds); the
     /// trace holds that many plus one points (t = 0 included).</summary>
-    public static int BatchStepCount(DynamicsConfig cfg) => (int)Math.Round(cfg.DurationSeconds / cfg.StepSeconds);
+    public static int BatchStepCount(DynamicsConfig cfg)
+    {
+        ArgumentNullException.ThrowIfNull(cfg);
+        double steps = Math.Round(cfg.DurationSeconds / cfg.StepSeconds);
+        // #988: every batch engine preallocates a trace point per step (one trace per domain on the multi-domain path), so
+        // a 30 s run at a 20 ns step asked for 1.5e9 points before integrating; the count is capped first.
+        if (!(steps <= MaxBatchSteps))
+            throw new ArgumentOutOfRangeException(nameof(cfg), steps, FormattableString.Invariant(
+                $"DurationSeconds / StepSeconds is {steps:R} steps, above the {MaxBatchSteps} a batch frequency run can trace; use a longer step or a shorter run."));
+        return (int)steps;
+    }
+
+    /// <summary>#988: the most steps a batch frequency run takes (each a traced point).</summary>
+    public const int MaxBatchSteps = 100_000_000;
 
     /// <summary>
     /// The number of internal sub-steps a live integrator takes for one call of <paramref name="dtSeconds"/>: under
@@ -203,11 +241,11 @@ public static class SwingKernel
     {
         if (!double.IsFinite(dtSeconds) || !(dtSeconds > 0.0))
             throw new ArgumentOutOfRangeException(nameof(dtSeconds), dtSeconds,
-                $"{engine}.Step: the step must be a finite number of seconds above zero (got {dtSeconds:R} s). A NaN or "
+                FormattableString.Invariant($"{engine}.Step: the step must be a finite number of seconds above zero (got {dtSeconds:R} s). A NaN or ")
                 + "infinite step would make the frequency NaN for the rest of the run; a zero or negative step is not a step.");
         if (!double.IsFinite(eventMw))
             throw new ArgumentOutOfRangeException(nameof(eventMw), eventMw,
-                $"{engine}.Step: the event power must be a finite number of MW (got {eventMw:R} MW); a non-finite imbalance "
+                FormattableString.Invariant($"{engine}.Step: the event power must be a finite number of MW (got {eventMw:R} MW); a non-finite imbalance ")
                 + "would make the frequency NaN for the rest of the run.");
     }
 

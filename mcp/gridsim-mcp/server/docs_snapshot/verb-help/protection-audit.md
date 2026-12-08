@@ -13,7 +13,8 @@ above 1 it overreaches); each breaker's `CheckBreaker` margins against the maxim
 check that could not be made, with its reason (missing evidence is never a pass). The verdict is `Coordinated`,
 `NotCoordinated` or `Incomplete` (no pair could be graded). Exit 0 coordinated and every device operating at its minimum
 fault with no instantaneous overreach and every evaluated breaker adequate; 3 otherwise (an `Incomplete` audit and a breaker
-printed NOT ADEQUATE included); 1 invalid input; 2 usage.
+printed NOT ADEQUATE included); 1 invalid input (the study file's data included: a `faults.buses` id or a `faults.alongLine`
+branch the case does not hold, or a fault along a branch where one is not defined); 2 usage.
 
 | Flag | Default | Meaning |
 |---|---|---|

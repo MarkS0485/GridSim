@@ -45,7 +45,7 @@ internal static class HarmonicSeCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException or ForwardInferenceException)
         {
             Console.Error.WriteLine("error: harmonic-se: " + ex.Message);
-            return CliExit.InputError;
+            return CliExit.CaseLoadFailure(ex);   // #367: an unknown case name is a usage error (exit 2)
         }
 
         var reports = new List<HarmonicStateEstimateReport>();

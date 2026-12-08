@@ -64,9 +64,10 @@ public sealed class CaseAssetOverlay
 
     private CaseAssetOverlay(IReadOnlyList<string> documents, IReadOnlyList<AssetOverlayRecord> records)
     {
-        Documents = documents;
-        Records = records;
-        _byId = records.ToDictionary(r => r.Id, StringComparer.Ordinal);
+        // #977: owned, read-only snapshots (a cast back to List could remove or replace a record behind _byId).
+        Documents = Array.AsReadOnly(documents.ToArray());
+        Records = Array.AsReadOnly(records.ToArray());
+        _byId = Records.ToDictionary(r => r.Id, StringComparer.Ordinal);
     }
 
     /// <summary>The overlay files, as the manifest lists them, in that order.</summary>
@@ -102,7 +103,7 @@ public sealed class CaseAssetOverlay
                     Id = r.GetProperty("id").GetString()!,
                     Kind = r.GetProperty("kind").GetString()!,
                     Parent = r.TryGetProperty("parent", out JsonElement p) ? p.GetString() : null,
-                    Refs = r.GetProperty("refs").EnumerateObject().Select(ReadRef).ToList(),
+                    Refs = Array.AsReadOnly(r.GetProperty("refs").EnumerateObject().Select(ReadRef).ToArray()),
                     Params = r.GetProperty("params").Clone(),
                     Prov = r.TryGetProperty("prov", out JsonElement pv) ? pv.Clone() : null,
                     Note = r.TryGetProperty("note", out JsonElement n) ? n.GetString() : null,

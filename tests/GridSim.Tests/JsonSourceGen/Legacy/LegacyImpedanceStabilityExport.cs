@@ -19,7 +19,7 @@ internal static class LegacyImpedanceStabilityExport
 
     private static readonly JsonSerializerOptions Opts = new()
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter() },

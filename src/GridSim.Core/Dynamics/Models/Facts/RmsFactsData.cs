@@ -223,6 +223,8 @@ public sealed record Vsc1Data(double Tp, double Tq, double ImaxPu, double MbaseM
             if (!(v >= 0)) throw LoadChecks.OutOfRange(n, v, $"{who}: {n} must be 0 or above.");
         if (!(ImaxPu > 0)) throw LoadChecks.OutOfRange(nameof(ImaxPu), ImaxPu, $"{who}: Imax must be above 0.");
         if (!(MbaseMva > 0)) throw LoadChecks.OutOfRange(nameof(MbaseMva), MbaseMva, $"{who}: MBASE must be above 0.");
+        // #671: the limiter treats every value but Reactive as Active, so an undefined priority silently became Active.
+        if (!Enum.IsDefined(Priority)) throw new ArgumentException($"{who}: Priority {(int)Priority} is not a known current priority (Reactive or Active).");
         OrderStepChecks.Check(who, OrderSteps);
     }
 }
@@ -447,6 +449,8 @@ public sealed record MtdcTerminalControl(int ConverterBus, MtdcControlMode Mode,
             LoadChecks.Finite(who, n, v);
         if (!(ImaxPu > 0)) throw LoadChecks.OutOfRange(nameof(ImaxPu), ImaxPu, $"{who}: Imax must be above 0.");
         if (!(MbaseMva > 0)) throw LoadChecks.OutOfRange(nameof(MbaseMva), MbaseMva, $"{who}: MBASE must be above 0.");
+        // #671: the limiter treats every value but Reactive as Active, so an undefined priority silently became Active.
+        if (!Enum.IsDefined(Priority)) throw new ArgumentException($"{who}: Priority {(int)Priority} is not a known current priority (Reactive or Active).");
         foreach ((string n, double v) in new[] { ("Tp", Tp), ("Tq", Tq), ("Kv", Kv), ("Kd", DroopGain), ("C", CapacitanceMicroFarads) })
             if (!(v >= 0)) throw LoadChecks.OutOfRange(n, v, $"{who}: {n} must be 0 or above.");
         if (!Enum.IsDefined(Mode)) throw new ArgumentException($"{who}: Mode {(int)Mode} is not a known control mode (Power, DcVoltage or Droop).");

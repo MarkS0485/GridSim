@@ -77,6 +77,7 @@ internal sealed class FeasibleWlsStep : IWlsStep
     private double[] _qMinPu = null!;
     private double[] _qMaxPu = null!;
     private double[] _qdPu = null!;
+    private ZipLoad?[] _qZip = null!;  // D1 (#467): each candidate bus's load model (null or non-varying = constant power)
     private double[] _qBandPu = null!; // hysteresis band per candidate (N043), pu
     private int[] _qPrevSide = null!;      // bound active on the previous solve: +1 upper, -1 lower, 0 none (N043)
     private double[] _qPrevLambda = null!; // that row's multiplier on the previous solve (sign = binding or not)
@@ -216,11 +217,13 @@ internal sealed class FeasibleWlsStep : IWlsStep
         var busIndex = new Dictionary<int, int>(model.Buses.Count);
         var isSlack = new HashSet<int>();
         var qd = new Dictionary<int, double>();
+        var zipOf = new Dictionary<int, ZipLoad?>();
         for (int i = 0; i < model.Buses.Count; i++)
         {
             Bus b = model.Buses[i];
             busIndex[b.Id] = i;
             qd[b.Id] = b.Qd;
+            zipOf[b.Id] = b.Zip;
             if (b.Type == BusType.Slack) isSlack.Add(b.Id);
         }
 
@@ -240,6 +243,7 @@ internal sealed class FeasibleWlsStep : IWlsStep
         var lo = new List<double>();
         var hi = new List<double>();
         var load = new List<double>();
+        var zips = new List<ZipLoad?>();
         foreach (int id in genBusOrder)
         {
             double qmn = qMin[id];
@@ -250,11 +254,13 @@ internal sealed class FeasibleWlsStep : IWlsStep
             lo.Add(double.IsInfinity(qmn) ? double.NegativeInfinity : qmn / baseMva);
             hi.Add(double.IsInfinity(qmx) ? double.PositiveInfinity : qmx / baseMva);
             load.Add(qd.GetValueOrDefault(id, 0.0) / baseMva);
+            zips.Add(zipOf.GetValueOrDefault(id));
         }
         _qBus = bus.ToArray();
         _qMinPu = lo.ToArray();
         _qMaxPu = hi.ToArray();
         _qdPu = load.ToArray();
+        _qZip = zips.ToArray();
 
         // N043: the hysteresis band of each candidate, fixed for the whole solve (it depends only on the data).
         _qBandPu = new double[_qBus.Length];
@@ -335,7 +341,18 @@ internal sealed class FeasibleWlsStep : IWlsStep
         {
             int i = _qBus[k];
             double qInj = _mm.InjectionQRow(i, vm, va, _qRow); // fills _qRow = dQinj/dx
-            double qg = qInj + _qdPu[k];
+            // D1 (#467, P1): the generators' reactive output is Qinj(x) + Qload(Vm), the load at the CURRENT voltage under
+            // the bus's ZIP law, so the constraint row is dQinj/dx plus dQload/dVm in the bus's Vm column. With the nominal
+            // Qd a constant-impedance load at 1.05 pu (110.25 MVAr drawn, 100 nominal) hid a Qmax breach of 5.25 MVAr. A
+            // bus with no voltage-varying ZIP takes exactly the old operands (qLoad = Qd / base, no Vm term).
+            double qLoad = _qdPu[k];
+            if (_qZip[k] is { VariesWithVoltage: true } zip)
+            {
+                double v = vm[i];
+                qLoad = _qdPu[k] * zip.QMultiplier(v);
+                _qRow[_mm.VmColumn(i)] += _qdPu[k] * zip.DQMultiplier(v);
+            }
+            double qg = qInj + qLoad;
             double band = _qBandPu[k];
             bool hasMax = !double.IsInfinity(_qMaxPu[k]), hasMin = !double.IsInfinity(_qMinPu[k]);
             // Was this bound active and binding on the previous solve? (+1 upper, -1 lower, 0 neither.)
@@ -345,7 +362,7 @@ internal sealed class FeasibleWlsStep : IWlsStep
             if (hasMax && (qg > _qMaxPu[k] + qTolPu || (heldUpper && qg > _qMaxPu[k] - band))) side = +1;
             else if (hasMin && (qg < _qMinPu[k] - qTolPu || (heldLower && qg < _qMinPu[k] + band))) side = -1;
             else continue;
-            double targetInj = (side > 0 ? _qMaxPu[k] : _qMinPu[k]) - _qdPu[k];
+            double targetInj = (side > 0 ? _qMaxPu[k] : _qMinPu[k]) - qLoad;
             cRows.Add((double[])_qRow.Clone());
             cRhs.Add(targetInj - qInj); // Qinj(x0) + J dx = target  =>  J dx = target - Qinj(x0)
             qRowCandidate.Add(k);

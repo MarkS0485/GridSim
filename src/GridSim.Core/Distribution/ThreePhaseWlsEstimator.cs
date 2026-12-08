@@ -163,10 +163,23 @@ public static class ThreePhaseWlsEstimator
         int Col(int busIdx, int phase, bool imag) => localIdx[busIdx] * 6 + phase * 2 + (imag ? 1 : 0);
 
         // Precompute per-branch series admittance and endpoint indices for the current rows.
+        // #1312: parallel branches between one pair of buses carry, together, I = (Y1 + Y2 + ...) (V_from - V_to) (a series
+        // element's current into one end is Y (V_end - V_other), so a branch authored To -> From adds the same Y). A current
+        // measurement names its branch by the bus pair only, so it measures that sum, and the pair's admittances are summed.
+        // The dictionary used to keep only the last parallel branch, fitting every measurement on the pair to one circuit's
+        // impedance. A pair with one branch gets exactly the Y it always had.
         var branchY = new Dictionary<(int, int), (PhaseImpedance Y, int F, int T)>();
         foreach (PhaseBranch br in model.Branches)
             if (idToIndex.TryGetValue(br.From, out int f) && idToIndex.TryGetValue(br.To, out int t))
-                branchY[(br.From, br.To)] = (br.Z.Invert(), f, t);
+            {
+                PhaseImpedance y = br.Z.Invert();
+                if (branchY.TryGetValue((br.From, br.To), out (PhaseImpedance Y, int F, int T) same))
+                    branchY[(br.From, br.To)] = (Sum(same.Y, y), same.F, same.T);
+                else if (branchY.TryGetValue((br.To, br.From), out (PhaseImpedance Y, int F, int T) reverse))
+                    branchY[(br.To, br.From)] = (Sum(reverse.Y, y), reverse.F, reverse.T);
+                else
+                    branchY[(br.From, br.To)] = (y, f, t);
+            }
 
         // R236: a current measurement authored against the reversed endpoints (To, From) used to be skipped
         // silently (the lookup is by the exact (From, To) key), so this estimator and BranchCurrentDsse - which
@@ -228,58 +241,80 @@ public static class ThreePhaseWlsEstimator
         int iter = 0;
         double maxDelta = double.PositiveInfinity;
         int robustPasses = robust ? maxRobustIterations : 1;
+        // #834 (rule 5): 0 until an assembly overflows; then every weight is divided by 2^wShift (exact; see below).
+        int wShift = 0;
         for (int outer = 0; outer < robustPasses; outer++)
         {
             converged = false;
             for (int gn = 0; gn < maxIterations; gn++, iter++)
             {
                 Complex[][] v = BuildV();
-                var g = new double[s, s];
-                var rhs = new double[s];
-
-                // Voltage-magnitude rows (nonlinear), robust-reweighted.
-                for (int mi = 0; mi < vmags.Count; mi++)
+                double[,] g;
+                double[] rhs;
+                while (true)
                 {
-                    ThreePhaseVMag vm = vmags[mi];
-                    // An unknown bus is an input error, not a row to drop silently; the source bus (localIdx < 0, its
-                    // voltage is fixed, not estimated) is the one deliberate exclusion.
-                    if (!idToIndex.TryGetValue(vm.BusId, out int bi))
-                        throw new ArgumentException($"Three-phase WLS: voltage-magnitude measurement {mi} names bus {vm.BusId}, which is not in the feeder.");
-                    if (vm.Phase is < 0 or > 2)
-                        throw new ArgumentException($"Three-phase WLS: voltage-magnitude measurement {mi} names phase {vm.Phase}; phases are 0, 1 and 2.");
-                    if (localIdx[bi] < 0) continue;
-                    double vre = v[bi][vm.Phase].Real, vim = v[bi][vm.Phase].Imaginary;
-                    double mag = Math.Sqrt(vre * vre + vim * vim);
-                    double w = vmagRw[mi] / (vm.Sigma * vm.Sigma);
-                    var row = new double[s];
-                    row[Col(bi, vm.Phase, false)] = vre / mag;
-                    row[Col(bi, vm.Phase, true)] = vim / mag;
-                    Accumulate(g, rhs, row, vm.Value - mag, w, s);
-                }
+                    g = new double[s, s];
+                    rhs = new double[s];
+                    double wMax = 0.0;   // #834: the largest unscaled weight of this assembly
 
-                // Branch current-phasor rows (linear): I = Y (V_from - V_to), split real/imag.
-                for (int ci = 0; ci < currents.Count; ci++)
-                {
-                    ThreePhaseCurrent cur = currents[ci];
-                    if (!branchY.TryGetValue((cur.FromBusId, cur.ToBusId), out (PhaseImpedance Y, int F, int T) bc)) continue;
-                    double w = curRw[ci] / (cur.Sigma * cur.Sigma);
-                    int p = cur.Phase;
-                    var rowRe = new double[s];
-                    var rowIm = new double[s];
-                    double hRe = 0, hIm = 0;
-                    for (int q = 0; q < 3; q++)
+                    // Voltage-magnitude rows (nonlinear), robust-reweighted.
+                    for (int mi = 0; mi < vmags.Count; mi++)
                     {
-                        double gpq = bc.Y[p, q].Real, bpq = bc.Y[p, q].Imaginary;
-                        Complex vf = v[bc.F][q], vt = v[bc.T][q];
-                        hRe += gpq * (vf.Real - vt.Real) - bpq * (vf.Imaginary - vt.Imaginary);
-                        hIm += bpq * (vf.Real - vt.Real) + gpq * (vf.Imaginary - vt.Imaginary);
-                        AddCol(rowRe, localIdx, bc.F, q, false, gpq); AddCol(rowRe, localIdx, bc.F, q, true, -bpq);
-                        AddCol(rowRe, localIdx, bc.T, q, false, -gpq); AddCol(rowRe, localIdx, bc.T, q, true, bpq);
-                        AddCol(rowIm, localIdx, bc.F, q, false, bpq); AddCol(rowIm, localIdx, bc.F, q, true, gpq);
-                        AddCol(rowIm, localIdx, bc.T, q, false, -bpq); AddCol(rowIm, localIdx, bc.T, q, true, -gpq);
+                        ThreePhaseVMag vm = vmags[mi];
+                        // An unknown bus is an input error, not a row to drop silently; the source bus (localIdx < 0, its
+                        // voltage is fixed, not estimated) is the one deliberate exclusion.
+                        if (!idToIndex.TryGetValue(vm.BusId, out int bi))
+                            throw new ArgumentException($"Three-phase WLS: voltage-magnitude measurement {mi} names bus {vm.BusId}, which is not in the feeder.");
+                        if (vm.Phase is < 0 or > 2)
+                            throw new ArgumentException($"Three-phase WLS: voltage-magnitude measurement {mi} names phase {vm.Phase}; phases are 0, 1 and 2.");
+                        if (localIdx[bi] < 0) continue;
+                        double vre = v[bi][vm.Phase].Real, vim = v[bi][vm.Phase].Imaginary;
+                        double mag = Math.Sqrt(vre * vre + vim * vim);
+                        double w = vmagRw[mi] / (vm.Sigma * vm.Sigma);
+                        wMax = Math.Max(wMax, w);
+                        if (wShift != 0) w = Math.ScaleB(w, -wShift);
+                        var row = new double[s];
+                        row[Col(bi, vm.Phase, false)] = vre / mag;
+                        row[Col(bi, vm.Phase, true)] = vim / mag;
+                        Accumulate(g, rhs, row, vm.Value - mag, w, s);
                     }
-                    Accumulate(g, rhs, rowRe, cur.Value.Real - hRe, w, s);
-                    Accumulate(g, rhs, rowIm, cur.Value.Imaginary - hIm, w, s);
+
+                    // Branch current-phasor rows (linear): I = Y (V_from - V_to), split real/imag.
+                    for (int ci = 0; ci < currents.Count; ci++)
+                    {
+                        ThreePhaseCurrent cur = currents[ci];
+                        if (!branchY.TryGetValue((cur.FromBusId, cur.ToBusId), out (PhaseImpedance Y, int F, int T) bc)) continue;
+                        double w = curRw[ci] / (cur.Sigma * cur.Sigma);
+                        wMax = Math.Max(wMax, w);
+                        if (wShift != 0) w = Math.ScaleB(w, -wShift);
+                        int p = cur.Phase;
+                        var rowRe = new double[s];
+                        var rowIm = new double[s];
+                        double hRe = 0, hIm = 0;
+                        for (int q = 0; q < 3; q++)
+                        {
+                            double gpq = bc.Y[p, q].Real, bpq = bc.Y[p, q].Imaginary;
+                            Complex vf = v[bc.F][q], vt = v[bc.T][q];
+                            hRe += gpq * (vf.Real - vt.Real) - bpq * (vf.Imaginary - vt.Imaginary);
+                            hIm += bpq * (vf.Real - vt.Real) + gpq * (vf.Imaginary - vt.Imaginary);
+                            AddCol(rowRe, localIdx, bc.F, q, false, gpq); AddCol(rowRe, localIdx, bc.F, q, true, -bpq);
+                            AddCol(rowRe, localIdx, bc.T, q, false, -gpq); AddCol(rowRe, localIdx, bc.T, q, true, bpq);
+                            AddCol(rowIm, localIdx, bc.F, q, false, bpq); AddCol(rowIm, localIdx, bc.F, q, true, gpq);
+                            AddCol(rowIm, localIdx, bc.T, q, false, -bpq); AddCol(rowIm, localIdx, bc.T, q, true, -gpq);
+                        }
+                        Accumulate(g, rhs, rowRe, cur.Value.Real - hRe, w, s);
+                        Accumulate(g, rhs, rowIm, cur.Value.Imaginary - hIm, w, s);
+                    }
+
+                    // #834 (rule 5): the overflow branch. Each weight 1 / sigma^2 is finite (ThreePhaseSigmaChecks), but the gain
+                    // H^T W H or H^T W r can still overflow (weights near 8e307, admittances above 1). Only then is the assembly
+                    // redone, once, with every weight divided by 2^wShift, wShift = ilogb(largest weight), which is exact. The
+                    // gain and right-hand side are then 2^-wShift times the true ones, and the Gauss-Jordan inverse and the
+                    // product inv(G) r carry that power of two through exactly (relative pivot floor, every scaling a power of
+                    // two), so dx is the step the unscaled arithmetic would have given without overflowing. An assembly that
+                    // is finite breaks here at once with the bits it always had.
+                    if (wShift != 0 || AllFinite(g, rhs, s) || !(wMax > 1.0)) break;
+                    wShift = Math.ILogB(wMax);
                 }
 
                 double[] dx;
@@ -340,6 +375,28 @@ public static class ThreePhaseWlsEstimator
             if (localIndex[busIdx] < 0) return; // source column does not exist
             row[localIndex[busIdx] * 6 + phase * 2 + (imag ? 1 : 0)] += val;
         }
+    }
+
+    /// <summary>#834: true when every entry of the gain and the right-hand side is finite.</summary>
+    private static bool AllFinite(double[,] g, double[] rhs, int s)
+    {
+        for (int i = 0; i < s; i++)
+        {
+            if (!double.IsFinite(rhs[i])) return false;
+            for (int j = 0; j < s; j++)
+                if (!double.IsFinite(g[i, j])) return false;
+        }
+        return true;
+    }
+
+    /// <summary>#1312: the elementwise sum of two 3 x 3 admittances (parallel series elements).</summary>
+    private static PhaseImpedance Sum(PhaseImpedance a, PhaseImpedance b)
+    {
+        var m = new Complex[3, 3];
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                m[r, c] = a[r, c] + b[r, c];
+        return new PhaseImpedance(m);
     }
 
     private static void Accumulate(double[,] g, double[] rhs, double[] row, double residual, double w, int s)

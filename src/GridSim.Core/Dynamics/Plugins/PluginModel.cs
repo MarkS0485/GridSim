@@ -20,15 +20,38 @@ public sealed class PluginModelDefinition
     /// on a second read cannot pass the loader's check with one role and be held with another.</summary>
     internal PluginModelDefinition(IUserModelFactory factory, UserModelRole declaredRole, string assemblyName, string assemblyPath, string assemblySha256,
         int contractVersion)
+        : this(factory, factory.Id, declaredRole, assemblyName, assemblyPath, assemblySha256, contractVersion)
+    {
+    }
+
+    /// <summary>leftovers-008 (#358): the definition with the id AND the role the loader read and checked, once
+    /// (<paramref name="declaredId"/>, <paramref name="declaredRole"/>): neither is read from the factory again, so a factory whose
+    /// <c>Id</c> answers differently on a second read cannot pass the loader's id check with one id and be held under another.</summary>
+    internal PluginModelDefinition(IUserModelFactory factory, string declaredId, UserModelRole declaredRole, string assemblyName, string assemblyPath,
+        string assemblySha256, int contractVersion)
     {
         Factory = factory;
-        Id = factory.Id;
+        Id = declaredId;
         // RC5 wp32b: a contract 1 assembly whose factory gives a role number outside the five contract 1 roles (including the
         // numbers contract 2 gave to machine and relay) is held as no role at all, so every later check refuses it rather than
         // taking it as a contract 2 machine or relay. Its role text names the number it gave (RoleText).
         _declaredRole = (int)declaredRole;
         Role = contractVersion < PluginContract.Version2 && !PluginContract.IsContract1Role(declaredRole) ? PluginContract.NoContract1Role : declaredRole;
-        Parameters = (factory.Parameters ?? throw new PluginRefusedException($"plug-in model {factory.Id}: Parameters is null.")).ToArray();
+        // #888: a read-only view of the private copy, so the declarations judged below are the ones every binding uses.
+        Parameters = Array.AsReadOnly((factory.Parameters ?? throw new PluginRefusedException($"plug-in model {Id}: Parameters is null.")).ToArray());
+        // leftovers-009 (#359): the declarations are judged here, so a bad one is the plug-in's refusal (a null entry or name
+        // escaped as a NullReferenceException, a NaN bound disabled that bound, and a name declared twice bound one value to both).
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < Parameters.Count; i++)
+        {
+            PluginParameter? d = Parameters[i];
+            string at = $"plug-in model {Id}: parameter {i.ToString(CultureInfo.InvariantCulture)}";
+            if (d is null) throw new PluginRefusedException($"{at} is null.");
+            if (string.IsNullOrWhiteSpace(d.Name)) throw new PluginRefusedException($"{at} has no name.");
+            if ((d.Min is double lo && double.IsNaN(lo)) || (d.Max is double hi && double.IsNaN(hi)))
+                throw new PluginRefusedException($"{at} ({d.Name}) has a NaN bound; leave a bound out (null) for none.");
+            if (!seen.Add(d.Name)) throw new PluginRefusedException($"plug-in model {Id}: parameter {d.Name} is declared twice.");
+        }
         AssemblyName = assemblyName;
         AssemblyPath = assemblyPath;
         AssemblySha256 = assemblySha256;
@@ -106,7 +129,7 @@ public sealed class PluginModel
                     + $"[{(p.Min ?? double.NegativeInfinity).ToString("R", CultureInfo.InvariantCulture)}, {(p.Max ?? double.PositiveInfinity).ToString("R", CultureInfo.InvariantCulture)}].");
             values[i] = v;
         }
-        Values = values;
+        Values = Array.AsReadOnly(values);   // #877: the checked values cannot be changed after the bounds check and the replay
         PluginReplay.Check(this, replayStepSeconds);
     }
 

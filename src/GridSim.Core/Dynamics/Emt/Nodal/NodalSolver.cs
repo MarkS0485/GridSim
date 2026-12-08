@@ -33,9 +33,18 @@ public static class NodalSolver
         NewtonPolicy np = options.Newton;
         if (np.MaxIterations < 1 || np.MaxBacktracks < 0 || !(np.VoltageAbsTol > 0) || !(np.VoltageRelTol >= 0) || !(np.ResidualAbsTol > 0) || !(np.ResidualRelTol >= 0))
             throw Refuse("The Newton policy needs MaxIterations >= 1, MaxBacktracks >= 0 and positive tolerances.");
+        // #629: an infinite tolerance passes every convergence test, so a step could complete unconverged.
+        if (!double.IsFinite(np.VoltageAbsTol) || !double.IsFinite(np.VoltageRelTol) || !double.IsFinite(np.ResidualAbsTol) || !double.IsFinite(np.ResidualRelTol))
+            throw Refuse("The Newton tolerances must be finite.");
+        // #835: an undefined rule ran trapezoidal companions while the result named another method.
+        if (!Enum.IsDefined(options.Rule) || !Enum.IsDefined(options.EventRule))
+            throw Refuse("The integration rule and the event rule must be defined values.");
         double stepsD = Math.Ceiling(duration / dt - 1e-9);
         if (stepsD > 200_000_000.0) throw Refuse("The run would take more than 2e8 steps.");
+        // #836: a run length below 1e-9 of a step rounded to zero steps and returned without advancing.
+        if (stepsD < 1.0) throw Refuse("The run length is shorter than one step.");
         long steps = (long)stepsD;
+        CheckRetained(steps, options.SampleEvery, probes.Count);
         int n = net.NodeCount;
         if (n == 0) throw Refuse("The network has no node.");
         IReadOnlyList<NodalElement> els = net.Elements;
@@ -44,6 +53,8 @@ public static class NodalSolver
         foreach (NodalElement e in els)
         {
             int fx = e.FixedNode;
+            // #618: the imposed node is checked before it indexes the array (the element's own Validate comes after).
+            if (fx >= n) throw Refuse(FormattableString.Invariant($"{e.Name}: node id {fx} is out of range (the network has {n} nodes)."));
             if (fx >= 0)
             {
                 if (fixedNode[fx]) throw Refuse($"Node '{net.NodeNames[fx]}' has two ideal voltage sources.");
@@ -65,6 +76,7 @@ public static class NodalSolver
         for (int k = 0; k < probes.Count; k++)
         {
             NodalProbe p = probes[k];
+            CheckProbe(p);
             if (p.Kind == NodalProbeKind.NodeVoltage)
             {
                 int id = net.FindNode(p.Target);
@@ -76,6 +88,8 @@ public static class NodalSolver
                 NodalElement? e = net.Find(p.Target) ?? throw Refuse($"Probe '{p.Name}': no element '{p.Target}'.");
                 if (p.Kind == NodalProbeKind.ElementCurrent && (p.Channel < 0 || p.Channel >= e.CurrentChannels))
                     throw Refuse($"Probe '{p.Name}': element '{p.Target}' has no current channel {p.Channel}.");
+                if (p.Kind == NodalProbeKind.ElementState && !e.HasStateProbe)
+                    throw Refuse($"Probe '{p.Name}': element '{p.Target}' has no state to record.");
                 probeEls[k] = e;
             }
         }
@@ -194,6 +208,13 @@ public static class NodalSolver
                     break;
                 }
             }
+            // #126: fail loud at the first non-finite node voltage (the linear path has no residual test to catch it).
+            if (FirstNonFinite(v) is int bad)
+            {
+                status = NodalStatus.NonFinite; failedAt = t;
+                message = FormattableString.Invariant($"node {bad} voltage is not a finite number at t = {t:R} s (step {s}): the run diverged");
+                break;
+            }
             foreach (NodalElement e in els) e.Accept(t, v);
             done = s;
             if (s % options.SampleEvery == 0 || s == steps) Record(t);
@@ -204,6 +225,33 @@ public static class NodalSolver
         double[][] outSeries = series.Select(l => l.ToArray()).ToArray();
         return new NodalResult(dt, method, status, message, failedAt, probes.Select(p => p.Name).ToArray(),
             times.ToArray(), outSeries, new NodalRunStats(done, refactorisations, newtonIters, maxNewton), np);
+    }
+
+    /// <summary>#684: the most values (times plus every probe series) a run may retain, 1.6 GB of doubles. A run that
+    /// would keep more is refused before anything is allocated; sample less often (SampleEvery) or record fewer probes.</summary>
+    internal const long MaxRetainedValues = 200_000_000;
+
+    /// <summary>#684: refuse a run whose recorded samples would exceed <see cref="MaxRetainedValues"/>.</summary>
+    internal static void CheckRetained(long steps, int sampleEvery, int probeCount)
+    {
+        long samples = steps / sampleEvery + 2;
+        if ((double)samples * (probeCount + 1) > MaxRetainedValues)
+            throw DomainRefusal.Mark(new ArgumentException(FormattableString.Invariant(
+                $"The run would record {samples} samples of {probeCount} probe(s), more than {MaxRetainedValues} values; sample less often (SampleEvery) or record fewer probes.")));
+    }
+
+    /// <summary>#842: refuse a probe kind that is not one of the defined kinds (it was read as an element state).</summary>
+    internal static void CheckProbe(NodalProbe p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        if (!Enum.IsDefined(p.Kind)) throw DomainRefusal.Mark(new ArgumentException($"Probe '{p.Name}': the probe kind is not a defined value."));
+    }
+
+    /// <summary>#126: the index of the first node voltage that is not a finite number, or null when all are.</summary>
+    internal static int? FirstNonFinite(double[] v)
+    {
+        for (int i = 0; i < v.Length; i++) if (!double.IsFinite(v[i])) return i;
+        return null;
     }
 
     private static (NodalStatus, string, int) Newton(List<NodalElement> nl, NodalStamper st, NodalStamper nst, DenseLu lu,
@@ -256,10 +304,16 @@ public static class NodalSolver
             for (int i = 0; i < n; i++) dv[i] -= v[i];     // the full Newton step
 
             double lam = 1.0;
+            // #869 (deferred decision D2): the step length that formed the candidate vt. When every backtrack fails, the loop
+            // halves lam once more after the last trial, so the convergence test below used to read a step half the size of
+            // the one actually taken and could accept a step twice its voltage tolerance. It now tests the step taken. When a
+            // trial is accepted (the break) lamUsed == lam, so every run that accepted a trial is bit for bit unchanged.
+            double lamUsed = lam;
             double rt = double.PositiveInfinity;
             for (int bt = 0; bt <= np.MaxBacktracks; bt++)
             {
-                for (int i = 0; i < n; i++) vt[i] = v[i] + lam * dv[i];
+                lamUsed = lam;
+                for (int i = 0; i < n; i++) vt[i] = v[i] + lamUsed * dv[i];
                 rt = Resid(vt);
                 if (rt <= r0) break;
                 lam *= 0.5;
@@ -267,7 +321,7 @@ public static class NodalSolver
             bool small = true;
             for (int i = 0; i < n; i++)
             {
-                if (Math.Abs(lam * dv[i]) > np.VoltageAbsTol + np.VoltageRelTol * Math.Abs(vt[i])) { small = false; break; }
+                if (Math.Abs(lamUsed * dv[i]) > np.VoltageAbsTol + np.VoltageRelTol * Math.Abs(vt[i])) { small = false; break; }
             }
             Array.Copy(vt, v, n);
             r0 = rt;

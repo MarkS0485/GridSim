@@ -36,7 +36,10 @@ public sealed class AssetInsightSource : IDisposable
 
     // The substation pages already asked for (weakly held: a page dropped from the history is freed). The value is the
     // bridge session that was asked, so a page shown again under a different session is asked again.
-    private readonly ConditionalWeakTable<AssetPageModel, BridgeSession> _asked = new();
+    // #812: with the stream generation it was asked under, so a page shown again after a restart of the stream is asked again.
+    private readonly ConditionalWeakTable<AssetPageModel, AskedOf> _asked = new();
+
+    private sealed record AskedOf(BridgeSession Session, int Generation);
     private bool _disposed;
 
     /// <summary>
@@ -72,8 +75,8 @@ public sealed class AssetInsightSource : IDisposable
         if (_disposed) return false;
         if (_bridge() is not { IsActive: true } bridge) return false;   // outside bridge mode: no card (as before)
         if (_navigator.Current is not SubstationDetailModel<PlantRowModel, ConnectionRowModel> sub) return false;
-        if (_asked.TryGetValue(sub, out BridgeSession? askedOf) && ReferenceEquals(askedOf, bridge)) return false;
-        _asked.AddOrUpdate(sub, bridge);
+        if (_asked.TryGetValue(sub, out AskedOf? askedOf) && ReferenceEquals(askedOf.Session, bridge) && askedOf.Generation == bridge.StreamGeneration) return false;
+        _asked.AddOrUpdate(sub, new AskedOf(bridge, bridge.StreamGeneration));
         int busId = sub.BusId;
         QueryCount++;
         // The shared method: "querying ..." on the page now, then the rows and status line on the substation page still

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
 using GridSim.Core.Diagnostics;
@@ -156,8 +157,9 @@ public sealed class MachineDynamicsSet
     {
         Name = name;
         Path = path;
-        Entries = entries;
-        _byGenerator = entries.ToDictionary(e => e.GeneratorIndex);
+        // #945: an owned, read-only copy (a cast back to the caller's list could reorder it behind _byGenerator).
+        Entries = Array.AsReadOnly(entries.ToArray());
+        _byGenerator = Entries.ToDictionary(e => e.GeneratorIndex);
     }
 
     /// <summary>The file's <c>name</c>.</summary>
@@ -178,7 +180,7 @@ public sealed class MachineDynamicsSet
     /// machines only). The RMS study puts each into that unit's data (<c>SubtransientInit.MachineData.Renewable</c>).
     /// </summary>
     public IReadOnlyDictionary<int, GridSim.Core.Dynamics.Models.Wecc.WeccPlant> Renewables { get; private init; } =
-        new Dictionary<int, GridSim.Core.Dynamics.Models.Wecc.WeccPlant>();
+        ReadOnlyDictionary<int, GridSim.Core.Dynamics.Models.Wecc.WeccPlant>.Empty;
 
     /// <summary>WECC (expansion): this set with <paramref name="renewables"/> as its renewable units. A unit may not be
     /// both a bound machine and a renewable unit (refused).</summary>
@@ -188,7 +190,7 @@ public sealed class MachineDynamicsSet
         foreach (int k in renewables.Keys)
             if (_byGenerator.ContainsKey(k))
                 throw new InvalidDataException($"{System.IO.Path.GetFileName(Path)}: generator {k} has both machine data and a renewable model chain.");
-        return new MachineDynamicsSet(Name, Path, Entries) { Renewables = new Dictionary<int, GridSim.Core.Dynamics.Models.Wecc.WeccPlant>(renewables), DynamicLoads = DynamicLoads, Facts = Facts, NetworkDevices = NetworkDevices };
+        return new MachineDynamicsSet(Name, Path, Entries) { Renewables = new Dictionary<int, GridSim.Core.Dynamics.Models.Wecc.WeccPlant>(renewables).AsReadOnly(), DynamicLoads = DynamicLoads, Facts = Facts, NetworkDevices = NetworkDevices };
     }
 
     /// <summary>WP3b (RC5): the dynamic loads the data gives (from a PSS/E DYR file's load records); empty for a
@@ -199,13 +201,13 @@ public sealed class MachineDynamicsSet
     public MachineDynamicsSet WithDynamicLoads(IReadOnlyList<DynamicLoadData> loads)
     {
         ArgumentNullException.ThrowIfNull(loads);
-        return new MachineDynamicsSet(Name, Path, Entries) { Renewables = Renewables, DynamicLoads = loads.ToArray(), Facts = Facts, NetworkDevices = NetworkDevices };
+        return new MachineDynamicsSet(Name, Path, Entries) { Renewables = Renewables, DynamicLoads = Array.AsReadOnly(loads.ToArray()), Facts = Facts, NetworkDevices = NetworkDevices };
     }
 
     /// <summary>WP6 (RC5): the SVC models the data gives units of the case (from a PSS/E DYR file's CSVGN1 records), keyed by the
     /// unit's index in <c>model.Generators</c>; empty for a <c>gridsim-dynamics/2</c> file. The RMS study puts each into that
     /// unit's data (<c>SubtransientInit.MachineData.Facts</c>).</summary>
-    public IReadOnlyDictionary<int, RmsFactsData> Facts { get; private init; } = new Dictionary<int, RmsFactsData>();
+    public IReadOnlyDictionary<int, RmsFactsData> Facts { get; private init; } = ReadOnlyDictionary<int, RmsFactsData>.Empty;
 
     /// <summary>WP6 (RC5): the network device models the data gives (from a PSS/E DYR file's CDC4T records); empty for a
     /// <c>gridsim-dynamics/2</c> file. The RMS study attaches them through <see cref="RmsLoadedMachineData"/>.</summary>
@@ -223,7 +225,7 @@ public sealed class MachineDynamicsSet
         return new MachineDynamicsSet(Name, Path, Entries)
         {
             Renewables = Renewables, DynamicLoads = DynamicLoads,
-            Facts = new Dictionary<int, RmsFactsData>(facts), NetworkDevices = devices.ToArray(),
+            Facts = new Dictionary<int, RmsFactsData>(facts).AsReadOnly(), NetworkDevices = Array.AsReadOnly(devices.ToArray()),
         };
     }
 
@@ -267,36 +269,36 @@ public sealed class MachineDynamicsSet
 public static class MachineDynamicsLoader
 {
     /// <summary>The machine parameters a GENROU (six-state) machine must have.</summary>
-    public static readonly IReadOnlyList<string> MachineRequired = new[]
-        { "xdPu", "xdpPu", "xdppPu", "xqPu", "xqpPu", "xqppPu", "tdopS", "tdoppS", "tqopS", "tqoppS" };
+    public static readonly IReadOnlyList<string> MachineRequired = Array.AsReadOnly(new[]
+        { "xdPu", "xdpPu", "xdppPu", "xqPu", "xqpPu", "xqppPu", "tdopS", "tdoppS", "tqopS", "tqoppS" });
 
     /// <summary>The machine parameters a dynamics file may also give.</summary>
-    public static readonly IReadOnlyList<string> MachineOptional = new[] { "inertiaH", "damping", "xlPu", "saturationS10", "saturationS12" };
+    public static readonly IReadOnlyList<string> MachineOptional = Array.AsReadOnly(new[] { "inertiaH", "damping", "xlPu", "saturationS10", "saturationS12" });
 
     /// <summary>WP3a (RC5): the machine models a dynamics file names in a machine template's <c>model</c> (absent: GENROU,
     /// the six-state machine that also carries GENSAL data).</summary>
-    public static readonly IReadOnlyList<string> MachineModels = new[] { "GENROU", "GENTPJ", "GENCLS" };
+    public static readonly IReadOnlyList<string> MachineModels = Array.AsReadOnly(new[] { "GENROU", "GENTPJ", "GENCLS" });
 
     /// <summary>WP3a (RC5): what a GENTPJ machine may give besides the GENROU parameters.</summary>
-    public static readonly IReadOnlyList<string> GentpjOptional = new[] { "saturationKis" };
+    public static readonly IReadOnlyList<string> GentpjOptional = Array.AsReadOnly(new[] { "saturationKis" });
 
     /// <summary>WP3a (RC5): the parameters a GENCLS machine must have, and may also give.</summary>
-    public static readonly IReadOnlyList<string> GenclsRequired = new[] { "xdpPu" };
+    public static readonly IReadOnlyList<string> GenclsRequired = Array.AsReadOnly(new[] { "xdpPu" });
 
     /// <summary>See <see cref="GenclsRequired"/>.</summary>
-    public static readonly IReadOnlyList<string> GenclsOptional = new[] { "inertiaH", "damping" };
+    public static readonly IReadOnlyList<string> GenclsOptional = Array.AsReadOnly(new[] { "inertiaH", "damping" });
 
     /// <summary>WP3a (RC5): the exciter and stabiliser models a dynamics file takes.</summary>
-    public static readonly IReadOnlyList<string> ExciterModels = new[] { "SEXS", "IEEET1", "EXAC1", "ESAC1A", "ESST4B", "ESST1A", "EXST1", "SCRX", "ESDC1A",
-        "EXDC2", "IEEEX1", "ESAC8B", "ESST3A" };
+    public static readonly IReadOnlyList<string> ExciterModels = Array.AsReadOnly(new[] { "SEXS", "IEEET1", "EXAC1", "ESAC1A", "ESST4B", "ESST1A", "EXST1", "SCRX", "ESDC1A",
+        "EXDC2", "IEEEX1", "ESAC8B", "ESST3A" });
 
     /// <summary>See <see cref="ExciterModels"/>.</summary>
-    public static readonly IReadOnlyList<string> StabiliserModels = new[] { "PSS1A", "IEEEST", "PSS2A", "PSS2B", "PSS2C" };
+    public static readonly IReadOnlyList<string> StabiliserModels = Array.AsReadOnly(new[] { "PSS1A", "IEEEST", "PSS2A", "PSS2B", "PSS2C" });
 
     private static readonly string[] St1Common = { "st1ViMaxPu", "st1ViMinPu", "st1TcS", "st1TbS", "st1Ka", "st1TaS", "st1VrMaxPu", "st1VrMinPu", "st1Kc", "st1Kf", "st1TfS" };
 
     /// <summary>WP3b (RC5): the per-machine governor models a dynamics file takes.</summary>
-    public static readonly IReadOnlyList<string> GovernorModels = new[] { "TGOV1", "IEEEG1", "HYGOV", "GAST", "GGOV1", "WSIEG1", "IEEEG3" };
+    public static readonly IReadOnlyList<string> GovernorModels = Array.AsReadOnly(new[] { "TGOV1", "IEEEG1", "HYGOV", "GAST", "GGOV1", "WSIEG1", "IEEEG3" });
 
     // WP3b: GGOV1 (PSS/E order) and WSIEG1 (the gain table points ride as wsieg1Gv1..5 and wsieg1Pgv1..5).
     private static readonly string[] Ggov1Required = { "ggov1Rselect", "ggov1Flag", "droopPu", "ggov1TpelecS", "ggov1MaxErrPu", "ggov1MinErrPu",
@@ -332,7 +334,8 @@ public static class MachineDynamicsLoader
         "pss2Tw4S", "pss2T7S", "pss2Ks2", "pss2Ks3", "pss2T8S", "pss2T9S", "pss2Ks1", "pss2T1S", "pss2T2S", "pss2T3S", "pss2T4S" };
 
     /// <summary>The required parameters of each controller model (besides <c>model</c>).</summary>
-    public static IReadOnlyList<string> RequiredFor(string model) => model switch
+    // GPT #667: the schema lists are read-only wrappers, so a caller cannot cast one back to its (shared) array.
+    public static IReadOnlyList<string> RequiredFor(string model) => Array.AsReadOnly(model switch
     {
         "SEXS" => new[] { "sexsLeadS", "sexsLagS", "sexsGain", "sexsExciterTimeS" },
         "IEEET1" => new[] { "ieeet1RegulatorGain", "ieeet1RegulatorTimeS", "ieeet1ExciterConstant", "ieeet1ExciterTimeS", "ieeet1FeedbackGain", "ieeet1FeedbackTimeS" },
@@ -358,10 +361,10 @@ public static class MachineDynamicsLoader
         "GGOV1" => Ggov1Required,
         "WSIEG1" => Wsieg1Required,
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "not a per-machine controller model of a dynamics file"),
-    };
+    });
 
     /// <summary>The optional parameters of each controller model.</summary>
-    public static IReadOnlyList<string> OptionalFor(string model) => model switch
+    public static IReadOnlyList<string> OptionalFor(string model) => Array.AsReadOnly(model switch
     {
         "SEXS" => new[] { "sexsFieldMinPu", "sexsFieldMaxPu" },
         "IEEET1" => new[] { "ieeet1RegulatorMinPu", "ieeet1RegulatorMaxPu", "ieeet1SaturationA", "ieeet1SaturationB" },
@@ -387,7 +390,7 @@ public static class MachineDynamicsLoader
         "GGOV1" => Ggov1Optional,
         "WSIEG1" => Wsieg1Optional,
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "not a per-machine controller model of a dynamics file"),
-    };
+    });
 
     private sealed record Tpl(string Ref, string Kind, bool Placeholder, JsonElement Params, JsonElement Provenance, JsonElement? Controllers, string Pointer);
 

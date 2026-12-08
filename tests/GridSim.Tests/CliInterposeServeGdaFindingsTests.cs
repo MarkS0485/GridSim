@@ -134,7 +134,6 @@ public class CliInterposeServeGdaFindingsTests
     public void Stale_horizon_and_chapter_comments_are_gone()
     {
         Assert.DoesNotContain("manual ch. 78", Src("GridSim.Core", "IO", "BridgeProtocol.cs"));
-        Assert.DoesNotContain("25 h horizon", Src("GridSim.Wpf", "MainWindow.xaml.cs"));
         string gda = Body(Src("GridSim.Cli", "Program.cs"), "void RunGda(List<string> a)");
         Assert.DoesNotContain(">=25 h", gda);
         Assert.DoesNotContain("now-25h", gda);

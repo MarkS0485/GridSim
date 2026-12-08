@@ -455,11 +455,25 @@ public sealed class CimControlledPowerFlow : IPowerFlowSolver
         double[,]? jac = null;
         int[] jacIdx = Array.Empty<int>();
         bool recompute = true;
+        var released = new bool[n];   // #315: a pinned remote variable the engine has released once
         while (true)
         {
-            // Which variables are free: a remote control whose machines are at a limit is held (for good); a susceptance at
-            // a limit that wants to go further is held there for this step.
-            for (int j = 0; j < n; j++) if (pin[j]) vars[j].Pinned = true;
+            // Which variables are free: a remote control whose machines are at a limit is held; a susceptance at a limit that
+            // wants to go further is held there for this step. #315: a held remote variable whose machines the engine keeps
+            // within their limits at the current state (the bus solved PV again) is released, so its law is driven to
+            // tolerance again; it used to stay held for good and be reported at a limit it was not at. A variable that would
+            // be released a second time is cycling between held and free: that fails loud rather than settle on either.
+            for (int j = 0; j < n; j++)
+            {
+                if (pin[j]) { vars[j].Pinned = true; continue; }
+                if (!vars[j].Remote || !vars[j].Pinned) continue;
+                if (released[j])
+                    return Fail(res, x, g, vars,
+                        $"the machines at bus {vars[j].Bus} (regulating bus {_remote[vars[j].Index].RegulatedBusId}) left their reactive " +
+                        "limit a second time after being released: the control cycles between held and free");
+                released[j] = true;
+                vars[j].Pinned = false;
+            }
             var free = new List<int>();
             for (int j = 0; j < n; j++)
             {
@@ -603,6 +617,12 @@ public sealed class CimControlledPowerFlow : IPowerFlowSolver
             // Is the shortfall in the direction of the limit? Upper limit: the voltage is low (g <= 0). Lower: high.
             bool atUpper = MachinesAtUpperLimit(vars[j].Bus, r, model, solvedBuses);
             string where = rc.GeneratorBusIds.Count > 1 ? $" at bus {vars[j].Bus}" : "";
+            // #315: "not at the upper limit" was read as "at the lower limit" without a look at Qmin. A held variable must be
+            // at one of its limits in the final state, or the state is not the regulated one: fail loud.
+            if (!atUpper && !MachinesAtLowerLimit(vars[j].Bus, r, model, solvedBuses))
+                return Fail(r, x, g, vars,
+                    $"the machines regulating bus {rc.RegulatedBusId} ({string.Join(", ", rc.Machines)}){where} are held as at a " +
+                    "reactive limit, but in the final state they are at neither their upper nor their lower limit");
             if ((atUpper && vErr > _options.TolerancePu) || (!atUpper && vErr < 0.0 - _options.TolerancePu))
                 return Fail(r, x, g, vars,
                     $"the machines regulating bus {rc.RegulatedBusId} ({string.Join(", ", rc.Machines)}){where} are at their " +
@@ -646,6 +666,19 @@ public sealed class CimControlledPowerFlow : IPowerFlowSolver
         q += r.QInjMvar[index[gb]] + bus.Qd;
         foreach (Generator gen in model.Generators) if (gen.Bus == gb) qMax += gen.Qmax;
         return q >= qMax - NewtonShellTolerance;
+    }
+
+    /// <summary>#315: whether the machines at a pinned remote-control machine bus are at their lower reactive limit (the
+    /// same sums as <see cref="MachinesAtUpperLimit"/>, against the sum of their Qmin).</summary>
+    private static bool MachinesAtLowerLimit(int gb, PowerFlowResult r, GridModel model, IReadOnlyList<Bus> solvedBuses)
+    {
+        double q = 0.0, qMin = 0.0;
+        var index = new Dictionary<int, int>();
+        for (int i = 0; i < r.BusIds.Count; i++) index.TryAdd(r.BusIds[i], i);
+        Bus bus = solvedBuses.First(b => b.Id == gb);
+        q += r.QInjMvar[index[gb]] + bus.Qd;
+        foreach (Generator gen in model.Generators) if (gen.Bus == gb) qMin += gen.Qmin;
+        return q <= qMin + NewtonShellTolerance;
     }
 
     // NewtonShell.QLimitTolMva is internal to the power-flow namespace's assembly; the same 1e-3 MVAr is used here.

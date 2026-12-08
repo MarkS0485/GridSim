@@ -34,6 +34,11 @@ public static class EarthReturn
     {
         double hi = 45.0 / sumHeightM;
         double s0 = Math.Min(Math.Sqrt(alpha), 1.0 / sumHeightM) * 1e-4;
+        // #556: a first panel of width 0 (alpha or 1 / H underflowed to 0) or an upper limit that is not finite never ends
+        // the panel loop; refused instead of hanging. Every input that ran before runs exactly as before.
+        if (!(s0 > 0) || !double.IsFinite(hi) || !double.IsFinite(xM))
+            throw new ArgumentOutOfRangeException(nameof(alpha), alpha,
+                "The earth-return integral needs w mu0 / rho and the conductor heights to give a finite, non-zero range of integration.");
         var (nx, nw) = Gl.Value;
         Complex total = Complex.Zero;
         double lo = 0.0, width = s0;

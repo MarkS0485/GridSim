@@ -17,7 +17,7 @@ public static class DgsImportReport
     public static string ToJson(DgsImportResult r, SubstationProjectionResult? projection)
     {
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true, NewLine = "\n" }))
         {
             w.WriteStartObject();
             w.WriteString("format", Format);

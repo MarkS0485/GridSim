@@ -11,7 +11,7 @@ namespace GridSim.Ui.Tabs.InverterFleet;
 // are at the framework boundary: each WPF Brush is a neutral colour token (UiColour, the same four bytes; for example
 // TrippedBrush is now TrippedColour), and the rows are made through an overridable factory so the WPF adapter (which
 // derives from this class and keeps the old brush property names) puts its own rows, with their brushes, in the list.
-// UiTabsBatch2ParityTests compares every display property, frame for frame, with a verbatim copy of the old code.
+// UiTabsBatch2ParityTests (retired with WPF, 2026-12-01) compared every display property, frame for frame, with a verbatim copy of the old code.
 
 /// <summary>One authored asset class shown on the INVERTER FLEET tab.</summary>
 public class InverterFleetRowModel : ObservableModel
@@ -50,7 +50,9 @@ public class InverterFleetModel : ObservableModel
     private bool _active;
     public bool Active { get => _active; set => Set(ref _active, value); }
 
-    private string _status = "Inverter-fleet dynamics are OFF for this session. Load a case with an authored asset-class library to model the inverter fleet.";
+    private const string OffStatus = "Inverter-fleet dynamics are OFF for this session. Load a case with an authored asset-class library to model the inverter fleet.";
+
+    private string _status = OffStatus;
     public string Status { get => _status; set => Set(ref _status, value); }
 
     private string _netFleetMw = " - "; public string NetFleetMw { get => _netFleetMw; set => Set(ref _netFleetMw, value); }
@@ -71,7 +73,19 @@ public class InverterFleetModel : ObservableModel
         ArgumentNullException.ThrowIfNull(f);
         if (f.AssetFleet is not { Count: > 0 } rollups)
         {
-            if (Active) { Active = false; Classes.Clear(); }
+            if (Active)
+            {
+                Active = false;
+                Classes.Clear();
+                // #932: the summary the view still shows goes back to its OFF state, never the previous case's roll-up.
+                Status = OffStatus;
+                NetFleetMw = " - ";
+                ClassCount = "0";
+                TotalUnits = "0";
+                TotalTripped = "0";
+                TrippedColour = Muted;
+                LomWarning = "";
+            }
             return;
         }
 

@@ -78,6 +78,13 @@ public static class RocmContext
                     string setNote = setStatus == RocmInterop.HipSuccess ? "" : $" (hipSetDevice status={setStatus})";
                     _description =
                         $"AMD ROCm/HIP: {name} (device {DeviceIndex}/{count}) [HIP] - {Fp64Note(name)}{setNote}";
+                    // #1369: a device HIP would not bind is not usable; the solvers would issue every allocation and call
+                    // as if it were bound. ROCm is published unavailable, with the status, and callers take the CPU path.
+                    if (setStatus != RocmInterop.HipSuccess)
+                    {
+                        _available = false;
+                        _description = $"ROCm HIP present but hipSetDevice({DeviceIndex}) failed (status={setStatus}); using CPU ({name})";
+                    }
 
                     // The ROCm solvers additionally P/Invoke hipsolver/rocsparse/rocblas; a runtime-only ROCm
                     // install (HIP present, math libs absent) would otherwise pass this probe and then throw

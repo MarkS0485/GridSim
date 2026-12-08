@@ -196,40 +196,22 @@ public sealed class Doc13LowFruitTests : IDisposable
     [Fact]
     public void N258_the_interconnector_page_fleet_rows_and_substation_rows_use_the_index()
     {
-        // Test retargeted 2026-10-20 (UI programme ASSETS A2): src/GridSim.Wpf/Views/Assets/AssetPages.cs and
-        // SubstationPages.cs moved to src/GridSim.Ui/Assets/Pages/AssetPages.cs and SubstationPages.cs; assertions
-        // unchanged (the lookup, the explorer route, the click-through and both row keys are asserted, string for string,
-        // in the moved files), and strengthened: the WPF page keeps the asserted index-first declaration, word for word,
-        // and must derive from the moved model, whose own declaration (the same parameters, with the neutral explorer
-        // type) is asserted too; neither file may look a link up by name or offer a name route, the WPF files may hold no
-        // lookup or row key at all, and UiAssetPagesParityTests.Two_namesake_links_open_two_different_units_and_two_rows
+        // The lookup, the explorer route, the click-through and both row keys are asserted, string for string, in
+        // src/GridSim.Ui/Assets/Pages/AssetPages.cs and SubstationPages.cs; the file may not look a link up by name or
+        // offer a name route, and UiAssetPagesParityTests.Two_namesake_links_open_two_different_units_and_two_rows
         // checks the behaviour itself.
         string pages = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Assets", "Pages", "AssetPages.cs");
-        string wpfPages = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "Views", "Assets", "AssetPages.cs");
-        Assert.Contains("public sealed class InterconnectorDetailVm(int index, int unitBus, string? unitName, AssetExplorerVm explorer)", wpfPages, StringComparison.Ordinal);
-        Assert.Contains("    : InterconnectorDetailModel(index, unitBus, unitName, explorer)", wpfPages, StringComparison.Ordinal);
         Assert.Contains("public class InterconnectorDetailModel(int index, int unitBus, string? unitName, AssetExplorerModel explorer)", pages, StringComparison.Ordinal);
         Assert.Contains("AssetLookup.FindGenerator(m, index, unitBus, unitName);", pages, StringComparison.Ordinal);
         Assert.Contains("public void OpenInterconnector(int index, int bus, string? name) =>", pages, StringComparison.Ordinal);
         Assert.Contains("explorer.OpenInterconnector(unitIndex, unitBus, modelName)", pages, StringComparison.Ordinal);
         Assert.Contains("string key = $\"{gi}:{g.Bus}:{g.Name}\";", pages, StringComparison.Ordinal);
-        foreach (string file in new[] { pages, wpfPages })
-        {
-            Assert.DoesNotContain("OpenInterconnector(string", file, StringComparison.Ordinal);
-            Assert.DoesNotContain("m.Generators.FirstOrDefault(x => x.Name == name)", file, StringComparison.Ordinal);
-        }
-        Assert.DoesNotContain("AssetLookup", wpfPages, StringComparison.Ordinal);
-        Assert.DoesNotContain("string key", wpfPages, StringComparison.Ordinal);
+        Assert.DoesNotContain("OpenInterconnector(string", pages, StringComparison.Ordinal);
+        Assert.DoesNotContain("m.Generators.FirstOrDefault(x => x.Name == name)", pages, StringComparison.Ordinal);
 
         string subs = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Assets", "Pages", "SubstationPages.cs");
-        string wpfSubs = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "Views", "Assets", "SubstationPages.cs");
         Assert.Contains("string key = $\"{bi}:{br.From}-{br.To}:{br.Name}\";", subs, StringComparison.Ordinal);
         Assert.DoesNotContain("string key = br.Name ??", subs, StringComparison.Ordinal);
-        Assert.DoesNotContain("string key", wpfSubs, StringComparison.Ordinal);
-        Assert.Contains("    : SubstationDetailModel<PlantRow, ConnectionRow>(busId, explorer)", wpfSubs, StringComparison.Ordinal);
-
-        string smoke = PresentationConstantsAntiDriftTests.Source("tools", "AssetSmoke", "Program.cs");
-        Assert.Contains("new InterconnectorDetailVm(icIdx, icBus, icName, explorer)", smoke, StringComparison.Ordinal);
     }
 
     // ---- N260: pmu-ingest follows the configuration in force ----------------------------------------------------------

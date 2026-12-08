@@ -14,7 +14,7 @@ namespace GridSim.Tests;
 /// <list type="bullet">
 /// <item>the same platform-dependent maths rules as <see cref="DeterministicMathGuardTests"/>, over the assemblies neither
 /// that guard nor <see cref="PresentationMathGuardTests"/> reads: GridSim.Scripting, the gridsim-script console,
-/// GridSim.App, GridSim.App.Desktop, GridSim.Wpf and GridSim.SchemaEditor (no allowlist: none of them draws with the
+/// GridSim.App, GridSim.App.Desktop and GridSim.SchemaEditor (no allowlist: none of them draws with the
 /// host's trigonometry today);</item>
 /// <item>no direct call of a CPU-specific intrinsic (System.Runtime.Intrinsics.X86 / Arm, Fma.MultiplyAdd and the rest)
 /// in any GridSim assembly, other than the IsSupported probes the SIMD tier report reads;</item>
@@ -207,7 +207,6 @@ public class DeterminismScopeGuardTests
         yield return Built("GridSim.Scripting.Console", "net10.0", "gridsim-script.dll");
         yield return Built("GridSim.App", "net10.0", "GridSim.App.dll");
         yield return Built("GridSim.App.Desktop", "net10.0", "GridSim.App.Desktop.dll");
-        yield return Built("GridSim.Wpf", "net10.0-windows", "GridSim.Wpf.dll");
         yield return Path.Combine(AppContext.BaseDirectory, "GridSim.SchemaEditor.dll");
     }
 
@@ -239,7 +238,7 @@ public class DeterminismScopeGuardTests
     private static readonly Lazy<List<(string Path, List<Call> Calls)>> AllCalls = new(() => ScanEach(AllAssemblies()));
 
     [Fact]
-    public void Scripting_the_script_console_App_Desktop_Wpf_and_SchemaEditor_call_no_platform_dependent_maths()
+    public void Scripting_the_script_console_App_Desktop_and_SchemaEditor_call_no_platform_dependent_maths()
     {
         var bad = WiderCalls.Value
             .SelectMany(a => a.Calls.Select(c => (a.Path, c)))
@@ -258,7 +257,7 @@ public class DeterminismScopeGuardTests
         // Not vacuous: each assembly is found and its method bodies are decoded (every one of them calls something).
         foreach ((string path, List<Call> calls) in WiderCalls.Value)
             Assert.True(calls.Count > 0, $"no call decoded in {path}");
-        Assert.Equal(6, WiderCalls.Value.Count);
+        Assert.Equal(5, WiderCalls.Value.Count);
     }
 
     [Fact]

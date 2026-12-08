@@ -44,7 +44,9 @@ internal static class PsseRevision36
         if (comment is not null)
         {
             Match m = Regex.Match(comment, @"PSS(?:/|\(tm\)|\(TM\)|\(R\)|\xAE)?E-(\d+)");
-            if (m.Success) return int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            // #341 io3-013: a revision beyond int is not peeked (it overflowed here as a raw OverflowException); the reader
+            // then refuses it by name.
+            if (m.Success) return int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int cr) ? cr : null;
         }
         return null;
     }

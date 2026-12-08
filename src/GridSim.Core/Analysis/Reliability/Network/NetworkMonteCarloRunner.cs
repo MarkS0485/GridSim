@@ -19,6 +19,11 @@ internal static class NetworkMonteCarloRunner
 {
     public const long MaxYears = 2_000_000;
 
+    /// <summary>#552: the largest failure rate (failures per year) the Poisson inversion samples exactly. Above about 745,
+    /// exp(-lambda) underflows to 0 and the inversion returned 1 for almost every draw; a rate above this bound is
+    /// refused, never sampled with a biased count. Every rate at or below it samples as before, bit for bit.</summary>
+    public const double MaxFailuresPerYear = 700.0;
+
     public static (IReadOnlyList<LoadPointReliability> Points, NetworkMonteCarloSummary Summary, IReadOnlyList<ReliabilityIndex> Indices, double Customers)
         Run(PreparedNetworkStudy p, NetworkMonteCarlo mc)
     {
@@ -40,6 +45,9 @@ internal static class NetworkMonteCarloRunner
         {
             FailureComponent c = p.Components[ci];
             lambda[ci] = c.FailuresPerYear ?? throw new InvalidOperationException("Rate data must be complete before sampling.");
+            if (!(lambda[ci] <= MaxFailuresPerYear))
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"Component {c.Id}: {lambda[ci]:R} failures per year is above the {MaxFailuresPerYear:R} the Monte Carlo sampler supports (the enumeration method has no such limit)."));
             repair[ci] = c.RepairHours ?? 0.0;
             switching[ci] = c.SwitchingHours ?? p.DefaultSwitchingHours ?? 0.0;
             var list = new List<(int, bool)>();

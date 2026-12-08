@@ -24,9 +24,32 @@ public static class VizExport
         WriteIndented = false,
     });
 
-    public static VizScene Build(GridModel baseModel, int frames = 72)
+    /// <summary>#1452 (D7, rule 6): the default limit on the memory the scene's frames hold (512 MiB). A frame keeps four
+    /// single-precision numbers per bus (Vm, Va, P and Q) plus its totals, so the limit is about 9,400 frames of gb-full
+    /// (3,539 buses) and about 1.5 million of case9; the CLI default of 72 frames is far inside it on every shipped case.
+    /// <see cref="Build(GridModel, int, long)"/> takes another limit.</summary>
+    public const long DefaultMaxFrameBytes = 512L * 1024 * 1024;
+
+    /// <summary>#1452: the memory <paramref name="frames"/> frames of a <paramref name="busCount"/>-bus scene hold (bytes):
+    /// four 4-byte numbers per bus and 256 bytes of totals and array headers per frame.</summary>
+    public static long EstimatedFrameBytes(int busCount, int frames) =>
+        (long)Math.Max(1, frames) * (16L * Math.Max(0, busCount) + 256L);
+
+    public static VizScene Build(GridModel baseModel, int frames = 72) => Build(baseModel, frames, DefaultMaxFrameBytes);
+
+    /// <summary>The scene of <paramref name="frames"/> solved snapshots over a day. #1452 (D7, rule 6): a request whose
+    /// frames would hold more than <paramref name="maxFrameBytes"/> (<see cref="EstimatedFrameBytes"/>) is refused with
+    /// <see cref="InvalidDataException"/> naming the limit, before anything is allocated or solved; it used to preallocate
+    /// the full count and solve once per frame without bound.</summary>
+    public static VizScene Build(GridModel baseModel, int frames, long maxFrameBytes)
     {
+        ArgumentNullException.ThrowIfNull(baseModel);
+        if (maxFrameBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maxFrameBytes), maxFrameBytes, "The frame memory limit must be positive.");
         frames = Math.Max(1, frames);
+        long need = EstimatedFrameBytes(baseModel.BusCount, frames);
+        if (need > maxFrameBytes)
+            throw new InvalidDataException(FormattableString.Invariant(
+                $"gridviz scene: {frames} frames of {baseModel.BusCount} buses would hold about {need / (1024 * 1024)} MiB, over the frame memory limit of {maxFrameBytes / (1024 * 1024)} MiB (VizExport.DefaultMaxFrameBytes); ask for fewer frames."));
         var solver = new SteadyStateSolver();
 
         var scene = new VizScene

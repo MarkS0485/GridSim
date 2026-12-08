@@ -364,7 +364,7 @@ public sealed class WorkbenchViewModel : ObservableObject
         {
             string full = Path.GetFullPath(path);
             if (File.Exists(full) || Directory.Exists(full)) { StatusText = "Not saved: that path already exists."; return false; }
-            File.WriteAllText(full, ReportText, new System.Text.UTF8Encoding(false));
+            WriteNewText(full, ReportText);
             StatusText = "Report saved to " + full;
             return true;
         }
@@ -373,6 +373,16 @@ public sealed class WorkbenchViewModel : ObservableObject
             StatusText = "Not saved: " + ex.Message;
             return false;
         }
+    }
+
+    /// <summary>#678: write <paramref name="text"/> (UTF-8, no byte order mark, as File.WriteAllText wrote it) to a file that must not
+    /// exist yet. The file is created new, so a file another process made after the caller's existence check is refused (an
+    /// <see cref="IOException"/>), never overwritten.</summary>
+    internal static void WriteNewText(string full, string text)
+    {
+        using var fs = new FileStream(full, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var w = new StreamWriter(fs, new System.Text.UTF8Encoding(false));
+        w.Write(text);
     }
 
     // ------------------------------------------------------------------ rebuilding

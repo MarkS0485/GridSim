@@ -122,11 +122,14 @@ public static class MatpowerWriter
                 brExtras++;
             // MATPOWER: ratio 0 = a line (tap 1). A transformer writes its tap. A "line" with an off-nominal tap (only a
             // hand-built model can have one) is written as a transformer, which the parser then marks as one.
-            bool asTransformer = br.IsTransformer || br.TapRatio != 1.0;
+            // io-006 (#130): a TapRatio of 0 is "no tap" (1), as the RAW and UCTE writers read it; it was written as ratio 0,
+            // which the parser reads as a line, so a transformer lost IsTransformer and a line was miscounted as tapped.
+            double tap = br.TapRatio == 0.0 ? 1.0 : br.TapRatio;
+            bool asTransformer = br.IsTransformer || tap != 1.0;
             if (asTransformer && !br.IsTransformer) lineWithTap++;
             Row(sb, br.From.ToString(Inv), br.To.ToString(Inv), Finite(br.R, at + " r"), Finite(br.X, at + " x"), Finite(br.B, at + " b"),
                 Finite(br.RateAMva, at + " rateA"), Finite(br.RateBMva, at + " rateB"), Finite(br.RateCMva, at + " rateC"),   // F20: B / C carried
-                asTransformer ? Finite(br.TapRatio, at + " ratio") : "0",
+                asTransformer ? Finite(tap, at + " ratio") : "0",
                 Finite(br.PhaseShiftDeg, at + " angle"), br.InService ? "1" : "0", "-360", "360");
         }
         sb.Append("];\n");

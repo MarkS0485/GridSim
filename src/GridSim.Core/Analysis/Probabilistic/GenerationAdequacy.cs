@@ -49,6 +49,11 @@ public static class GenerationAdequacy
             if (!double.IsFinite(l) || l < 0.0) throw DomainRefusal.Mark(new ArgumentException("Every hourly load must be finite and not negative."));
         foreach (AdequacyUnit u in req.Units)
             if (!u.Capacity.IsDiscrete) throw DomainRefusal.Mark(new ArgumentException($"Unit '{u.Id}': the capacity law must be discrete."));
+        // #553: an available capacity is never negative; a negative atom used to count as negative installed capacity.
+        foreach (AdequacyUnit u in req.Units)
+            foreach ((double v, _) in u.Capacity.Atoms)
+                if (v < 0.0)
+                    throw DomainRefusal.Mark(new ArgumentException(FormattableString.Invariant($"Unit '{u.Id}': a capacity state of {v:R} MW is negative; an available capacity must not be negative.")));
         var laws = req.Units.Select(u => u.Capacity).ToArray();
         double installed = 0.0;
         foreach (UncertainDistribution d in laws) installed += d.Atoms[^1].Value;

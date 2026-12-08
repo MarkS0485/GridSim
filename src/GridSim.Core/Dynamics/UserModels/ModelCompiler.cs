@@ -504,7 +504,7 @@ public static class ModelCompiler
         plan.InitActions = initActions.ToArray();
         plan.InitSequence = initSeq.ToArray();
         plan.PrevSnapshots = snaps.Select(s => (s.Item1, Array.IndexOf(plan.Ops.Select(o => o.Block.Id).ToArray(), doc.Blocks[s.Item2].Id))).ToArray();
-        plan.Order = order.Select(i => doc.Blocks[i].Id).ToList();
+        plan.Order = order.Select(i => doc.Blocks[i].Id).ToList().AsReadOnly();
         plan.OrderDigest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + "|" + string.Join(",", plan.Order)))).ToLowerInvariant();
         return (issues.Count == 0 ? plan : null, issues);
     }

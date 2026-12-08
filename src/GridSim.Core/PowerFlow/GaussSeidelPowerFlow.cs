@@ -37,6 +37,9 @@ public sealed class GaussSeidelPowerFlow : IPowerFlowSolver
 
     /// <inheritdoc />
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
+        => SolveUnstamped(model, options).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
+
+    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options)
     {
         ArgumentNullException.ThrowIfNull(model);
         PowerFlowOptions opt = options ?? new PowerFlowOptions();

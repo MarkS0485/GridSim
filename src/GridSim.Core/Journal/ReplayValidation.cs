@@ -151,7 +151,13 @@ public static class ReplayScheduler
     public const long MinEstimateBytes = 256L * 1024 * 1024;
 
     /// <summary>A job's memory estimate: max(256 MiB, 1.25 x its recorded peak working set).</summary>
-    public static long Estimate(long peakWorkingSetBytes) => Math.Max(MinEstimateBytes, peakWorkingSetBytes + peakWorkingSetBytes / 4);
+    /// <remarks>#786: a recorded peak (an edited journal) near <see cref="long.MaxValue"/> wrapped the sum negative and was
+    /// estimated at the 256 MiB floor; such a peak now saturates at <see cref="long.MaxValue"/>. Every other value is as
+    /// before.</remarks>
+    public static long Estimate(long peakWorkingSetBytes) =>
+        peakWorkingSetBytes > 0 && peakWorkingSetBytes > long.MaxValue - peakWorkingSetBytes / 4
+            ? long.MaxValue
+            : Math.Max(MinEstimateBytes, peakWorkingSetBytes + peakWorkingSetBytes / 4);
 
     /// <summary>The automatic parallelism: min(processors, floor(0.8 x installed / 256 MiB), selected), at least 1.</summary>
     public static int AutoParallel(int processors, long installedBytes, int selected)
@@ -194,7 +200,8 @@ public static class ReplayScheduler
                     int index = order[next];
                     ReplayJob job = jobs[index];
                     long est = Estimate(job.PeakWorkingSetBytes);
-                    if (running < parallel && (running == 0 || used + est <= budgetBytes))
+                    // #786: compared by subtraction, so a saturated estimate cannot wrap the sum and be admitted.
+                    if (running < parallel && (running == 0 || est <= budgetBytes - used))
                     {
                         next++;
                         running++;

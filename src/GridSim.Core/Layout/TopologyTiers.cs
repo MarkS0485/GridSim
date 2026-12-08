@@ -26,7 +26,8 @@ public static class TopologyTiers
 {
     /// <summary>Nominal kV a tier maps to (index = tier; 0 = backbone). Mirrors the GB voltage set
     /// so the renderer's existing kV-driven sizing/level-of-detail produces a familiar hierarchy.</summary>
-    public static readonly double[] TierKv = { 400, 275, 132, 33, 11 };
+    // #669: an immutable table; a public array let any caller rewrite the process-wide tier thresholds.
+    public static readonly System.Collections.Immutable.ImmutableArray<double> TierKv = System.Collections.Immutable.ImmutableArray.Create(400.0, 275.0, 132.0, 33.0, 11.0);
 
     /// <summary>Cumulative rank fraction at which each tier ends - a pyramid: ~6% backbone,
     /// then 275/132/33, with the ~40% tail as 11 kV distribution.</summary>
@@ -47,14 +48,16 @@ public static class TopologyTiers
         if (n == 0) return tier;
         if (n == 1) { tier[0] = 0; return tier; }
 
+        // #212: a tree is CONNECTED with n-1 DISTINCT edges. Counting parallel circuits twice called a radial feeder with a
+        // double circuit meshed, and n-1 edges on a disconnected graph (a cycle plus an isolated bus) took the tree path.
         int edgeCount = 0;
-        for (int i = 0; i < n; i++) edgeCount += adjacency[i].Count;
+        for (int i = 0; i < n; i++) edgeCount += GraphLayout.DistinctCount(adjacency[i]);
         edgeCount /= 2;   // undirected
 
         int root = sourceIndex is >= 0 && sourceIndex < n ? sourceIndex : HighestDegree(adjacency, n);
 
         // Tree => subtree size (monotonic feeder hierarchy); otherwise betweenness centrality.
-        double[] score = edgeCount == n - 1
+        double[] score = edgeCount == n - 1 && Connected(n, adjacency)
             ? SubtreeSizes(n, adjacency, root)
             : Betweenness(n, adjacency);
 
@@ -78,6 +81,18 @@ public static class TopologyTiers
 
         tier[root] = 0;   // the source is always the backbone
         return tier;
+    }
+
+    private static bool Connected(int n, IReadOnlyList<IReadOnlyList<int>> adj)
+    {
+        var seen = new bool[n];
+        var stack = new Stack<int>();
+        stack.Push(0); seen[0] = true;
+        int count = 1;
+        while (stack.Count > 0)
+            foreach (int w in adj[stack.Pop()])
+                if (!seen[w]) { seen[w] = true; count++; stack.Push(w); }
+        return count == n;
     }
 
     private static int HighestDegree(IReadOnlyList<IReadOnlyList<int>> adj, int n)

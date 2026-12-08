@@ -106,6 +106,9 @@ public static class SubtransientNetworkInterface
             throw new ArgumentException("eqpp, edpp and delta must have the same length.");
         if (yReduced.GetLength(0) != n || yReduced.GetLength(1) != n)
             throw new ArgumentException("yReduced must be an nxn matrix.", nameof(yReduced));
+        // #1041: a longer vector was silently truncated, a shorter one failed part way through.
+        if (extraCurrent is not null && extraCurrent.Length != n)
+            throw new ArgumentException($"extraCurrent holds {extraCurrent.Length} entries; there are {n} machines.", nameof(extraCurrent));
 
         var vr = new double[n];
         var vi = new double[n];

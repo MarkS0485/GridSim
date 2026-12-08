@@ -21,7 +21,7 @@ public static class WorkbenchTextTables
         var items = new List<(string? Section, IReadOnlyList<string>? Cells)>();
         foreach (ModelSection s in view.Sections)
         {
-            if (s.Title.Length > 0) items.Add(("== " + s.Title + " ==", null));
+            if (s.Title.Length > 0) items.Add(("== " + OneLine(s.Title) + " ==", null));
             foreach (ModelRow r in s.Rows) items.Add((null, r.Cells.Select(c => c.Text).ToList()));
             if (s.Title.Length > 0 && s.Totals.Any(t => t is not null))
                 items.Add((null, Enumerable.Range(0, view.Columns.Count)
@@ -45,14 +45,15 @@ public static class WorkbenchTextTables
         for (int c = 0; c < n; c++) width[c] = headings[c].Length;
         foreach ((_, IReadOnlyList<string>? cells) in items)
             if (cells is not null)
-                for (int c = 0; c < n; c++) width[c] = Math.Max(width[c], cells[c].Length);
+                for (int c = 0; c < n; c++) width[c] = Math.Max(width[c], OneLine(cells[c]).Length);
         string Line(IReadOnlyList<string> cells)
         {
             var sb = new StringBuilder();
             for (int c = 0; c < n; c++)
             {
                 if (c > 0) sb.Append("  ");
-                sb.Append(right[c] ? cells[c].PadLeft(width[c]) : cells[c].PadRight(width[c]));
+                string cell = OneLine(cells[c]);
+                sb.Append(right[c] ? cell.PadLeft(width[c]) : cell.PadRight(width[c]));
             }
             return sb.ToString().TrimEnd();
         }
@@ -61,4 +62,10 @@ public static class WorkbenchTextTables
         foreach ((string? section, IReadOnlyList<string>? cells) in items) lines.Add(section ?? Line(cells!));
         return lines;
     }
+
+    /// <summary>#1343: a cell or title holding a tab, line feed or carriage return is shown in its escaped field form
+    /// (<see cref="WorkbenchText.Field"/>), so a label cannot break a row into lines or shift its columns. Any other text,
+    /// every numeric cell among them, is shown as it is.</summary>
+    private static string OneLine(string text) =>
+        text.AsSpan().IndexOfAny('\t', '\n', '\r') < 0 ? text : WorkbenchText.Field(text);
 }

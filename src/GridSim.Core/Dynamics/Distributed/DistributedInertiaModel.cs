@@ -42,7 +42,7 @@ public sealed class DistributedInertiaModel : IInertiaModel
         foreach (FrequencyEvent x in given)
             if (x.AtBus is { } bus && !model.Buses.Any(b => b.Id == bus))
                 throw new ArgumentException(
-                    $"A frequency event (t = {x.AtSeconds} s, {x.DeltaPMw} MW) is placed at bus {bus}, which the model '{model.Name}' does not have.",
+                    FormattableString.Invariant($"A frequency event (t = {x.AtSeconds} s, {x.DeltaPMw} MW) is placed at bus {bus}, which the model '{model.Name}' does not have."),
                     nameof(events));
 
         (IReadOnlyList<SpeedDomain> domains, DominanceReport dominance) = DomainAssignment.Assign(model, dist);

@@ -147,7 +147,7 @@ public class ThirdPartyNoticesTests
         // Test extended 2026-10-20 (UI programme 0.4): the Avalonia projects are shipped projects. The desktop head is the
         // executable that ships, so it carries both files; GridSim.App and GridSim.Ui are libraries inside it (their
         // packages are covered by Every_shipped_package_is_named_with_its_version_in_the_notices).
-        foreach (string proj in new[] { "src/GridSim.Cli/GridSim.Cli.csproj", "src/GridSim.Web/GridSim.Web.csproj", "src/GridSim.Wpf/GridSim.Wpf.csproj", "src/GridSim.App.Desktop/GridSim.App.Desktop.csproj" })
+        foreach (string proj in new[] { "src/GridSim.Cli/GridSim.Cli.csproj", "src/GridSim.Web/GridSim.Web.csproj", "src/GridSim.App.Desktop/GridSim.App.Desktop.csproj" })
         {
             string text = File.ReadAllText(Path.Combine(root, proj));
             Assert.Contains("<Content Include=\"..\\..\\THIRD-PARTY-NOTICES.md\"", text, StringComparison.Ordinal);

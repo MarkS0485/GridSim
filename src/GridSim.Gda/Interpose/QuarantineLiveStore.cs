@@ -50,7 +50,7 @@ public sealed class QuarantineLiveStore
 {
     private const string EvidenceLakeMarker = "DataSchema.json"; // the GDA lake's master-contract file
 
-    private static readonly JsonSerializerOptions SidecarJson = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions SidecarJson = new() { WriteIndented = true, NewLine = "\n" };
 
     private readonly string _sourceDir;
     private readonly string _sourceId;
@@ -62,10 +62,19 @@ public sealed class QuarantineLiveStore
     /// <exception cref="InvalidOperationException">If the target resolves inside the GDA public lake.</exception>
     public QuarantineLiveStore(string root, string sourceId = "rtu_live")
     {
+        // #475: the source id names ONE folder under Parquet. An absolute id replaced the whole path in Path.Combine, and
+        // ".." climbed out of it, so the store could be put inside the evidence lake the root check had just cleared.
+        if (string.IsNullOrWhiteSpace(sourceId) || sourceId is "." or ".." || Path.IsPathRooted(sourceId)
+            || sourceId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || sourceId.IndexOfAny(['/', '\\', ':']) >= 0)   // both separators on every OS: an id is portable (a '\' is a plain character on Linux)
+            throw new ArgumentException(
+                $"the quarantine source id '{sourceId}' must be one plain folder name (no path separators, drive or '..').", nameof(sourceId));
         _sourceId = sourceId;
         string full = Path.GetFullPath(root);
         RefuseIfInsideEvidenceLake(full);
-        _sourceDir = Path.Combine(full, "Parquet", sourceId);
+        _sourceDir = Path.GetFullPath(Path.Combine(full, "Parquet", sourceId));
+        // The firewall also judges the final folder: a link at Parquet or at the source folder itself is resolved there.
+        RefuseIfInsideEvidenceLake(_sourceDir);
         Directory.CreateDirectory(_sourceDir);
         // GR-828: the non-evidential marker is written when the store opens, BEFORE any partition exists. It used to be
         // written after the first Parquet file, so a crash between the two left telemetry in the tree with no marker.

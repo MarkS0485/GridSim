@@ -7,6 +7,15 @@ it, connecting from the apps, the ZONE, FROM and SRC pickers and the protocol fi
 and queries, and the faults you meet and what each one means. The protocol itself, message by message, is in
 [ch. 9, GDA integration](<../technical/0009 GDA integration.md>).
 
+**Live feeds, and why GridSim still only looks back.** GridSim has two chapters about live-looking data. The GDA bridge
+streams network states reconstructed from stored history; the RTU/SCADA interposer reads the telemetry a real station
+publishes (IEC 104 or Modbus) and turns it into measurement files. Neither makes GridSim a live tool. Every dated input
+passes one guard, which refuses anything less than 169 hours (seven days and an hour) old, and that guard has no setting
+to turn it off. The interposer holds each window back until it is old enough, and a question about a newer time gets a
+refusal, not an answer. So you can rehearse a feed, test a crosswalk, or study a week-old state; you cannot get a result
+about now. The bridge also needs the author's GDA lake, which is not published, so it is documented but not something you
+can run.
+
 GDA (Grid Data Analysis) is the author's own tool. It is not public and will not be made public, and GridSim's GDA work exists for the author's own use; it is documented because understanding the interface has value to readers. You do not get GDA, its code or its data lake, and no help is given to reconstruct it. The bridge server and the lake it reads are on the GDA side, in the author's GDA, and are not available; they are described so that the protocol is clear. Writing a bridge client of your own, or a server over your own data that speaks the same protocol, is a legitimate and intended use.
 
 ## Before you start

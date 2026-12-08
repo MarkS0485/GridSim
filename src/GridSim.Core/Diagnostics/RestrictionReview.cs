@@ -43,7 +43,8 @@ public static class RestrictionReview
     /// review note against <c>UnderstandingRestrictions.md</c>, before it may run. D-DOC-195 (DOC-17): this comment
     /// used to say the table was empty until Phase 2, long after the four entries were registered.
     /// </summary>
-    public static readonly IReadOnlyList<RestrictionReviewEntry> Reviewed = new[]
+    // #810: a read-only wrapper over a private array; the bare array could be cast back and an entry certified.
+    public static readonly IReadOnlyList<RestrictionReviewEntry> Reviewed = Array.AsReadOnly(new[]
     {
         new RestrictionReviewEntry(
             Method: "Ekf",
@@ -83,7 +84,7 @@ public static class RestrictionReview
                 "reliable than PLL-derived values (the 2016 Blue Cut mis-trip). The emitted (freq, RoCoF) is the " +
                 "filtered PRESENT, never a future-dated claim; inputs stay guard-limited. Reviewed against " +
                 "UnderstandingRestrictions.md sec.3 (a filter, not a predictor)."),
-    };
+    });
 
     /// <summary>True if <paramref name="method"/> is a reviewed dynamics-fused estimation method.</summary>
     public static bool IsReviewed(string method) =>

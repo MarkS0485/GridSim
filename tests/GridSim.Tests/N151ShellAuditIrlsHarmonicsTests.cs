@@ -186,26 +186,16 @@ public sealed class N151ShellAuditIrlsHarmonicsTests : IDisposable
         Assert.Contains("\"AUDIT LOG\"", dash, StringComparison.Ordinal);
         Assert.Contains("<AuditLogTab />", dash, StringComparison.Ordinal);
 
-        // Test retargeted 2026-10-20 (UI programme 1.6): the WPF audit-log window's display logic (OpenAndShow) moved
-        // from src/GridSim.Wpf/AuditLogWindow.cs to src/GridSim.Ui/Tabs/AuditLog/AuditLogModel.cs; the two assertions
-        // read it there, unchanged apart from the entries' target (the WPF "_entries.Text" box is now the model's
-        // Entries, which the window shows), and strengthened: the entries line is pinned whole, both desktop windows
-        // (the WPF one and the Avalonia src/GridSim.App/Tabs/AuditLogWindow) must show the log only through that model,
-        // and neither may verify, load, describe or display a log itself (no second display path). The MainWindow.xaml
-        // assertion is unchanged.
+        // The audit-log display logic is src/GridSim.Ui/Tabs/AuditLog/AuditLogModel.cs; the desktop window
+        // (src/GridSim.App/Tabs/AuditLogWindow) must show the log only through that model, and may not verify, load,
+        // describe or display a log itself (no second display path).
         string model = Src("GridSim.Ui", "Tabs", "AuditLog", "AuditLogModel.cs");
         Assert.Contains("AuditLogDisplay.FromFile(", model, StringComparison.Ordinal);
         Assert.Contains("if (result.Verified) Entries = string.Join(Environment.NewLine, result.EntryLines);", model, StringComparison.Ordinal);
-        string wpf = Src("GridSim.Wpf", "AuditLogWindow.cs");
-        Assert.Contains("private readonly AuditLogModel _model = new();", wpf, StringComparison.Ordinal);
-        Assert.Contains("_model.Open(", wpf, StringComparison.Ordinal);
-        Assert.Contains("_entries.Text = _model.Entries;", wpf, StringComparison.Ordinal);
         string avalonia = Src("GridSim.App", "Tabs", "AuditLogWindow.axaml.cs");
         Assert.Contains("await Model.OpenAsync(ChooseFile)", avalonia, StringComparison.Ordinal);
-        foreach (string window in new[] { wpf, avalonia })
-            foreach (string own in new[] { "AuditLogDisplay.", "AuditLogFile.Verify(", "AuditLogFile.Load(", "AuditLogFile.Describe(" })
-                Assert.DoesNotContain(own, window, StringComparison.Ordinal);
-        Assert.Contains("Click=\"AuditLog_Click\"", Src("GridSim.Wpf", "MainWindow.xaml"), StringComparison.Ordinal);
+        foreach (string own in new[] { "AuditLogDisplay.", "AuditLogFile.Verify(", "AuditLogFile.Load(", "AuditLogFile.Describe(" })
+            Assert.DoesNotContain(own, avalonia, StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------ IrlsCapReached on the quality pill
@@ -245,10 +235,9 @@ public sealed class N151ShellAuditIrlsHarmonicsTests : IDisposable
     }
 
     [Fact]
-    public void Both_shells_colour_the_pill_with_quality_ok()
+    public void The_web_shell_colours_the_pill_with_quality_ok()
     {
         Assert.Contains("est.QualityOk ?", Src("GridSim.Web", "Components", "Pages", "Dashboard.razor"), StringComparison.Ordinal);
-        Assert.Contains("est.QualityOk ? BridgeOkBrush : BridgeBadBrush", Src("GridSim.Wpf", "MainWindow.xaml.cs"), StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------ web harmonics: default unchanged, opt-in sources

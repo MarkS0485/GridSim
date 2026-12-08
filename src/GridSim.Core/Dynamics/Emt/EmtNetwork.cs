@@ -82,11 +82,14 @@ public sealed class EmtNetwork
         IReadOnlyDictionary<int, string>? elementLabels = null)
     {
         if (nodeCount <= 0) throw new ArgumentOutOfRangeException(nameof(nodeCount), "EMT network needs at least one node.");
+        ArgumentNullException.ThrowIfNull(elements);
         NodeCount = nodeCount;
-        Elements = elements;
-        BusToNode = busToNode ?? new Dictionary<int, int>();
-        SeriesBranchIds = seriesBranchIds ?? Array.Empty<(int, int, int)>();
-        ElementLabels = elementLabels ?? new Dictionary<int, string>();
+        // #857: the network keeps its own read-only copies (same order, same element objects), so a caller that changes its
+        // list or dictionary afterwards cannot make the solver, the bus lookup and the probe metadata see different networks.
+        Elements = Array.AsReadOnly(elements.ToArray());
+        BusToNode = new System.Collections.ObjectModel.ReadOnlyDictionary<int, int>(busToNode is null ? new Dictionary<int, int>() : new Dictionary<int, int>(busToNode));
+        SeriesBranchIds = Array.AsReadOnly(seriesBranchIds is null ? Array.Empty<(int, int, int)>() : seriesBranchIds.ToArray());
+        ElementLabels = new System.Collections.ObjectModel.ReadOnlyDictionary<int, string>(elementLabels is null ? new Dictionary<int, string>() : new Dictionary<int, string>(elementLabels));
     }
 
     /// <summary>
@@ -117,6 +120,9 @@ public sealed class EmtNetwork
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
+        // #861 #1403: an undefined policy skipped the refusal and built the constant-current approximation.
+        if (!Enum.IsDefined(options.NegativeDemand))
+            throw new ArgumentException("The negative-demand policy must be ConstantCurrent or Refuse.", nameof(options));
         if (options.Sources.Count == 0)
             throw new ArgumentException("An EMT build needs at least one source (for the ground reference).", nameof(options));
 
@@ -146,7 +152,7 @@ public sealed class EmtNetwork
             // R078: refuse, by name, what a real-valued single-phase EMT network cannot represent.
             if (br.PhaseShiftDeg != 0)
                 throw new ArgumentException(
-                    $"EMT build: {BranchLabel(bi, br)} is a phase-shifting transformer (shift {br.PhaseShiftDeg:R} deg). A phase " +
+                    FormattableString.Invariant($"EMT build: {BranchLabel(bi, br)} is a phase-shifting transformer (shift {br.PhaseShiftDeg:R} deg). A phase ") +
                     "shift multiplies the voltage phasor by a complex number, which a real-valued single-phase time-domain " +
                     "network cannot represent; it would be silently dropped. Remove the shift or use a phasor study.",
                     nameof(model));
@@ -213,7 +219,7 @@ public sealed class EmtNetwork
             {
                 var negative = new List<string>();
                 foreach (Bus b in model.Buses)
-                    if (b.Pd < 0) negative.Add($"bus {b.Id} (Pd = {b.Pd:R} MW)");
+                    if (b.Pd < 0) negative.Add(FormattableString.Invariant($"bus {b.Id} (Pd = {b.Pd:R} MW)"));
                 if (negative.Count > 0)
                     throw new ArgumentException(
                         $"EMT build: {negative.Count} bus(es) carry negative real demand, which a constant-impedance load " +

@@ -14,9 +14,19 @@ public static class GridScenario
 {
     public static GridModel AtLoad(GridModel baseModel, double factor)
     {
-        int slackBus = baseModel.Buses.First(b => b.Type == BusType.Slack).Id;
+        // #930: a negative factor turned loads into injections and reversed the scaled generation; NaN or infinity made a
+        // model that failed only later. Zero (a no-load case) stays valid.
+        if (!double.IsFinite(factor) || factor < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(factor), factor, "The load factor must be a finite number, 0 or more.");
+        // corerest-023 (#200): a model with no slack bus threw "Sequence contains no matching element" with no context; it
+        // is refused by name (the scaled case is re-balanced on the slack).
+        // #200: EVERY slack bus balances its island (Validate allows one slack per island), so no slack bus's units are
+        // scaled as if they tracked demand; it used to be the first slack only. One slack: the same model as before.
+        var slackBuses = baseModel.Buses.Where(b => b.Type == BusType.Slack).Select(b => b.Id).ToHashSet();
+        if (slackBuses.Count == 0)
+            throw new InvalidOperationException($"Scaling case '{baseModel.Name}' by a load factor needs a slack bus to re-balance on, and it has none.");
         var buses = baseModel.Buses.Select(b => b with { Pd = b.Pd * factor, Qd = b.Qd * factor }).ToList();
-        var gens = baseModel.Generators.Select(g => g.Bus == slackBus ? g : g with { Pg = g.Pg * factor }).ToList();
+        var gens = baseModel.Generators.Select(g => slackBuses.Contains(g.Bus) ? g : g with { Pg = g.Pg * factor }).ToList();
 
         // N094 (October 2026): through GridModel.CopyWith, which carries the out-of-service generators (F16) and every
         // other model property. The hand-built copy kept only the in-service list, so a writer given this model lost

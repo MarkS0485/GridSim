@@ -69,7 +69,10 @@ public sealed class VscCurrentController : NodalElement
     /// <summary>The measured q current at the last control sample, amperes.</summary>
     public double MeasuredIq => _iqMeasured;
 
-    internal override int CurrentChannels => 1;
+    // #842: the controller has no current or state of its own (both read NaN), so a probe on it is refused.
+    internal override int CurrentChannels => 0;
+    internal override bool HasStateProbe => false;
+    internal override void Validate(double dt, int nodeCount) { CheckNodes(nodeCount, _gridNodes); CheckNodes(nodeCount, _dcP, _dcN); }
     internal override void Configure(double dt, IntegrationRule rule) => _dtSeconds = dt;
     internal override void Reset()
     {

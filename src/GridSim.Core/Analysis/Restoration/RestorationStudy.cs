@@ -313,13 +313,33 @@ public static class RestorationStudy
         var generators = new List<Generator>();
         for (int g = 0; g < model.Generators.Count; g++)
             if (live.Contains(model.Generators[g].Bus)) { generators.Add(model.Generators[g]); generatorMap.Add(g); }
-        var liveBranchNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Branch b in branches) if (b.Name is { } nm) liveBranchNames.Add(nm);
+        // GPT #612: an OLTC is carried by the identity of the branch it drives in the full model (the solver's own
+        // name-and-controlled-bus rule), not by its name alone, so a duplicate-named transformer cannot take over the
+        // record when the first one is open. With unique names this is the same set of records as the old name filter.
+        int[] oltcBranch = SteadyStateSolver.MapOltcRecordsToBranches(model);
+        var liveIndexOf = new Dictionary<int, int>(branchMap.Count);
+        for (int r = 0; r < branchMap.Count; r++) liveIndexOf[branchMap[r]] = r;
+        var oltcs = new List<Oltc>();
+        var oltcLive = new List<int>();
+        for (int k = 0; k < model.Oltcs.Count; k++)
+        {
+            Oltc o = model.Oltcs[k];
+            if (oltcBranch[k] >= 0 && liveIndexOf.TryGetValue(oltcBranch[k], out int r) && live.Contains(o.ControlsBus))
+            {
+                oltcs.Add(o);
+                oltcLive.Add(r);
+            }
+        }
         GridModel liveModel = model.CopyWith(
             buses: model.Buses.Where(b => live.Contains(b.Id)).ToList(),
             generators: generators,
             branches: branches,
-            oltcs: model.Oltcs.Where(o => liveBranchNames.Contains(o.Transformer) && live.Contains(o.ControlsBus)).ToList());
+            oltcs: oltcs);
+        int[] reduced = SteadyStateSolver.MapOltcRecordsToBranches(liveModel);
+        for (int k = 0; k < oltcs.Count; k++)
+            if (reduced[k] != oltcLive[k])
+                throw new ArgumentException(
+                    $"The OLTC on transformer '{oltcs[k].Transformer}' would drive a different branch of the same name in a restored network; give the transformers unique names.");
         SecurityState s = TransmissionSecurityRunner.VerifyState(liveModel, request.MinPu, request.MaxPu, PostFaultRating.RateA, null);
         LimitEvidence[] limits = s.Limits.Select(l => l.Kind switch
         {

@@ -107,6 +107,10 @@ public static class SclReader
     /// <summary>The deepest element nesting read (the root is depth 0). Real SCL files nest about 15 deep.</summary>
     public const int MaxDepth = 64;
 
+    /// <summary>#1398: the most elements read from one file. The input-size limit bounds the bytes, but a shallow file of
+    /// tiny elements builds a tree many times its size; a large real substation configuration has a few million.</summary>
+    public const int MaxElements = 10_000_000;
+
     private static readonly XNamespace Ns = Namespace;
 
     /// <summary>Read the SCL file at <paramref name="path"/> (refused when longer than the input-file limit).</summary>
@@ -121,12 +125,15 @@ public static class SclReader
         Parse(new UTF8Encoding(false).GetBytes(xml ?? throw new ArgumentNullException(nameof(xml))), name);
 
     /// <summary>Read SCL bytes.</summary>
-    public static SclDocument Parse(byte[] bytes, string name)
+    public static SclDocument Parse(byte[] bytes, string name) => Parse(bytes, name, MaxElements);
+
+    /// <summary>The same read with a different element limit (tests).</summary>
+    internal static SclDocument Parse(byte[] bytes, string name, int maxElements)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         if (bytes.LongLength > InputFileLimits.MaxBytes)
             throw new InputFileTooLargeException(name, bytes.LongLength, InputFileLimits.MaxBytes);
-        XDocument doc = Load(bytes, name);
+        XDocument doc = Load(bytes, name, maxElements);
         XElement root = doc.Root ?? throw new SclFormatException($"{name}: the file has no root element.");
         if (root.Name != Ns + "SCL")
             throw new SclFormatException($"{name}: the root element is '{root.Name.LocalName}' in namespace '{root.Name.NamespaceName}', not SCL in {Namespace}; not an SCL file.");
@@ -145,18 +152,26 @@ public static class SclReader
         IgnoreWhitespace = true,
     };
 
-    private static XDocument Load(byte[] bytes, string name)
+    private static XDocument Load(byte[] bytes, string name, int maxElements)
     {
         // Each byte decodes to at most one character, so the byte count caps the characters too.
         XmlReaderSettings settings = Settings(Math.Max(1, bytes.LongLength));
         try
         {
-            // First pass: depth only, without building a tree.
+            // First pass: depth (and, #1398, the element count) only, without building a tree.
             using (var ms = new MemoryStream(bytes, writable: false))
             using (var r = XmlReader.Create(ms, settings))
+            {
+                int elements = 0;
                 while (r.Read())
-                    if (r.NodeType == XmlNodeType.Element && r.Depth > MaxDepth)
+                {
+                    if (r.NodeType != XmlNodeType.Element) continue;
+                    if (r.Depth > MaxDepth)
                         throw new SclFormatException($"{name}: elements nest deeper than {MaxDepth} levels (element '{r.LocalName}'); refused.");
+                    if (++elements > maxElements)
+                        throw new SclFormatException(FormattableString.Invariant($"{name}: more than {maxElements} elements; refused."));
+                }
+            }
             using var ms2 = new MemoryStream(bytes, writable: false);
             using var r2 = XmlReader.Create(ms2, settings);
             return XDocument.Load(r2);
@@ -302,6 +317,9 @@ public static class SclReader
         {
             string path = sub + "/" + Name(v, $"substation '{sub}'");
             XElement? voltage = v.Element(Ns + "Voltage");
+            // GPT #745: one Voltage per level (the schema's cardinality); a second one was skipped, first value winning.
+            if (v.Elements(Ns + "Voltage").Skip(1).Any())
+                throw new SclFormatException($"{fileName}: voltage level '{path}' has more than one Voltage element; refused.");
             _levels.Add(new SclVoltageLevel(sub, Attr(v, "name"), path, voltage?.Value.Trim(),
                 voltage is null ? null : Attr(voltage, "multiplier"), voltage is null ? null : Attr(voltage, "unit")));
             foreach (XElement c in v.Elements())

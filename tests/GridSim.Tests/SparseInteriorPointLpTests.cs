@@ -155,6 +155,30 @@ public class SparseInteriorPointLpTests
         Assert.Equal(SparseLpStatus.InfeasibleOrUnbounded, r.Status);
     }
 
+    /// <summary>leftovers-002 (#347): a feasible, bounded LP whose bounds and optimum pass 1e12 is not called unbounded; the absolute 1e12
+    /// divergence test reported it InfeasibleOrUnbounded at iteration 0 (the box midpoints were 2e12).</summary>
+    [Fact]
+    public void Leftovers002_a_large_scale_bounded_lp_is_not_called_unbounded()
+    {
+        // minimise x1 + 2 x2 s.t. x1 + x2 = 5e12, 0 <= x <= 4e12: optimum 6e12 at (4e12, 1e12).
+        var a = new double[,] { { 1, 1 } };
+        SparseLpResult r = SparseInteriorPointLp.Solve(Dense(a, new double[] { 5e12 }, new double[] { 1, 2 }, new double[2], new[] { 4e12, 4e12 }));
+        Assert.NotEqual(SparseLpStatus.InfeasibleOrUnbounded, r.Status);
+        // Re-pinned 2026-12-01: the second half of #347 is done (B216 retries a badly scaled LP), and the solve converges, so
+        // this asserts what the earlier pin said to assert "when it converges". The optimum is unique: x1 is the cheaper
+        // variable, so it sits at its upper bound 4e12, the equality row forces x2 = 5e12 - 4e12 = 1e12, and the objective
+        // is 4e12 + 2 x 1e12 = 6e12. Bound: Optimal means the relative gap and the relative primal residual are at most
+        // 1e-9 (DefaultTolerance), so the absolute gap is at most 1e-9 (1 + 6e12), about 6e3, and the residual at most
+        // 1e-9 (1 + 5e12 + 8e12), about 1.3e4. With a reduced-cost difference of 2 - 1 = 1, x1 sits within gap + residual
+        // (about 2e4, or 5e-9 of the 4e12 data scale) of its bound. 1e-8 of that scale covers it.
+        Assert.Equal(SparseLpStatus.Optimal, r.Status);
+        const double scale = 4e12, rel = 1e-8;
+        Assert.True(Math.Abs(r.X[0] - 4e12) <= rel * scale, $"x1 {r.X[0]:R} against 4e12");
+        Assert.True(Math.Abs(r.X[1] - 1e12) <= rel * scale, $"x2 {r.X[1]:R} against 1e12");
+        Assert.True(Math.Abs(r.Objective - 6e12) <= 3 * rel * scale, // |dx1| + 2 |dx2|
+            $"objective {r.Objective:R} against 6e12");
+    }
+
     [Fact]
     public void Two_solves_are_bit_identical()
     {

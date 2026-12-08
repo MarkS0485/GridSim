@@ -59,7 +59,7 @@ else
                                 <td class="r">@p.Value.ToString("0.00")</td>
                                 <td>@p.Units</td>
                                 <td class="r">@(p.LoadPercent > 0 ? p.LoadPercent.ToString("0") + "%" : "-")</td>
-                                <td><span class="quality @(p.Alarm ? "q-alarm" : "q-good")">@p.Quality</span></td>
+                                <td><span class="quality @(p.Alarm || p.Quality == "INVALID" ? "q-alarm" : "q-good")">@p.Quality</span></td>
                                 <td class="mono">@p.Stamp</td>
                             </tr>
                         }

@@ -125,6 +125,7 @@ public static class PluginVerifier
         {
             (string t, string m) = MemberName(md, sig, h);
             if (PluginDenylist.Refusal(t, m) is { } why) Refuse(t + "." + m, name + " (metadata)", why);
+            else if (CultureCheck(md, sig, h, t, m) is { } culture) Refuse(t + "." + m, name + " (metadata)", culture);
         }
         return new PluginVerification(name, version, refusals);
     }
@@ -186,6 +187,23 @@ public static class PluginVerifier
             _ => "<unknown>",
         };
         return (type, member);
+    }
+
+    /// <summary>#291: the culture rule (<see cref="PluginDenylist.CultureRefusal"/>) for a method reference, which needs the
+    /// overload's parameter types and the type's arguments; null for a field, an allowed overload or an unreadable
+    /// signature (the signature check reports that one).</summary>
+    private static string? CultureCheck(MetadataReader md, NameProvider sig, MemberReferenceHandle h, string type, string member)
+    {
+        MemberReference mr = md.GetMemberReference(h);
+        if (mr.GetKind() != MemberReferenceKind.Method) return null;
+        try
+        {
+            string instantiation = mr.Parent.Kind == HandleKind.TypeSpecification
+                ? md.GetTypeSpecification((TypeSpecificationHandle)mr.Parent).DecodeSignature(sig, null) : type;
+            MethodSignature<string> ms = mr.DecodeMethodSignature(sig, null);
+            return PluginDenylist.CultureRefusal(type, instantiation, member, ms.ParameterTypes);
+        }
+        catch (BadImageFormatException) { return null; }
     }
 
     private static string Head(string t)
@@ -293,6 +311,7 @@ public static class PluginVerifier
             {
                 (string t, string m) = MemberName(md, sig, (MemberReferenceHandle)h);
                 if (PluginDenylist.Refusal(t, m) is { } why) refuse(t + "." + m, where, why);
+                else if (CultureCheck(md, sig, (MemberReferenceHandle)h, t, m) is { } culture) refuse(t + "." + m, where, culture);
                 MemberReference mr = md.GetMemberReference((MemberReferenceHandle)h);
                 CheckNames(sig, () =>
                 {

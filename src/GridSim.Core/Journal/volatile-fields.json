@@ -12,7 +12,8 @@
         { "path": "$.summary.provenance_engine", "why": "build identity: a study document's provenance.engine, flattened into the summary by CliResultFromJson" },
         { "path": "$.summary.comparator_freeze_grid_sim_release", "why": "build identity: transfer-capability's comparator freeze, flattened by CliResultFromJson" },
         { "path": "$.summary.total_elapsed_ms", "why": "timing: study-case and planning-study run manifests, flattened by CliResultFromJson" },
-        { "path": "$.tables.jobs[*].elapsed_ms", "why": "timing: per-job wall time of the study-case manifest, flattened by CliResultFromJson" }
+        { "path": "$.tables.jobs[*].elapsed_ms", "why": "timing: per-job wall time of the study-case manifest, flattened by CliResultFromJson" },
+        { "path": "$.timings", "why": "timing: the --timings block of wall-clock stage times (StageTimer.WriteJson); the journal does not record --timings, so a re-run writes none" }
       ]
     },
     {

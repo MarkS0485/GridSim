@@ -4,7 +4,7 @@
 records the waveform itself: every sample of a bus voltage or branch current, not a phasor. You use it when the
 question is about what happens in the first milliseconds after something changes: a fault applied and cleared, a
 breaker or capacitor switched, the voltage that recovers across a switch, or a wave travelling along a line. The output
-is a trajectory of the model. It is never a statement about the real grid.
+is the full trajectory of your model, sample by sample, ready to plot or to check against another tool.
 
 ## When to use EMT, and when not to
 
@@ -62,7 +62,6 @@ $ cat emt-fault/summary.md
 - source: bus 1, amp 1 pu, 50 Hz
 - refactorizations: 5
 - peak |probe|: 4.3636
-- wall: 15.9 ms (156,918 steps/s)
 - rule: Trapezoidal, CDA: True
 
 A forward model trajectory, not a claim about the real grid.
@@ -171,9 +170,11 @@ Every line of the file, in order:
 | `- source: bus 1, amp 1 pu, 50 Hz` | The one energising source: its bus, its amplitude in pu and its frequency. A DC source prints `DC` where the frequency would be. |
 | `- refactorizations: 5` | The same count as the console's factorisations. |
 | `- peak \|probe\|: 4.3636` | The peak over all probes and steps, to at most six significant figures (the console prints four). |
-| `- wall: 15.9 ms (156,918 steps/s)` | The integration wall time and the steps per second it implies. |
 | `- rule: Trapezoidal, CDA: on` | The base integration rule and whether CDA ran: `on`, `off (--no-cda)`, or `off (not used under backward Euler)` under `--rule be`, where CDA never acts. |
 | `A forward model trajectory...` | The standing reminder that the output describes the model. |
+
+`summary.md` is a result: two runs of the same case and build give the same file, byte for byte. The integration wall
+time and the steps per second it implies are not in it (they differ from run to run); the console line prints them.
 
 ### `timeseries.csv`
 
@@ -663,7 +664,8 @@ What a study can hold (strict `gridsim-emt3/1`; see the [CLI reference](<0019 CL
   inductance; series branches given by their positive and zero sequence impedance (stamped as coupled phase matrices); wye shunts.
 - **Lines from the line constants** (R4-04). Model `bergeron` is a constant-parameter travelling-wave line: the surge impedance
   and travel time of each mode (zero sequence, positive sequence twice) from the geometry at its stated frequency, lossless apart from
-  an attenuation `exp(-R l / Zc)` that is exact only for a distortionless line (`R/L = G/C`). Model `fd` fits the characteristic
+  the wavefront attenuation `exp(-R l / (2 Zc))` of a line with no shunt conductance (the constant-parameter front attenuation,
+  `alpha = R/(2 Zc)`; the whole waveform is attenuated alike only on a distortionless line, `R/L = G/C`). Model `fd` fits the characteristic
   admittance and the propagation function of each mode over a stated band, from the geometry solved at every band frequency
   (so the earth-return integral supplies the frequency dependence), with real-pole vector fitting; the line then runs by recursive
   convolution. The result reports the fit error of every mode, the delay removed from the propagation function, and any

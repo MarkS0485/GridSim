@@ -174,6 +174,8 @@ public static class LccDcLinks
         }
         else
         {
+            // #804: the inverter must still deliver DC power; the fallback branch above refuses the same state.
+            if (!(vdi > 0)) throw Fail(link, $"its order gives an inverter DC voltage of {F(vdi)} kV");
             alpha = DetMath.Acos(cosA) * 180 / Math.PI;
             vdr = vdrNeed;
         }
@@ -201,13 +203,19 @@ public static class LccDcLinks
         foreach (double dir in new[] { -1.0, 1.0 })
         {
             bool moved = false;
+            int moves = 0;
             while (true)
             {
                 double next = tap + dir * c.TapStep;
                 if (next < c.TapMin - 1e-12 || next > c.TapMax + 1e-12) break;
                 double en = error(next);
                 if (!(en < e)) break;
-                tap = next; e = en; moved = true;
+                // #796: at most MaxTapPositions steps, as MoveTap (GridModel.Validate refuses a longer range, so a validated
+                // model never reaches the cap and takes the same steps as before).
+                if (moves == MaxTapPositions)
+                    throw new InvalidOperationException(FormattableString.Invariant(
+                        $"LCC tap search: still improving after {MaxTapPositions} steps of {c.TapStep:R} (range {c.TapMin:R} to {c.TapMax:R}); the tap range holds more positions than the search allows (GridModel.Validate refuses such a converter)."));
+                tap = next; e = en; moved = true; moves++;
             }
             if (moved) break;
         }

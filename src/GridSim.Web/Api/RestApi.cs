@@ -137,7 +137,9 @@ public static class RestApi
     /// <summary>
     /// GR-218: run a load-and-solve inside a solve slot. Every slot taken answers 503 with a Retry-After (the work is not
     /// started); a solve still running after <see cref="WebLimits.SolveTimeout"/> answers 504 with a clear error naming the
-    /// setting. A solve cannot be interrupted, so a timed-out one finishes in the background and keeps its slot until it does.
+    /// setting. The solver can be stopped (<c>PowerFlowOptions.Cancellation</c> is checked every Newton iteration), but the
+    /// work run here is given no cancellation token, so a timed-out solve finishes in the background and keeps its slot
+    /// until it does.
     /// </summary>
     internal static async Task<IResult> RunLimited(WebLimits limits, HttpContext http, Func<IResult> work, CancellationToken ct)
     {
@@ -204,7 +206,9 @@ public static class RestApi
         PowerFlowResult result = solver.Solve(model, options: null, maxOltcPasses: RestOltcPassCap);
         GridModel solved = solver.RegulatedModel;
 
-        double gen = solved.Generators.Sum(g => g.Pg);
+        // #463: the same quantity the stream carries (LiveSim, NUM-23): the units' solved output, the slack's adjustment
+        // included. It used to be the scheduled Pg sum, so /api/solve and /ws/sim gave different "generationMw".
+        double gen = SolvedGeneration.GeneratorOutputMw(solved, result);
         double demand = solved.Buses.Sum(b => b.Pd);
         var frame = new SimFrame(solved, result, Hour: 0, Tick: 0,
             // N273 (October 2026, stream B2): a steady snapshot sits at the case's own nominal (50.0 for a GB case).

@@ -118,13 +118,13 @@ public static class HarmonicFrequencySweep
     private static void Validate(FrequencySweepOptions sw)
     {
         if (!(sw.MinOrder > 0.0) || !double.IsFinite(sw.MinOrder))
-            throw new ArgumentException($"MinOrder must be positive and finite; got {sw.MinOrder:R}.");
+            throw new ArgumentException(FormattableString.Invariant($"MinOrder must be positive and finite; got {sw.MinOrder:R}."));
         if (!(sw.MaxOrder > sw.MinOrder) || !double.IsFinite(sw.MaxOrder))
-            throw new ArgumentException($"MaxOrder ({sw.MaxOrder:R}) must be finite and above MinOrder ({sw.MinOrder:R}).");
+            throw new ArgumentException(FormattableString.Invariant($"MaxOrder ({sw.MaxOrder:R}) must be finite and above MinOrder ({sw.MinOrder:R})."));
         if (!(sw.Step > 0.0) || !double.IsFinite(sw.Step))
-            throw new ArgumentException($"Step must be positive and finite; got {sw.Step:R}.");
+            throw new ArgumentException(FormattableString.Invariant($"Step must be positive and finite; got {sw.Step:R}."));
         if (!(sw.RefineTolerance > 0.0) || !double.IsFinite(sw.RefineTolerance))
-            throw new ArgumentException($"RefineTolerance must be positive and finite; got {sw.RefineTolerance:R}.");
+            throw new ArgumentException(FormattableString.Invariant($"RefineTolerance must be positive and finite; got {sw.RefineTolerance:R}."));
         // GR-587: the count the grid is built with (the same 1e-9 nudge), so a span that is a whole number of steps
         // short by rounding cannot pass as MaxGridPoints and then be built with one point more.
         double count = GridPointCount(sw);
@@ -191,7 +191,13 @@ public static class HarmonicFrequencySweep
         }
 
         double invPhi = (Math.Sqrt(5.0) - 1.0) / 2.0;   // 1/golden ratio: each step keeps this fraction
-        int steps = (int)Math.Ceiling(DetMath.Log(tol / (hi - lo)) / DetMath.Log(invPhi));
+        double stepCount = Math.Ceiling(DetMath.Log(tol / (hi - lo)) / DetMath.Log(invPhi));
+        // #771: a tolerance so small that tol / (hi - lo) underflows to 0 gave log 0 = -infinity, a step count outside
+        // int, and no refinement at all while the result claimed it. Refused; every representable count is unchanged.
+        if (!(stepCount <= int.MaxValue))
+            throw new ArgumentException(FormattableString.Invariant(
+                $"RefineTolerance {tol:R} is too small to refine a bracket of {hi - lo:R} toward (the ratio underflows); give a larger tolerance."));
+        int steps = (int)stepCount;
         double a = lo, b = hi;
         double c = b - invPhi * (b - a), d = a + invPhi * (b - a);
         double fc = Mag(c), fd = Mag(d);

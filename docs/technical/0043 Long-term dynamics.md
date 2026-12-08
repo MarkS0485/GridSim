@@ -1,4 +1,4 @@
-# Long-term dynamics (QSS)
+# 43. Long-term dynamics (QSS)
 
 GridSim runs long-term studies by quasi-steady-state (QSS) simulation, following Van Cutsem and Vournas, *Voltage
 Stability of Electric Power Systems* (Kluwer, 1998), chapter 6, and Van Cutsem's QSS lecture notes (University of Liege).

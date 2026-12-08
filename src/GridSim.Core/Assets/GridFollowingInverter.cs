@@ -66,7 +66,14 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
         _ratedMw = Math.Max(0.0, ratedMw);
 
         _deadbandHz = cls.Param(AssetParams.DeadbandHz, DefaultDeadbandHz);
-        _droopGain = cls.Param(AssetParams.DroopGainMwPerHzPerMw, DefaultDroopGainMwPerHzPerMw);
+        // #397 (owner's ruling 2026-11-30): a droop gain of 0 means "not set": the default gain applies (the shipped
+        // gb-full / gb-synthetic classes carry 0.0). It used to fall back to full output at 0.5 Hz, which is the default
+        // gain only when the unit's headroom equals its rating. A negative gain has no meaning and is refused.
+        double droopGain = cls.Param(AssetParams.DroopGainMwPerHzPerMw, DefaultDroopGainMwPerHzPerMw);
+        if (droopGain < 0 || double.IsNaN(droopGain))
+            throw new ArgumentException(FormattableString.Invariant(
+                $"asset class '{cls.Name}': {AssetParams.DroopGainMwPerHzPerMw} is {droopGain}; give 0 or more MW/Hz per MW (0 means the default, {DefaultDroopGainMwPerHzPerMw})."), nameof(cls));
+        _droopGain = droopGain == 0 ? DefaultDroopGainMwPerHzPerMw : droopGain;
         _rocofGain = cls.Param(AssetParams.RocofGainMwsPerHz, DefaultRocofGainMwsPerHz);
         _detectionLatencyS = cls.Param(AssetParams.DetectionLatencyS, DefaultDetectionLatencyS);
         _computeLatencyS = cls.Param(AssetParams.ComputeLatencyS, DefaultComputeLatencyS);
@@ -119,6 +126,21 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
         _p = 0; _armAtS = double.PositiveInfinity; _rocofConfirm.Clear(); _insideDeadband.Clear(); _tripped = false; _dc?.Reset();
     }
 
+    /// <summary>D4 (#1293): every field <see cref="Update"/> or <see cref="SetDispatch"/> moves, for a caller that must put a
+    /// rejected step back (<see cref="RestoreState"/>).</summary>
+    internal object CaptureState() =>
+        (_pgMw, _p, _armAtS, _rocofConfirm, _insideDeadband, _tripped, _delay.Capture(), DcSources.CaptureState(_dc));
+
+    /// <summary>D4 (#1293): put a state captured by <see cref="CaptureState"/> back.</summary>
+    internal void RestoreState(object state)
+    {
+        (double pg, double p, double armAt, ConfirmTimer rocof, ConfirmTimer inside, bool tripped, MeasurementDelay.State delay, object? dc) =
+            ((double, double, double, ConfirmTimer, ConfirmTimer, bool, MeasurementDelay.State, object?))state;
+        _pgMw = pg; _p = p; _armAtS = armAt; _rocofConfirm = rocof; _insideDeadband = inside; _tripped = tripped;
+        _delay.Restore(delay);
+        DcSources.RestoreState(_dc, dc);
+    }
+
     public AssetActuation Update(in AssetStepContext ctx)
     {
         if (_tripped) return default;   // no output, no further trip edges
@@ -147,7 +169,8 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
         bool rocofTrip = false;
         if (overRocof) rocofTrip = ConfirmTimer.Reached(_rocofConfirm.Count(dt), _rocofTripConfirmS);
         else _rocofConfirm.Clear();
-        double phaseStep = _delay.PhaseStep(ctx.ClockSeconds, Math.Max(dt, 0.02)); // deg change over ~a cycle window
+        // #497: the phase window ends on the delayed sample the relay acts on, as frequency and RoCoF do.
+        double phaseStep = _delay.PhaseStep(ctx.ClockSeconds, Math.Max(dt, 0.02), _detectionLatencyS); // deg change over ~a cycle window
         bool vectorTrip = Math.Abs(phaseStep) > _vectorShiftTripDeg;
         bool lvrtTrip = _lvrtVoltagePu > 0 && ctx.LocalVoltagePu < _lvrtVoltagePu;
         if (rocofTrip || vectorTrip || lvrtTrip)
@@ -231,7 +254,7 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
 /// zero-latency controller is bit-clean). Assumes a roughly constant substep within a run.
 ///
 /// <para>October 2026 review (R006): the history used to be a <see cref="Queue{T}"/> that <see cref="Read"/> and
-/// <see cref="PhaseStep"/> each walked from the oldest sample, so once the 512-entry history was full every
+/// <see cref="PhaseStep(double, double)"/> each walked from the oldest sample, so once the 512-entry history was full every
 /// controller update visited about 1,024 samples (gb-full binds about 2,000 active assets, and the live loop runs up
 /// to 4,000 substeps per tick). It is now a fixed ring buffer of the same 512 samples, and both reads find their
 /// sample by binary search over the time stamps: at most 10 probes. The answers are BIT-IDENTICAL to the old scans.
@@ -242,7 +265,7 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
 /// <c>t &lt;= cutoff + 1e-12</c>, or the oldest sample when even the oldest fails. When the stored time stamps
 /// never decrease, the test is true for a prefix and false after it, so a binary search for the end of the passing
 /// prefix finds exactly that sample.</item>
-/// <item><see cref="PhaseStep"/> took as its reference the phase of the LAST passing sample anywhere in the buffer
+/// <item><see cref="PhaseStep(double, double)"/> took as its reference the phase of the LAST passing sample anywhere in the buffer
 /// (or the newest sample when none passes, giving latest - latest), and as "latest" the newest sample. With
 /// non-decreasing time stamps the last passing sample is the end of the passing prefix, found by the same
 /// search.</item>
@@ -294,6 +317,21 @@ internal sealed class MeasurementDelay
         _count = 0;
         _pushes = 0;
         _lastDescent = long.MinValue;
+    }
+
+    /// <summary>D4 (#1293): a copy of the stored history and its bookkeeping.</summary>
+    internal sealed record State(double[] T, double[] Hz, double[] Rocof, double[] Phase, int Head, int Count, long Pushes, long LastDescent);
+
+    /// <summary>D4 (#1293): capture the history (see <see cref="State"/>).</summary>
+    internal State Capture() =>
+        new((double[])_t.Clone(), (double[])_hz.Clone(), (double[])_rocof.Clone(), (double[])_phase.Clone(), _head, _count, _pushes, _lastDescent);
+
+    /// <summary>D4 (#1293): put a captured history back, in place.</summary>
+    internal void Restore(State s)
+    {
+        Array.Copy(s.T, _t, Capacity); Array.Copy(s.Hz, _hz, Capacity);
+        Array.Copy(s.Rocof, _rocof, Capacity); Array.Copy(s.Phase, _phase, Capacity);
+        _head = s.Head; _count = s.Count; _pushes = s.Pushes; _lastDescent = s.LastDescent;
     }
 
     public void Push(double t, double hz, double rocof, double phase)
@@ -392,5 +430,36 @@ internal sealed class MeasurementDelay
             }
         }
         return latest - refPhase;
+    }
+
+    /// <summary>
+    /// #497: <see cref="PhaseStep(double, double)"/> seen through the detection latency. The window ends on the sample
+    /// <see cref="Read"/> returns for <paramref name="latencyS"/> (the delayed observation the relay acts on) and starts on
+    /// the last sample at least <paramref name="windowS"/> older than that; with no such sample the step is 0 (the
+    /// delayed detector has not yet seen a full window). A zero latency is exactly <see cref="PhaseStep(double, double)"/>,
+    /// bit for bit.
+    /// </summary>
+    public double PhaseStep(double nowS, double windowS, double latencyS)
+    {
+        if (latencyS == 0.0) return PhaseStep(nowS, windowS);
+        if (_count == 0) return 0.0;
+        double endCut = nowS - latencyS + 1e-12, refCut = nowS - latencyS - windowS + 1e-12;
+        int end, refIdx;
+        if (Ordered)
+        {
+            int passEnd = PassingPrefix(endCut);
+            end = passEnd > 0 ? passEnd - 1 : 0;   // Read's rule: the oldest sample when none is old enough
+            int passRef = PassingPrefix(refCut);
+            refIdx = passRef > 0 ? passRef - 1 : end;
+        }
+        else
+        {
+            // Out-of-order history: Read's oldest-first scan, stopping at the first failing sample, for both ends.
+            end = 0;
+            for (int i = 0; i < _count; i++) { if (_t[Slot(i)] <= endCut) end = i; else break; }
+            refIdx = end;
+            for (int i = 0; i < _count; i++) { if (_t[Slot(i)] <= refCut) refIdx = i; else break; }
+        }
+        return _phase[Slot(end)] - _phase[Slot(refIdx)];
     }
 }

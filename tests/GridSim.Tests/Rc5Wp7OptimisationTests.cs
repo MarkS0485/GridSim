@@ -577,7 +577,10 @@ public sealed class Rc5Wp7OptimisationTests
                 string a = Path.Combine(dir, verb + "-a" + ext), b = Path.Combine(dir, verb + "-b" + ext);
                 CliProcess.Result r1 = CliProcess.RunBuilt(new[] { verb }.Concat(args).Concat(new[] { "--out", a }).ToArray());
                 CliProcess.Result r2 = CliProcess.RunBuilt(new[] { verb }.Concat(args).Concat(new[] { "--out", b }).ToArray());
-                Assert.True(r1.ExitCode == 0, $"{verb}: exit {r1.ExitCode}: {r1.StdErr}");
+                // B187 (#293): reconfig stopped at --max-swaps 2 (case33bw needs 7 swaps) is not a local optimum: exit 3.
+                int want = verb == "reconfig" ? 3 : 0;
+                Assert.True(r1.ExitCode == want, $"{verb}: exit {r1.ExitCode}: {r1.StdErr}");
+                Assert.Equal(r1.ExitCode, r2.ExitCode);
                 Assert.Equal(r1.StdOut.Replace(a, "X", StringComparison.Ordinal), r2.StdOut.Replace(b, "X", StringComparison.Ordinal));
                 Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(b));
                 Assert.StartsWith(verb + " - ", r1.StdOut, StringComparison.Ordinal);

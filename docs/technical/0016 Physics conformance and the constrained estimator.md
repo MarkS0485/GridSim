@@ -165,7 +165,7 @@ the old absolute default, so every 100 MVA verdict is unchanged; on the 10,000 M
 tighter than before. The rule scores the `physics` block of the solve export, the default of `physics-check` and
 `conformance` (whose `--tol` sets one absolute line instead; the default was an absolute `1e-4`), the scheduler job
 `physics` (also enabled by the job name `conformance`; the `gridsim conformance` verb is separate), the web conformance
-panel (`FrameProjector.BuildConformance`), the WPF experimental view, and the sidecars `physics_audit.py` and
+panel (`FrameProjector.BuildConformance`), the desktop EXPERIMENTAL view, and the sidecars `physics_audit.py` and
 `residual_check.py` (whose defaults were an absolute 1e-4 and 1e-6). The Feasible estimator's gate passes
 `FeasibilityConstraints.AuditTolMva`, default `1e-4`, its own documented envelope setting. The false-data-injection
 screen uses its own `0.1 * BaseMva` (see ch. 6).
@@ -406,7 +406,7 @@ rows and not `Audit` (`FeasibleKclGateTests.Noisy_feasible_estimate_is_not_demot
 case-file audit would reject that state).
 
 The sweep, `gridsim conformance`, over the shipped corpus gives 24 audited cases, all `PASS`, with worst hard-law
-residuals from 1.69e-12 (case9) to 2.20e-07 (case1354pegase), and 3 unconverged PGLib operating points (exit 3). The
+residuals from 1.69e-12 (case9) to 2.20e-07 (case1354pegase), and 3 unconverged PGLib operating points, listed as `allowed` (exit 0; `--no-allowances` makes the same three exit 3). The
 complete matrix is in [ch. 27](<../manual/0027 Validation tools.md>).
 
 ## Source map

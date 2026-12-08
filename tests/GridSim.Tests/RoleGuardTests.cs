@@ -72,6 +72,24 @@ public sealed class RoleGuardTests : IDisposable
         Assert.Equal(SecurityEventKind.AccessDenied, kind);
     }
 
+    /// <summary>corerest-015 (#145): a line break in the operation no longer makes the audit summary throw (the denial is
+    /// recorded and the caller gets AccessDeniedException), and an undefined role outranks nothing.</summary>
+    [Fact]
+    public void A_line_break_in_the_operation_is_recorded_and_an_undefined_role_holds_nothing()
+    {
+        string path = LogPath("lines.jsonl");
+        using (AuditLogWriter writer = AuditLogWriter.Open(path))
+        {
+            AccessDeniedException ex = Assert.Throws<AccessDeniedException>(() =>
+                RoleGuard.Require(Id(OperationRole.Viewer), OperationRole.Administrator, "config\nchange" + (char)0x2028 + "now", writer));
+            Assert.Equal("config\nchange" + (char)0x2028 + "now", ex.Operation);
+        }
+        Assert.Single(AuditLogFile.Load(path));
+
+        Assert.False(RoleGuard.IsAllowed(Id((OperationRole)7), OperationRole.Viewer));
+        Assert.Throws<AccessDeniedException>(() => RoleGuard.Require(Id((OperationRole)7), OperationRole.Viewer, "estimate"));
+    }
+
     [Fact]
     public void Require_with_an_audit_log_writes_nothing_when_the_role_is_sufficient()
     {

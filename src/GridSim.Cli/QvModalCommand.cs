@@ -89,7 +89,7 @@ internal static class QvModalCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
             Console.Error.WriteLine("error: qv-modal: " + ex.Message);
-            return CliExit.InputError;
+            return CliExit.CaseLoadFailure(ex);   // #367: an unknown case name is a usage error (exit 2)
         }
 
         PowerFlowResult pf;
@@ -114,6 +114,12 @@ internal static class QvModalCommand
         Console.WriteLine($"QV modal analysis - {model.Name} ({model.BusCount.ToString(Inv)} buses, {r.PqBusIds.Count.ToString(Inv)} PQ buses, {r.TotalModes.ToString(Inv)} modes)");
         Console.WriteLine("  eigenvalues of J_R = J_QV - J_Qtheta J_Ptheta^-1 J_PV at the Newton power flow; real part > 0 stable, < 0 unstable, near 0 close to the limit");
         bool allStable = true;
+        if (r.Modes.Count == 0)
+        {
+            // #924: no PQ bus means no voltage mode was assessed; that is not a stability verdict.
+            Console.WriteLine("  no PQ bus: no voltage mode to assess, so no stability is claimed");
+            allStable = false;
+        }
         foreach (QvMode m in r.Modes)
         {
             bool stable = m.Eigenvalue.Real > 0.0;
@@ -128,7 +134,7 @@ internal static class QvModalCommand
             try
             {
                 using var fs = new FileStream(output, FileMode.CreateNew, FileAccess.Write);
-                using var w = new Utf8JsonWriter(fs, new JsonWriterOptions { Indented = true });
+                using var w = new Utf8JsonWriter(fs, new JsonWriterOptions { Indented = true, NewLine = "\n" });
                 w.WriteStartObject();
                 w.WriteString("schema", "gridsim-qv-modal/1");
                 w.WriteString("case", model.Name);

@@ -92,6 +92,9 @@ public static class V2DocumentValidator
         OverlayKindSet OverlayKinds() => overlayKinds ??= OverlayKindSet.LoadDirectory(
             System.IO.Path.Combine(schemasDir, "kinds", OverlayKindSet.FolderName), schemas);
 
+        // io3-008 (#329): every file given on the command line counts as given from the start, so a manifest given before
+        // its network file does not pull that file in again (it was reported twice).
+        foreach (string given in paths) seen.Add(System.IO.Path.GetFullPath(given));
         foreach (string path in paths)
         {
             string full = System.IO.Path.GetFullPath(path);
@@ -119,8 +122,9 @@ public static class V2DocumentValidator
                             string netPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(baseDir, rel.Replace('/', System.IO.Path.DirectorySeparatorChar)));
                             // A network file outside the case folder is never opened (its values would be quoted in the
                             // schema errors): reported here, before the file is read.
-                            string caseRoot = baseDir.EndsWith(System.IO.Path.DirectorySeparatorChar) ? baseDir : baseDir + System.IO.Path.DirectorySeparatorChar;
-                            if (!netPath.StartsWith(caseRoot, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                            // io3-007 (#328): the loader's link-aware rule (V2CaseLoader.IsInside, IO-17), so a link inside the
+                            // folder that leads out of it is outside too (the textual test passed it and its target was read).
+                            if (!V2CaseLoader.IsInside(baseDir, netPath))
                                 errors.Add(new SchemaError($"/network/{i}", $"network file '{rel}' lies outside the case folder ({baseDir}); it is not read."));
                             else if (!File.Exists(netPath))
                                 errors.Add(new SchemaError($"/network/{i}", $"network file '{rel}' does not exist (looked for {netPath})."));
@@ -273,8 +277,8 @@ public static class V2DocumentValidator
     private static string? InsideOrNull(string baseDir, string rel)
     {
         string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(baseDir, rel.Replace('/', System.IO.Path.DirectorySeparatorChar)));
-        string caseRoot = baseDir.EndsWith(System.IO.Path.DirectorySeparatorChar) ? baseDir : baseDir + System.IO.Path.DirectorySeparatorChar;
-        return full.StartsWith(caseRoot, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? full : null;
+        // io3-007 (#328): the loader's link-aware rule (V2CaseLoader.IsInside, IO-17): a link below the folder must stay inside.
+        return V2CaseLoader.IsInside(baseDir, full) ? full : null;
     }
 
     /// <summary>

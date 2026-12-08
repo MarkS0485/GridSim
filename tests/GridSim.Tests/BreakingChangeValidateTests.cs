@@ -296,6 +296,19 @@ public sealed class BreakingChangeValidateTests : IDisposable
     }
 
     [Fact]
+    public void Cli_b_016_the_timings_block_of_a_recorded_result_is_timing_not_a_removed_field()
+    {
+        // #165: a run recorded with --timings wrote a wall-clock timings block; the journal drops --timings, so the re-run
+        // writes none. Every field under $.timings used to count as removed (CHANGED, UNEXPLAINED).
+        byte[] a = Encoding.UTF8.GetBytes("""{"schema":"gridsim-cli-result/1","tool":"gridsim 1","args":[],"summary":{"x":1.5},"tables":{},"timings":{"unit":"ms","startup":12.5,"solve":3.25,"write":1,"total":20,"stages_merged":[],"stages_not_measured":["parse"]}}""");
+        byte[] b = Encoding.UTF8.GetBytes("""{"schema":"gridsim-cli-result/1","tool":"gridsim 2","args":[],"summary":{"x":1.5},"tables":{}}""");
+        Assert.True(ResultCompare.Compare("r.json", a, b, "pf", s => s, s => s, VolatileFields.Default).Identical);
+        // A real change is still seen.
+        byte[] c = Encoding.UTF8.GetBytes("""{"schema":"gridsim-cli-result/1","tool":"gridsim 2","args":[],"summary":{"x":1.25},"tables":{}}""");
+        Assert.False(ResultCompare.Compare("r.json", a, c, "pf", s => s, s => s, VolatileFields.Default).Identical);
+    }
+
+    [Fact]
     public void T4_an_indirect_input_named_in_a_provenance_hash_that_changed_is_not_a_change_of_result()
     {
         byte[] a = Encoding.UTF8.GetBytes("""{"provenance":{"studySha256":"aa","caseSha256":"bb","engine":"2.1.103+x"},"result":{"x":1.5}}""");

@@ -995,6 +995,15 @@ public static class AcOpfInteriorPoint
             double v = mu[2 * nFlow + r] / scale;
             if (br.Sign > 0) muHi[br.Var] = v; else muLo[br.Var] = v;
         }
+        // analysis-006 (#120): a fixed variable (equal bounds) is a linear equality row x - value = 0, not a bound row, so
+        // its price is that row's lambda. As mips.m maps it: a positive lambda is the upper bound's multiplier, a negative
+        // one (sign flipped) the lower bound's. A unit held at a fixed output used to report MuPmin = MuPmax = 0.
+        for (int r = 0; r < p.Fixed.Length; r++)
+        {
+            double l = lam[2 * nb + r] / scale;
+            int v = p.Fixed[r].Var;
+            if (l > 0) muHi[v] = l; else if (l < 0) muLo[v] = -l;
+        }
 
         var buses = new AcOpfBusResult[nb];
         for (int i = 0; i < nb; i++)

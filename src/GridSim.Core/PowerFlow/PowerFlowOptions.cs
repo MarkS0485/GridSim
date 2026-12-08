@@ -155,7 +155,19 @@ public sealed record PowerFlowOptions
     /// equipment's "specified time-related capability"; MATPOWER's RATE_B / RATE_C columns are the usual carriers of
     /// those short-term / emergency ratings. A branch with no RateB / RateC (0) falls back to its RateA.
     /// </summary>
-    public PostFaultRating PostFaultRating { get; init; } = PostFaultRating.RateA;
+    public PostFaultRating PostFaultRating
+    {
+        get => _postFaultRating;
+        init
+        {
+            // #1211: an undefined value used to be judged silently against RateA by the contingency screen.
+            if (!Enum.IsDefined(value))
+                throw new ArgumentOutOfRangeException(nameof(PostFaultRating), value, "PowerFlowOptions.PostFaultRating must be RateA, RateB or RateC.");
+            _postFaultRating = value;
+        }
+    }
+
+    private readonly PostFaultRating _postFaultRating = PostFaultRating.RateA;
 }
 
 /// <summary>F20: which rating a contingency screen holds the post-fault (outage) states to.</summary>

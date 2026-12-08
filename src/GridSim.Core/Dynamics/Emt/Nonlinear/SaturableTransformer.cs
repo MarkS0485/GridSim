@@ -38,6 +38,15 @@ public static class SaturableTransformer
         ArgumentNullException.ThrowIfNull(d);
         if (!(d.R1 >= 0) || !(d.R2 >= 0) || !(d.Ll1 > 0) || !(d.Ll2 > 0) || !(d.CoreLossOhm >= 0))
             throw new ArgumentException($"{name}: winding resistances and the core-loss resistance must not be negative and the leakage inductances must be positive.");
+        // #1402: every value the parts consume is checked before the first node or element is added, so a refused
+        // transformer leaves the caller's network untouched.
+        if (!double.IsFinite(d.R1) || !double.IsFinite(d.R2) || !double.IsFinite(d.Ll1) || !double.IsFinite(d.Ll2) || !double.IsFinite(d.CoreLossOhm) || !double.IsFinite(d.ResidualFlux))
+            throw new ArgumentException($"{name}: the winding, core-loss and residual-flux values must be finite.");
+        if (d.Magnetising is null) throw new ArgumentException($"{name}: the magnetising curve is missing.");
+        if (string.IsNullOrWhiteSpace(primaryNode) || string.IsNullOrWhiteSpace(secondaryNode))
+            throw new ArgumentException($"{name}: both terminal nodes need a name.");
+        foreach (string part in new[] { ".primary", ".core", ".secondary", d.CoreLossOhm > 0 ? ".coreloss" : ".primary" })
+            if (net.Find(name + part) is not null) throw new ArgumentException($"{name}: an element named '{name + part}' already exists.");
         int p = net.Node(primaryNode), s = net.Node(secondaryNode);
         string mName = name + ".m";
         int m = net.Node(mName);

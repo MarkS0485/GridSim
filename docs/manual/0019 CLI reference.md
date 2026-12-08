@@ -49,7 +49,11 @@ has a section below.
   the global switches only, so '<token>' would be silently ignored` and exits 2 (GR-202).
 - **Each value flag once.** A value flag given twice (`--top 5 ... --top 10`) prints `error: <flag> given more than
   once` and exits 2; it used to take the first and drop the second without a word (GR-670). The repeatable flags
-  (`--event`, `--bess`) say so in their rows.
+  (`--event`, `--bess`) say so in their rows. The global switches are given once too: `--cpu`, `--gpu[=vendor]`,
+  `--once`, `--bfs`, `--export-jacobian`, `--export-tight`, `--enableExport[=path]`, `--bus-vlimits` and
+  `--global-vlimits` given twice print `error: <switch> given more than once.` and exit 2 (B220: the second copy stayed
+  on the line and was read as a flag with a value, so it swallowed the next word: `trip --bfs --bfs Torness` tripped the
+  default unit), as `--allow-unmodelled`, `--dyr-extended`, `--tap-control` and `--shunt-control` already did.
 - **Flags have two dashes.** A single-dash word (`-bus 5`) prints `error: unknown option '-bus': flags start with two
   dashes` and exits 2 (GR-683). A negative number (`-5`, `-0.25`) is a value, and `-h` (help) and `-d` (`--dir`) are
   the two short forms.
@@ -67,6 +71,12 @@ has a section below.
   value. A verb that takes one case refuses a second (exit 2) rather than ignoring it (GR-676).
 - **Usage banners go to stderr.** A verb run without a required argument prints its usage lines on stderr and exits
   2; stdout stays empty (GR-687).
+- **Input files are held to 256 MiB.** A case, study, data or control file the CLI reads (a `--uc-data`, `--g74-data`,
+  `--controls` or `--ramp-file` file, a switched-shunt or control file, a `--device` file, a `--keep` list, a
+  substation JSON, a DGS or SHACL input, a DYR file, the breaking-change accept file, ...) is checked for its length
+  first and read through a stream held to the limit, so a larger file or a device that never ends is refused with exit 1
+  and a message naming the file and the limit (`<file>: the file is N bytes, over the 268435456-byte limit for an input
+  file; it was not read`). A file within the limit is read exactly as before.
 
 Captured refusals (the text is the program's own):
 
@@ -89,6 +99,7 @@ error: trip does not take --top (it is not one of trip's flags, so it would be s
 | 2 | Usage error: an unknown flag, a flag of another verb, a bad flag value, an unknown verb, an unknown case name ([one rule on every verb](#case-arguments)), a bus id that is not in the case (`stability --fault-bus`, `fault --bus`, `protection-check --fault-bus`, `iec60909 --bus`, a `--bess` site), a licence refusal (a network above the tier's bus limit, or a key `licence import` rejects), a forward-inference rejection (`REJECTED (forward inference)`, on every verb that reads dated data). |
 | 3 | A verdict or convergence failure: a baseline that is not `Reproduced`, an estimate that is not converged or not observable, a `crossval` mismatch, non-converged steps (`gda-replay`, `transient`, `chain`), an EMT numerical failure, an infeasible dispatch (`dcopf`, `acopf`), a contingency verdict that is not secure (`nminus1`, `nminus2`, `n-1-1`, `nminus1-sweep`: the base case or any screened outage violates a limit, islands or does not solve; `screen`: any loss breaches a frequency limit), and a power flow that did not converge on the verbs that report it: the default solve report, `--enableExport`, a `--ticks` run with any tick that did not converge, `pf`, `losses`, `taps`, `cpf` (the base load does not converge), `gda --solve` and `--all-gsps`, `serve` with failed windows, `fault` and `protection-check` (including a converter current iteration that does not converge), the stability and modal verbs, `impedance-stability`, the experimental models and `conformance` (a case that stops converging or cannot be run). Also a failed probe or solve in `gpucheck`, `bench` and `bench --estimate`. |
 | 4 | `breaking-change validate` only: review needed. The only results that moved did so under a breaking change with no bound (UNBOUNDED, see [breaking-change](#breaking-change)), and nothing else is wrong. |
+| 5 | Internal fault: a defect in GridSim, not a problem with the input. A verb that reports its own study failures caught an exception that only a defect raises (a null reference, an index out of range, a missing key, a bad cast, an arithmetic overflow): it writes the [crash log](<0030 Troubleshooting.md#crash-logs>), prints one `error:` line that says so, and stops. Today `stability --rms` only; elsewhere a defect still ends the process with the runtime's crash code. |
 | 77 | `crossval` only: the environment cannot run the check (no Python, or no pandapower). |
 | 78 | The telemetry guard refused to start, before any verb, `--version` or help ran: a telemetry library or injected agent is loaded, an environment variable would switch on an exporter, configure an APM agent or load an agent (for example `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DD_AGENT_HOST`, `DOTNET_STARTUP_HOOKS`, `CORECLR_ENABLE_PROFILING=1`), or the binary lacks the build marker. One line on stderr names the reason: `gridsim: telemetry guard: <reason>. Exiting with code 78.` The full lists are in [technical ch. 35, section Telemetry](<../technical/0035 Deployment and security.md#telemetry>). |
 
@@ -129,7 +140,7 @@ The verbs: `dcopf`, `acopf`, `acopf-full`, `scuc`, `scopf`, `qsts`, `hosting`, `
 `probabilistic`, `reliability-network`, `flicker`, `filter-design`, `harmonic-assess`, `connection-assess`, `study-case`, `case-diff`,
 `result-diff` and `report` (`--json` and `--csv` only: their own `--out` still names their own output),
 `pf`, `sensitivity`, `qv-curve`, `pv-contingency`, `dc-contingency`, `fault-level-n1`, `pmu-ingest`, `pmu-estimate`,
-`protection-eval`, `protection-grade`, `cgmes-shacl`, `breaking-change`, and `acopf-opt`, `acscopf`, `reconfig`, `grid-code` and `reduce`
+`protection-eval`, `protection-grade`, `cgmes-shacl`, `breaking-change`, `ansi-sc`, `sc-dc`, `sc-61363`, `modal-full`, `line-constants`, `dist3ph-mesh`, `emt3`, `devices-check`, `fault-line`, `sc-trace`, `protection-audit`, `fault-series`, `fault-simultaneous`, `substation-state`, `cgmes-export`, `cgmes-conform`, and `acopf-opt`, `acscopf`, `reconfig`, `grid-code` and `reduce`
 (`--json` and `--csv` only: their own `--out` still names their own output). `serve` does not take them: it is a resident stream that reports each measurement window as it
 arrives and may run without end, so one document written when it stops does not fit it. On every other verb `--json`
 and `--csv` exit 2 (`modal`'s own `--json` and `screen`'s own `--csv` excepted: `screen --csv <file>` writes its
@@ -152,7 +163,7 @@ its file output).
 - **CSV.** The verb's main table goes to the named file, every other table beside it as `<stem>-<table>.csv`, and the
   summary as `<stem>-summary.csv` (`key,value`, starting with the rows `verb` and `exit_code`). A verb with no table
   writes only the summary, to the named file. Invariant culture (`.` decimal point); a field holding a comma, a quote
-  or a line break is quoted; booleans are `true` / `false`; an empty field is a value that does not apply.
+  or a line break is quoted; booleans are `true` / `false`; an empty field is a value that does not apply. A TEXT field whose first character is `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe (an outage named `-ve feeder` is written `'-ve feeder`), so a spreadsheet shows it as text and does not run it as a formula (CWE-1236). The JSON file holds the text unchanged, so for such a value the CSV and the JSON differ by that apostrophe. Numbers are never changed: a negative number stays exactly as it is.
 - **Numbers** are written in round-trip form, so reading the file back gives exactly the bits GridSim computed. JSON
   has no NaN or infinity, so those are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"` (in CSV, the
   same words).
@@ -298,7 +309,13 @@ under `results/` or one you named with `--out`, `--export`, `--csv`, `--json`, `
   <why>`, before anything is written to that path, any output that is a file the command line names as an input (any
   existing file named by an argument that is not the value of one of the output flags above), an existing file inside a
   case folder the command line names (a folder holding `system.json`), an existing file of the bundled `data/` folder
-  next to the executable, or an existing folder.
+  next to the executable, or an existing folder. The same holds when the path reaches such a file another way: through
+  a symbolic link or junction (to the file, or to any folder above it, each resolved), or, outside Windows, by a name that
+  differs only in letter case (macOS volumes ignore case by default, so it is refused on the safe side). A hard link to
+  a file the command line names as an input is detected too: the output is compared with each input by file identity
+  (the volume and file index on Windows, the device and inode elsewhere; #839). A hard link to a file inside a protected
+  folder (a case folder or the bundled `data/`) that the command line does not name is not detected, because finding it
+  would mean reading every file of that folder.
 
 Three writers keep stricter rules of their own. `interpose` never replaces a captured window: a clash is kept under a
 `-dupN` name. `convert` and the JSON case writer never write over an existing case (exit 1). `synth` regenerates its case
@@ -456,8 +473,8 @@ The audited verbs (`estimate`, `crossval`, `interpose`, `serve`) also write one 
 event at the point of detection, besides the run's own entry: an input refused by the horizon guard, an infeasible
 estimate, a suspected false-data injection, an output-guard refusal, a quarantined live window and a breached
 service-level objective. The `audit:` line at the end counts them (`security-events=N`).
-| `--once` | off | Bare/case/dir forms: solve once, print, exit. |
-| `--ticks N` | interactive | Bare/case/dir forms: run N headless live ticks then exit. N is at least 1: leave the flag out for the interactive loop; `--ticks 0` or a negative count exits 2. Every tick is run and printed; when any tick did not converge (`DIV`) the run ends with `error: <n> of <N> tick(s) did not converge (DIV)` and exit 3. `interpose` uses it as a frame cap. |
+| `--once` | off | Bare/case/dir forms: solve once, print, exit. With `--enableExport` it writes the solve export (the two agree: the export is one solve). With `--ticks N` it exits 2 before the case is loaded, naming both flags. |
+| `--ticks N` | interactive | Bare/case/dir forms: run N headless live ticks then exit. N is at least 1: leave the flag out for the interactive loop; `--ticks 0` or a negative count exits 2, and so does `--ticks N` with `--once` or `--enableExport` (each runs one solve; the message names the flags given). Every tick is run and printed; when any tick did not converge (`DIV`) the run ends with `error: <n> of <N> tick(s) did not converge (DIV)` and exit 3. `interpose` uses it as a frame cap. |
 | `--importLicence <file.gridsim>` | - | Install a software licence from a `.gridsim` file, then exit (see the `licence` verb and [ch. 4](<0004 Licensing and activation.md>)). Fully offline. The value must be a file path: an empty value (`--importLicence=`), a following flag (`--importLicence --once`) or no value at all exits 2 with `error: --importLicence expected a licence file path (<file.gridsim>) but got '...'`. Distinct from the DNO `--licence` distribution-area selector of `gda`. |
 | `--version` | - | Print `gridsim <version>+<commit>` (the release number and the full git commit the binary was built from) and exit 0. Answered before anything else but the telemetry guard (exit 78, see the exit-code table), so it needs no licence and works alongside any other token. |
 
@@ -476,7 +493,10 @@ exit codes and the notes its group shares, then the general exit-code rule, and 
 into the binary, the help is this text. Aliases work (`gridsim n-1 --help` prints the `nminus1` section), and a verb
 with modes takes the mode (`gridsim bench --estimate --help`). `gridsim help` with no verb is `gridsim --help` (the
 verb list). `gridsim help <word>` for a word that is not a verb exits 2; `gridsim <word> --help` for a word that is
-not a verb prints the verb list. Help needs no licence and is answered before the unknown-flag check.
+not a verb prints the verb list. Help needs no licence and is answered before the unknown-flag check. The global
+switches that may come before a verb (`--cpu`, `--gpu[=vendor]`, `--frequency-hz <Hz>`) may come before it here too:
+`gridsim --cpu pf --help` prints the `pf` section (B221: it printed the verb list, and a study verb such as
+`cable-rating` got `--help` as an argument).
 
 ## licence
 
@@ -526,7 +546,7 @@ column, with a line under the table counting such buses. When the model has on-l
 not finish, a line under the convergence line says so: `Taps NOT SETTLED: N tap changer(s) at the end of their range
 with the controlled bus still outside its deadband: <names>`, or that the loop stopped at its pass cap with taps still
 moving. That line is a report, not a failure: the power flow decides the exit code (3 when it did not converge). The
-live dashboard shows the same line, and the WPF and web shells mark the OLTC fleet `NOT SETTLED`. Without `--once` or
+live dashboard shows the same line, and the desktop and web shells mark the OLTC fleet `NOT SETTLED`. Without `--once` or
 `--ticks` the run is the interactive live loop, which stops on a key press. See
 [ch. 5](<0005 Running power flows.md>).
 
@@ -681,7 +701,10 @@ The three branch screens share these rules:
 - **Verdict.** The last line: exit 0 with `Verdict: SECURE (exit 0).` when the base case and every screened outage are
   secure; exit 3 with `Verdict: NOT SECURE, ... (exit 3).` when the base case has a violation or any outage violates,
   islands or does not solve (and, for `nminus2` and `n-1-1`, when a single outage was left out of the pairing because
-  it already fails).
+  it already fails); exit 3 with `Verdict: NOT EVALUATED, no outage was screened (exit 3).` when the base case is clean
+  but no outage (for `nminus2` and `n-1-1`, no pair) was screened, for example a model with too few branches or a pruned
+  screen whose candidates form no pair. A screen that assessed nothing has no evidence of security, so it is never
+  SECURE (#814); the result file's `verdict` is `NOT EVALUATED` too. The same holds with `--ras`.
 - **Voltage limits.** Each bus is judged against its own limits where the case gives them (MATPOWER bus columns 12 and
   13, VMAX and VMIN; JSON `vminPu` and `vmaxPu` in `buses.json`), and against the one operational band (0.94-1.06 pu)
   on any side a bus leaves unset; a case with no per-bus limits is judged against the band throughout.
@@ -704,7 +727,10 @@ The three branch screens share these rules:
 `--batched-lanes N` (N349, `nminus1` only): solve the branch outages with the batched contingency sweep, N lanes posting
 their Newton steps to one batched linear solve (0 = one lane per processor, at most 1024). Every number is bit-identical
 to the default sequential screen (the CPU batched backend is the same sparse LU on each system); only the speed differs,
-and a `note:` line on stderr says the batched sweep ran. Generator and bus outages (`--outage-types`) are screened as
+and a `note:` line on stderr says the batched sweep ran. With `--gpu=rocm` (or `--gpu` on an AMD box) on a network of up
+to 200 buses, each batch of Newton steps is solved by rocSOLVER's batched dense LU instead; the results then agree with
+the CPU screen to rounding, not to the bit, and the `note:` lines say so. Larger networks, and CUDA or OpenCL, keep the
+CPU batched backend. Generator and bus outages (`--outage-types`) are screened as
 before. A value that is not a whole number from 0 to 1024 exits 2.
 
 `nminus1` alone also takes `--outage-types`: a comma list of `branch`, `gen` and `bus` (default `branch`, the screen
@@ -744,7 +770,7 @@ after the schemes (`SECURE AFTER RAS`, `VIOLATIONS AFTER RAS`, `NOT CONVERGED AF
 loading and voltages, the schemes that operated and one line per action (`ACTION SKIPPED: <reason>` for one that
 could not act). Both tables carry the screen's lost load and generation, reference-move and worsened base-case
 violation lines for their state. The verdict is judged on the state after the schemes: exit 0 only when the base case and every
-contingency are secure after them. The result file adds the summary keys `ras_schemes`, `ras_max_levels`,
+contingency are secure after them, and at least one outage was screened (none screened is NOT EVALUATED, exit 3). The result file adds the summary keys `ras_schemes`, `ras_max_levels`,
 `secure_after_ras`, `violations_after_ras`, `not_converged_after_ras` and `ras_loop`, the columns `ras_fired`,
 `ras_level`, `post_ras_status`, `post_ras_max_loading_pct`, `post_ras_vmin_pu`, `post_ras_vmax_pu` and
 `post_ras_violations` on `outages`, and a `ras_actions` table (`outage,level,scheme,action,kind,element,applied,detail`;
@@ -901,7 +927,7 @@ CSV leaves slack, voltages and losses empty): it has no solved state. Exit 3 if 
 
 ### cycle
 
-`gridsim cycle <case|--dir <path>> [--window-ms 1000] [--workers N] [--cycles K] [--shards N] [--jobs n-1,harmonics,rocof,physics,watch] [--hold-steady]`
+`gridsim cycle <case|--dir <path>> [--window-ms 1000] [--workers N] [--cycles K] [--shards N] [--jobs n-1,harmonics,rocof,physics,watch] [--hold-steady] [--accel auto|cuda|rocm|opencl|cpu [--accel-mode n2|n11] [--accel-chunk-rows N]]`
 
 The real-time prioritised parallel analysis cycle: one single-core Newton-Raphson base solve per cycle, then a
 worker-pool fan-out of every downstream analysis (N-1 sweep, harmonics, RoCoF screening, physics conformance and the
@@ -914,7 +940,8 @@ the performance programme. Exit 1 if High is ever missed or the case file or fol
 for an unknown case name, a positional case that disagrees with `--dir`, `--pipeline`, or a `--jobs` list with an
 unknown job or no job at all (`error: cycle --jobs: Unknown analysis job 'bogus'. Choose from: watch, n-1, nminus1,
 harmonics, rocof, physics, conformance.`). An empty job set used to run every cycle with nothing to do and report
-`HP met every cycle: YES` with exit 0.
+`HP met every cycle: YES` with exit 0. The flags are checked before the case is loaded, so a bad value is exit 2 naming
+the flag even when the case is missing or unloadable (B222: the load error came first).
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -927,6 +954,9 @@ harmonics, rocof, physics, conformance.`). An empty job set used to run every cy
 | `--hot-loading` | 80 | Branch loading (%) at or above which a branch joins the High-priority hot N-1 set. |
 | `--hold-steady` | off | Hold the operating point fixed across cycles rather than stepping the live sim (comparable cycle-to-cycle timing). |
 | `--pipeline` | - | Not implemented: exits 2 (the pipelined backlog drain does not exist; every job runs on the current frame). |
+| `--accel` | off | Experimental accelerator tier: `auto`, `cuda`, `rocm`, `opencl` or `cpu`. A DC pair screen (N-2, or N-1-1 with `--accel-mode n11`) runs on a low-priority lane against the newest frame, never blocking a cycle, and its flagged pairs join the Low tier as AC verification work. `rocm` is the native AMD path (a kernel compiled at first use by hipRTC, no OpenCL needed; its flagged pairs are verified with rocSOLVER's batched LU). `cpu` runs the screen's CPU reference on the lane thread; `auto` takes CUDA, then ROCm, then OpenCL, then the CPU. A named device that is not present exits 1; an unknown value exits 2. Each cycle's note shows the latest screen and the verification queue, and the result carries `accelerator` and `accelerator_pairs_verified`. |
+| `--accel-mode` | `n2` | With `--accel`: `n2` (every pair of outages) or `n11` (N-1-1, with the corrective redispatch after the first outage). Without `--accel` it exits 2. |
+| `--accel-chunk-rows` | 64 | With `--accel`: rows of the pair grid per device dispatch (the lane's cancellation point), at least 1. Without `--accel` it exits 2. |
 
 Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file.csv>` write the result to a file
 ([Result files](#result-files)).
@@ -1933,7 +1963,7 @@ the sum the congestion component; the DC model is lossless, so there is no loss 
 price is the cost saved per MW of extra rating. Each island is priced on its own; a dead island's buses get no price.
 At a degenerate optimum the duals are not unique and those of the optimal basis found are reported. **Degenerate dispatch (N240).** When several dispatches are equally cheap (every MATPOWER case on the fuel-type merit order prices all its units at 50 GBP/MWh) the LP has many optimal vertices. The simplex breaks ties between entering columns whose reduced costs are equal to within 1e-10 (relative) by taking the lowest index, so the dispatch reported does not depend on the last bits of the PTDF sums (before October 2026, a change in summation order could move pglib case588's dispatch by up to 251.7 MW at the same cost). Every LP whose path meets no such near-tie gives the same bits as before. The console prints
 the price range, the `--top` dearest buses and every binding line's shadow price; `prices: not available` when the
-dispatch is infeasible. Validated against the published PJM 5-bus example (Li and Bo, 2010;
+dispatch is infeasible. Verified against the published PJM 5-bus example (Li and Bo, 2010;
 `data/matpower/nesta/pglib_opf_case5_pjm.m`, whose header records the paper's dispatch 40 / 170 / 323.49 / 0 / 466.51
 MW: matched to the printed 0.01 MW) and against the HiGHS solver on pglib case3_lmbd, case5_pjm, case30_as and MATPOWER
 case9 / case30 (dispatch, cost and every LMP within 1e-6). `gridsim dcopf pglib_opf_case5_pjm.m --costs case --prices`
@@ -2304,7 +2334,10 @@ its out-of-service (status 0) branches kept as open switches (every other verb d
 published feeders, such as case33bw's branches 33 to 37, are there to close.
 
 Prints the base losses, each swap (closed, opened, losses after), the final open branches, losses and minimum voltage.
-Exit 0 done. Exit 1 for a start or switchable list it refuses.
+Exit 0 at a local optimum. Exit 3 when the search stops at `--max-swaps` (status SwapLimit): the result is still
+printed and written, but a further swap may still reduce the losses, so it is not a local optimum. Exit 1 for a start
+or switchable list it refuses, or for a `.m` file that changed between its two reads (every bus, generator and
+in-service branch of the second read must equal the gated load).
 
 Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a file through the shared writer ([Result files](#result-files)): the `summary` rows as summary values and every row of the result table as the table `rows`. `--out` is unchanged: it still names its own result table, not a shared-writer file.
 
@@ -2313,7 +2346,7 @@ Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a f
 | `--switchable` | every non-transformer branch | A comma list of branch indices (from 0) that may be switched. |
 | `--respect-ratings` | off | Reject a configuration with a branch above RATE_A (no value). |
 | `--min-gain-mw` | 1e-6 | Stop when the best swap saves less than this (MW). |
-| `--max-swaps` | 100 | The most swaps to make; reaching it is reported. |
+| `--max-swaps` | 100 | The most swaps to make; reaching it is reported and exits 3. |
 | `--out` | none | Write the result table (`record,element,field,value`) as CSV, or as JSON for a `.json` file. |
 
 ### dist-opt
@@ -2726,7 +2759,8 @@ Exit 0 when every job completed with its study's passing status (`SECURE`; `VERI
 the run completed with any other verdict (`NOT SECURE`, `QUALIFIED`, `INCOMPLETE`, `UNVERIFIED`), an `INVALID CASE` or
 a `FAILED` job (the engine refused the request, with its message), or when jobs were left unattempted (`--max-jobs` or Ctrl+C: run state `CANCELLED`, with each completed job
 kept). Exit 1 for input it cannot accept (malformed manifest, digest mismatch, unresolvable target, conflict, an
-unusable output folder) or when a result could not be written. Exit 2 for an invalid invocation.
+unusable output folder) or when a result could not be written. Exit 2 for an invalid invocation: the first line names the
+flag and the reason (`error: planning-study: --parallel was given twice.`), the second is the usage line.
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -2736,7 +2770,8 @@ unusable output folder) or when a result could not be written. Exit 2 for an inv
 
 ### study-case
 
-`gridsim study-case <study-case.json> --out <dir> [--parallel 1] [--max-jobs N]`
+`gridsim study-case <study-case.json> --out <dir> [--parallel 1] [--max-jobs N] [--range FIRST..LAST] [--partition 64] [--verify none] [--sample-per-mille 20]`
+`gridsim study-case <study-case.json> --dry-run [--partition 64]`
 
 Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a file through the shared writer ([Result files](#result-files)); the document is built from the same result this verb prints, and `--json` is the form `gridsim.run` and `gridsim rpc` use. `--out` is unchanged: it still names its output folder, not a shared-writer file.
 
@@ -2789,19 +2824,220 @@ including the scenario's), `summary.txt`, `derivation.json` (every operation of 
 their expansion stage, and each scenario's element-level changes with before and after values, with the dispositions
 `Applied`, `NotYetEffective` and `Expired`), `run-manifest.json` (`gridsim-studycase-result/1`: every job in order with
 its state, verdict, result path and SHA-256, the master and groups identities, and the case and derivation digests of each
-resolved case) and `evidence.json` (elapsed times and reuse decisions only; the other files are byte-identical between
-runs). Reuse of an earlier job result follows the `planning-study` rules.
+resolved case), `evidence.json` (elapsed times and reuse decisions only; the other files are byte-identical between
+runs), and `batch.json` (`gridsim-studycase-batch/1`, below). Reuse of an earlier job result follows the `planning-study` rules.
+
+Ranges, contracts and the batch hash (compute service phase 0, [technical ch. 50](<../technical/0050 Compute job contract and batch hash.md>)).
+Jobs are numbered 1 to N in the order above. `--range FIRST..LAST` runs only those jobs. Every case is still resolved and
+checked, and each job's `result.json` is byte-identical to the same job in a full run. The run manifest, the summary and
+`batch.json` list only those jobs, and the summary adds the line `range FIRST..LAST of N jobs`.
+
+`batch.json` records the job contract (`gridsim-job/1`), its id, the jobs covered with each result file's SHA-256, and
+the batch hash. The contract holds the study-case, master and groups digests, the build, the .NET major version,
+precision tier A, the partition size and the verification policy. The batch hash is `sha256:` over the line
+`gridsim-batch/1` and one line `<ordinal><TAB><result sha256>` per job, in order.
+
+The batch hash is null unless every listed job completed, so a partial run never reads as a whole one. Taken in order,
+the jobs of several ranges give the same hash as one full run. `--dry-run` resolves and checks the study case. It then
+prints the contract id, the build, the job count and the partition cut, and runs and writes nothing.
 
 Exit 0 when every job completed with its mode's passing status (`SECURE`, `VERIFIED`, or `SUMMARISED` for
 `group-summary`). Exit 3 when the run completed with any other verdict, an `INVALID CASE` or a `FAILED` job, or left jobs
 unattempted. Exit 1 for input it cannot accept (malformed document, digest mismatch, unresolvable target or group member,
-conflict, an unusable output folder). Exit 2 for an invalid invocation.
+conflict, an unusable output folder). Exit 2 for an invalid invocation, with a first line naming the flag and the reason
+(`error: study-case: --parallel expected a whole number from 1 to 64 but got '65'.`) before the usage line. These are invocation errors too, with nothing written: a `--range` that reaches past the last
+job, and `--dry-run` given with `--out`, `--parallel`, `--max-jobs` or `--range`. `--dry-run` exits 0 once the study
+case is accepted.
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--out` | required | Study-case run folder. |
 | `--parallel` | 1 | Jobs run at once (1-64). Results and their order do not depend on it. |
 | `--max-jobs` | all | Attempt at most this many jobs, in declared order; the rest are recorded as not attempted. |
+| `--range` | all | Run only jobs FIRST to LAST (`3..5`; one job is `4..4`). |
+| `--partition` | 64 | Jobs per partition in the job contract (1-100000). It changes the contract id, not a result. |
+| `--dry-run` | off | Print the contract id and the partition cut; run and write nothing. |
+| `--verify` | `none` | The job contract's verification policy (`none`, `sample-2pc`, `full`); it changes the contract id, not a result. |
+| `--sample-per-mille` | 20 | With `--verify sample-2pc`: the sample in the contract (1-999). |
+
+### compute
+
+`gridsim compute submit <study-case.json> [--partition 64] [--name <text>] [--verify none] [--sample-per-mille 20] [--retention exploratory] [--wait] [--server <url>] [--token-file <file>]`
+`gridsim compute status [<job>] [--wait] [--server <url>] [--token-file <file>]`
+`gridsim compute fetch <job> --out <dir> [--server <url>] [--token-file <file>]`
+`gridsim compute cancel <job> [--reason <text>] [--server <url>] [--token-file <file>]`
+`gridsim compute replay <job> [--wait] [--server <url>] [--token-file <file>]`
+`gridsim compute hosts [list | drain <host> | resume <host> | remove <host> | enrol [--minutes 60]] [--server <url>] [--token-file <file>]`
+`gridsim compute hosts commission <host> --references <refs.json> [--set all] [--repeat 25] [--duration-seconds 1800]`
+
+Every form also takes `--ca <ca.pem>` (or `GRIDSIM_COMPUTE_CA`), which an `https` server requires.
+
+The compute service (phase 1, [technical ch. 50](<../technical/0050 Compute job contract and batch hash.md>)) runs a
+`study-case` batch on compute clients instead of in one process. It has three parts:
+
+- `GridSim.Compute.Server` (its own program) receives jobs, queues them, stores their inputs and results by SHA-256,
+  hands partitions to clients and collects their results. It solves nothing.
+- `GridSim.Compute.Client` (its own program, one or more) claims a partition and runs it with the installed `gridsim`
+  (`study-case --range`) in a scratch folder. It then checks that the run recorded the job's contract id and returns
+  each job's result.
+- These verbs submit a study case, follow it, fetch the results and cancel it.
+
+Standalone GridSim is unchanged and needs none of this. A job's results are byte-identical to a standalone `study-case`
+run of the same study on the same build. `fetch` writes each `jobs/.../result.json` and a `batch.json` that equal a
+standalone run's byte for byte.
+
+`submit` reads, checks and expands the study case exactly as `study-case` does. It sends the study case, its groups
+document and the master case's files, each with its SHA-256, together with the job contract (`gridsim-job/1`) and the job
+count. It prints the job id. With `--wait` it then waits for the job to end and prints its status. The master must be a
+native JSON case folder in this version, and every file must lie under the study case's folder.
+
+`status` prints a job's state (`queued`, `running`, `completed`, `failed` or `cancelled`), its jobs done, its partitions
+done, running and failed, any divergent results, and the batch hash once complete. With no job it lists every job.
+`--wait` polls, with back-off, until the job ends.
+
+`fetch` downloads a completed job's results and checks every byte against its digest. It also recomputes the batch hash
+and writes into `--out`, a new or empty folder. It writes nothing unless everything checks. It refuses a job that has
+not completed: a part is never handed over as the whole.
+
+`replay` submits a job again under the same contract, from the files the server holds. With `--wait` it waits for both jobs and reports `Reproduced` (the same batch hash, exit 0) or `DIFFERS` (exit 3). `submit --priority low|normal|high` orders the queue; it is not part of the contract.
+
+`cancel` stops a job. No new partition is leased, running clients are told to stop at their next heartbeat, and the job
+ends `cancelled`.
+
+`submit --verify` asks for verification across hosts. `none` (the default) re-runs nothing, and the job is reported as
+unverified. `sample-2pc` re-runs a keyed sample of `--sample-per-mille` jobs in a thousand (default 20) on a second
+host. `full` re-runs every job on a second host. A host's first partition is always verified in full.
+
+When two answers differ, a third host decides by majority. The agreed answer is the one handed over, and the odd host
+becomes `suspect` and gets no new work. Three different answers leave the job `unresolved` (exit 3).
+`--retention acceptance` refuses `--verify none`. A verified job's `fetch` also writes `evidence.json`: the seed, the
+counts, every decision with its votes, and the suspects.
+
+`hosts commission` uploads the reference set and asks the host to run `gridsim integrity` against it. The server judges
+the returned journal from its digests. Two passing sessions at least the server's commissioning gap apart earn the
+host a bit-identity class, which `hosts` lists with its expiry. A suspect host returns to work with `hosts resume`.
+
+`hosts` lists the compute clients the server knows, with their state (`ready`, `draining`, `removed`), live leases
+and when each was last seen. `drain` stops a host getting new work; it finishes what it holds. `resume` lets it work
+again. `remove` withdraws an enrolled host's certificate: it is refused from then on and must enrol again. `enrol`
+prints a one-use enrolment token, valid for `--minutes` (default 60, at most 10080). A client exchanges it once for its
+certificate. Only a server with a PKI makes enrolment tokens.
+
+The server's address is `--server` or `GRIDSIM_COMPUTE_URL` (default `http://127.0.0.1:8470`). Plain `http` is accepted
+only on loopback. A server on a private-network address (RFC 1918, link-local or IPv6 unique-local) is reached over
+`https`. The server's certificate must be issued by the site authority given with `--ca`, for the address dialled;
+no system root is trusted. A public address is always refused. The token is read from `--token-file` or `GRIDSIM_COMPUTE_TOKEN_FILE`: the server's `user.token`,
+made in its data folder on first start. A client uses the server's `client.token`, and neither token works on the other
+API.
+
+Exit 0: submitted; a job that is queued, running or completed; fetched; cancelled. Exit 1: the server cannot be reached
+or refused the token, an unknown job, a token file or output folder that cannot be used, or a study case or package it
+cannot send. Exit 2: an invalid invocation, a non-loopback `--server`, or a submission the server refuses by contract.
+Exit 3: a job that failed or was cancelled (`status`, `submit --wait`), or a `fetch` of a job that has not completed.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--server` | `GRIDSIM_COMPUTE_URL`, else `http://127.0.0.1:8470` | The server (loopback only in this version). |
+| `--token-file` | `GRIDSIM_COMPUTE_TOKEN_FILE` | File holding the server's user token. |
+| `--partition` | 64 | `submit`: jobs per partition, as in the job contract. |
+| `--name` | the study case's file name | `submit`: a label for the job. |
+| `--wait` | off | `submit`, `status`: wait until the job ends. |
+| `--out` | required | `fetch`: a new or empty folder for the results. |
+| `--reason` | `cancelled from the command line` | `cancel`: recorded with the job. |
+| `--ca` | `GRIDSIM_COMPUTE_CA` | The site authority (`<data>/pki/ca.pem` of the server); required for `https`. |
+| `--minutes` | 60 | `hosts enrol`: how long the token stays valid (1-10080). |
+| `--verify` | `none` | `submit`: `none`, `sample-2pc` or `full`. Part of the job contract. |
+| `--sample-per-mille` | 20 | `submit --verify sample-2pc`: jobs in a thousand re-run on a second host (1-999). |
+| `--retention` | `exploratory` | `submit`: `exploratory` or `acceptance` (which refuses `--verify none`). |
+| `--priority` | `normal` | `submit`: `low`, `normal` or `high`; orders the queue, never a running lease. |
+| `--references` | required | `hosts commission`: a `gridsim-integrity-references/1` file. |
+| `--set` | `all` | `hosts commission`: the workload set the host runs. |
+| `--repeat` | 25 | `hosts commission`: repeats of every workload. |
+| `--duration-seconds` | 1800 | `hosts commission`: the soak after the repeats. |
+
+The server: `GridSim.Compute.Server --data <dir> [--listen 127.0.0.1:8470] [--allow-lan] [--lease-seconds 120]
+[--attempts 3] [--audit-log <file>] [--require-class] [--commission-gap-seconds 3600] [--class-days 90]
+[--allow-unsupported-build]`, and once per site `GridSim.Compute.Server --data <dir> --init-pki --hosts
+<address>[,...]`. `--require-class` leases work only to hosts holding an unexpired bit-identity class for the job's build
+and .NET major. A class is earned by two passing commissioning sessions `--commission-gap-seconds` apart and lasts
+`--class-days`. `--allow-unsupported-build` lets a development build earn a class: development pools only.
+
+`--init-pki` makes the site authority and a server certificate for the given addresses (and loopback) in
+`<data>/pki`. It never replaces an existing PKI. With a PKI the server speaks TLS, and clients authenticate with
+enrolled certificates instead of the client token. A private-network listen address needs `--allow-lan` and a PKI.
+A public address, or every interface (`0.0.0.0`, `::`), exits 2 and has no override. A second server on one data
+folder exits 1. `--audit-log` records start, submissions, cancellations, enrolment tokens, enrolments, host actions
+and returned results in a `gridsim-audit/1` log (`gridsim audit verify`). A lease that misses its
+heartbeats for `--lease-seconds` returns its partition to the queue. A partition that fails `--attempts` times fails the
+job. The first result for a job is kept. A later one with the same digest is acknowledged, and one with another digest
+is kept as divergence evidence, never written over the first.
+
+The client: `GridSim.Compute.Client --server http://127.0.0.1:<port> --token-file <client.token>` on loopback, or
+`GridSim.Compute.Client --server https://<address>:<port> --ca <ca.pem> --state <dir> [--enrol <token>]` with a PKI.
+Either form also takes `[--gridsim <path>] [--name <client>] [--scratch <dir>] [--once] [--idle-exit <seconds>]
+[--policy <name|file>] [--owner-opt-in] [--presence-file <path>]`. `--policy` is the client's own working rules:
+`server-always-on` (default), `workstation-night`, `workstation-weekend`, or a `gridsim-worker-policy/1` file. These
+rules set working windows, the share of cores, idle priority, a memory ceiling, and stepping aside while the owner is
+present. While a file named by `--presence-file` exists, the owner counts as present. A workstation policy refuses to
+start without `--owner-opt-in` (exit 2). Over
+`https` the first start needs a one-use `--enrol` token. The client makes its key and a certificate request in
+`--state`, and the server signs it; the key never leaves the client. It runs only jobs whose contract names its own build and .NET major
+version. `gridsim` is found beside it unless `--gridsim` names it.
+
+### integrity
+
+`gridsim integrity [run] [--set core/1] [--workload <id[,id...]>] [--contract default] [--repeat 5] [--threads 1] [--core <list>] [--duration <time>] [--journal-dir <dir>] [--host-label <text>] [--references <file>] [--allow-unsupported-build]`
+`gridsim integrity list`
+`gridsim integrity references --out <file> [--set all]`
+`gridsim integrity show <journal-dir> [--verify]`
+`gridsim integrity export <journal-dir> --out <file> [--omit <field,...>]`
+
+Known-answer workloads that check this machine reproduces, bit for bit, the digests a reference host produced for this
+build ([manual ch. 42](<0042 Integrity checking.md>), [technical ch. 51](<../technical/0051 Integrity checking.md>)).
+A pass means "reproduced on this run", not "healthy"; a divergence means "investigate", not "faulty silicon".
+
+`run` (the default) runs each selected workload `--repeat` times, round-robin, then keeps going for `--duration` (a
+soak). Each repeat is compared with the reference set (`--references`, or the set a release build carries) and recorded
+in the journal folder as it goes. A repeat is outside the contract when:
+
+- the references are for another build or .NET major;
+- the build is `UNSUPPORTED BUILD` and `--allow-unsupported-build` was not given;
+- the workload does not declare `--threads`;
+- the SIMD tier differs from the references' under contract `default`;
+- the CPU is a stated known exception;
+- an input file differs from the one the reference read.
+
+Nothing is compared for a repeat outside the contract.
+
+`list` prints the sets, workloads, declared thread counts, contracts, the carried reference set and the known
+exceptions. `references` makes a reference set on this machine, running each workload twice and refusing if they
+differ. It never overwrites a file. `show` summarises a journal. `--verify` checks the hash chain from the manifest and
+that the summary closes it, so an edited, removed or added line, or a run with no summary, fails. `export` writes one
+file with the named fields left out (dotted for nested ones).
+
+Exit 0: every eligible repeat Reproduced and at least one eligible (`run`); `list`, `references`, `show`, `export`
+succeeded. Exit 3: a Divergent, Inconclusive or Outside-contract verdict, or `show --verify` failing; read
+`summary.verdict`. Exit 1: no reference set, a damaged reference set, a journal folder that is not new or empty, a folder
+that is not a journal, an existing output file. Exit 2: an unknown flag, set, workload or contract, a bad `--repeat`,
+`--threads`, `--core` or `--duration`, a flag given twice, or `--gpu` (a GPU solve is outside the bit-identity
+contract).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--set` | `core/1` | `core/1`, `lin/1`, `iter/1`, `reduce/1` or `all` (`references`: `all`). |
+| `--workload` | every workload in the set | Comma list of workload ids from the set. |
+| `--contract` | `default` | `default` (the references' SIMD tier) or `any-simd`. |
+| `--repeat` | 5 | Repeats per workload (1-100000); commissioning uses 25. |
+| `--threads` | 1 | Threads for the workloads that declare a count; any other count is outside the contract. |
+| `--core` | any | Logical cores to pin the CLI workloads to (`0`, `0,2`, `0-3`), on Windows and Linux. |
+| `--duration` | none | A soak after the repeats: `30s`, `30m`, `4h` (at most 7 days). |
+| `--journal-dir` | `results/integrity/<pseudonym>-<UTC time>` | The journal folder: new or empty. (Not the global `--journal <file.jsonl>`.) |
+| `--host-label` | none | The operator's own label, kept only in the journal. |
+| `--references` | the set this build carries | A `gridsim-integrity-references/1` file. |
+| `--allow-unsupported-build` | off | Compare on a development build (never class-eligible). |
+| `--out` | required | `references`, `export`: a new file. |
+| `--omit` | none | `export`: fields to leave out. |
+| `--verify` | off | `show`: check the chain and the summary. |
 
 ### case-diff
 
@@ -3008,7 +3244,7 @@ logarithm), `weibull` (`scale`, `shape`), `beta` (`alpha`, `beta`, optional `lo`
 `probability`), `two-state` (`capacity`, `availability`) and `empirical` (`values`).
 
 `adequacy` fields: `units` (each `id` with `capacityMw` and `availability`, or `states` of `capacityMw`, `probability`),
-`load` (`hourlyMw`, or `constantMw` with `hours`) and optionally `stepMw`, the capacity lattice step for convolution
+`load` (`hourlyMw`, or `constantMw` with `hours`; at most 876,000 hours, a hundred years) and optionally `stepMw`, the capacity lattice step for convolution
 (default: the greatest common divisor of whole-MW capacities; a capacity off the lattice makes convolution OUT OF SCOPE).
 Results: `lole` in HOURS per period (the sum over hours of the loss-of-load probability, loss when available capacity is
 below the load), `lolp` (the average hourly probability), `eens` in MWh per period. Static adequacy only: no
@@ -3154,7 +3390,9 @@ Controllers (timed mode):
   `ratedMva`.
 - **Storage**: `ratedMw`, `capacityMwh`, `initialSoc`, `socMin`, `socMax`, `chargeEfficiency`, `dischargeEfficiency`, and
   `dispatch.mode` `schedule` (MW `profile`, discharge positive), `peak-shave` (keep the active power into `branch` at its
-  From end between `lowMw` and `highMw`) or `self-consumption` (cover its bus's demand net of PV there). The power is held
+  From end, From to To positive, between `lowMw` and `highMw`; the unit must be downstream of the branch, on its To side
+  and fed through it radially, or the study is refused naming the unit and the branch) or `self-consumption` (cover its
+  bus's demand net of PV there). The power is held
   for the step; E(k+1) = E(k) + eta_c Pc dt - Pd / eta_d dt; the power is limited so the energy stays within the SOC limits.
 
 The study file (`gridsim-qsts/1`; every key checked, unknown keys refused):
@@ -3214,8 +3452,10 @@ Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file
 ([Result files](#result-files)): the summary (`case`, `buses`, `engine`, `mode`, `step_seconds`, `steps`, `completed`,
 `unsettled_steps`, `tap_operations`, `capacitor_operations`, `vmin_pu`, `vmax_pu`, `load_mwh`, `loss_mwh`, `source_mwh`,
 `pv_available_mwh`, `pv_mwh`, `pv_curtailed_mwh`, `storage_charge_mwh`, `storage_discharge_mwh`, `buses_violating`,
-`branches_violating`, `digest`: a SHA-256 over every number of the run, equal between two runs exactly when they agree to
-the bit) and the tables `steps` (`step,time_s,settled,solves,iterations,vmin_pu,vmin_bus,vmax_pu,vmax_bus,
+`branches_violating`, `digest`: `qsts-v2:` and a SHA-256 over the run's identity (control mode, step length, bus ids,
+device names, operation counts) and every number of the run, equal between two runs exactly when they describe the same
+study and devices and agree to the bit; a 64-hex digest with no prefix, recorded before this format, still verifies as
+version 1, which hashed the numbers only, #818) and the tables `steps` (`step,time_s,settled,solves,iterations,vmin_pu,vmin_bus,vmax_pu,vmax_bus,
 max_loading_pct,max_loading_branch,loss_mw,loss_mvar,load_mw,source_mw,pv_available_mw,pv_mw,pv_mvar,storage_mw`),
 `devices` (`kind,name,operations`), `operations` (the log: `step,time_s,kind,device,from,to,sensed,control_iteration`),
 `bus_violations` (`bus_id,seconds_above,seconds_below,pu_seconds_above,pu_seconds_below,max_pu,min_pu`),
@@ -3263,7 +3503,7 @@ the capacity, the failing size and the limiting constraint with where and how fa
 
 Exit 0 when the study ran (a location limited within the range is a result). Exit 1 when the study is refused (every
 problem is listed) or the base case does not solve. Exit 2 for a usage error (`--method qsts` without `--study`, a bad
-flag value).
+flag value, a `--buses` id the case does not hold: `error: hosting --buses: candidate bus 999 is not in the case ...`).
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -3567,7 +3807,10 @@ Passive protection assessment of the solved state with generic relay settings: w
 pickup, time and basis. The solve itself is unchanged. Elements that need a trajectory (frequency derivatives) are
 listed as not evaluated on a steady snapshot. The assessment requires a converged solve: a non-converged state never
 gets a verdict. The verb refuses it with `protection-check: the power flow did not converge (...)` and exit 3. Exit 2
-without a case; exit 1 on a load error.
+without a case; exit 1 on a load error. The pickup flags (`--uv` to `--rocof`) are read and checked before the case is
+loaded or solved: a value that is not a finite number, a pickup of 0 or less, `--ov` not above `--uv`, `--of` not above
+`--uf` or a flag given twice is exit 2 naming the flag, whatever the case (B217: on a case whose power flow does not
+converge it was exit 3, and on any case the check came only after the solve).
 
 With `--fault-bus ID` the same settings are assessed on a balanced three-phase fault at that bus
 (`ProtectionAssessment.AssessThreePhaseFault`: the fault superposed on the converged prefault state, as the `fault`
@@ -3601,7 +3844,7 @@ D-DOC-088: it used to operate on a line-to-line fault, which has no residual cur
 | `--fault-bus ID` | - | Assess the protection on a balanced three-phase fault at bus ID instead of the steady state. Not with `--cascade`. |
 | `--zf pu` | 0 | With `--fault-bus`: the fault reactance (pu, Zf = j`--zf`, 0 is bolted; printed `Zf=j...`); a negative or non-finite value exits 2. `dist3ph fault --zf` is a resistance instead (D-DOC-166). |
 | `--fault-type` | `3ph` | With `--fault-bus`: `slg`, `ll` or `dlg` assess an unbalanced fault from the [`fault`](#fault) verb's sequence-network study: the earth-fault (`50N`, `51N`, `21N`) and negative-sequence (`46`) elements are evaluated on the sequence currents, the phase elements on the phase currents and voltages built from them. `3ph` is the balanced study. Exit 2 without `--fault-bus` or for another value. On a model with no transformer winding connection anywhere (every MATPOWER and JSON v1 case) `slg` and `dlg` print the verdicts, then say on stderr that the earth-fault verdicts reflect missing data and exit 3. |
-| `--alarms <soe.csv>` | - | With `--cascade`: cross-reference the predicted cascade against a real sequence-of-events log (`SequenceOfEvents.CrossReference`; matched by branch and order, not exact time). Prints agreements, predicted-not-observed, observed-not-predicted and out-of-order trips, divergences first. Exit 3 when the prediction does not reproduce the log; exit 2 without `--cascade`; exit 1 when the file is missing or malformed (named line). |
+| `--alarms <soe.csv>` | - | With `--cascade`: cross-reference the predicted cascade against a real sequence-of-events log (`SequenceOfEvents.CrossReference`; matched by branch and order, not exact time: on a branch, an alarm whose device agrees with the predicted one, the same function number with any zone or stage suffix after `-` ignored (`21` and `21-Z2`), is matched first; failing that, any alarm on the branch, and the entry names both devices). Prints agreements, predicted-not-observed, observed-not-predicted and out-of-order trips, divergences first. Exit 3 when the prediction does not reproduce the log; exit 2 without `--cascade`; exit 1 when the file is missing or malformed (named line). |
 
 The alarm log is CSV with the header `at_s,device,from,to,description`: seconds from the event start (finite), the ANSI
 device id as logged (non-empty), the branch's two end-bus ids (both 0 for a non-branch alarm such as a bus voltage or
@@ -3698,7 +3941,7 @@ intervals); 2 usage.
 | Flag | Default | Meaning |
 |---|---|---|
 | `--devices` | required | The `gridsim-devices/1` file. |
-| `--curves` | the installed `data/protection-curves` | A directory of curve data files to use instead. |
+| `--curves` | the installed `data/protection-curves` | A directory of curve data files to use instead. Without it the verbs read only the `data/protection-curves` folder beside the program (never one found in a folder above it); when that folder is missing, stderr says so (`warning: protection curves: the shipped curve folder '...' is missing ...`) and only the built-in equation families remain, so a device naming a tabulated curve is refused when it is bound. |
 
 Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file.csv>` write the result to a file
 ([Result files](#result-files)).
@@ -3712,8 +3955,10 @@ splitting the branch (R, X, B, R0, X0 and the length in the ratio d : 1 - d; bot
 fault current comes from the IEC 60909 engine (read only), and every placed device's current and operating time are
 traced; at `d` = 0 or 1 the fault is at the end bus and nothing is inserted. A transformer is refused for an interior
 point (not a line). The line per fraction gives Ik'', the first and second device to operate and the worst pair margin
-against `--cti`. Exit 0 every fraction coordinated; 3 a pair is not coordinated; 1 invalid input; 2 usage (a branch outside
-the case, a fraction outside 0 to 1, a bad objective).
+against `--cti`. A point at which no pair could be graded prints `NOT EVALUATED (no pair graded)` and leaves `coordinated`
+empty in the result file. Exit 0 when no graded pair fails and at least one point was evaluated; 3 a pair is not
+coordinated, or no point was evaluated (none could be faulted, or none had a graded pair: there is no coordination
+evidence, #628); 1 invalid input; 2 usage (a branch outside the case, a fraction outside 0 to 1, a bad objective).
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -3736,7 +3981,10 @@ for a function not evaluated here: a 21, 67, 50N, 51N or 87 is evaluated by [`pr
 device, and the grading margin of each device against the nearest upstream device on its supply path. A device's direction
 is decided by the bridge rule on the fault network; a device in a mesh is marked `meshed` and takes no part in pairing. A
 fuse is timed at its total clear time as a primary and its minimum melt as a backup. A device on an out-of-service branch is
-reported not evaluated. Exit 0 traced; 3 the fault could not be applied (no source in its island, or a fault along a
+reported not evaluated. The last line is `coordination: coordinated`, `not coordinated` (a graded pair misses the
+interval) or `not evaluated` (no pair could be graded), and the result file records it as `coordination`. Exit 0 every
+graded pair coordinated; 3 a graded pair is not coordinated, no pair could be graded (NOT EVALUATED: there is no
+coordination evidence, #628 / #648), or the fault could not be applied (no source in its island, or a fault along a
 transformer); 1 invalid input; 2 usage.
 
 | Flag | Default | Meaning |
@@ -3766,7 +4014,8 @@ above 1 it overreaches); each breaker's `CheckBreaker` margins against the maxim
 check that could not be made, with its reason (missing evidence is never a pass). The verdict is `Coordinated`,
 `NotCoordinated` or `Incomplete` (no pair could be graded). Exit 0 coordinated and every device operating at its minimum
 fault with no instantaneous overreach and every evaluated breaker adequate; 3 otherwise (an `Incomplete` audit and a breaker
-printed NOT ADEQUATE included); 1 invalid input; 2 usage.
+printed NOT ADEQUATE included); 1 invalid input (the study file's data included: a `faults.buses` id or a `faults.alongLine`
+branch the case does not hold, or a fault along a branch where one is not defined); 2 usage.
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -3929,7 +4178,9 @@ elements on the sequence currents (`50N` residual instantaneous at 1.0 x rated, 
 0.2 x rated and TMS 0.1, `46` negative sequence at 0.2 x rated with 1.0 s, `21N` residual-compensated earth-loop
 distance on lines with the 21 zones; generic values, [VERIFY] against a cited setting policy). A fault bus with no
 earth path in the zero sequence carries no earth current: an SLG fault then gives zero current and a DLG fault is
-solved as LL (both said). A model with no transformer winding connection anywhere (every MATPOWER and JSON v1 case,
+solved as LL (both said); the study is printed and the run exits 3 with stderr `fault: bus N reaches no earthed
+neutral in the zero sequence, so no earth current can flow there and a slg fault is not defined. Exit 3.`, the code
+and words of `fault-simultaneous` for the same fault (2.1.176; it used to exit 0). A model with no transformer winding connection anywhere (every MATPOWER and JSON v1 case,
 so no bundled MATPOWER case) has no earthed neutral at all: `--type slg` and `--type dlg` print the study, then stderr
 says the result reflects missing data and the run exits 3. `--type ll` does not use the zero sequence and exits 0.
 A JSON v2 case can carry the data (N234, October 2026: phase P5 opened for fault sequence data): a transformer's
@@ -3976,8 +4227,11 @@ phase-shifting branch, a delta or ungrounded winding (its zero-sequence model is
 zero-sequence impedance), a break that leaves one side with no source, load or shunt, and a break whose zero-sequence
 network is not earthed on both sides. The last is a common case (a radial feeder behind a delta transformer): the
 zero-sequence impedance across the break is infinite, `SeriesFault.OpenConductors` takes a finite one, and no number is
-invented. A MATPOWER or JSON v1 case carries no winding connection, so it has no earthed neutral and every break is refused
-for that reason; use a JSON v2 case that gives windings (see [fault](#fault)). Converter-interfaced units are open in all three
+invented. A break in an unearthed mesh is not refused: when both ends lie in the same part of the zero-sequence network
+that reaches no earthed neutral (one of two parallel lines in a delta-isolated section), the zero-sequence current
+circulates around the loop through the break, and `Zs0` is the loop impedance of that part (taken with the to bus as
+its reference) plus the element's own. A MATPOWER or JSON v1 case carries no winding connection, so it has no earthed
+neutral and every break is refused for that reason; use a JSON v2 case that gives windings (see [fault](#fault)). Converter-interfaced units are open in all three
 sequence networks. The prefault solve must converge: otherwise `fault-series: the pre-fault power flow did not converge (...)`
 and exit 3. The output gives the prefault current through the element, `Zs1`, `Zs2` and `Zs0`, the three phase currents
 (pu, and kA when the bus has a base kV) and the three phase voltages across the break.
@@ -3987,7 +4241,9 @@ and exit 3. The output gives the prefault current through the element, `Zs1`, `Z
 | `--branch` | - | The index of the branch whose series element is broken (required). |
 | `--open` | - | The number of conductors open: `1` (phase a) or `2` (phases b and c) (required). |
 
-Exit 0 done; 1 the case cannot be loaded or the break is refused (the reason is named); 2 usage, including a `--branch` that
+Exit 0 done; 1 the case cannot be loaded or the break is refused (the reason is named: `error: fault-series: missing
+earthing data: --branch N --open K: ...` when the model carries no winding connection at all, `error: fault-series:
+break refused: --branch N --open K: ...` for any other refused break); 2 usage, including a `--branch` that
 is not in the case; 3 the prefault power flow did not converge. Result files: `--json <file.json>`, `--csv <file.csv>` or
 `--out <file.json|file.csv>` write the result to a file ([Result files](#result-files)): the summary (case, branch, buses,
 open conductors, the prefault current, `zs1`, `zs2` and `zs0` real and imaginary parts, the sequence current magnitudes) and a `phases`
@@ -4433,7 +4689,8 @@ clause; `--list` prints their ids and titles and the check ids. See [ch. 15](<00
 for the checks and their methods.
 
 The study file is strict JSON, `gridsim-gridcode-study/1` (schema `schemas/gridcode/gridsim-gridcode-study-1.schema.json`):
-`schema`, `label`, `case` (a case path relative to the study file, read as any case argument), `unit` (`bus`, and `name`
+`schema`, `label`, `case` (a case path relative to the study file, read as any case argument, or `{ "path", "sha256" }`;
+see below), `unit` (`bus`, and `name`
 when the bus has several generators), `pccBus`, `code` (`gb-ecc` or `eu-rfg`), `moduleType` (`B`, `C` or `D`),
 `technology` (`synchronous`, `ppm`, `hvdc`, `dc-ppm` or `ppm-gfm`), `connectionKv` and `checks`; optionally `dynData` (a
 `gridsim-dynamics/2` file, or a `.dyr` file for a `.raw` case, binding every generator; needed by the RMS and governor
@@ -4442,6 +4699,14 @@ checks), `plantBuses` (for `q-capability`), `frtProfile` (RfG: the TSO's `uret` 
 50.5 Hz) and `stepSeconds` (RMS step, default 0.01). The checks are `frt-envelope`, `frt-retained-voltage`,
 `frt-recovery`, `frt-uv-settings`, `q-capability`, `lfsm-o`, `lfsm-u`, `fsm-step`, `rocof-settings`, `rocof-event` and
 `frequency-relays`, each `{ "id": ..., inputs }` as the schema lists.
+
+`case` and `dynData` may each be bound to their content as `{ "path": ..., "sha256": ... }`, as in the other study
+documents. The case identity is the SHA-256 of a single case file, of the consumed-file list (each file with its SHA-256)
+for a case folder or a `.json` case, or of the build identity and the serialised model for a built-in name; the
+`dynData` identity is the SHA-256 of its bytes. A declared hash that differs is refused (exit 1) with
+`Case SHA256 mismatch. Resolved identity: <sha256>` (or `dynData SHA256 mismatch. ...`), and a file that changes while it
+is loaded is refused. Every result records the case identity as `provenance.caseSha256`, bound or not, beside the case
+file name (`provenance.case`) and the `dynData` name and hash (`provenance.dynData`).
 
 Four more GB checks run only when named, with `code` `gb-ecc`. Their values come from the extension file
 `gb-ecc-issue6-rev33-ext`, and a result that runs one records its hash as `provenance.requirementsExtSha256`:
@@ -4475,7 +4740,10 @@ Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a f
 `gridsim experimental [<subcommand> <case> [flags]]`
 
 Opt-in experimental models, tagged unvalidated-at-scale and kept off the verified solve and estimate paths. With no
-subcommand it lists them. `<case>` must come straight after the subcommand and accepts `<case|case.m|case-dir>`.
+subcommand it lists them. `<case>` accepts `<case|case.m|case-dir>` and may sit anywhere after the subcommand: it is
+the one free token (`--losses` takes no value; every other flag takes the token after it). A second free token, such as
+a second case, exits 2 naming the tokens (B219: the case was read only from the token right after the subcommand, so a
+flag there was loaded as the case name and a second case was ignored).
 
 | Subcommand | Does |
 |---|---|
@@ -4489,7 +4757,8 @@ subcommand it lists them. `<case>` must come straight after the subcommand and a
 | `boundaries <case> [--top 6]` | Which generators supply each ETYS boundary's transfer. |
 
 Exit 2 on a missing case or an unknown subcommand; exit 1 on a load error or a flow graph with a loop (`trace`,
-`carbon`); exit 3 on a non-converged solve.
+`carbon`); exit 3 on a non-converged solve. `--top` and `--bus` are checked before the case is loaded, so a bad value
+is exit 2 naming the flag even when the case cannot be loaded (B222).
 
 Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file.csv>` write the result to a file
 ([Result files](#result-files)).
@@ -4620,10 +4889,10 @@ exit 2 unless they name the same folder, and a second positional case exits 2.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--rms` | off | Use the salient/subtransient **RMS engine** (six-state GENROU machines) instead of the classical swing. GENROU parameters are synthesised from X'd, so the result is INDICATIVE; the engine itself is validated (it reduces to the classical CCT). Works with `--screen`, `--fault-bus` and `--clear`; with `--clear` it also reports the converter fleet's fault ride-through. |
+| `--rms` | off | Use the salient/subtransient **RMS engine** (six-state GENROU machines) instead of the classical swing. GENROU parameters are synthesised from X'd, so the result is INDICATIVE; the engine itself is verified (it reduces to the classical CCT). Works with `--screen`, `--fault-bus` and `--clear`; with `--clear` it also reports the converter fleet's fault ride-through. |
 | `--avr` | `none` | With `--rms`: `none` (field held), `sexs` or `ieeet1` exciters on every synchronous machine (typical, indicative settings); any other value exits 2. |
 | `--pss` | off | With `--rms` and an AVR: add a PSS1A stabiliser to each exciter. Without an AVR it exits 2. |
-| `--dyn-data` | - | A machine dynamic data file (`gridsim-dynamics/2`, see `schemas/schemaNotes.md`), or a PSS/E `.dyr` file when the case is a PSS/E `.raw` file (its records are mapped onto the case's machines, then checked and bound the same way; [ch. 2](<0002 Loading networks.md#dynamic-data-dyr>); `--allow-unmodelled` leaves out what GridSim cannot represent; every `--dyn-data` verb takes a `.dyr` file this way). Classical engine (no `--rms`, single bus and `--screen`; N314, October 2026, it used to exit 2 there): the classical swing is built from X'd, H and the damping D, and each machine the file binds takes all three from it, exactly as [`modal`](#modal) does (X'd on the machine base; D per unit on the system base, the same quantity as the RMS study's; H the case's own where the template gives none); the other machines keep the X'd map (Anderson-Fouad on case9, else the synthetic 0.30 pu) and D = 0. The header says how many X'd values came from the file and adds a `machine data:` line with the loader's notes; the result stays INDICATIVE unless no X'd is synthetic and every value is tagged `Recorded` or `DerivedFromRecorded`. A file whose values equal the built-in ones gives the same clearing times. `--export` stays the undamped kernel check (the export records the file's H and X'd). With `--rms` (F23): Each machine it binds takes the file's GENROU reactances and time constants, inertia (the case's own H when the template gives none, said in a `note:` line), damping, saturation and leakage, and the exciter (SEXS, IEEET1, EXAC1, ESAC1A or ESST4B, with a PSS1A), and governor (TGOV1, IEEEG1, HYGOV or GAST) its template names; the other machines keep the synthesised data. A file exciter replaces `--avr` on its machine; `--avr` and `--pss` fill the rest. ([`modal`](#modal), [`trip`](#trip) and [`transient`](#transient) take the same file for the part of it their models use.) The header says how many machines the file covers, which governors it brought and the provenance tags of its values. The INDICATIVE footer goes only when the file covers every machine and every value is tagged `Recorded` or `DerivedFromRecorded`. On either engine a missing file or one that fails the v2 schema, kind-spec or binding checks exits 1 with every problem listed. |
+| `--dyn-data` | - | A machine dynamic data file (`gridsim-dynamics/2`, see `schemas/schemaNotes.md`), or a PSS/E `.dyr` file when the case is a PSS/E `.raw` file (its records are mapped onto the case's machines, then checked and bound the same way; [ch. 2](<0002 Loading networks.md#dynamic-data-dyr>); `--allow-unmodelled` leaves out what GridSim cannot represent; every `--dyn-data` verb takes a `.dyr` file this way). Classical engine (no `--rms`, single bus and `--screen`; N314, October 2026, it used to exit 2 there): the classical swing is built from X'd, H and the damping D, and each machine the file binds takes all three from it, exactly as [`modal`](#modal) does (X'd on the machine base; D per unit on the machine base, as PSS/E and the RMS study read it, carried to the system base as D x MBase / BaseMva; H the case's own where the template gives none); the other machines keep the X'd map (Anderson-Fouad on case9, else the synthetic 0.30 pu) and D = 0. The header says how many X'd values came from the file and adds a `machine data:` line with the loader's notes; the result stays INDICATIVE unless no X'd is synthetic and every value is tagged `Recorded` or `DerivedFromRecorded`. A file whose values equal the built-in ones gives the same clearing times. `--export` stays the undamped kernel check (the export records the file's H and X'd). With `--rms` (F23): Each machine it binds takes the file's GENROU reactances and time constants, inertia (the case's own H when the template gives none, said in a `note:` line), damping, saturation and leakage, and the exciter (SEXS, IEEET1, EXAC1, ESAC1A or ESST4B, with a PSS1A), and governor (TGOV1, IEEEG1, HYGOV or GAST) its template names; the other machines keep the synthesised data. A file exciter replaces `--avr` on its machine; `--avr` and `--pss` fill the rest. ([`modal`](#modal), [`trip`](#trip) and [`transient`](#transient) take the same file for the part of it their models use.) The header says how many machines the file covers, which governors it brought and the provenance tags of its values. The INDICATIVE footer goes only when the file covers every machine and every value is tagged `Recorded` or `DerivedFromRecorded`. On either engine a missing file or one that fails the v2 schema, kind-spec or binding checks exits 1 with every problem listed. |
 | `--screen` | off | Critical clearing time at every generator bus, worst first. It has no single fault bus and no fixed clearing time, so with `--fault-bus` or `--clear` it exits 2 before any work, naming the flag (N266, October 2026; both used to be accepted and silently ignored); with `--export` it exits 2. The header counts the integrated machines and the units held as constant injections (converter, power-flow-only and zero-inertia units), as the single-bus run does. |
 | `--fault-bus` | 7 (case9) / first non-generator bus | Fault location. |
 | `--clear` | - | Fixed clearing time in ms, giving a STABLE / UNSTABLE verdict; omit for the critical clearing time. Classical and `--rms`. Must be a finite number, 0 or more (0 is an instantaneous clear); a negative value, `NaN` or `Infinity` exits 2 (a negative value used to run a study with no fault in it and report STABLE). At most 1000 ms (N266, October 2026): above it exits 2. Why 1000 ms: the slowest clearance GB plant coordinates with is back-up protection within 800 ms in England and Wales (300 ms in Scotland), Grid Code CC.6.2.2.2.2; 1000 ms is the window both CCT searches use, so a fixed clearing time stays inside the range the CCT answers; and the RMS study runs a fixed 3 s, so a much later clear would end the run with the fault still on. Without the bound a large value also grew the run's time and memory without limit. Both engines (N246, October 2026; the `--rms` engine since CF2): under the verdict a `law 9 (synchronism, scored from this run): HOLDS` (or `VIOLATED`) line scores the physics law from the run's own rotor-angle trajectory with the out-of-step criterion of PSS/E and PowerFactory, any machine more than 180 degrees from the centre of inertia at any sample: `largest rotor angle from the centre of inertia X deg (limit 180 deg, the out-of-step criterion); peak speed deviation Y Hz, reported, not scored (no frequency band in a fault study)`. The verdict itself is unchanged (the integrator's pole-slip test, 360 degrees from the centre of inertia); when a machine passes 180 but not 360 degrees a `note:` line says the two criteria differ. On `--rms` the centre of inertia and the maximum cover the machines the RMS verdict judges (island reference machines are left out of both, as the verdict leaves them out). The steady-state law 9 row of `physics-check` names this verb as the one that scores it. |
@@ -4686,9 +4955,13 @@ uses the default). The stable pockets case9 shows at 60 Hz (buses 1, 2, 5, 7 and
 Exit 3 on a non-converged base solve; exit 2 on a zero-inertia case, an unknown case name, a `--fault-bus` that is
 not in the case (`error: stability: fault bus <id> is not in case '<name>'.`, checked before any solve), a negative or
 non-finite `--clear` or one above 1000 ms, `--export` with `--rms` or `--screen`, `--fault-bus` or `--clear` with `--screen`, a positional case that
-disagrees with `--dir`, or an RMS study error (including a governor or exciter whose limits cannot hold the solved
-operating point); exit 1 for a case file or `--dir` folder that is missing or cannot be loaded, and for a `--dyn-data`
-file that is missing or invalid. A STABLE or UNSTABLE verdict does not change the exit code.
+disagrees with `--dir`, or an RMS study that refuses its input (a governor or exciter whose limits cannot hold the
+solved operating point, or an event trip that leaves a bus with nothing connected, reported as
+`error: stability: --rms refused the case: <reason>`; a converter started above Imax; an event the study cannot apply);
+exit 1 for a case file or `--dir` folder that is missing or cannot be loaded, and for a `--dyn-data` file that is
+missing or invalid; exit 5 when the RMS study stops on a defect in GridSim (a crash log is written and the line reads
+`error: stability: --rms stopped on an internal fault (a defect in GridSim, not your input); exit 5.`). A STABLE or
+UNSTABLE verdict does not change the exit code.
 
 ### dynamics-study
 
@@ -4719,6 +4992,16 @@ A case is `events` (an event list: `busFault` and `faultClear` with `bus`, `bran
 `xPu` (the fault impedance, pu on the system base); a `sequenceFault` is cleared by a `faultClear` on its bus. Any other
 event kind is refused.
 
+Each events row is checked before any work (exit 1, naming the row, the event and the field or rule): a `lineFault`
+`fraction` strictly between 0 and 1, `rPu` finite and 0 or above, `xPu` finite; and, in time order, no fault on a bus
+or line already faulted, a `faultClear` or `lineFaultClear` only of a fault in place, a `lineFault` only on a branch in
+service and not tripped, an earth fault (`slg`, `llg`) only on a case whose zero sequence can be represented, one
+unbalanced fault at a time, a `branchTrip` only of a branch not already tripped, a `branchReclose` only of a tripped
+branch, and a `loadStep` that is not zero in both P and Q. A rule broken by the order of the events names the event as
+`events[i]`, its place in the row's list counting from 0. `machineTrip` events are checked by the run (whether a unit is
+a machine, and whether it is the last connected one, depend on the bound models and the solved case); a row they break
+is reported FAILED.
+
 **Step schedule and error-controlled step (RC5).** `integration` takes two optional members for the full model; give one
 or neither. Without them the study, its output and every number are exactly as before.
 
@@ -4729,7 +5012,9 @@ or neither. Without them the study, its output and every number are exactly as b
 - `errorControl` (EXPERIMENTAL: opt-in, and not part of the verified contract): GridSim chooses the windows.
   Members, all optional: `relativeTolerance` (1e-3), `absoluteTolerance` (1e-4, pu, rad for angles), `maxStepSeconds`
   (0.02), `minStepSeconds` (1e-4), `segmentSeconds` (0.1), `maxPasses` (12) and `safetyFactor` (0.5, in (0, 1]). The run
-  is cut into segments, with one starting at every event time. Each pass runs the schedule and the same schedule with
+  is cut into segments, with one starting at every event time (two events however close each start their own). A segment
+  the returned run steps below `minStepSeconds` (one shorter than twice it, or limits that leave no power-of-two step
+  between them) is reported: the tolerance counts as not met and the note names it. Each pass runs the schedule and the same schedule with
   every step halved, compares every recorded state at every shared sample (the machine states, each converter's
   voltage, powers and currents, each network device's states), and halves the step of every segment whose scaled
   difference is above the safety factor. The error figure is a first-order step-doubling estimate, not a bound, and a
@@ -4759,8 +5044,11 @@ the same unit, and the member together with `adaptive`, `stepSchedule` or `error
 **Variable step and relays in the loop (RC4 R4-14).** An optional `adaptive` member of the version 1 study file adds a second,
 opt-in integration path beside the fixed-step one; without it the study, its output and every number are exactly as before.
 Its members are all optional: `relativeTolerance` (default 1e-6), `absoluteTolerance` (1e-8), `initialStepSeconds` (1e-3),
-`minStepSeconds` (1e-9), `maxStepSeconds` (0.05), `eventToleranceSeconds` (1e-6, the width relay events are located to),
-`cctToleranceSeconds` (1e-4, the width of the adaptive critical clearing time bracket), `devices` (`path` of a
+`minStepSeconds` (1e-9), `maxStepSeconds` (0.05; a step that would stop within a tenth of itself before an event or the
+end is stretched onto it, so the largest step taken can be up to 1.1 x this value), `eventToleranceSeconds` (1e-6, the
+width relay events are located to), `cctToleranceSeconds` (1e-4, the width of the adaptive critical clearing time bracket;
+a tolerance below the spacing of doubles at the critical time ends at two adjacent doubles, and the row's note says so),
+`devices` (`path` of a
 `gridsim-devices/1` placed device set, relative to the study file, and the `sha256` of its exact bytes) and `curves` (a
 curve library directory). Every row is then also run by the variable-step kernel and the result gains an `adaptive` section
 (and `effectiveOptions.adaptive`) that declares `integration: adaptive`, the scheme, the tolerances, the accepted and rejected
@@ -4902,6 +5190,13 @@ assembly, hash, contract version, parameter values and the same label. The resul
 (the file name, its SHA-256 and the declarative bindings) and, with plug-ins, `plugins` (the configuration's SHA-256, the
 contract version, the label and each model's machine, role, assembly, SHA-256 and parameters). Without the two flags the
 result is byte-identical to a run without them.
+
+The coverage verdict is worked out again after the models are bound: a record a model replaces no longer blocks, a unit
+that was `APPROXIMATED` only because of that record is `BOUND` again (when every number it keeps is recorded and none of
+its other records is approximated, skipped or out of scope), and the blocking reasons, `status` and `likeForLike` follow.
+So a model that replaces the record that blocked the coverage lifts the block under either `unmodelled` policy; with
+`refuse`, a coverage still `BLOCKED` after the models are bound stops the study as before, and its report lists the
+bound models.
 
 The file may also hold `deviceModels`: injection, machine and load models with no DYR record of their own. Each entry is
 `{ "role": "injection" | "machine" | "load", "bind": ..., "plugin": "<id>" }`, or `"file"` and `"sha256"` in place of
@@ -5186,6 +5481,14 @@ The lint refuses, by name, wherever the plug-in's IL, signatures or metadata ref
 - Environment readings: `OperatingSystem`, the current culture (`CultureInfo.CurrentCulture` and its relatives,
   `NumberFormatInfo.CurrentInfo`, `RegionInfo.CurrentRegion`), `TimeZoneInfo`, `JitInfo`, `GCSettings`, `RuntimeFeature`,
   weak references.
+- The framework members that read the current culture inside: `string.Compare`, `StartsWith`, `EndsWith`, `IndexOf`,
+  `LastIndexOf` (the `string` overloads), `ToUpper` and `ToLower` (of `string` and `char`) without a `StringComparison`,
+  `IFormatProvider` or `CultureInfo`; `string.CompareTo`; `string.Format` and `StringBuilder.AppendFormat` without an
+  `IFormatProvider`; `StringBuilder.Append` and `Insert` of a `double`, `float`, `decimal` or `Half`; an interpolated
+  string with a formatted value (`$"{x}"`; write `string.Create(CultureInfo.InvariantCulture, $"{x}")`);
+  `Comparer<string>.Default` and `List<string>.Sort()`. The ordinal and invariant overloads, `CompareOrdinal`,
+  `ToUpperInvariant` and `ToLowerInvariant`, and the `char` overloads of `StartsWith`, `EndsWith`, `IndexOf` and
+  `LastIndexOf` stay allowed.
 - Reflection: `System.Type`, the `System.Reflection` namespace (its attribute types excepted: the SDK writes them on every
   assembly), expression trees (`System.Linq.Expressions`), `Delegate.DynamicInvoke`, `UnsafeAccessor`, an
   `IgnoresAccessChecksTo` attribute (defined or referenced), and any method without a body of its own (extern).
@@ -5256,7 +5559,7 @@ synthetic 0.30 pu, flagged INDICATIVE).
 | `--include-soc` | - | Not implemented: exits 2 (a state-of-charge integrator is a decoupled origin pole, left out of the stability matrix by design). |
 | `--json` | off | Print the model and modes as JSON on the console instead of the tables. Takes no value: unlike the shared writer's `--json <file.json>` ([Result files](#result-files)), it writes no file; `--export <file.json>` does. `--json <name>.json` exits 2 and points at `--export`. |
 | `--export` | - | Write the small-signal model and modes to a JSON file (`gridsim-smallsignal/1`). The file also carries `participationAvailable` (false when the state matrix is defective: the `participation` rows are then all-zero placeholders, not participation), `participationUnavailableReason` (only when false) and `exitCode` (the exit code the run ends with: 1 for a right-half-plane eigenvalue, else 0). `--json` prints the same fields. |
-| `--dyn-data` | - | A machine dynamic data file (`gridsim-dynamics/2`, the file [`stability --rms`](#stability) reads). The classical small-signal model is built from three numbers per machine, X'd, H and the damping D, and each machine the file binds takes all three from it (X'd on the machine base, as the built-in map; D per unit on the system base, the same quantity as the RMS study's; H the case's own where the template gives none); `--damping` and the X'd map fill the other machines. The header says how many X'd values came from the file and adds a `machine data:` line (the file's subtransient data, exciters and governors are not part of this model) with the loader's notes; the result stays INDICATIVE unless every machine is bound and every value is tagged `Recorded` or `DerivedFromRecorded`. A file can give a MATPOWER case the inertia it lacks. A missing or invalid file exits 1, before any solve. |
+| `--dyn-data` | - | A machine dynamic data file (`gridsim-dynamics/2`, the file [`stability --rms`](#stability) reads). The classical small-signal model is built from three numbers per machine, X'd, H and the damping D, and each machine the file binds takes all three from it (X'd on the machine base, as the built-in map; D per unit on the machine base, as PSS/E and the RMS study read it, carried to the system base as D x MBase / BaseMva; H the case's own where the template gives none); `--damping` (per unit on the system base) and the X'd map fill the other machines. The header says how many X'd values came from the file and adds a `machine data:` line (the file's subtransient data, exciters and governors are not part of this model) with the loader's notes; the result stays INDICATIVE unless every machine is bound and every value is tagged `Recorded` or `DerivedFromRecorded`. A file can give a MATPOWER case the inertia it lacks. A missing or invalid file exits 1, before any solve. |
 
 Exit 1 if any eigenvalue lies in the right half-plane (small-signal unstable), for a case file or `--dir` folder
 that is missing or cannot be loaded, or for a `--dyn-data` file that is missing or invalid; exit 3 on a non-converged base solve; exit 2 on an unknown case name, a positional
@@ -5322,8 +5625,10 @@ result INCOMPLETE and the reasons are printed. PowerFactory modal analysis compa
 | `--dense-limit` | 200 | Largest state order handled by the dense solver in `auto`. |
 | `--residual-gate` | 1e-9 | Relative residual every returned eigenpair must meet. |
 
-Exit 0 COMPLETE with no right-half-plane eigenvalue listed; 1 the case, the bindings or a model cannot be loaded or are invalid, or the
-base solve did not converge; 2 usage; 3 INCOMPLETE or at least one right-half-plane eigenvalue listed. Result files: `--json <file.json>`,
+Exit 0 COMPLETE with no right-half-plane eigenvalue listed; 1 the case, the bindings or a model cannot be loaded or are invalid
+(any refusal of `machines.json` or a model document it names, and an argument the analysis refuses, is reported naming the file
+or the analysis); 2 usage; 3 the base solve did not converge, the eigen solve could not be completed (`the modal analysis could not
+be completed: ...`), INCOMPLETE, or at least one right-half-plane eigenvalue listed. Result files: `--json <file.json>`,
 `--csv <file.csv>` or `--out <file.json|file.csv>` write the result (tables `modes`, `participation`, `models`, `not_linearised`;
 [Result files](#result-files)).
 
@@ -5512,7 +5817,10 @@ The converter model comes from the case's bound asset class when there is one, o
 Exit 3 on a non-converged power flow; exit 2 on an unknown case name, a second case argument, a positional case and a
 different `--dir`, or no generator at the chosen bus; exit 1 for a missing or unloadable file or folder. A completed
 scan exits 0 whether the verdict is STABLE or UNSTABLE. The case may sit anywhere on the line and may be a built-in
-name, a `.m` file or a case folder.
+name, a `.m` file or a case folder. Every flag value is read and checked before the case is loaded or solved, so a
+refused value (the exit-2 cases in the table, a non-integer `--bus`, a flag given twice) is exit 2 naming the flag
+whatever the case (B218: on a case whose power flow does not converge it was exit 3). The one exception is `--pll-bw`
+with a grid-forming asset class, which needs the case to know the class and is refused after the solve.
 
 ### emt
 
@@ -5624,7 +5932,8 @@ at each switching event), `newton` (`max_iterations` 100, `voltage_abs_tol` 1e-9
   `[volts, amps]`);
 - `switches`: `name`, `from`, `to` (omit for a switch to ground), `phases`, `ron_ohm`, `roff_ohm`, `closed`, `events`
   (`at_s`, `close`);
-- `faults`: `name`, `bus`, `phases`, `r_ohm`, `to_ground` (default true), `at_s`, `clear_s`;
+- `faults`: `name`, `bus`, `phases`, `r_ohm`, `to_ground` (default true), `at_s`, `clear_s`; a fault with `to_ground`
+  false joins its phases at an isolated star point, so it needs at least two phases (one phase alone is refused, exit 1);
 - `machines`, `dc_buses`, `converters` and `hvdc` (optional, see below);
 - `outputs`: `name`, `kind` (`voltage` of a bus, `current` of an element, `flux` of a saturable device, for a machine `speed`,
   `torque`, `rotor-angle` and `field-current`, for a DC bus `dc-voltage-positive` and `dc-voltage-negative`, for an average converter
@@ -5940,7 +6249,9 @@ curve only at the points the text states (3 percent once every 475 s; 1 percent 
 `INCOMPLETE` until curve points or a flickermeter result are supplied. The flickermeter (`parameters` and a synthetic `signal`)
 runs the block structure (input adaptor, squaring demodulator, high-pass, Butterworth low-pass and weighting filter, squaring and a
 first-order sliding mean, percentiles and the Pst combination). IEC 61000-4-15 is a paid standard: no filter coefficient is built
-in, a `flickermeter` without `parameters` reports `AWAITING STANDARD TEXT`, and any result computed carries the same status. It
+in, a `flickermeter` without `parameters` reports `AWAITING STANDARD TEXT`, and any result computed carries the same status. The
+test signal is at most 50,000,000 samples (`durationSeconds` x `sampleRateHz`; two hours at 6.4 kHz); a longer one is refused
+(exit 1). A null array row in any of the three studies is refused naming its place (`Array rows cannot be null (at $.equipment[0])`). It
 is checked here only by derivation (analytic responses, linearity), not against the standard's test points.
 
 Exit 0 `ACCEPTED`. Exit 3 `NOT ACCEPTED` or `INCOMPLETE` (the result is printed). Exit 1 for input it cannot accept. Exit 2 for an
@@ -6364,7 +6675,9 @@ gridFollowingInverter, gridFormingInverter, oltc for a transformer class, lineTy
 binding rules as the manifest's `bindings` (match types in lower case), each element's class as its `template`, and
 the placed protective devices as the network file's `protections`, so the written case loads with the same classes,
 rules and devices. A bundle that cannot be written exactly (a class name that cannot be a template id, such as one
-taken from an imported template `id@rev`) is not written at all, and a note says why. Notes name what is not written:
+taken from an imported template `id@rev`, or a class parameter its v2 kind spec refuses by the loader's own check, such
+as a v1 numeric `batteryChemistry` code where the kind declares names, or a key the kind does not declare) is not
+written at all, and a note says why. Notes name what is not written:
 such a bundle and the element template references into it, cost curves, DC lines, out-of-service branches (v2 refuses them for now), winding data
 that would need the branches reordered, and the names given to unnamed generators (`unit-<n>`) and branches
 (`branch-<n>`), since v2 requires names. A bus without a base voltage above 0 kV cannot be written to v2 (exit 1). The
@@ -6692,7 +7005,7 @@ and exit 2.
 
 ### rpc
 
-`gridsim rpc [--listen <host:port>] [--allow-non-loopback] [--idle-seconds <S>] [--protocol 1|2]`
+`gridsim rpc [--listen <host:port>] [--allow-non-loopback] [--idle-seconds <S>] [--protocol 1|2|jsonrpc]`
 
 The in-process access endpoint the Python package drives (`gridsim.Session`, see [Python](#python)): a resident request
 and response service, `gridsim-rpc/1`, that holds loaded cases between requests. It is not `serve` (the state-estimation
@@ -6702,9 +7015,14 @@ existing output stays the CLI's own. The licence gate is the one the CLI resolve
 
 Without `--listen` the requests are lines on standard input and the responses lines on standard output (anything an engine
 would print goes to standard error), so there is no network at all. With `--listen` the same lines travel over one TCP
-connection at a time, and the endpoint refuses (exit 2) any address that is not loopback (`127.0.0.1`, `::1`, `localhost`)
-unless `--allow-non-loopback` is also given: the token and the data travel unencrypted, so listening beyond loopback is
-an explicit choice, with a warning on standard error. The first standard output line in `--listen` mode is
+connection at a time, and the endpoint refuses (exit 2) any address that is not loopback (`127.0.0.0/8`, `::1`, `localhost`)
+unless `--allow-non-loopback` is also given, and then only a private IPv4 address (`10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`): the token and the data travel unencrypted, so listening beyond loopback is an explicit choice, with a
+warning on standard error. A public address, or every interface (`0.0.0.0`, `::`), is always refused. GridSim's endpoint
+is local only: exposing it any further (through a proxy of your own) is not supported, and GridSim gives no security
+guarantee for such a set-up. Over `--listen`, `run-verb` runs only the batch study verbs on the endpoint's allow-list
+(`pf`, `acopf`, `nminus1`, `iec60909`, `fault`, `modal-full`, `qsts` and the other study verbs that read a case and write
+one result document); any other verb is refused (exit 2). The first standard output line in `--listen` mode is
 `{"protocol":"gridsim-rpc/1","listening":"<address:port>","token_file":"<path>"}` (use port 0 to let the system choose).
 
 **The session token (`--listen` only).** When it starts listening the host draws a random token (64 hexadecimal
@@ -6804,7 +7122,7 @@ the system base and degrees.
   in the printed text. A case the JSON v2 writer refuses (a bus with no positive base kV, as in case14) cannot be studied
   after an edit: `save` it as RAW and use `run-verb`. `dynamics-study` names its files by SHA-256, so it too goes through
   `save` and `run-verb`.
-- `save` (`handle`, `path`, `format`: `raw33`, `raw34`, `raw35` or `v2`): write the case as it stands, never over a file
+- `save` (`handle`, `path`, `format`: `raw33`, `raw34`, `raw35`, `raw36`, `rawx` or `v2`): write the case as it stands, never over a file
   with other content (the same bytes are accepted) and never where a link stands; files are only ever created new. Over
   `--listen` every file written (for `v2`, the manifest and its sibling `.network.json`) must lie inside the host's
   working folder and must not be a link, and network and device paths are refused. Every target is checked before any is
@@ -6817,12 +7135,33 @@ the handles and the `hello` differ from run to run. A verb that itself prints ti
 ends or after `shutdown`; 2 on a bad flag or a refused listen address; 1 if the socket cannot be bound or the token file
 cannot be written.
 
+**JSON-RPC 2.0 (`--protocol jsonrpc`, `jsonrpc-2.0`).** The level 2 operations in JSON-RPC 2.0 framing, on standard input
+and output or over `--listen`, with every rule of the endpoint unchanged (the verb allow-list, the local-address rule,
+the token, the working-folder confinement, the line bound). One request object, or one batch (an array of them), per
+line; one answer per line.
+
+- Request: `{"jsonrpc": "2.0", "method": "<operation>", "params": {...}, "id": ...}`. `params` is an object of the
+  operation's arguments by name (the members of the level 2 request), or absent; over `--listen` it carries `"token"`.
+  By-position params (an array) are refused. `id` is a string, a number or null, and is returned exactly as written.
+- A request with no `id` is a notification: it is run and gets no answer, even when it fails.
+- A batch gets one array holding the answers to its requests that are not notifications, in request order; a batch of
+  notifications only gets no answer; an empty batch gets one Invalid Request error.
+- Result: `{"jsonrpc": "2.0", "result": {"exitCode": n, "case_sha256": ..., ...}, "id": ...}`, the operation's result
+  members after `exitCode` and `case_sha256`.
+- Error: `{"jsonrpc": "2.0", "error": {"code": c, "message": "...", "data": {"kind": "...", "exitCode": n,
+  "case_sha256": ..., "stdout"?, "stderr"?}}, "id": ...}`. Codes: -32700 the line is not JSON (id null); -32600 not a
+  valid request (no `"jsonrpc": "2.0"`, a `method` that is not a string, an `id` of another type, a member other than
+  `jsonrpc`, `method`, `params` and `id`); -32601 an unknown method; -32602 invalid params (by-position params, `op` or
+  `id` inside params, an argument the operation does not take or refuses, an unknown handle); -32603 an internal error;
+  -32001 a request over `--listen` without the host's token (answered with id null; the connection then ends, as does
+  one after a line that is not JSON); -32000 any other refusal of an operation, its GridSim kind in `data.kind`.
+
 | Flag | Default | Meaning |
 |---|---|---|
-| `--listen` | none (standard input and output) | `host:port`, `[IPv6]:port` or a bare port (host `127.0.0.1`), port 0 to 65535: serve over TCP on that address. Non-loopback hosts are refused unless `--allow-non-loopback`. |
-| `--allow-non-loopback` | off | Accept a `--listen` address beyond loopback (the token and the data travel unencrypted). Only with `--listen`. |
+| `--listen` | none (standard input and output) | `host:port`, `[IPv6]:port` or a bare port (host `127.0.0.1`), port 0 to 65535: serve over TCP on that address. Non-loopback hosts are refused unless `--allow-non-loopback`, and then only private IPv4 addresses; public addresses and `0.0.0.0` are always refused. |
+| `--allow-non-loopback` | off | Accept a private IPv4 `--listen` address (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) beyond loopback (the token and the data travel unencrypted). Only with `--listen`. |
 | `--idle-seconds` | 120 | Close a `--listen` connection after this many seconds without a request (0: never). Only with `--listen`. |
-| `--protocol` | 1 | `1` (`gridsim-rpc/1`) or `2` (`gridsim-rpc/2`, the object model operations). |
+| `--protocol` | 1 | `1` (`gridsim-rpc/1`), `2` (`gridsim-rpc/2`, the object model operations) or `jsonrpc` (`jsonrpc-2.0`, the level 2 operations in JSON-RPC 2.0 framing). |
 
 ### interpose
 

@@ -123,7 +123,7 @@ public sealed class DenseLuSolver : ILinearSolver
             // GR-044: the floor of the original row that wins the pivot search.
             if (max <= rowFloor[p])
                 throw new InvalidOperationException(
-                    $"Near-singular matrix in LU solve: pivot {max:E3} at column {k} is at or below the tolerance {rowFloor[p]:E3} (1e-12 x its row's largest entry; matrix scale {aNorm:E3}, whose whole-matrix floor {GridSim.Core.Numerics.NumericTolerances.PivotFloor(aNorm):E3} is no longer the test).");
+                    FormattableString.Invariant($"Near-singular matrix in LU solve: pivot {max:E3} at column {k} is at or below the tolerance {rowFloor[p]:E3} (1e-12 x its row's largest entry; matrix scale {aNorm:E3}, whose whole-matrix floor {GridSim.Core.Numerics.NumericTolerances.PivotFloor(aNorm):E3} is no longer the test)."));
 
             if (p != k)
             {

@@ -82,6 +82,11 @@ public static class SldColouring
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(geometry);
         input ??= new SldColourInput();
+        // #706: an input made for another model (a stale result kept across a case switch) is refused by name; it used to
+        // index past its arrays (IndexOutOfRangeException) or, on a smaller model, colour the wrong elements.
+        if ((input.NodeVm is { } nv && nv.Length != model.Nodes.Count) || (input.NodeArea is { } na && na.Length != model.Nodes.Count)
+            || (input.ElementLoadingPercent is { } lp && lp.Length != model.Elements.Count))
+            throw new ArgumentException("The colouring input was made for a different diagram (its node or element count differs).", nameof(input));
         var nodeColour = new Dictionary<string, string>(StringComparer.Ordinal);
         var elementColour = new Dictionary<string, string>(StringComparer.Ordinal);
         var legend = new List<(string, string)>();

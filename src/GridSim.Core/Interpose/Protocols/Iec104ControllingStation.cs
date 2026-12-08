@@ -10,8 +10,8 @@ namespace GridSim.Core.Interpose.Protocols;
 /// is full. Before this, interpose never sent a byte, so a real outstation would wait for STARTDT act for ever (or stall
 /// after k frames waiting for an acknowledgement).
 ///
-/// <para>What it does, and nothing more (minimal and deterministic; the received-data path is unchanged, every frame
-/// still goes to the pipeline exactly as before):</para>
+/// <para>What it does, and nothing more (minimal and deterministic; every accepted frame goes to the pipeline exactly as
+/// before, see #1301 below for the I-frames that are not accepted):</para>
 /// <list type="bullet">
 /// <item>On connect: send STARTDT act. A STARTDT con from the outstation is recorded (<see cref="DataTransferStarted"/>).</item>
 /// <item>TESTFR act received: answer TESTFR con at once.</item>
@@ -25,7 +25,12 @@ namespace GridSim.Core.Interpose.Protocols;
 /// sent is not confirmed within <see cref="T1Ms"/> (t1), and when an I-frame's send sequence number N(S) is not the
 /// receive sequence V(R) it expects (an I-frame lost or repeated). Before, an unanswered STARTDT act or TESTFR act stalled
 /// the link silently and a sequence gap went unnoticed. A frame with the wrong N(S) is not counted in V(R) and not
-/// acknowledged; the transport still hands it up (it was received), and nothing more is answered on that connection.</para>
+/// acknowledged, and nothing more is answered on that connection.</para>
+/// <para>#1301 / #1354 (IEC 60870-5-104 clause 5.3, and the sequence check above): an I-frame is data only when it is
+/// counted in V(R). One that arrives before STARTDT con (STOPDT is the default state of a new connection), after STOPDT
+/// con, out of sequence or with a wrong N(R) closes the connection and is withheld (<see cref="LastIFrameWithheld"/>): the
+/// transport does not hand it up, so it never reaches the measurement pipeline. S-, U- and non-APCI frames are handed up
+/// as before.</para>
 /// <para>N366, the k window: this station sends no I-frames, so its send sequence V(S) is always 0 and it never has an
 /// I-frame outstanding (0 is within any k). The window is therefore enforced from the other side: every N(R) the
 /// outstation sends (in an S-frame or an I-frame) acknowledges this station's I-frames and must equal V(S) = 0. Any other
@@ -110,6 +115,14 @@ public sealed class Iec104ControllingStation
     /// <summary>True once the outstation confirmed STARTDT (STARTDT con received on this connection).</summary>
     public bool DataTransferStarted { get; private set; }
 
+    /// <summary>
+    /// #1301 / #1354: true when the frame last given to <see cref="FrameReceived"/> was an I-frame that was NOT accepted
+    /// (received before STARTDT con or after STOPDT con, out of sequence, with an N(R) acknowledging frames never sent, or
+    /// on a connection already being closed). The transport then does not hand it up: its data never reaches the
+    /// measurement pipeline. False for an accepted I-frame and for every S-, U- or non-APCI frame.
+    /// </summary>
+    public bool LastIFrameWithheld { get; private set; }
+
     /// <summary>True between sending TESTFR act and receiving TESTFR con.</summary>
     public bool AwaitingTestFrameConfirmation { get; private set; }
 
@@ -129,6 +142,7 @@ public sealed class Iec104ControllingStation
         ReceiveSequence = 0;
         UnacknowledgedIFrames = 0;
         DataTransferStarted = false;
+        LastIFrameWithheld = false;
         AwaitingTestFrameConfirmation = false;
         AcknowledgementsSent = 0;
         TestFramesSent = 0;
@@ -187,6 +201,10 @@ public sealed class Iec104ControllingStation
     public byte[]? FrameReceived(ReadOnlySpan<byte> frame, long nowMs)
     {
         RequireConnected();
+        bool iFormat = frame.Length >= 6 && frame[0] == 0x68 && (frame[2] & 0x01) == 0;
+        // #1301 / #1354: an I-frame is withheld from the application unless it is counted in V(R) below; every other path
+        // through this method leaves it withheld.
+        LastIFrameWithheld = iFormat;
         if (CloseRequested) return null;   // GR-803 / GR-823: the connection is being closed; answer nothing more
         if (frame.Length < 6 || frame[0] != 0x68) return null;
         _idleSinceMs = nowMs;   // any frame ends the idle period (t3)
@@ -204,6 +222,16 @@ public sealed class Iec104ControllingStation
                     $"I-frame N(S) {ns} received after STOPDT con (data transfer is stopped)"));
                 return null;
             }
+            // #1301: IEC 60870-5-104 clause 5.3: STOPDT is the default state of a new connection, and in it the controlled
+            // station sends no data, only U-format functions and their confirmations; data transfer starts with the
+            // controlling station's STARTDT act and the outstation's STARTDT con. An I-frame before that con is the same
+            // protocol error as one after STOPDT con: the connection is closed and the frame is not taken as data.
+            if (!DataTransferStarted)
+            {
+                RequestClose(System.FormattableString.Invariant(
+                    $"I-frame N(S) {ns} received before STARTDT con (data transfer has not started)"));
+                return null;
+            }
             // N366, k window: an I-frame's N(R) (control octets 3 and 4) acknowledges this station's I-frames.
             if (!AcknowledgesOnlyWhatWasSent(frame, "I-frame")) return null;
             if (ns != ReceiveSequence)
@@ -214,6 +242,7 @@ public sealed class Iec104ControllingStation
                 return null;
             }
             // I-format: count it in V(R); acknowledge once w are outstanding.
+            LastIFrameWithheld = false;   // #1301 / #1354: accepted, so it goes to the application
             ReceiveSequence = (ReceiveSequence + 1) % SequenceModulus;
             if (UnacknowledgedIFrames == 0) _firstUnacknowledgedMs = nowMs;
             UnacknowledgedIFrames++;
@@ -231,9 +260,14 @@ public sealed class Iec104ControllingStation
         switch (c1)
         {
             case Iec104UFunction.StartDtCon:
-                DataTransferStarted = true;
-                DataTransferStopped = false;   // N366: a restart after STOPDT
-                _awaitingStartDtCon = false;   // GR-803
+                // #388 final-001: only an answer to this station's own STARTDT act starts transfer, as N366 guards STOPDT
+                // con; a stray or repeated con no longer un-stops a link this station stopped.
+                if (_awaitingStartDtCon)
+                {
+                    DataTransferStarted = true;
+                    DataTransferStopped = false;   // N366: a restart after STOPDT
+                    _awaitingStartDtCon = false;   // GR-803
+                }
                 return null;
             case Iec104UFunction.TestFrAct:
                 TestFrameConfirmationsSent++;

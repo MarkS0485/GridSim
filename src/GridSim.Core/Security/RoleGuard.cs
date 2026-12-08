@@ -20,7 +20,7 @@ public enum OperationRole
 }
 
 /// <summary>The authenticated principal a service operation runs as: who, in what role, under which correlation id.
-/// Built at the service boundary from the signed-in cookie or the SSO claims, never inside the solver.</summary>
+/// Built at the service boundary from the signed-in cookie's claims, never inside the solver.</summary>
 /// <param name="Subject">The principal id (a user or service account name), secret-free.</param>
 /// <param name="Role">The principal's role band.</param>
 /// <param name="CorrelationId">An id tying this decision to a request, for the audit trail.</param>
@@ -72,7 +72,9 @@ public static class RoleGuard
     public static bool IsAllowed(IdentityContext identity, OperationRole required)
     {
         ArgumentNullException.ThrowIfNull(identity);
-        return identity.Role >= required;
+        // corerest-015 (#145): a role value that names no member ((OperationRole)7, from a claim parsed as a number) was
+        // compared with >= and so outranked Administrator; an undefined role holds nothing.
+        return Enum.IsDefined(identity.Role) && identity.Role >= required;
     }
 
     /// <summary>Require that <paramref name="identity"/> holds at least <paramref name="required"/> for
@@ -81,7 +83,7 @@ public static class RoleGuard
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentException.ThrowIfNullOrWhiteSpace(operation);
-        if (identity.Role < required)
+        if (!IsAllowed(identity, required))
             throw new AccessDeniedException(operation, required, identity.Role);
     }
 
@@ -94,16 +96,28 @@ public static class RoleGuard
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentException.ThrowIfNullOrWhiteSpace(operation);
-        if (identity.Role >= required)
+        if (IsAllowed(identity, required))
             return;
 
         if (audit is not null)
         {
             string actor = string.IsNullOrWhiteSpace(identity.Subject) ? "anonymous" : Sanitise(identity.Subject);
-            string reason = $"operation={operation} required={required} actual={identity.Role} subject={Sanitise(identity.Subject)}";
+            // corerest-015 (#145): the operation went into the reason raw, so a line break in it made the audit summary
+            // throw an ArgumentException (no denial recorded, the caller got the wrong exception). Its line-breaking and
+            // control characters are folded to '_'; any other text is kept as it was.
+            string reason = $"operation={OneLine(operation)} required={required} actual={identity.Role} subject={Sanitise(identity.Subject)}";
             SecurityAudit.Record(audit, actor, SecurityEventKind.AccessDenied, SecuritySeverity.Low, reason);
         }
         throw new AccessDeniedException(operation, required, identity.Role);
+    }
+
+    // corerest-015 (#145): one line of text: control characters and the Unicode line and paragraph separators become '_'.
+    private static string OneLine(string raw)
+    {
+        char[] chars = raw.ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+            if (char.IsControl(chars[i]) || chars[i] is (char)0x2028 or (char)0x2029) chars[i] = '_';
+        return new string(chars);
     }
 
     // Keep the actor/subject within the audit summary's token rule (letters, digits, . _ - @ /).

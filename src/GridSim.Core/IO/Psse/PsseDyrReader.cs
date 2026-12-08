@@ -120,7 +120,7 @@ public static class PsseDyrReader
     {
         ["GENROU"] = "machine", ["GENSAL"] = "machine", ["SEXS"] = "exciter", ["IEEET1"] = "exciter", ["EXAC1"] = "exciter", ["ESST4B"] = "exciter", ["PSS1A"] = "pss",
         ["TGOV1"] = "governor", ["IEEEG1"] = "governor", ["HYGOV"] = "governor", ["GAST"] = "governor",
-    };
+    }.AsReadOnly();
 
     /// <summary>WP3a (RC5): the models of the extended library, by role, mapped only with
     /// <see cref="PsseDyrOptions.ExtendedLibrary"/>. Record orders, each checked against two public sources: GENCLS (H D),
@@ -152,7 +152,7 @@ public static class PsseDyrReader
         // IEEEG3 (TG TP Uo Uc PMAX PMIN sigma delta TR TW a11 a13 a21 a23): the PSS/E data sheet 7.15 and PowerWorld's
         //   "IEEEG3_PTI and IEEEG3D" page (Tg Tp Uo Uc Pmax Pmin Rperm Rtemp Tr Tw A11 A13 A21 A23).
         ["EXDC2"] = "exciter", ["IEEEX1"] = "exciter", ["ESAC8B"] = "exciter", ["ESST3A"] = "exciter", ["IEEEG3"] = "governor",
-    };
+    }.AsReadOnly();
 
     /// <summary>WP19 (RC5): the records the extended library refuses by name, with the reason: a model whose record order (or
     /// structure) is not given by two public sources. Without the extended library these are unmapped models, as before.</summary>
@@ -162,7 +162,7 @@ public static class PsseDyrReader
         ["ESAC7B"] = "GridSim does not model ESAC7B: its PSS/E record order is given by one public source only (the PowerWorld AC7B and ESAC7B page; the public PSS/E 33 model library predates the model) and no public text found gives its block diagram, so it is not read",
         ["HYGOV4"] = "GridSim does not model HYGOV4: its parameter list is given by one public source only (the PowerWorld HYGOV4 page, whose block diagram is not in text; the public PSS/E 33 model library does not hold it), so it is not read",
         ["GENQEC"] = "GridSim does not model GENQEC: its record order and saturation function are not public, so it is not read",
-    };
+    }.AsReadOnly();
 
     /// <summary>WP3b (RC5): the dynamic load records the extended library reads (CIM5BL: I 'CIM5BL' LID IT, then RA XA XM R1
     /// X1 R2 X2 E1 SE(E1) E2 SE(E2) MBASE PMULT H VI TI TB D TNOM; the PSS/E data sheet 9.2 and the PowerWorld CIM5 page give
@@ -178,7 +178,7 @@ public static class PsseDyrReader
         ["CIM5ZN"] = "the zone-wide form is not read; give one CIM5BL record per load",
         ["CIM5AR"] = "the area-wide form is not read; give one CIM5BL record per load",
         ["CIM5AL"] = "the system-wide form is not read; give one CIM5BL record per load",
-    };
+    }.AsReadOnly();
 
     /// <summary>WP6 (RC5): the SVC and STATCOM records the extended library reads on a unit (CSVGN1: IBUS 'CSVGN1' ID, then K T1
     /// T2 T3 T4 T5 RMIN VMAX VMIN CBASE, MBASE the machine's; the PowerWorld CSVGN1 page, NREL PowerSystems.jl's CSVGN1 and
@@ -195,7 +195,7 @@ public static class PsseDyrReader
         ["SVSMO3"] = "its record order is in one public source only (the WECC 2011 report, appendix D), so it is not read with an unconfirmed order, and GridSim does not model its switched elements; give the STATCOM through the API (Statcom1Data)",
         ["CSTCON"] = UnconfirmedStatcom,
         ["CSTATT"] = UnconfirmedStatcom,
-    };
+    }.AsReadOnly();
 
     private const string UnconfirmedSvc = "its record order (long ICON and CON sets) could not be confirmed from two public sources; give the compensator through the API (Csvgn1Data)";
 
@@ -216,7 +216,7 @@ public static class PsseDyrReader
         ["CDC7T"] = OnlyCdc4t,
         ["CDCMC"] = "GridSim models the CDC4T structure only (LCC1), with no capacitor-commutated converter; use the API (Lcc1Data)",
         ["VSCDCT"] = "record order not public (the PSS/E model library is not public text and no second source gives it); give the link through the API (Vsc1Data)",
-    };
+    }.AsReadOnly();
 
     // WP3a: the role of a model under these options, or null when it is not mapped.
     private static string? RoleOf(string model, PsseDyrOptions options)
@@ -791,14 +791,19 @@ public static class PsseDyrReader
         throw new InvalidOperationException("generator not in the fleet");
     }
 
-    /// <summary>A machine ID as a template id segment: letters, digits, '_' and '-' kept, anything else as _xx (hex).</summary>
+    /// <summary>A machine ID as a template id segment: ASCII letters, digits and '-' kept; any other character (an '_'
+    /// included, so an escape is never ambiguous) as _xx, two hex digits, or, above U+00FF, as _uxxxx, four.
+    /// io3-014 (#342): the summary said '_' was kept (the code escapes it), and "x2" is a minimum width, so a character
+    /// above U+00FF gave three or four digits and two different IDs could give one segment. 'u' is not a hex digit, so
+    /// the two escape forms cannot be confused; every character up to U+00FF is written exactly as before.</summary>
     private static string Segment(string id)
     {
         var sb = new StringBuilder();
         foreach (char c in id)
         {
             if (char.IsAsciiLetterOrDigit(c) || c == '-') sb.Append(c);
-            else sb.Append('_').Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
+            else if (c <= (char)0xFF) sb.Append('_').Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
+            else sb.Append("_u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
         }
         return sb.Length > 0 ? sb.ToString() : "_";
     }

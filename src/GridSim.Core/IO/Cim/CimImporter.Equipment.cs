@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace GridSim.Core.IO.Cim;
 
 /// <summary>
@@ -339,6 +341,18 @@ public static partial class CimImporter
     /// is linear or not cannot be known.</item>
     /// </list>
     /// </summary>
+    /// <summary>io-022 (#308): the one node of single-terminal equipment read by the static readers (shunts, SVCs), refused when
+    /// it has several connected terminals as GR-640 refuses a load or machine (it took the first and dropped the rest without a
+    /// word). Null when it has none.</summary>
+    private static string? OneNodeOf(CimObject o, List<string> nodes)
+    {
+        if (nodes.Count > 1)
+            throw new InvalidDataException(
+                $"CIM {o.Describe} has {nodes.Count.ToString(CultureInfo.InvariantCulture)} connected terminals " +
+                $"({string.Join(", ", nodes)}); a {o.Class} has one, and which of them to use would be a guess.");
+        return nodes.Count == 1 ? nodes[0] : null;
+    }
+
     private static List<CimShunt> ReadShunts(
         List<CimObject> objects, Func<string, List<string>> nodesOf, Func<CimObject, bool> outOfService,
         Func<CimObject, double> ownKv, CimImportOptions options, List<string> notes,
@@ -383,7 +397,7 @@ public static partial class CimImporter
                     $"CIM {o.Describe}: ShuntCompensator is an abstract class; whether this shunt is linear or non-linear cannot " +
                     "be known, so it cannot be mapped. Write it as a LinearShuntCompensator or a NonlinearShuntCompensator.");
             if (outOfService(o)) continue;
-            string? node = nodesOf(o.Mrid).FirstOrDefault();
+            string? node = OneNodeOf(o, nodesOf(o.Mrid));
             if (node is null) { notes.Add($"{o.Class} {o.Name} ({o.Mrid}) has no connected terminal; left out."); continue; }
 
             double kv = ownKv(o);

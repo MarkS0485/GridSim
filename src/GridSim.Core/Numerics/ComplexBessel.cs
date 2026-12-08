@@ -53,11 +53,22 @@ public static class ComplexBessel
     {
         Values s = Scaled(z);
         Complex ep = Exp(z), em = Exp(-z);
+        // leftovers-001 (#345): exp(Re z) overflows (Re z above about 709.78) before I0 and I1 do (they are exp(z) times a
+        // scaled value below 1), so there exp(z) is applied in two halves and the result overflows only when the true value
+        // does. Below that the product is the one it always was.
+        if (!double.IsFinite(ep.Real) || !double.IsFinite(ep.Imaginary))
+        {
+            Complex half = Exp(z / 2.0);
+            return new Values(s.I0 * half * half, s.I1 * half * half, s.K0 * em, s.K1 * em);
+        }
         return new Values(s.I0 * ep, s.I1 * ep, s.K0 * em, s.K1 * em);
     }
 
-    /// <summary>exp(z) through the deterministic real functions.</summary>
-    public static Complex Exp(Complex z) => DetMath.FromPolar(DetMath.Exp(z.Real), z.Imaginary);
+    /// <summary>exp(z) through the deterministic real functions. leftovers-001 (#345): a real argument gives a real result
+    /// (exp(x) + 0i; from the polar form an overflowing exp(x) times sin 0 gave a NaN imaginary part); for a finite exp(x) these
+    /// are the bits the polar form gives.</summary>
+    public static Complex Exp(Complex z) =>
+        z.Imaginary == 0.0 && !double.IsNaN(z.Real) ? new Complex(DetMath.Exp(z.Real), z.Imaginary) : DetMath.FromPolar(DetMath.Exp(z.Real), z.Imaginary);
 
     private static Values Series(Complex z)
     {
@@ -92,6 +103,9 @@ public static class ComplexBessel
     {
         // CF2 (Steed, Temme normalisation), order 0: exp(z) K0 = sqrt(pi / (2 z)) / s, K1 = K0 (z + 1/2 - h) / z.
         Complex b = 2.0 * (1.0 + z);
+        // #1400: 2 (1 + z) overflows only for |z| above about 9e307, where CF2 then ran to its cap on NaN and threw. That
+        // overflow branch takes the asymptotic expansion instead; every other z is unchanged.
+        if (!double.IsFinite(b.Real) || !double.IsFinite(b.Imaginary)) return Asymptotic(z);
         Complex d = Complex.One / b;
         Complex h = d, delh = d;
         Complex q1 = Complex.Zero, q2 = Complex.One;
@@ -134,12 +148,67 @@ public static class ComplexBessel
             dd = Complex.One / dd;
             Complex delta = cc * dd;
             f *= delta;
+            // #1400: the first term is (2/z + 1/Tiny) z/2, about 5e299 |z|, which overflows for |z| above about 3.6e8; f
+            // is then infinite or NaN for good (a product never returns to finite) and the old result was a NaN I1 or a
+            // throw. That overflow branch, and only it, takes the asymptotic expansion; every finite f is unchanged.
+            if (!double.IsFinite(f.Real) || !double.IsFinite(f.Imaginary)) return Asymptotic(z);
             if (Complex.Abs(delta - 1.0) < Eps) { done = true; break; }
         }
         if (!done) throw NotConverged("CF1 (I1/I0)");
         // Wronskian I0 K1 + I1 K0 = 1/z; with the scaled K this gives exp(-z) I0 directly.
         Complex i0 = Complex.One / (z * (k1 + f * k0));
         return new Values(i0, f * i0, k0, k1);
+    }
+
+    /// <summary>
+    /// #1400: the smallest |z| <see cref="Asymptotic"/> is used at. It is reached only from the continued fractions'
+    /// overflow branch (|z| above about 3.6e8), far above this, where the series below meets 1e-16 in two or three terms.
+    /// </summary>
+    private const double AsymptoticMinimumMagnitude = 1e6;
+
+    /// <summary>
+    /// #1400: the large-argument expansions (DLMF 10.40.2 and 10.40.5), for the |z| at which the continued fractions
+    /// overflow. exp(z) K_nu(z) = sqrt(pi / (2 z)) sum a_k(nu) / z^k and exp(-z) I_nu(z) = (2 pi z)^(-1/2) sum (-1)^k
+    /// a_k(nu) / z^k, plus, for I, the exponentially small term +/- i exp(+/- i nu pi) exp(-2 z) (exp(z) K_nu(z)) / pi
+    /// (upper sign for Im z &gt;= 0), which matters only when Re z is small (relative size exp(-2 Re z)); it is left out for
+    /// Re z &gt;= 40, where it is below 1e-34 of the sum. a_0 = 1, a_k = a_(k-1) (4 nu^2 - (2k - 1)^2) / (8 k). Powers
+    /// of 1/z (never of z) and sqrt(z) are formed, so nothing overflows for any finite z.
+    /// </summary>
+    private static Values Asymptotic(Complex z)
+    {
+        if (Complex.Abs(z) < AsymptoticMinimumMagnitude) throw NotConverged("CF1 (I1/I0)");
+        Complex w = Complex.One / z;
+        (Complex k0Sum, Complex i0Sum) = AsymptoticSums(0.0, w);
+        (Complex k1Sum, Complex i1Sum) = AsymptoticSums(1.0, w);
+        Complex rootZ = Complex.Sqrt(z);
+        Complex kScale = Math.Sqrt(Math.PI / 2.0) / rootZ;
+        Complex iScale = 1.0 / Math.Sqrt(2.0 * Math.PI) / rootZ;
+        Complex k0 = kScale * k0Sum, k1 = kScale * k1Sum;
+        Complex i0 = iScale * i0Sum, i1 = iScale * i1Sum;
+        if (z.Real < 40.0)
+        {
+            Complex em = Exp(-z);
+            Complex sub = (z.Imaginary >= 0.0 ? Complex.ImaginaryOne : -Complex.ImaginaryOne) / Math.PI * (em * em);
+            i0 += sub * k0;   // exp(+/- i 0 pi) = 1
+            i1 -= sub * k1;   // exp(+/- i pi) = -1
+        }
+        return new Values(i0, i1, k0, k1);
+    }
+
+    /// <summary>#1400: sum a_k(nu) w^k and sum (-1)^k a_k(nu) w^k, until a term is below 1e-18 of both sums.</summary>
+    private static (Complex K, Complex I) AsymptoticSums(double nu, Complex w)
+    {
+        Complex term = Complex.One, k = Complex.One, i = Complex.One;
+        double mu = 4.0 * nu * nu;
+        for (int n = 1; n <= MaxSeriesTerms; n++)
+        {
+            double odd = 2.0 * n - 1.0;
+            term = term * w * ((mu - odd * odd) / (8.0 * n));
+            k += term;
+            i += (n % 2 == 0) ? term : -term;
+            if (Complex.Abs(term) < Eps * 0.01 * Math.Min(Complex.Abs(k), Complex.Abs(i))) break;
+        }
+        return (k, i);
     }
 
     private static InvalidOperationException NotConverged(string which) =>

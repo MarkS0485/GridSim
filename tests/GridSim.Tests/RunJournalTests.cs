@@ -298,6 +298,36 @@ public sealed class RunJournalTests : IDisposable
         Assert.Null(w4);
     }
 
+    // corerest-004 (#100): an entry that reached the file whole but without its line feed counts for the next sequence
+    // number (Append closes it with a line feed, which makes it readable); the next entry used to repeat its number.
+    [Fact]
+    public void A_last_entry_missing_only_its_line_feed_counts_for_the_next_sequence()
+    {
+        string j = Path.Combine(_dir, "torn", "journal.jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(j)!);
+        static string Line(long s) => JournalJson.Line(new JournalEntry { Seq = s });   // a whole entry the reader parses
+        Assert.Equal(1, JournalFile.Append(j, Line));
+        File.AppendAllText(j, Line(2));   // the writer died after the JSON, before its line feed
+        Assert.Equal(3, JournalFile.Append(j, Line));
+        File.AppendAllText(j, "{\"schema\":\"" + JournalEntry.SchemaTag + "\",\"se");   // truly torn: skipped as before
+        Assert.Equal(4, JournalFile.Append(j, Line));
+    }
+
+    // corerest-010 (#106): a relative path in the config file is the config file's folder's, not the working folder's.
+    [Fact]
+    public void A_relative_config_path_is_resolved_against_the_config_folder()
+    {
+        string cfgDir = Path.Combine(_dir, "cfg");
+        Directory.CreateDirectory(cfgDir);
+        string cfg = Path.Combine(cfgDir, "journal.json");
+        File.WriteAllText(cfg, """{"schema":"gridsim-journal-config/1","enabled":true,"path":"runs.jsonl"}""");
+        JournalSettings s = JournalConfig.Resolve(null, false, null, cfg, out _, out _)!;
+        Assert.Equal(Path.Combine(Path.GetFullPath(cfgDir), "runs.jsonl"), s.Path);
+        string absolute = Path.Combine(_dir, "elsewhere", "j.jsonl");
+        File.WriteAllText(cfg, JsonSerializer.Serialize(new { schema = "gridsim-journal-config/1", enabled = true, path = absolute }));
+        Assert.Equal(Path.GetFullPath(absolute), JournalConfig.Resolve(null, false, null, cfg, out _, out _)!.Path);
+    }
+
     [Fact]
     public void The_shared_classification_records_exactly_the_inputs_the_output_policy_records()
     {

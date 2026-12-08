@@ -15,7 +15,8 @@ namespace GridSim.Cli;
 /// (<c>gridsim-substations/1</c>) as separate CGMES EQ, TP, SSH (and, with <c>--sv solve</c>, SV) documents through
 /// <see cref="CgmesSubstationExporter"/>, and lists every omitted class (the structured omissions record). Existing files are never
 /// overwritten. Exit codes: 0 done; 1 the input cannot be read, is refused, or a file cannot be written; 2 usage.
-/// <c>cgmes-conform &lt;bundle.zip|folder&gt;</c> runs <see cref="CgmesConformance"/>: exit 0 when no check fails, 1 when one does.
+/// <c>cgmes-conform &lt;bundle.zip|folder&gt;</c> runs <see cref="CgmesConformance"/>: exit 0 when no check fails, 3 when one does
+/// (the verdict code, as manual ch. 19 says), 1 when the bundle cannot be read.
 /// </summary>
 internal static class CgmesExportCommand
 {
@@ -83,7 +84,7 @@ internal static class CgmesExportCommand
 
             if (!File.Exists(input)) { Console.Error.WriteLine($"error: {verb}: case file '{input}' does not exist."); return CliExit.InputError; }
             SubstationModel model;
-            try { model = SubstationJson.Read(File.ReadAllText(input)); }
+            try { model = SubstationJson.Read(GridSim.Core.IO.InputFile.ReadAllText(input)); }
             catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
 
             var states = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -93,11 +94,17 @@ internal static class CgmesExportCommand
             string solveNote = "";
             try
             {
+                // Sweep cli-c-021: the licence choke point (Gated), as substation-state applies it to the same projection: the
+                // projected case is a user model, so the tier's bus limit applies before anything is solved or exported. This
+                // route read and projected the file with no gate. The exporter projects with the same states and policy, so
+                // a topology refusal is the one it gave.
+                SubstationProjectionResult p = SubstationProjection.Project(model, states, new SubstationProjectionOptions(policy));
+                Gated.AdmitProjected(input, p.Model);
                 if (solve)
                 {
-                    SubstationProjectionResult p = SubstationProjection.Project(model, states, new SubstationProjectionOptions(policy));
                     PowerFlowResult r = SolverBackend.Select(null).NewtonSolver(p.Model).Solve(p.Model);   // shared engine rule (CliEngineChoiceScan)
-                    if (!r.Converged) { Console.Error.WriteLine($"error: {verb}: --sv solve: the projected case did not converge, so there is no state to write."); return CliExit.InputError; }
+                    // Sweep cli-c-021: a solve that does not converge is exit 3, as everywhere else (it was 1, an input error).
+                    if (!r.Converged) { Console.Error.WriteLine($"error: {verb}: --sv solve: the projected case did not converge, so there is no state to write."); return CliExit.Verdict; }
                     var d = new Dictionary<int, (double, double)>();
                     for (int i = 0; i < r.BusIds.Count; i++) d[r.BusIds[i]] = (r.Vm[i], r.VaDeg[i]);
                     volts = d;
@@ -107,9 +114,10 @@ internal static class CgmesExportCommand
 
                 string full = Path.GetFullPath(dir);
                 var written = new List<string>();
+                foreach (CgmesProfileFile f in e.Files) _ = Confined(full, f.FileName);   // #762: checked before the first write
                 try
                 {
-                    foreach (CgmesProfileFile f in e.Files) written.Add(NeverOverwrite.WriteAllText(Path.Combine(full, f.FileName), f.Text));
+                    foreach (CgmesProfileFile f in e.Files) written.Add(NeverOverwrite.WriteAllText(Confined(full, f.FileName), f.Text));
                 }
                 catch (IOException ex) { Console.Error.WriteLine($"error: {verb}: cannot write: {ex.Message}"); return CliExit.InputError; }
 
@@ -131,6 +139,9 @@ internal static class CgmesExportCommand
                 return CliExit.Ok;
             }
             catch (SubstationTopologyException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
+            // #286 (cli-c-022): a refusal of the projection or the exporter is an input error, as on the bus-branch route; it
+            // escaped as an internal error.
+            catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
         }
         catch (UsageException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.Usage; }
     }
@@ -181,7 +192,7 @@ internal static class CgmesExportCommand
             if (flags.TryGetValue("--geo", out string? geoPath))
             {
                 if (!File.Exists(geoPath)) { Console.Error.WriteLine($"error: {verb}: geographical sidecar '{geoPath}' does not exist."); return CliExit.InputError; }
-                geo = GeoSidecar.Read(File.ReadAllText(geoPath));
+                geo = GeoSidecar.Read(GridSim.Core.IO.InputFile.ReadAllText(geoPath));
             }
             IReadOnlyList<PsseDyrRecord>? dyr = null;
             IReadOnlyList<PsseMachineKey>? keys = null;
@@ -194,19 +205,22 @@ internal static class CgmesExportCommand
                 keys = CgmesDynamicsProfile.KeysOf(raw);
                 ras = CgmesDynamicsProfile.ArmatureResistancesOf(raw);
                 if (keys.Count != model.Generators.Count) { Console.Error.WriteLine($"error: {verb}: the case's in-service machines are not the .raw file's."); return CliExit.InputError; }
-                dyr = PsseDyrReader.ReadRecords(File.ReadAllText(dyrPath));
+                dyr = PsseDyrReader.ReadRecords(GridSim.Core.IO.InputFile.ReadAllText(dyrPath));
             }
             if (v3) return WriteBusBranch30(model, dir, kinds, new CgmesExtraOptions(kinds, CgmesVersion.V3_0, geo, dyr, keys, MachineArmatureResistances: ras));
             CgmesWriteResult w = CgmesWriter.Write(model);
             CgmesExtraResult extra = CgmesExtraProfiles.Write(model, w, new CgmesExtraOptions(kinds, CgmesVersion.V2_4_15, geo, dyr, keys, MachineArmatureResistances: ras));
             string name = model.Name ?? "case";
             string full = Path.GetFullPath(dir);
+            // #762: every document name is checked to stay in the output folder before the first one is written.
+            string eqPath = Confined(full, name + "_EQ.xml");
+            foreach (CgmesProfileFile f in extra.Files) _ = Confined(full, f.FileName);
             var files = new List<(string Kind, string Path, int Bytes)>();
             try
             {
-                files.Add(("EQ", NeverOverwrite.WriteAllText(Path.Combine(full, name + "_EQ.xml"), w.Text), System.Text.Encoding.UTF8.GetByteCount(w.Text)));
+                files.Add(("EQ", NeverOverwrite.WriteAllText(eqPath, w.Text), System.Text.Encoding.UTF8.GetByteCount(w.Text)));
                 foreach (CgmesProfileFile f in extra.Files)
-                    files.Add((f.Kind.ToString(), NeverOverwrite.WriteAllText(Path.Combine(full, f.FileName), f.Text), System.Text.Encoding.UTF8.GetByteCount(f.Text)));
+                    files.Add((f.Kind.ToString(), NeverOverwrite.WriteAllText(Confined(full, f.FileName), f.Text), System.Text.Encoding.UTF8.GetByteCount(f.Text)));
             }
             catch (IOException ex) { Console.Error.WriteLine($"error: {verb}: cannot write: {ex.Message}"); return CliExit.InputError; }
             Console.WriteLine($"cgmes-export - {name}: CGMES 2.4.15 bus-branch, {files.Count} document(s) written to {full} (profiles {string.Join(", ", kinds)}).");
@@ -230,6 +244,21 @@ internal static class CgmesExportCommand
         catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
     }
 
+    /// <summary>
+    /// #762: the document <paramref name="fileName"/> (built from the case's free-form name) inside the output folder
+    /// <paramref name="folder"/>. A name with a folder part ("../../outside/x") would have written outside the folder the user
+    /// chose: refused as invalid case data (exit 1) instead. An ordinary name gives exactly the path it always did.
+    /// </summary>
+    private static string Confined(string folder, string fileName)
+    {
+        string target = Path.GetFullPath(Path.Combine(folder, fileName));
+        string? parent = Path.GetDirectoryName(target);
+        if (parent is null || !string.Equals(Path.TrimEndingDirectorySeparator(parent), Path.TrimEndingDirectorySeparator(folder), StringComparison.Ordinal)
+            || !string.Equals(Path.GetFileName(target), fileName, StringComparison.Ordinal))
+            throw new InvalidDataException($"the case name gives the document name '{fileName}', which is not a plain file name in the output folder '{folder}'; rename the case (system.name).");
+        return target;
+    }
+
     /// <summary>WP24: the CGMES 3.0 bus-branch documents (EQ, TP, SSH, SV) and any requested profiles, in 3.0.</summary>
     private static int WriteBusBranch30(GridModel model, string dir, List<CgmesProfileKind> kinds, CgmesExtraOptions options)
     {
@@ -239,11 +268,12 @@ internal static class CgmesExportCommand
         string name = model.Name ?? "case";
         string full = Path.GetFullPath(dir);
         var all = r.Files.Concat(extra?.Files ?? Array.Empty<CgmesProfileFile>()).ToList();
+        foreach (CgmesProfileFile f in all) _ = Confined(full, f.FileName);   // #762: checked before the first write
         var files = new List<(string Kind, string Path, int Bytes)>();
         try
         {
             foreach (CgmesProfileFile f in all)
-                files.Add((f.Kind.ToString(), NeverOverwrite.WriteAllText(Path.Combine(full, f.FileName), f.Text), System.Text.Encoding.UTF8.GetByteCount(f.Text)));
+                files.Add((f.Kind.ToString(), NeverOverwrite.WriteAllText(Confined(full, f.FileName), f.Text), System.Text.Encoding.UTF8.GetByteCount(f.Text)));
         }
         catch (IOException ex) { Console.Error.WriteLine($"error: {verb}: cannot write: {ex.Message}"); return CliExit.InputError; }
         var omissions = r.Omissions.Concat(extra?.Omissions ?? Array.Empty<CgmesOmission>()).ToList();

@@ -172,9 +172,7 @@ public class Doc17TextHygieneTests
         var allUnitSum = new System.Text.RegularExpressions.Regex(
             @"Sum\(\s*(\w+)\s*=>\s*\1\.H\s*\*\s*\1\.MBase\s*\)", System.Text.RegularExpressions.RegexOptions.Compiled);
         var offenders = new List<string>();
-        // Test retargeted 2026-10-20 (UI programme 0.2): code moved from src/GridSim.Wpf to src/GridSim.Ui; strengthened:
-        // GridSim.Ui is scanned too, so the moved desktop code stays covered.
-        foreach (string project in new[] { "GridSim.Cli", "GridSim.Web", "GridSim.Wpf", "GridSim.Ui" })
+        foreach (string project in new[] { "GridSim.Cli", "GridSim.Web", "GridSim.Ui" })
         {
             string dir = Path.Combine(root, "src", project);
             Assert.True(Directory.Exists(dir), $"source folder not found: {dir}");

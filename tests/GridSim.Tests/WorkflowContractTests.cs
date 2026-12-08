@@ -44,7 +44,7 @@ public class WorkflowContractTests
     {
         string bot = Read(".github/dependabot.yml");
         foreach (string p in new[] { "src/GridSim.Core", "src/GridSim.Gda", "src/GridSim.Gpu", "src/GridSim.Cli",
-                                     "src/GridSim.Web", "src/GridSim.Wpf", "tests/GridSim.Tests" })
+                                     "src/GridSim.Web", "tests/GridSim.Tests" })
             Assert.Contains($"- \"/{p}\"", bot, StringComparison.Ordinal);
         // Test extended 2026-10-20 (UI programme 0.4): the Avalonia projects are shipped projects, so Dependabot watches
         // them too; and, so a later project cannot be missed the way Gpu, Web and Wpf once were (F06), every project in
@@ -105,11 +105,10 @@ public class WorkflowContractTests
         // desktop publish" (DoesNotContain "dotnet publish src/GridSim.Wpf"). The desktop apps now ship, so the
         // assertion is replaced by positive pins on exactly the desktop builds RC-1 shipped, and the exact-files gate
         // must list their archives and SBOMs.
-        Assert.Contains("- { app: wpf, rid: win-x64,   os: windows-latest, project: src/GridSim.Wpf,", rel, StringComparison.Ordinal);
         Assert.Contains("- { app: app, rid: win-x64,   os: windows-latest, project: src/GridSim.App.Desktop,", rel, StringComparison.Ordinal);
         Assert.Contains("- { app: app, rid: linux-x64, os: ubuntu-latest,  project: src/GridSim.App.Desktop,", rel, StringComparison.Ordinal);
-        Assert.Contains("\"gridsim-wpf-$VERSION-win-x64.zip\" \"gridsim-app-$VERSION-win-x64.zip\" \"gridsim-app-$VERSION-linux-x64.tar.gz\"", rel, StringComparison.Ordinal);
-        Assert.Contains("\"gridsim-app-$VERSION.sbom.json\" \"gridsim-wpf-$VERSION.sbom.json\"", rel, StringComparison.Ordinal);
+        Assert.Contains("\"gridsim-app-$VERSION-win-x64.zip\" \"gridsim-app-$VERSION-linux-x64.tar.gz\"", rel, StringComparison.Ordinal);
+        Assert.Contains("\"gridsim-app-$VERSION.sbom.json\"", rel, StringComparison.Ordinal);
         // Not shipped: no web zip, nothing from GridSim.Gda, and no macOS desktop build (as for RC-1). The old desktop
         // archive name is still not used.
         Assert.DoesNotContain("gridsim-desktop-", rel, StringComparison.Ordinal);
@@ -195,7 +194,6 @@ public class WorkflowContractTests
             "src/GridSim.Cli/Properties/PublishProfiles/linux-x64.pubxml",
             "src/GridSim.Cli/Properties/PublishProfiles/osx-arm64.pubxml",
             "src/GridSim.Web/Properties/PublishProfiles/portable.pubxml",
-            "src/GridSim.Wpf/Properties/PublishProfiles/win-x64.pubxml",
             "src/GridSim.App.Desktop/Properties/PublishProfiles/win-x64.pubxml",
             "src/GridSim.App.Desktop/Properties/PublishProfiles/linux-x64.pubxml",
         })

@@ -17,7 +17,7 @@ internal static class LegacySmallSignalExport
 
     private static readonly JsonSerializerOptions Opts = new()
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };

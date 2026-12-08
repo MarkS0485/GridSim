@@ -148,7 +148,11 @@ and must drive the session (`Iec104ControllingStation`):
 - GR-803: a `STARTDT act` or `TESTFR act` not confirmed within `T1Ms` (t1, 15 s) closes the connection (`CloseRequested`,
   with `CloseReason`); the transport drops the client, counted as a reset, and waits for the next one.
 - GR-823: an I-frame whose N(S) is not V(R) (an I-frame lost or repeated) closes the connection the same way; that frame is
-  still handed up, is not counted in V(R) and is not acknowledged (`SequenceErrors` counts it).
+  not counted in V(R) and is not acknowledged (`SequenceErrors` counts it).
+- #1301 / #1354 (IEC 60870-5-104 clause 5.3: STOPDT is the default state of a new connection, and in it the outstation
+  sends no data): an I-frame before `STARTDT con` closes the connection too. An I-frame that is not counted in V(R) (before
+  `STARTDT con`, after `STOPDT con`, out of sequence or with a wrong N(R)) is not handed up (`LastIFrameWithheld`), so its
+  objects never reach the measurement pipeline or the `--ticks` count. S-, U- and non-APCI frames are handed up as before.
 
 - N366, the k window (`K` = 12): the station sends no I-frames, so V(S) (`SendSequence`) is always 0 and every N(R) the
   outstation sends, in an S-frame or an I-frame, must be 0. Any other N(R) acknowledges I-frames that were never sent and
@@ -288,12 +292,13 @@ The address of each register depends on whether the request was seen.
 
 ```
 paired   (request txn, unit and fc match):   MB:U<unit>:<fc>:@<StartAddress + Index>     e.g. MB:U1:3:@100
-unpaired (no matching request):              MB:U<unit>:<fc>:<Index>                    e.g. MB:U1:3:0
+unpaired (no request under the txn):         MB:U<unit>:<fc>:<Index>                    e.g. MB:U1:3:0
 ```
 
 The register number is the zero-based protocol address as sent on the wire (the `40001` convention is not used). A response pairs
-with its request when the pending table holds the transaction id and the unit id and function code agree. The pending entry for the transaction id is removed
-whether or not it agrees. A request that is never answered stays in the table, which is bounded by the 65,536 possible transaction ids. GR-801: the
+with its request when the pending table holds the transaction id and the unit id and function code agree; the pending entry is then removed. #1356:
+when the table holds the transaction id but the unit id or function code differs, the response is not that request's answer (a Modbus response
+carries its request's unit identifier and function code) and is refused as a decode error; the pending request stays for its own response. A request that is never answered stays in the table, which is bounded by the 65,536 possible transaction ids. GR-801: the
 same request sent again under its id is a retry and replaces the first; a DIFFERENT request under an id that is still outstanding (a gateway that
 reuses or pipelines ids) marks the id ambiguous, and the next response with that id is refused (`InvalidDataException`, below) and both requests
 are forgotten. An exception response (function code with bit 7 set) ends its transaction: the outstanding request is forgotten and no point is made.

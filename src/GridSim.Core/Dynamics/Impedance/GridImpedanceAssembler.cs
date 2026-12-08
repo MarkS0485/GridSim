@@ -50,7 +50,7 @@ public static class GridImpedanceAssembler
     {
         if (Math.Abs(hSigned) < DcArmGuardFraction)
             throw new InvalidOperationException(
-                $"driving-point solve at h={hSigned:E3} is the DC arm (h -> 0): the network is singular there; the dq transform must skip f_p ~ f0.");
+                FormattableString.Invariant($"driving-point solve at h={hSigned:E3} is the DC arm (h -> 0): the network is singular there; the dq transform must skip f_p ~ f0."));
 
         int n = model.BusCount;
         int k = -1;
@@ -64,7 +64,7 @@ public static class GridImpedanceAssembler
         Complex[]? x = solver.Solve(y, e);
         if (x is null)
             throw new InvalidOperationException(
-                $"singular driving-point solve at bus {busId}, h={hSigned:E3} (no ground path / resonance); reported as an explicit error, not Z=0.");
+                FormattableString.Invariant($"singular driving-point solve at bus {busId}, h={hSigned:E3} (no ground path / resonance); reported as an explicit error, not Z=0."));
         return x[k];
     }
 
@@ -122,10 +122,16 @@ public static class GridImpedanceAssembler
     {
         if (scr <= 0.0) throw new ArgumentOutOfRangeException(nameof(scr), scr, "SCR must be > 0 (an infinitely weak grid is not a valid operating point).");
         if (pRatedPu <= 0.0) throw new ArgumentOutOfRangeException(nameof(pRatedPu), pRatedPu, "rated power must be > 0.");
+        // #991: NaN and +inf pass the two comparisons above; a NaN or negative X/R built a NaN or capacitive grid.
+        if (!(scr > 0.0) || !double.IsFinite(scr)) throw new ArgumentOutOfRangeException(nameof(scr), scr, "SCR must be a finite number above 0.");
+        if (!(pRatedPu > 0.0) || !double.IsFinite(pRatedPu)) throw new ArgumentOutOfRangeException(nameof(pRatedPu), pRatedPu, "rated power must be a finite number above 0.");
+        if (!(xOverR >= 0.0) || !double.IsFinite(xOverR)) throw new ArgumentOutOfRangeException(nameof(xOverR), xOverR, "X/R must be a finite number, 0 or more.");
         double zMag = 1.0 / (scr * pRatedPu);
         double denom = Math.Sqrt(1.0 + (xOverR * xOverR));
         double r = zMag / denom;
         double x = zMag * xOverR / denom;
+        if (!double.IsFinite(r) || !double.IsFinite(x))
+            throw new ArgumentOutOfRangeException(nameof(scr), scr, "SCR, X/R and rated power give no finite Thevenin R and X.");
         return (r, x);
     }
 
@@ -153,7 +159,7 @@ public static class GridImpedanceAssembler
             Generators = gens,
             Branches = branches,
             FrequencyHz = f0Hz,
-            Name = $"canonical-scr{scr:F2}",
+            Name = FormattableString.Invariant($"canonical-scr{scr:F2}"),
         };
     }
 }

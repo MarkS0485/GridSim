@@ -1,0 +1,126 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The case editor's additions on top of ControlRoom.axaml. The Fluent resource keys below are the ones
+       ElexonConsole's AppStyles sets (inputs, check boxes, tool tips, list selection), with the same palette colours,
+       so a text box or a list looks the same in all three apps. Hover, pressed and focus states stay Fluent's. -->
+  <Styles.Resources>
+    <SolidColorBrush x:Key="TextControlBackground" Color="#FF0A0E13" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FF0A0E13" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FF0A0E13" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#FF131A23" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF26323F" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF8492A0" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF21C7E6" />
+    <SolidColorBrush x:Key="TextControlForeground" Color="#FFE6EDF3" />
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFE6EDF3" />
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFE6EDF3" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#FF8492A0" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#FF8492A0" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#FF8492A0" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#FF21C7E6" />
+    <x:Double x:Key="TextControlThemeMinHeight">26</x:Double>
+    <Thickness x:Key="TextControlThemePadding">8,3,8,3</Thickness>
+    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#FF8492A0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#FF21C7E6" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="#FF0A0E13" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FF0A0E13" />
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#FF1B2430" />
+    <SolidColorBrush x:Key="ToolTipForeground" Color="#FFE6EDF3" />
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#FF26323F" />
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#FF1B2430" />
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#FF223041" />
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#FF223041" />
+    <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#FF17222E" />
+    <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#FF17222E" />
+    <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#FF1B2430" />
+    <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#FF223041" />
+    <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#FF17222E" />
+    <SolidColorBrush x:Key="TreeViewItemForegroundSelected" Color="#FF21C7E6" />
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+  </Style>
+
+  <Style Selector="TextBox, CheckBox, ComboBox, Button">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- A record row: Cascadia Mono, so the console editor's fixed-width columns line up as they do in the terminal. -->
+  <Style Selector="ListBox.Rows">
+    <Setter Property="Background" Value="{DynamicResource Bg}" />
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+  <Style Selector="ListBox.Rows ListBoxItem">
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="22" />
+  </Style>
+  <Style Selector="ListBox.Rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PanelHi}" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+  </Style>
+  <Style Selector="ListBox.Rows TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+
+  <Style Selector="TreeView.Sections">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TreeView.Sections TreeViewItem">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TreeView.Sections TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+
+  <!-- The column header over a record list: the console header line, muted, in the row font. -->
+  <Style Selector="TextBlock.ColumnHeader">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Form fields. -->
+  <Style Selector="TextBlock.FieldLabel">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.FieldState">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.FieldValue">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+  <Style Selector="TextBox.FieldValue.Absent">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+  <Style Selector="TextBox.FieldValue.Bad">
+    <Setter Property="BorderBrush" Value="{DynamicResource Red}" />
+  </Style>
+
+  <!-- Report lines in the save-gate panel. -->
+  <Style Selector="TextBlock.Error">
+    <Setter Property="Foreground" Value="{DynamicResource Red}" />
+  </Style>
+  <Style Selector="TextBlock.Warning">
+    <Setter Property="Foreground" Value="{DynamicResource Amber}" />
+  </Style>
+  <Style Selector="TextBlock.Ok">
+    <Setter Property="Foreground" Value="{DynamicResource Green}" />
+  </Style>
+
+  <Style Selector="GridSplitter">
+    <Setter Property="Background" Value="{DynamicResource Border}" />
+  </Style>
+</Styles>

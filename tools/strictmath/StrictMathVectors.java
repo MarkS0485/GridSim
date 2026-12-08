@@ -7,9 +7,25 @@
 // Run (any JDK 17 or later; the committed file was made with Eclipse Temurin 21.0.12.1+1, Windows x64):
 //   java tools/strictmath/StrictMathVectors.java > tests/GridSim.Tests/fixtures/strictmath/strictmath-vectors.txt
 //
+// Optional tiers (opt-in deep verification; tools/strictmath/run-deep.sh <tier> does all of this on a Linux box):
+//   java tools/strictmath/StrictMathVectors.java --tier extended > tests/GridSim.Tests/fixtures/strictmath/strictmath-vectors-extended.txt
+//   java tools/strictmath/StrictMathVectors.java --tier deep > tests/GridSim.Tests/fixtures/strictmath/strictmath-vectors-deep.txt
+// or explicitly: --per-class <N> [--chunk <M>] (an explicit --per-class or --chunk overrides the tier's value).
+//   tier       per class   chunk     classes  results
+//   standard   20,000      none      101      2.02 million (the default: no arguments, the file above)
+//   extended   100,000     10,000    101      10.1 million
+//   deep       1,000,000   100,000   101      101 million
+// With no arguments the output is exactly the standard file, byte for byte. With any argument the program writes no
+// explicit vectors (they are in the standard file) and, per argument class, the whole-class digest line plus one chunk
+// digest line per <M> arguments. The seeds and classes are the same as standard, so every tier is a strict extension:
+// the first 20,000 arguments of each class are the standard file's arguments. Keep the tier table in step with
+// FdlibmStrictMathTierTests.Tiers (tests/GridSim.Tests).
+//
 // Output lines:
 //   v <fn> <x hex> [<y hex>] <result hex>          one explicit vector (special and boundary arguments)
 //   d <fn> <classX> [<classY>] <seed> <count> <sha256>   a digest over <count> pseudo-random arguments
+//   c <fn> <classX> [<classY>] <seed> <start> <count> <sha256>   (tiers only) a digest over arguments
+//                                                    start .. start+count-1 of that class (0-based), to localise a mismatch
 // A digest is SHA-256 over the 8-byte little-endian bit pattern of every result in order, with every NaN written as
 // 0x7ff8000000000000 (NaN payloads are not part of the contract). The pseudo-random arguments come from SplitMix64
 // and plain IEEE arithmetic, which C# reproduces exactly (FdlibmStrictMathVectorTests holds the mirror generator), so
@@ -33,6 +49,11 @@ import java.util.function.DoubleUnaryOperator;
 
 public final class StrictMathVectors {
     private static long state;
+
+    // Output mode. The defaults are the standard file; main() changes them only when it is given arguments.
+    private static int perClass = 20000;
+    private static int chunk = 0;            // 0: no chunk lines
+    private static boolean explicit = true;  // write the explicit 'v' vectors
 
     // SplitMix64 (Steele, Lea, Flood 2014), the 64-bit output of one step.
     private static long next() {
@@ -112,6 +133,28 @@ public final class StrictMathVectors {
         }
     }
 
+    // Tier mode: one 'c' line per <chunk> results of a class (the last chunk may be shorter). Does nothing when
+    // chunk is 0, so the standard output is unchanged.
+    private static final class Chunks {
+        final String prefix;
+        Digest d;
+        long start, count;
+        Chunks(String prefix) { this.prefix = prefix; }
+        void add(double r) throws Exception {
+            if (chunk <= 0) return;
+            if (d == null) d = new Digest();
+            d.add(r);
+            if (++count == chunk) flush();
+        }
+        void flush() {
+            if (d == null || count == 0) return;
+            System.out.println(prefix + " " + start + " " + count + " " + d.done());
+            start += count;
+            count = 0;
+            d = null;
+        }
+    }
+
     // Special and boundary arguments: the IEEE specials, the fdlibm branch boundaries (by high word) and their
     // neighbours, and a few classic hard cases.
     private static List<Double> specials() {
@@ -136,20 +179,27 @@ public final class StrictMathVectors {
     }
 
     private static void unary(String name, DoubleUnaryOperator f, String... classes) throws Exception {
-        for (double x : specials()) System.out.println("v " + name + " " + hex(x) + " " + hex(f.applyAsDouble(x)));
+        if (explicit)
+            for (double x : specials()) System.out.println("v " + name + " " + hex(x) + " " + hex(f.applyAsDouble(x)));
         long seed = 1;
         for (String c : classes) {
             state = seed;
             Digest d = new Digest();
-            int n = 20000;
-            for (int i = 0; i < n; i++) d.add(f.applyAsDouble(gen(c)));
+            Chunks ch = new Chunks("c " + name + " " + c + " " + seed);
+            int n = perClass;
+            for (int i = 0; i < n; i++) {
+                double r = f.applyAsDouble(gen(c));
+                d.add(r);
+                ch.add(r);
+            }
+            ch.flush();
             System.out.println("d " + name + " " + c + " " + seed + " " + n + " " + d.done());
             seed++;
         }
     }
 
     private static void binary(String name, DoubleBinaryOperator f, String[][] pairs) throws Exception {
-        List<Double> sp = specials();
+        List<Double> sp = explicit ? specials() : new ArrayList<>();
         // A thinned grid of specials x specials (every 9th x, every 9th y) keeps the file small; the digests below
         // carry the bulk of the coverage.
         for (int i = 0; i < sp.size(); i += 9)
@@ -161,22 +211,63 @@ public final class StrictMathVectors {
         for (String[] pr : pairs) {
             state = seed;
             Digest d = new Digest();
-            int n = 20000;
+            Chunks ch = new Chunks("c " + name + " " + pr[0] + " " + pr[1] + " " + seed);
+            int n = perClass;
             for (int i = 0; i < n; i++) {
                 double x = gen(pr[0]);
                 double y = gen(pr[1]);
-                d.add(f.applyAsDouble(x, y));
+                double r = f.applyAsDouble(x, y);
+                d.add(r);
+                ch.add(r);
             }
+            ch.flush();
             System.out.println("d " + name + " " + pr[0] + " " + pr[1] + " " + seed + " " + n + " " + d.done());
             seed++;
         }
     }
 
+    // The optional tiers: name, arguments per class, chunk. Keep in step with FdlibmStrictMathTierTests.Tiers.
+    private static final Object[][] TIERS = {
+        { "extended", 100000, 10000 },
+        { "deep", 1000000, 100000 },
+    };
+
     public static void main(String[] args) throws Exception {
-        System.out.println("# Java StrictMath reference vectors for GridSim's fdlibm port (D1). Generated by");
-        System.out.println("# tools/strictmath/StrictMathVectors.java with " + System.getProperty("java.vendor") + " "
-            + System.getProperty("java.runtime.version") + " on " + System.getProperty("os.name") + " "
-            + System.getProperty("os.arch") + ". Do not edit by hand.");
+        String tier = null;
+        int n = -1, m = -1;
+        for (int i = 0; i < args.length; i++) {
+            if (i + 1 >= args.length) throw new IllegalArgumentException("missing value after " + args[i]);
+            switch (args[i]) {
+                case "--tier": tier = args[++i]; break;
+                case "--per-class": n = Integer.parseInt(args[++i]); break;
+                case "--chunk": m = Integer.parseInt(args[++i]); break;
+                default: throw new IllegalArgumentException("unknown argument " + args[i]
+                    + " (use --tier extended|deep, --per-class <N>, --chunk <M>)");
+            }
+        }
+        if (args.length > 0) {
+            int tn = -1, tm = 0;
+            if (tier != null) {
+                for (Object[] t : TIERS) if (t[0].equals(tier)) { tn = (Integer) t[1]; tm = (Integer) t[2]; }
+                if (tn < 0) throw new IllegalArgumentException("unknown tier " + tier + " (extended or deep)");
+            }
+            perClass = n >= 0 ? n : tn;
+            chunk = m >= 0 ? m : tm;
+            if (perClass <= 0) throw new IllegalArgumentException("give --tier or a positive --per-class");
+            if (chunk < 0) throw new IllegalArgumentException("--chunk must be 0 or positive");
+            explicit = false;
+            if (tier == null) tier = "custom";
+            System.out.println("# Java StrictMath reference vectors for GridSim's fdlibm port (D1), tier " + tier + ": "
+                + perClass + " arguments per class, chunk " + chunk + ". Generated by");
+            System.out.println("# tools/strictmath/StrictMathVectors.java with " + System.getProperty("java.vendor") + " "
+                + System.getProperty("java.runtime.version") + " on " + System.getProperty("os.name") + " "
+                + System.getProperty("os.arch") + ". Do not edit by hand.");
+        } else {
+            System.out.println("# Java StrictMath reference vectors for GridSim's fdlibm port (D1). Generated by");
+            System.out.println("# tools/strictmath/StrictMathVectors.java with " + System.getProperty("java.vendor") + " "
+                + System.getProperty("java.runtime.version") + " on " + System.getProperty("os.name") + " "
+                + System.getProperty("os.arch") + ". Do not edit by hand.");
+        }
         String[] trig = { "bits", "sub", "r:-4:4", "r:-100:100", "r:-1000000:1000000", "lu:-40:1023",
             "nearpio2:40", "nearpio2:1000000", "lu:-1022:-20" };
         unary("sin", StrictMath::sin, trig);

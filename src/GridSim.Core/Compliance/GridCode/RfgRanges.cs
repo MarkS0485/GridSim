@@ -72,6 +72,9 @@ public static class RfgRanges
             ?? throw new ArgumentException($"area '{area}' is not a row of {table.Clause} (rows: {string.Join(", ", table.Rows.Select(r => r.Area))}).", nameof(area));
         var problems = new List<string>();
         if (profile.Corners.Count == 0) { problems.Add("uqProfile has no corners"); return problems; }
+        // #1058: a non-finite corner made a span NaN (or infinite against infinite), which no "exceeds" test caught.
+        if (profile.Corners.Any(c => c is null || !double.IsFinite(c.VoltagePu) || !double.IsFinite(c.QMinPerPmax) || !double.IsFinite(c.QMaxPerPmax)))
+        { problems.Add("uqProfile has a corner whose voltage or Q/Pmax is not a finite number"); return problems; }
         double qSpan = profile.Corners.Max(c => c.QMaxPerPmax) - profile.Corners.Min(c => c.QMinPerPmax);
         double vSpan = profile.Corners.Max(c => c.VoltagePu) - profile.Corners.Min(c => c.VoltagePu);
         if (qSpan > row.QSpanPerPmax)

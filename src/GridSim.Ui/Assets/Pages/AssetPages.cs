@@ -24,7 +24,7 @@ namespace GridSim.Ui.Assets.Pages;
 //     explorer makes its pages through the Create... methods below, which the WPF explorer overrides for the same
 //     reason.
 // Every formatting call (machine culture, as the WPF interpolated strings were), number, branch, ordering, cap and
-// message is the old one. UiAssetPagesParityTests pins every displayed value against a verbatim copy of the old WPF code.
+// message is the old one. UiAssetPagesParityTests (retired with WPF, 2026-12-01) pinned every displayed value against a verbatim copy of the old WPF code.
 // The quirks the ASSETS plan lists (section 2 item 9: the home phasor card's spread over ALL buses, "OLTC FITTED"
 // counting OLTC records, the substation kV chips built once) are copied as is, to be fixed later in their own slices.
 // Fixed since (2026-10-20, each its own slice, the parity test naming each exact difference): S4, the substation kV

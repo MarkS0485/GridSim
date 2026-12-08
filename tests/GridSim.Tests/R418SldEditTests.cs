@@ -321,6 +321,31 @@ public sealed class R418SldEditTests
         Assert.Equal(string.Join("\n", b), d.Text);
     }
 
+    /// <summary>final-013 (#400): a hand-formatted file (here CRLF line ends, not the writer's form) whose switch is toggled and
+    /// the toggle undone is clean again and keeps its own text; Save writes nothing. It stayed dirty and Save rewrote it.</summary>
+    [Fact]
+    public void Final013_an_edit_undone_on_a_hand_formatted_file_is_clean_and_not_rewritten()
+    {
+        string hand = Text(SubstationFixtures.TwoFeed()).Replace("\n", "\r\n", StringComparison.Ordinal);
+        string path = TestTemp.Under("gridsim-r418-hand-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(path, hand, new UTF8Encoding(false));
+            SldSubstationDocument d = SldSubstationDocument.Open(path);
+            Assert.False(d.IsDirty);
+            Assert.True(d.Execute(new SldSetSwitch("CPL", true)).Changed);
+            Assert.True(d.IsDirty);
+            Assert.True(d.Undo().Ok);
+            Assert.False(d.IsDirty);
+            Assert.Equal(hand, d.Text);
+            Assert.Equal("No changes to save.", d.Save().Message);
+            Assert.Equal(hand, File.ReadAllText(path));
+            Assert.True(d.Redo().Ok);
+            Assert.True(d.IsDirty);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void The_switch_command_refuses_what_it_cannot_do_and_says_when_nothing_changes()
     {

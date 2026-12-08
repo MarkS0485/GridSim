@@ -239,7 +239,7 @@ internal static class CliResultWriter
         using var ms = new MemoryStream();
         var opts = new JsonWriterOptions
         {
-            Indented = true,
+            Indented = true, NewLine = "\n",
             // The document is a data file, not HTML: keep characters such as '>' in "R1->R2" readable instead of >.
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
@@ -336,17 +336,14 @@ internal static class CliResultWriter
     public static IReadOnlyList<string> WriteCsv(CliResult r, string path, int exitCode)
     {
         IReadOnlyList<string> paths = CsvPaths(r, path);
-        if (r.Tables.Count == 0)
-        {
-            WriteAtomic(paths[0], w => WriteSummaryCsv(w, r, exitCode));
-            return paths;
-        }
+        var writes = new List<Action<TextWriter>>(paths.Count);
         for (int i = 0; i < r.Tables.Count; i++)
         {
             CliResultTable t = r.Tables[i];
-            WriteAtomic(paths[i], w => WriteTableCsv(w, t));
+            writes.Add(w => WriteTableCsv(w, t));
         }
-        WriteAtomic(paths[^1], w => WriteSummaryCsv(w, r, exitCode));
+        writes.Add(w => WriteSummaryCsv(w, r, exitCode));   // with no table, the summary is the main file (paths[0])
+        WriteAtomicSet(paths, writes);
         return paths;
     }
 
@@ -368,6 +365,32 @@ internal static class CliResultWriter
             w.WriteLine(kv.Key + "," + CsvCell(kv.Value));
     }
 
+    // #760: the files of one CSV result are one set. Every target passes the output policy and every file is rendered to its
+    // temporary sibling BEFORE the first one replaces anything; only then are they moved into place, in order. A refusal or
+    // a failed render (a full disk, a locked folder) leaves every earlier file of the set as it was, instead of a mix of
+    // this run's files and the previous run's. The bytes written are the same as file-by-file.
+    private static void WriteAtomicSet(IReadOnlyList<string> paths, IReadOnlyList<Action<TextWriter>> writes)
+    {
+        var staged = new List<(string Full, string Tmp)>(paths.Count);
+        try
+        {
+            for (int i = 0; i < paths.Count; i++)
+            {
+                string full = CliFiles.Output(paths[i], "result file");
+                string tmp = full + ".tmp-" + Guid.NewGuid().ToString("N");
+                staged.Add((full, tmp));
+                using var w = new StreamWriter(tmp, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\n" };
+                writes[i](w);
+            }
+            foreach ((string full, string tmp) in staged) File.Move(tmp, full, overwrite: true);
+        }
+        finally
+        {
+            foreach ((string _, string tmp) in staged)
+                if (File.Exists(tmp)) File.Delete(tmp);
+        }
+    }
+
     // Write a file through a temporary sibling and a move, so a failed or interrupted write never leaves a half file
     // under the requested name. The folder is created when missing. UTF-8 without a byte-order mark, as every other
     // GridSim CSV.
@@ -379,7 +402,7 @@ internal static class CliResultWriter
         string tmp = full + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
-            using (var w = new StreamWriter(tmp, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            using (var w = new StreamWriter(tmp, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\n" })
                 write(w);
             File.Move(tmp, full, overwrite: true);
         }
@@ -531,6 +554,27 @@ internal static class CliOutput
                 if (other.StartsWith(prefix, cmp) && other.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                     return $"error: '{q}' may be one of the files the CSV result '{p}' writes beside itself (<name>-<table>.csv, <name>-summary.csv); name another file.";
             }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// #837: the shared result file this run will write at <paramref name="path"/> (a --json / --csv / --out target, or one of
+    /// the files a CSV result writes beside itself), or null when none. A verb with an output of its own (report --out,
+    /// cgmes-shacl --report) checks it before writing, because the shared writer runs last and replaces its target.
+    /// </summary>
+    public static string? SharedTargetAt(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        StringComparison cmp = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        string full = Path.GetFullPath(path);
+        foreach ((string fmt, string p) in Requests)
+        {
+            string other = Path.GetFullPath(p);
+            if (string.Equals(other, full, cmp)) return p;
+            if (fmt != "csv") continue;
+            string prefix = Path.Combine(Path.GetDirectoryName(other)!, Path.GetFileNameWithoutExtension(other)) + "-";
+            if (full.StartsWith(prefix, cmp) && full.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) return p;
         }
         return null;
     }

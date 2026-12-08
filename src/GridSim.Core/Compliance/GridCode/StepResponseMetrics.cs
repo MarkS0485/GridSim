@@ -129,6 +129,9 @@ public static class StepResponseMetrics
         ArgumentNullException.ThrowIfNull(y);
         if (times.Count != y.Count) throw new ArgumentException("times and values must have the same length.");
         if (times.Count == 0) throw new ArgumentException("the trace is empty.");
+        // #788 / #1277: a NaN sample fails every comparison, so it read as in band, monotone or never crossing.
+        for (int k = 0; k < times.Count; k++)
+            if (!double.IsFinite(times[k]) || !double.IsFinite(y[k])) throw new ArgumentException("every sample time and value must be finite.");
         for (int k = 1; k < times.Count; k++)
             if (!(times[k] > times[k - 1])) throw new ArgumentException("the sample times must increase strictly.");
     }

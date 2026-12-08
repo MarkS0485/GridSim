@@ -82,18 +82,13 @@ public sealed partial class Lf3FollowUpsTests
     }
 
     [Fact]
-    public void N302_the_wpf_compare_and_dial_call_the_shared_rules()
+    public void N302_the_desktop_compare_and_dial_call_the_shared_rules()
     {
-        // Test retargeted 2026-10-20 (UI programme 0.2): the TSGB compare and the frequency dial moved to
-        // src/GridSim.Ui/Dashboard/DashboardModel.cs; assertions unchanged, and strengthened: the two refused patterns are
-        // refused in the WPF view-model too.
+        // The TSGB compare and the frequency dial are in src/GridSim.Ui/Dashboard/DashboardModel.cs.
         string vm = Src("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs");
         Assert.Contains("Generator? gen = FrequencyRiskPresenter.LargestSecuredGenerator(m.Generators);", vm);
         Assert.DoesNotContain("OrderByDescending(g => g.Pg)", vm);
         Assert.Contains("StatusLampRules.IsFrequencyDeviationEvent(hz, GridSim.Core.Dynamics.FrequencyBands.ForNominal(nominalHz))", vm);
         Assert.DoesNotContain("Math.Abs(dev) < FrequencyEventBandHz", vm);
-        string wpf = Src("src", "GridSim.Wpf", "DashboardViewModel.cs");
-        Assert.DoesNotContain("OrderByDescending(g => g.Pg)", wpf);
-        Assert.DoesNotContain("Math.Abs(dev) < FrequencyEventBandHz", wpf);
     }
 }

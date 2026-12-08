@@ -37,12 +37,14 @@ public sealed record PhaseLoadMove(string Load, string FromPhase, string ToPhase
 /// <param name="ProxyBeforeW">The proxy objective before: the largest deviation of a phase power from their mean (W).</param>
 /// <param name="ProxyAfterW">The proxy objective after (W).</param>
 /// <param name="Method">"exhaustive" (at most <see cref="PhaseBalancing.MaxExhaustiveAssignments"/> assignments) or "greedy".</param>
-/// <param name="ProxyEvaluations">Assignments whose proxy was evaluated.</param>
+/// <param name="ProxyEvaluations">Exhaustive: the assignments whose proxy was evaluated. Greedy (#1346): the loads placed, one
+/// greedy decision each (lightest or heaviest phase so far); the proxy itself is evaluated only for the before and after totals.</param>
 /// <param name="HeadBranch">The head branch.</param>
 /// <param name="HeadNode">The head branch's node away from the source, where the unbalance factor is measured.</param>
 /// <param name="StatusBefore">The verification solve before.</param>
 /// <param name="StatusAfter">The verification solve after.</param>
-/// <param name="NeutralBeforeA">|I| in the head branch's neutral before (A); NaN when that solve did not converge.</param>
+/// <param name="NeutralBeforeA">|I| in the head branch's neutral at its source end before (A); NaN when that solve did not
+/// converge. #583 (D7): the source-end terminal current, whichever end of the branch the source is on.</param>
 /// <param name="NeutralAfterA">|I| in the head branch's neutral after (A).</param>
 /// <param name="VufBefore">The voltage unbalance factor |V2| / |V1| at the head node before (NaN when not three phases).</param>
 /// <param name="VufAfter">The voltage unbalance factor at the head node after.</param>
@@ -249,6 +251,9 @@ public static class PhaseBalancing
         {
             head = model.Branches.FirstOrDefault(b => b.Name == hb)
                 ?? throw new ArgumentException($"Phase balancing: there is no branch '{hb}'.", nameof(options));
+            // #1345: the head branch is the one at the source; a downstream branch's figures are not the feeder head's.
+            if (!sourceNodes.Contains(head.From) && !sourceNodes.Contains(head.To))
+                throw new ArgumentException($"Phase balancing: branch '{hb}' does not touch a source node, so it is not the feeder head.", nameof(options));
         }
         else
         {
@@ -266,31 +271,43 @@ public static class PhaseBalancing
             notes.Add("the proxy uses the nominal load powers; the solver's load scale factors apply to the two verification solves only.");
         MeshedResult r0 = Newton3Ph.Solve(model, opt.Solver);
         MeshedResult r1 = Newton3Ph.Solve(moved, opt.Solver);
-        (double i0, double u0) = Measure(r0, head, headNode, opt.NeutralWire, phases, nodeWires[headNode]);
-        (double i1, double u1) = Measure(r1, head, headNode, opt.NeutralWire, phases, nodeWires[headNode]);
+        bool sourceAtFrom = sourceNodes.Contains(head.From);
+        (double i0, double u0) = Measure(r0, head, sourceAtFrom, headNode, opt.NeutralWire, phases, nodeWires[headNode]);
+        (double i1, double u1) = Measure(r1, head, sourceAtFrom, headNode, opt.NeutralWire, phases, nodeWires[headNode]);
         if (np != 3) notes.Add("the voltage unbalance factor needs exactly three phases; it is not reported.");
 
         return new PhaseBalanceResult(moves, phases, before, after, Proxy(before), Proxy(after), method, evals, head.Name, headNode,
             r0.Status, r1.Status, i0, i1, u0, u1, moved, notes);
     }
 
+    private static readonly string[] AbcOrder = ["a", "b", "c"];
+
+    private static bool IsAbc(IReadOnlyList<string> phases) =>
+        phases.Count == 3 && phases.Contains("a", StringComparer.Ordinal) && phases.Contains("b", StringComparer.Ordinal) && phases.Contains("c", StringComparer.Ordinal);
+
     private static double Mag(Complex c) => Math.Sqrt(c.Real * c.Real + c.Imaginary * c.Imaginary);
 
     /// <summary>The head-branch neutral current magnitude (A) and the unbalance factor |V2| / |V1| at the head node (phase
     /// voltages to the neutral when the node has it, else to earth); NaN for a solve that did not converge.</summary>
-    private static (double NeutralA, double Vuf) Measure(MeshedResult r, FrameBranch head, string headNode, string neutral,
+    /// <remarks>#583 (D7): the neutral current is the head branch's terminal current at the SOURCE end (IFrom when the
+    /// source is the From node, else ITo). It always read IFrom, so a head whose source is its To node reported the far-end
+    /// current, which differs from the source-end current by the branch's shunt charging.</remarks>
+    private static (double NeutralA, double Vuf) Measure(MeshedResult r, FrameBranch head, bool sourceAtFrom, string headNode, string neutral,
         IReadOnlyList<string> phases, IReadOnlyList<string> nodeWires)
     {
         if (r.Status != MeshedStatus.Converged) return (double.NaN, double.NaN);
         BranchCurrents bc = r.Branch(head.Name);
         int w = -1;
         for (int k = 0; k < bc.Wires.Count; k++) if (bc.Wires[k] == neutral) { w = k; break; }
-        double iN = w >= 0 ? Mag(bc.IFrom[w]) : double.NaN;
+        double iN = w >= 0 ? Mag(sourceAtFrom ? bc.IFrom[w] : bc.ITo[w]) : double.NaN;
         double vuf = double.NaN;
         if (phases.Count == 3 && phases.All(p => nodeWires.Contains(p)))
         {
             Complex vn = nodeWires.Contains(neutral) ? r.V(headNode, neutral) : Complex.Zero;
-            Complex[] seq = SymmetricalComponents.ToSequence([r.V(headNode, phases[0]) - vn, r.V(headNode, phases[1]) - vn, r.V(headNode, phases[2]) - vn]);
+            // #588: the transform needs the physical a, b, c order; the caller's phase order is the assignment order only.
+            // For the phases a, b, c in any order the voltages are taken in a, b, c order (the default order is unchanged).
+            IReadOnlyList<string> abc = IsAbc(phases) ? AbcOrder : phases;
+            Complex[] seq = SymmetricalComponents.ToSequence([r.V(headNode, abc[0]) - vn, r.V(headNode, abc[1]) - vn, r.V(headNode, abc[2]) - vn]);
             double v1 = Mag(seq[1]);
             vuf = v1 > 0 ? Mag(seq[2]) / v1 : double.NaN;
         }

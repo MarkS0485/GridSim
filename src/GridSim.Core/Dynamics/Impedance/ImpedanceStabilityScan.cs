@@ -115,7 +115,23 @@ public static class ImpedanceStabilityScan
     {
         ArgumentNullException.ThrowIfNull(opt);
         ArgumentNullException.ThrowIfNull(conv);
+        // #965: an undefined criterion would silently run the SISO scan.
+        if (!Enum.IsDefined(opt.Criterion)) throw new ArgumentException($"ImpedanceStabilityOptions.Criterion {(int)opt.Criterion} is not a criterion (Siso or Mimo).", nameof(opt));
+        // #963: a NaN or infinite band passed the ordered comparisons into the log grid and the Nyquist count.
+        if (!double.IsFinite(opt.FMinHz) || !double.IsFinite(opt.FMaxHz))
+            throw new ArgumentException("ImpedanceStabilityOptions.FMinHz and FMaxHz must be finite.", nameof(opt));
         solver ??= new RealExpandedComplexSolver();
+        // dynamics2-015 (#289): the canonical Thevenin shape and the SCR sweep are judged here as the CLI judges its flags:
+        // ScrMin above ScrMax ran the sweep downwards (its 'critical SCR' then named a transition the wrong way round),
+        // ScrMin at or below 0 threw mid-sweep, and a negative or NaN X/R built a capacitive or NaN grid.
+        if (opt.UseCanonicalThevenin)
+        {
+            string Inv(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (!(opt.Scr > 0) || !double.IsFinite(opt.Scr)) throw new ArgumentException($"ImpedanceStabilityOptions.Scr must be a finite number above 0 (got {Inv(opt.Scr)}).", nameof(opt));
+            if (!(opt.XOverR >= 0) || !double.IsFinite(opt.XOverR)) throw new ArgumentException($"ImpedanceStabilityOptions.XOverR must be a finite number, 0 or more (got {Inv(opt.XOverR)}).", nameof(opt));
+            if (opt.ScrSteps >= 2 && (!(opt.ScrMin > 0) || !double.IsFinite(opt.ScrMax) || !(opt.ScrMax >= opt.ScrMin)))
+                throw new ArgumentException($"ImpedanceStabilityOptions SCR sweep [{Inv(opt.ScrMin)}, {Inv(opt.ScrMax)}] must be finite, above 0 and in order.", nameof(opt));
+        }
 
         // R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): a real-network
         // scan evaluates the model's branch reactances (given at the model's nominal frequency) at f / f0, so f0 must BE the
@@ -360,12 +376,22 @@ public static class ImpedanceStabilityScan
         }
     }
 
+    /// <summary>#964: the most points one frequency grid may hold (a reporting or a winding grid).</summary>
+    public const int MaxGridPoints = 10_000_000;
+
     /// <summary>A log-spaced frequency grid [fMin, fMax] at the given points-per-decade (inclusive of fMax).</summary>
     public static double[] LogGrid(double fMin, double fMax, int pointsPerDecade)
     {
         if (fMin <= 0.0) throw new ArgumentOutOfRangeException(nameof(fMin), fMin, "fMin must be > 0 (DC is singular).");
         if (fMax <= fMin) throw new ArgumentOutOfRangeException(nameof(fMax), fMax, "fMax must exceed fMin.");
+        // #963: NaN passes both comparisons above.
+        if (!double.IsFinite(fMin)) throw new ArgumentOutOfRangeException(nameof(fMin), fMin, "fMin must be finite.");
+        if (!double.IsFinite(fMax)) throw new ArgumentOutOfRangeException(nameof(fMax), fMax, "fMax must be finite.");
         double decades = DetMath.Log10(fMax / fMin);
+        // #964: the grid length is decades x density; it is capped before anything is allocated.
+        if (!(Math.Round(decades * pointsPerDecade) + 1 <= MaxGridPoints))
+            throw new ArgumentOutOfRangeException(nameof(pointsPerDecade), pointsPerDecade,
+                $"the frequency grid would hold more than {MaxGridPoints} points; lower the density or narrow the band.");
         int n = Math.Max(2, (int)Math.Round(decades * pointsPerDecade) + 1);
         var g = new double[n];
         for (int i = 0; i < n; i++) g[i] = fMin * DetMath.Pow(10.0, decades * i / (n - 1));

@@ -41,7 +41,8 @@ public sealed class AuditLog
     private readonly List<AuditLogEntry> _entries = new();
 
     /// <summary>The log so far, in order.</summary>
-    public IReadOnlyList<AuditLogEntry> Entries => _entries;
+    /// <remarks>#1273: a read-only view, so a caller cannot cast it back to the list and break the chain behind Append.</remarks>
+    public IReadOnlyList<AuditLogEntry> Entries => _entries.AsReadOnly();
 
     /// <summary>Append a record; its hash chains to the current tail.</summary>
     public AuditLogEntry Append(DateTime runTimestampUtc, DateTime? stateTimeUtc, ProvenanceTag provenance, string summary)

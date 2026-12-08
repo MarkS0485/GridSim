@@ -148,7 +148,7 @@ public class CycleModel : ObservableModel, IDisposable
     internal void Project(ResidentCycleService? svc)
     {
         CycleResult? r = svc?.Latest;
-        if (svc is null || r is null) { HasData = false; return; }
+        if (svc is null || r is null) { HasData = false; ProjectStop(svc, r); return; }
         HasData = true;
 
         double utilPct = r.Utilization * 100.0;
@@ -161,7 +161,10 @@ public class CycleModel : ObservableModel, IDisposable
         BaseSolve = r.BaseSolveMs > 0 ? $"{r.BaseSolveMs:F1} ms" : "-";
         Wall = $"{r.WallMs:F0} ms";
         Compute = $"{r.BudgetSpentCoreMs / 1000.0:F2} / {r.BudgetTotalCoreMs / 1000.0:F2} core-s  ({utilPct:F0}%)";
-        High = $"{r.HighCompleted} / {r.HighTotal} complete";
+        // #1327 (D7): a size-skipped High job is not a completed one; it is named beside the count.
+        High = r.HighSkipped > 0
+            ? $"{r.HighCompleted} / {r.HighTotal} complete, {r.HighSkipped} skipped (size)"
+            : $"{r.HighCompleted} / {r.HighTotal} complete";
         HighColour = r.HighTierMet ? Green : Red;
         Low = $"{r.LowCompleted} / {r.LowAdmitted} / {r.LowDeferred}";
         Cancelled = r.LowCancelled.ToString();
@@ -176,9 +179,29 @@ public class CycleModel : ObservableModel, IDisposable
 
         (string worst, bool failed, int viol) = WorstContingency(r);
         Worst = worst;
-        WorstColour = failed || viol > 0 ? Red : Green;
+        // GR-506: no N-1 result this cycle is amber (not analysed), never the green of a secure verdict.
+        WorstColour = failed || viol > 0 ? Red : !ContingencyAnalysed(r) ? Amber : Green;
 
         ProjectJobs(r);
+        ProjectStop(svc, r);
+    }
+
+    /// <summary>
+    /// #507: a cycle that threw stops the service (<see cref="ResidentCycleService.LastError"/>) and no further cycle runs. The
+    /// tab then says so, as the web CYCLE tab does, instead of going on showing the last cycle's verdict (or waiting for ever
+    /// when the first cycle failed). The figures of the last completed cycle stay on screen, labelled as such. Nothing
+    /// changes while the service is healthy.
+    /// </summary>
+    private void ProjectStop(ResidentCycleService? svc, CycleResult? last)
+    {
+        if (svc?.LastError is not string stopped) return;
+        Hero = "ANALYSIS CYCLE STOPPED";
+        HeroColour = Red;
+        Subtitle = "ANALYSIS CYCLE STOPPED: " + stopped + (last is null
+            ? " (no cycle completed)"
+            : " (the figures are from cycle " + last.CycleIndex.ToString() + ", the last that completed)");
+        Worst = "not analysed: the cycle stopped";
+        WorstColour = Amber;
     }
 
     /// <summary>
@@ -204,11 +227,16 @@ public class CycleModel : ObservableModel, IDisposable
                     else if (!failed && c.Violations.Count > worstViol) { worst = c.Outage; worstViol = c.Violations.Count; }
                 }
 
-        if (worst is null) return ("none - all secure", false, 0);
+        // GR-506: "all secure" only when an N-1 result reached this cycle; a cycle whose N-1 jobs were all deferred (the
+        // base frame did not converge) or cancelled analysed nothing, and that is not security evidence.
+        if (worst is null) return (ContingencyAnalysed(r) ? "none - all secure" : "none - not analysed this cycle", false, 0);
         return failed
             ? ($"{worst} - {(worstIslanded ? "islands" : "did not converge")}", true, worstViol)
             : ($"{worst} - {worstViol} violation{(worstViol == 1 ? "" : "s")}", false, worstViol);
     }
+
+    /// <summary>GR-506: true when some job of the cycle returned an N-1 result list (empty or not).</summary>
+    internal static bool ContingencyAnalysed(CycleResult r) => r.Results.Any(jr => jr.Payload is IReadOnlyList<ContingencyResult>);
 
     private void ProjectJobs(CycleResult r)
     {
@@ -235,6 +263,7 @@ public class CycleModel : ObservableModel, IDisposable
         JobOutcome.Completed => $"OK {j.CoreMs:F0} ms",
         JobOutcome.Cancelled => "! cancelled",
         JobOutcome.Deferred => "| deferred",
+        JobOutcome.Skipped => $"- skipped: {j.Error}",   // #1327 (D7): not run on this model, with the reason
         _ => "X faulted",
     };
 
@@ -244,6 +273,7 @@ public class CycleModel : ObservableModel, IDisposable
         JobOutcome.Completed => Green,
         JobOutcome.Cancelled => Amber,
         JobOutcome.Deferred => Muted,
+        JobOutcome.Skipped => Amber,   // #1327: unavailable, never the green of a completed study
         _ => Red,
     };
 

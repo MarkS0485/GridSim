@@ -90,7 +90,9 @@ public sealed record LongTermCase(double StepSeconds, double DurationSeconds, do
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(model);
         JsonDocument doc;
-        try { doc = JsonDocument.Parse(json); }
+        // dynamics3-009 (#336): a file saved as "UTF-8 with BOM" was refused as not valid JSON; the BOM is stripped first,
+        // as every other JSON input read as bytes is (Utf8Json.WithoutBom).
+        try { doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(json)); }
         catch (JsonException ex) { throw new InvalidDataException("long-term input: not valid JSON: " + ex.Message, ex); }
         using (doc)
         {

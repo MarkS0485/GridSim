@@ -94,6 +94,9 @@ public sealed class MapViewModel : ObservableObject
         LegendBrush = LegendRamp(Dashboard.Legend);
     }
 
+    /// <summary>The voltage text of a bus the frame has no solution for (a de-energised dead island).</summary>
+    public const string NotSolved = "not solved (de-energised)";
+
     /// <summary>
     /// A roundel was clicked (the WPF window's <c>OnNodeClicked</c>): select the bus and fill the fly-out. Does nothing
     /// before the first accepted frame or for an Id that is not a bus of the model, as in WPF.
@@ -107,13 +110,14 @@ public sealed class MapViewModel : ObservableObject
         if (bus is null) return;
         Selection = new MapSelection(MapSelectionKind.Bus, busId);
 
-        double vm = 1.0;
+        // #805: a bus the frame did not solve (a dead island) has no voltage; it is not shown at a nominal 1.000.
+        double? vm = null;
         for (int i = 0; i < r.BusIds.Count; i++) if (r.BusIds[i] == busId) { vm = r.Vm[i]; break; }
         double gen = m.Generators.Where(g => g.Bus == busId).Sum(g => g.Pg);
 
         var rows = new List<KeyVal>
         {
-            new("Voltage", $"{vm:F3} p.u."),
+            new("Voltage", vm is { } v ? $"{v:F3} p.u." : NotSolved),
             new("Demand", $"{bus.Pd:F0} MW"),
             new("Generation", $"{gen:F0} MW"),
         };
@@ -182,9 +186,10 @@ public sealed class MapViewModel : ObservableObject
         Bus? bus = last.Model.Buses.FirstOrDefault(b => b.Id == busId);
         if (bus is null) { HideHover(); return; }
 
-        double vm = 1.0;
+        double? vm = null;   // #805: not solved (a dead island): no voltage
         for (int i = 0; i < last.Result.BusIds.Count; i++) if (last.Result.BusIds[i] == bus.Id) { vm = last.Result.Vm[i]; break; }
-        HoverText = $"{bus.Name}\n{bus.BaseKv:F0} kV  {vm:F3} pu  {bus.Pd:F0} MW";
+        string volts = vm is { } v ? $"{v:F3} pu" : NotSolved;
+        HoverText = $"{bus.Name}\n{bus.BaseKv:F0} kV  {volts}  {bus.Pd:F0} MW";
         HoverVisible = true;
     }
 

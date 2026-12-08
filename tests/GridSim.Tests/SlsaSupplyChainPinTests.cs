@@ -83,22 +83,19 @@ public class SlsaSupplyChainPinTests
     [Fact]
     public void Each_shipped_application_has_its_own_sbom_on_the_release_page()
     {
-        // B5 (CAF-11 / NIS-8): the NuGet package (GridSim.Core alone) and the two desktop apps get SBOMs of exactly their
+        // B5 (CAF-11 / NIS-8): the NuGet package (GridSim.Core alone) and the desktop app get SBOMs of exactly their
         // own project, each hashed into an output of the SBOM job.
         string rel = Read(".github/workflows/release.yml");
         Assert.Contains("dotnet-CycloneDX src/GridSim.Core/GridSim.Core.csproj --output artifacts/sbom --filename \"gridsim-core-$VERSION.sbom.json\"",
             rel, StringComparison.Ordinal);
         Assert.Contains("dotnet-CycloneDX src/GridSim.App.Desktop/GridSim.App.Desktop.csproj --output artifacts/sbom --filename \"gridsim-app-$VERSION.sbom.json\"",
             rel, StringComparison.Ordinal);
-        Assert.Contains("dotnet-CycloneDX src/GridSim.Wpf/GridSim.Wpf.csproj --output artifacts/sbom --filename \"gridsim-wpf-$VERSION.sbom.json\"",
-            rel, StringComparison.Ordinal);
         Assert.Contains("core_sha256: ${{ steps.hash.outputs.core }}", rel, StringComparison.Ordinal);
         Assert.Contains("app_desktop_sha256: ${{ steps.hash.outputs.app_desktop }}", rel, StringComparison.Ordinal);
-        Assert.Contains("wpf_sha256: ${{ steps.hash.outputs.wpf }}", rel, StringComparison.Ordinal);
 
-        // All five SBOMs are Release files (GA-5: the desktop apps ship, so their SBOMs ship with them): the exact-files
+        // All the SBOMs are Release files (GA-5: the desktop app ships, so its SBOM ships with it): the exact-files
         // gate lists each one, and they travel in the release-sbom artefact the Release job downloads.
-        Assert.Contains("\"gridsim-core-$VERSION.sbom.json\" \"gridsim-app-$VERSION.sbom.json\" \"gridsim-wpf-$VERSION.sbom.json\"", rel, StringComparison.Ordinal);
+        Assert.Contains("\"gridsim-core-$VERSION.sbom.json\" \"gridsim-app-$VERSION.sbom.json\"", rel, StringComparison.Ordinal);
         Assert.Contains("          name: release-sbom\n          path: artifacts/sbom/*.json\n", rel, StringComparison.Ordinal);
         Assert.DoesNotContain("sbom-desktop", rel, StringComparison.Ordinal);
     }
@@ -141,7 +138,6 @@ public class SlsaSupplyChainPinTests
         int hashes = rel.IndexOf("- name: SBOM hashes", StringComparison.Ordinal);
         Assert.True(inject > 0 && inject < hashes, "the runtime must be added before the SBOMs are hashed");
         Assert.Contains("runtime(\"Microsoft.NETCore.App\",", rel, StringComparison.Ordinal);
-        Assert.Contains("runtime(\"Microsoft.WindowsDesktop.App\",", rel, StringComparison.Ordinal);
     }
 
     [Fact]

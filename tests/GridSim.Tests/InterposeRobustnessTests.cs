@@ -272,6 +272,42 @@ public class InterposeRobustnessTests
         Assert.Equal(1, t.ClientResets);
     }
 
+    /// <summary>cli-b-013 (#139): a 0x68 in noise followed by a length above the 253-octet APDU maximum is not a frame start;
+    /// the transport resyncs past it to the real frame behind it (it waited for 257 octets and swallowed that frame).</summary>
+    [Fact]
+    public void An_iec104_length_above_253_is_resynced_past()
+    {
+        using var t = new TcpDelimitedFrameTransport("127.0.0.1", 0, startByte: 0x68);
+        byte[] sFrame = { 0x68, 0x04, 0x01, 0x00, 0x02, 0x00 };   // an IEC-104 S-format APDU
+        using var c = new TcpClient();
+        c.Connect(IPAddress.Loopback, t.LocalEndpoint.Port);
+        c.GetStream().Write(new byte[] { 0x68, 0xFF, 0x00 }.Concat(sFrame).ToArray());
+        Assert.Equal(sFrame, ReadWithin(t, TimeSpan.FromSeconds(5)));
+        Assert.Equal(3, t.DiscardedBytes);
+    }
+
+    /// <summary>#139: a length octet below the 4-octet APCI is still handed up as one candidate frame (frame correction
+    /// rejects it), but that candidate ends at the next start octet inside its claimed length, so the real frame behind
+    /// a short lead-in is not cut. With no start octet inside, the candidate is the whole claimed length, as before (the
+    /// loopback fixture's 68 02 07 00 stays a 4-octet candidate). Nothing is discarded in either case.</summary>
+    [Fact]
+    public void An_iec104_length_below_4_ends_at_the_next_start_octet()
+    {
+        using var t = new TcpDelimitedFrameTransport("127.0.0.1", 0, startByte: 0x68);
+        byte[] sFrame = { 0x68, 0x04, 0x01, 0x00, 0x02, 0x00 };   // an IEC-104 S-format APDU
+        using var c = new TcpClient();
+        c.Connect(IPAddress.Loopback, t.LocalEndpoint.Port);
+        c.GetStream().Write(new byte[] { 0x68, 0x02 }.Concat(sFrame).ToArray());
+        Assert.Equal(new byte[] { 0x68, 0x02 }, ReadWithin(t, TimeSpan.FromSeconds(5)));
+        Assert.Equal(sFrame, ReadWithin(t, TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, t.DiscardedBytes);
+
+        c.GetStream().Write(new byte[] { 0x68, 0x02, 0x07, 0x00 }.Concat(sFrame).ToArray());
+        Assert.Equal(new byte[] { 0x68, 0x02, 0x07, 0x00 }, ReadWithin(t, TimeSpan.FromSeconds(5)));
+        Assert.Equal(sFrame, ReadWithin(t, TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, t.DiscardedBytes);
+    }
+
     [Fact]
     public void A_read_timeout_is_not_a_reset()
     {

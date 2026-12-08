@@ -78,7 +78,12 @@ public static class FfciCheck
         ArgumentNullException.ThrowIfNull(reactiveCurrentPu);
         if (times.Count != voltagePu.Count || times.Count != reactiveCurrentPu.Count)
             throw new ArgumentException("times, voltages and currents must have the same length.");
+        if (req.Envelope.Count == 0) throw new ArgumentException("the FFCI requirement has no envelope points.", nameof(req));
         var n = new List<string>(notes ?? Array.Empty<string>());
+        // #1276: a non-finite sample fails every comparison, so a NaN current left the worst margin at +infinity: a PASS.
+        for (int k = 0; k < times.Count; k++)
+            if (!double.IsFinite(times[k]) || !double.IsFinite(voltagePu[k]) || !double.IsFinite(reactiveCurrentPu[k]))
+                return NotEvaluated(req, "the trace holds a non-finite time, voltage or current sample, so the injection cannot be measured", n);
         int k0 = -1;
         for (int k = 0; k < times.Count; k++) if (voltagePu[k] < req.InceptionVoltage.Value) { k0 = k; break; }
         if (k0 < 0)

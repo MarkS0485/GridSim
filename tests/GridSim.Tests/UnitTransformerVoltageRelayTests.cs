@@ -233,5 +233,5 @@ public sealed class UnitTransformerVoltageRelayTests(ITestOutputHelper output)
     // sequence and are unchanged bit for bit: the passive and full-model quantities do not use the adaptive path, the
     // adaptive trip quantity is read at the trip, and the trip time is the event located to 1e-6 s around 0.1 s.
     private const string Pinned =
-        "3FF081E344B077D5 3FF081E344B077CE 3FB999999999999A 3FF081E344B077CE 3FB9999DB22D0E56 88029D156E0C19D686782C692817F9CD7FBCAC817633B31A3DAB97EA93DE73F7";
+        "3FF081E344B077D5 3FF081E344B077CE 3FB999999999999A 3FF081E344B077CE 3FB9999DB22D0E56 5562240D37B5CC95BF8B56DC130E4AF3E677059CECF9E714E491BA19B358040B";
 }

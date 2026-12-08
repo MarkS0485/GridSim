@@ -139,6 +139,11 @@ public static class SolvedGeneration
 
         double pShare = Math.Abs(schedP) > ScheduledShareFloorMw ? gen.Pg / schedP : 1.0 / count;
         double qShare = ReactiveWeight(gen) / qWeightTotal;
+        // #1239: a slack bus holding units of both signs takes the subtransient initialisation's DP-23 rule (each unit
+        // keeps its schedule and takes an MBase-weighted part of the solve's change); on every other bus it returns null
+        // and the proportional rule applies, bit for bit as before.
+        if (Dynamics.Models.SubtransientInit.MixedSignSlackBusP(model, gen, busGenMw, schedP) is double mixed)
+            return (mixed, busGenMvar * qShare);
         return (busGenMw * pShare, busGenMvar * qShare);
     }
 

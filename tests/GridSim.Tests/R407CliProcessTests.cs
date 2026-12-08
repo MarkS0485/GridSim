@@ -33,19 +33,26 @@ public sealed class R407CliProcessTests
 
         Assert.Equal(0, CliProcess.RunBuilt("devices-check", "case9", "--devices", dev).ExitCode);
 
+        // Re-pinned 2026-12-06 (box run 1, D3 #628 / #648, P2 "a verdict needs evidence"): the three sc-trace and fault-line
+        // runs below exit 3, not 0. Proof from the run's own report: R2 and Z1 sit on 4-5, inside the 4-5-6-7-8-9 loop, so
+        // their direction is unresolved and they are in no pair; R1 is the only forward device and has no upstream device.
+        // No pair is graded (the pair table is empty, the backup is "none"), so the old exit 0 stated a coordination
+        // verdict that no evidence supported: the coordination is NOT EVALUATED, exit 3.
         string tj = Path.Combine(d, "trace.json");
         CliProcess.Result t = CliProcess.RunBuilt("sc-trace", "case9", "--devices", dev, "--bus", "5", "--json", tj);
-        Assert.Equal(0, t.ExitCode);
+        Assert.True(t.ExitCode == 3, t.ToString());
+        Assert.Contains("coordination: not evaluated", t.StdOut, StringComparison.Ordinal);
         Assert.Contains("sequence:", t.StdOut, StringComparison.Ordinal);
         Assert.Contains("Z1", t.StdOut, StringComparison.Ordinal);
         Assert.Contains("not evaluated", t.StdOut, StringComparison.Ordinal);   // the distance function is listed, not silently passed
         using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(tj)))
             Assert.Equal(3, doc.RootElement.GetProperty("tables").GetProperty("devices").GetArrayLength());
 
-        Assert.Equal(0, CliProcess.RunBuilt("sc-trace", "case9", "--devices", dev, "--branch", "0", "--fraction", "0.5", "--objective", "min").ExitCode);
+        Assert.Equal(3, CliProcess.RunBuilt("sc-trace", "case9", "--devices", dev, "--branch", "0", "--fraction", "0.5", "--objective", "min").ExitCode);
 
         CliProcess.Result fl = CliProcess.RunBuilt("fault-line", "case9", "--devices", dev, "--branch", "0", "--fractions", "0,0.5,1");
-        Assert.Equal(0, fl.ExitCode);
+        Assert.True(fl.ExitCode == 3, fl.ToString());
+        Assert.Contains("NOT EVALUATED (no pair graded)", fl.StdOut, StringComparison.Ordinal);
         Assert.Contains("d = 0.5", fl.StdOut, StringComparison.Ordinal);
 
         string study = Path.Combine(d, "study.json");

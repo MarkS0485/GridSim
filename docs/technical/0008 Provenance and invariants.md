@@ -404,8 +404,8 @@ non-converged state surfaces as the `NonConvergedStateException` message and a n
 Every number parsed from a flag and every number written to a file is locale-independent in the CLI, the web host and the
 schema editor. Each sets `CultureInfo.DefaultThreadCurrentCulture` and `CultureInfo.CurrentCulture` to `InvariantCulture`
 before any other work (`src/GridSim.Cli/Program.cs`, `src/GridSim.Web/Program.cs`, `src/GridSim.SchemaEditor/EntryPoint.cs`),
-so a comma-decimal machine parses `--dt-ms 0.5` as 0.5 and never writes `1,2340` into a CSV. The WPF app
-(`src/GridSim.Wpf`) does not pin the culture.
+so a comma-decimal machine parses `--dt-ms 0.5` as 0.5 and never writes `1,2340` into a CSV. The desktop app
+(`GridSim.App/App.axaml.cs`, `PinInvariantCulture`) pins it too.
 
 Every date flag takes ISO 8601. `--as-of` accepts ISO 8601 forms only (`DateTime.TryParseExact`), and
 `serve --utc-now` and `estimate --phaseangle-at` parse with `UtcTime.TryParseIso8601` (ISO 8601 and round-trip
@@ -657,3 +657,4 @@ The captures are in `docs/_captures/provenance/`.
 - [The evidence engine](<0007 The evidence engine.md>) - the tags at work in events, replays and dossiers
 - [GDA integration](<0009 GDA integration.md>) - the bridge protocol whose ticks are horizon-guarded
 - User manual: [Replaying estimated states](<../manual/0023 Replaying estimated states.md>), [Troubleshooting](<../manual/0030 Troubleshooting.md>) (horizon rejections)
+- [Model passports](<0049 Model passports.md>) - the record of every change made to a model, the model digest beside `ModelFingerprint`, and a model's effective provenance

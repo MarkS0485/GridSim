@@ -281,7 +281,8 @@ public static partial class CimGridModelBridge
         {
             if (br.G == 0.0) continue;
             int f = NodeId(br.FromNode, $"line {br.Name}"), t = NodeId(br.ToNode, $"line {br.Name}");
-            if (f == t) continue;   // short-circuited by closed switches: left out below, and said there
+            // #499: a line whose ends closed switches join (left out below as a branch) keeps its gch: both halves on the
+            // joined bus. (The skip that dropped it is gone.)
             double kvF = baseKv[f - 1], kvT = baseKv[t - 1];
             double fallback = kvF > 0 ? kvF : kvT > 0 ? kvT : br.BaseKv;
             double ScaleOf(double kv)
@@ -301,6 +302,44 @@ public static partial class CimGridModelBridge
         if (lineGs != 0.0)
             log.Add($"Line shunt conductance (ACLineSegment.gch): Gs = {F(lineGs)} MW at 1.0 pu added to the lines' end buses (half " +
                     "at each end); a GridSim branch has no shunt conductance of its own.");
+
+        // ---- #499: the shunts of a line with both ends on one bus ------------------------------------------------
+        // A line whose two ends are on one bus once the closed switches are joined carries no series current and is left
+        // out as a branch (N253), but its pi-model shunts stay energised: with V_from = V_to = V the terminal currents sum
+        // to (g + j b) V, so the whole g + j b is a shunt of the joined bus, Gs += g kV^2 and Bs += b kV^2 (half at each
+        // end, each on its end's own scale, as the gch above). Two kinds: the lines the bridge joins here (gch is in the
+        // loop above, the charging bch is added here) and the lines the importer already joined (CimNetwork.Bypassed:
+        // both). A network with neither adds nothing, so every other bus keeps its bits.
+        double ShuntScale(CimBranch br, double kvEnd, double kvOther)
+        {
+            double k = kvEnd > 0 ? kvEnd : kvOther > 0 ? kvOther : br.BaseKv;
+            if (k > 0) return k * k;
+            if (unbasedImpedancesArePerUnit) return baseMva;
+            throw new InvalidDataException(
+                $"CIM line {br.Name}: its shunt admittance (bch, gch) has no base voltage anywhere (its buses, the line), so its " +
+                "siemens cannot be put in MW / MVAr. Give the nodes a BaseVoltage, or pass unbasedImpedancesArePerUnit: true if the values are already per-unit.");
+        }
+        foreach (CimBranch br in net.Branches)
+        {
+            if (br.B == 0.0) continue;
+            int f = NodeId(br.FromNode, $"line {br.Name}"), t = NodeId(br.ToNode, $"line {br.Name}");
+            if (f != t || string.Equals(br.FromNode, br.ToNode, StringComparison.Ordinal)) continue;
+            double kvF = baseKv[f - 1], kvT = baseKv[t - 1];
+            double add = br.B / 2.0 * ShuntScale(br, kvF, kvT) + br.B / 2.0 * ShuntScale(br, kvT, kvF);
+            bs[f - 1] += add;
+            log.Add($"Line {br.Name}: both its ends are on bus '{busName[f - 1]}' once the closed switches are joined; its charging stays " +
+                    $"there as Bs = {F(add)} MVAr at 1.0 pu.");
+        }
+        foreach (CimBranch br in net.Bypassed)
+        {
+            int f = NodeId(br.FromNode, $"line {br.Name}"), t = NodeId(br.ToNode, $"line {br.Name}");
+            double kvF = baseKv[f - 1], kvT = baseKv[t - 1];
+            double sF = ShuntScale(br, kvF, kvT), sT = ShuntScale(br, kvT, kvF);
+            gs[f - 1] += br.G / 2.0 * sF;
+            gs[t - 1] += br.G / 2.0 * sT;
+            bs[f - 1] += br.B / 2.0 * sF;
+            bs[t - 1] += br.B / 2.0 * sT;
+        }
 
         // ---- generators: bus, voltage control, slack (D-DOC-104) ------------------------------------------
         var genBus = new int[net.Generators.Count];

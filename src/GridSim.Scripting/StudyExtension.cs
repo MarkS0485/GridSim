@@ -273,12 +273,12 @@ public static class StudyExtension
         if (!string.Equals(ci.InputKind, "psse-raw", StringComparison.Ordinal))
             throw X(st.Pos, $"{word}: the case must be a PSS/E .raw file (the dynamic study names machines by their RAW identity); this one is {ci.InputKind}");
         string rawPath = resolve(ci.PathAsWritten, st.Pos, "LOAD CASE");
-        byte[] rawBytes = File.ReadAllBytes(rawPath);
+        byte[] rawBytes = GridSim.Core.IO.InputFile.ReadAllBytes(rawPath);
         if (!string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(rawBytes)), ci.Sha256, StringComparison.OrdinalIgnoreCase))
             throw X(st.Pos, $"{word}: the case file has changed since LOAD CASE read it");
         string dyrPath = resolve(d.Dyr.Value, d.Dyr.Pos, "DYNAMICS");
         if (!File.Exists(dyrPath)) throw X(d.Dyr.Pos, $"{word}: the DYR file \"{d.Dyr.Value}\" does not exist");
-        byte[] dyrBytes = File.ReadAllBytes(dyrPath);
+        byte[] dyrBytes = GridSim.Core.IO.InputFile.ReadAllBytes(dyrPath);
         input?.Invoke(d.Dyr.Value, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dyrBytes)).ToLowerInvariant());
         string schemas = ReplayEngine.FindSchemasFor(baseDir)
             ?? throw X(st.Pos, $"{word}: the v2 schemas (schemas/v2) were not found above the base folder");

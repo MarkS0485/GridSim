@@ -94,6 +94,7 @@ public sealed class Session
     private long _totalTicks;
     private long _work;
     private long _outputChars;
+    private readonly List<string> _createdFiles = [];   // files EXPORT RESULT wrote during the statement now running (#828)
 
     public CaseInfo? Case { get; private set; }
     public Plant? Plant { get; private set; }
@@ -102,18 +103,21 @@ public sealed class Session
     public LiveEngine? Live { get; private set; }
     public ReplayEngine? Replay { get; private set; }
     public long ClockUs { get; private set; }
-    public List<PendingEvent> Pending { get; private set; } = [];
+    // #574: the queue is private; scheduling goes only through Execute (and so through the host's Gate). The views below are
+    // read-only wrappers (#793): a host cannot cast them back to the backing List and change the session or its record.
+    private List<PendingEvent> _pending = [];
+    public IReadOnlyList<PendingEvent> Pending => _pending.AsReadOnly();
     public ImmutableDictionary<string, ProcStatement> Procs { get; private set; } = ImmutableDictionary<string, ProcStatement>.Empty.WithComparers(StringComparer.Ordinal);
 
-    public IReadOnlyList<StatementEntry> Statements => _statements;
-    public IReadOnlyList<AppliedEvent> AppliedEvents => _applied;
-    public IReadOnlyList<StepEntry> Steps => _steps;
-    public IReadOnlyList<OutputEntry> Outputs => _outputs;
-    public IReadOnlyList<InputEntry> Inputs => _inputs;
-    public IReadOnlyList<DecisionEntry> Decisions => _decisions;
-    public IReadOnlyList<LoopEntry> Loops => _loops;
-    public IReadOnlyList<ProcEntry> ProcEntries => _procEntries;
-    public IReadOnlyList<EngineEntry> Engines => _engines;
+    public IReadOnlyList<StatementEntry> Statements => _statements.AsReadOnly();
+    public IReadOnlyList<AppliedEvent> AppliedEvents => _applied.AsReadOnly();
+    public IReadOnlyList<StepEntry> Steps => _steps.AsReadOnly();
+    public IReadOnlyList<OutputEntry> Outputs => _outputs.AsReadOnly();
+    public IReadOnlyList<InputEntry> Inputs => _inputs.AsReadOnly();
+    public IReadOnlyList<DecisionEntry> Decisions => _decisions.AsReadOnly();
+    public IReadOnlyList<LoopEntry> Loops => _loops.AsReadOnly();
+    public IReadOnlyList<ProcEntry> ProcEntries => _procEntries.AsReadOnly();
+    public IReadOnlyList<EngineEntry> Engines => _engines.AsReadOnly();
 
     /// <summary>RC5 WP11: true once the script's header (<c>GRAMMAR 1 WITH STUDIES</c>) has turned the STUDIES extension on.</summary>
     public bool StudiesEnabled { get; private set; }
@@ -122,14 +126,14 @@ public sealed class Session
     public ImmutableDictionary<string, StudyRun> Studies { get; private set; } = ImmutableDictionary<string, StudyRun>.Empty.WithComparers(StringComparer.Ordinal);
 
     /// <summary>RC5 WP11: every study run, in order (the run record's <c>studies</c> array).</summary>
-    public IReadOnlyList<StudyRun> StudyRuns => _studyRuns;
+    public IReadOnlyList<StudyRun> StudyRuns => _studyRuns.AsReadOnly();
 
     private readonly List<StudyRun> _studyRuns = [];
     public PowerFlowOptions SolverOptions => _lastOptions;
     public string SolverName => _lastSolverName;
 
     /// <summary>The named values of the session (those made by LET at the top level), by name.</summary>
-    public IReadOnlyDictionary<string, Value> Globals => _globals;
+    public IReadOnlyDictionary<string, Value> Globals => new System.Collections.ObjectModel.ReadOnlyDictionary<string, Value>(_globals);
 
     /// <summary>The integration step of the selected engine in microseconds, or 0 under STATIC.</summary>
     public long StepUs => Live?.StepUs ?? Replay?.StepUs ?? 0;
@@ -150,16 +154,25 @@ public sealed class Session
         List<PendingEvent> Pending, int Statements, int Applied, int Steps, int Outputs, int Inputs, int Decisions, int Loops, int ProcEntries,
         int Engines, int Canonical, int Seq, int Order, PowerFlowOptions Options, string SolverName,
         Dictionary<string, Value> Globals, ImmutableDictionary<string, ProcStatement> Procs,
-        bool StudiesEnabled, ImmutableDictionary<string, StudyRun> Studies, int StudyRuns);
+        bool StudiesEnabled, ImmutableDictionary<string, StudyRun> Studies, int StudyRuns, long OutputChars);
 
     private Snapshot Take() => new(Case, Plant, Solved, EngineKind, Live, Live?.JournalCount ?? 0, Replay, ClockUs,
-        [.. Pending], _statements.Count, _applied.Count, _steps.Count, _outputs.Count, _inputs.Count, _decisions.Count, _loops.Count,
+        [.. _pending], _statements.Count, _applied.Count, _steps.Count, _outputs.Count, _inputs.Count, _decisions.Count, _loops.Count,
         _procEntries.Count, _engines.Count, _canonical.Count, _seq, _pendingOrder, _lastOptions, _lastSolverName,
-        new Dictionary<string, Value>(_globals, StringComparer.Ordinal), Procs, StudiesEnabled, Studies, _studyRuns.Count);
+        new Dictionary<string, Value>(_globals, StringComparer.Ordinal), Procs, StudiesEnabled, Studies, _studyRuns.Count, _outputChars);
 
     private void Restore(Snapshot s)
     {
-        Case = s.Case; Plant = s.Plant; Solved = s.Solved; EngineKind = s.Engine; ClockUs = s.Clock; Pending = s.Pending; Replay = s.Replay;
+        Case = s.Case; Plant = s.Plant; Solved = s.Solved; EngineKind = s.Engine; ClockUs = s.Clock; _pending = s.Pending; Replay = s.Replay;
+        _outputChars = s.OutputChars;   // #1367: a refused statement's text never reached the host, so it uses none of the budget
+        // #828: a file this statement exported is removed with the rest of it (a file that was there before is never touched).
+        foreach (string created in _createdFiles)
+        {
+            try { File.Delete(created); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        _createdFiles.Clear();
         Live = s.Live is not null && s.Live.JournalCount != s.LiveCount ? s.Live.RebuildTo(s.LiveCount) : s.Live;
         _statements.RemoveRange(s.Statements, _statements.Count - s.Statements);
         _applied.RemoveRange(s.Applied, _applied.Count - s.Applied);
@@ -188,6 +201,7 @@ public sealed class Session
     {
         ArgumentNullException.ThrowIfNull(s);
         Snapshot snap = Take();
+        _createdFiles.Clear();
         var outText = new StringBuilder();
         try
         {
@@ -196,6 +210,7 @@ public sealed class Session
             Validator.Check(s, this);
             ExecStatement(s, new Scope(null, _globals), outText, depth: 0);
             _canonical.Add(s.Canonical());
+            _createdFiles.Clear();
             return outText.ToString();
         }
         catch (ScriptException ex)
@@ -273,8 +288,12 @@ public sealed class Session
         var local = new StringBuilder();
         Run(bound, scope, seq, local);
         string text = local.ToString();
-        if (Limits?.MaxOutputChars is { } maxOut && (_outputChars += text.Length) > maxOut)
-            throw new ScriptException(ErrorPhase.Execution, s.Pos, $"stopped: this host allows {maxOut} characters of output in one session, and this statement goes past it");
+        if (Limits?.MaxOutputChars is { } maxOut)
+        {
+            if (_outputChars + text.Length > maxOut)
+                throw new ScriptException(ErrorPhase.Execution, s.Pos, $"stopped: this host allows {maxOut} characters of output in one session, and this statement goes past it");
+            _outputChars += text.Length;   // #1367: counted only once the statement is within the budget
+        }
         string? outHash = text.Length == 0 ? null : Hex(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
         if (s is ReportStatement or PrintStatement or ReportStudyStatement)
             _outputs.Add(new OutputEntry(seq, s.Pos.Line, s is PrintStatement ? "print" : "report", s.Canonical(), Encoding.UTF8.GetByteCount(text), outHash!));
@@ -419,7 +438,7 @@ public sealed class Session
             case AtStatement a:
             {
                 long us = Us(Binder.Q(a.Time).Value);
-                Pending.Add(new PendingEvent(us, _pendingOrder++, a));
+                _pending.Add(new PendingEvent(us, _pendingOrder++, a));
                 o.Append(F($"scheduled at {Clock(us)}: {a.Inner.Canonical()}\n"));
                 break;
             }
@@ -568,8 +587,9 @@ public sealed class Session
     {
         string written = l.Path.Value;
         string full = ResolvePath(written, l.Path.Pos, "LOAD CASE");
-        // The command line's rule: a Bundled Network is exempt only when it is bundled both before and after the read.
-        bool bundledBefore = Licence is not null && BundledNetworks.IsBundledV2Case(full);
+        // The command line's rule (#65): a Bundled Network is exempt only when the bytes the load read are the shipped
+        // content. A folder's load is recorded and judged on its reads; a file is read once and judged on that buffer.
+        bool bundled;
         GridModel model;
         string kind, sha;
         double? hz = l.Frequency is { } f ? (double)f.Value.Value : null;
@@ -578,11 +598,13 @@ public sealed class Session
             if (hz is not null) throw new ScriptException(ErrorPhase.Execution, l.Frequency!.Value.Pos, "FREQUENCY applies to a MATPOWER .m file; a case folder carries its own frequency");
             kind = "json-folder";
             sha = HashFolder(full);
-            model = JsonGridLoader.LoadDirectory(full);
+            model = BundledNetworks.LoadJudged(() => JsonGridLoader.LoadDirectory(full), () => BundledNetworks.IsBundledV2Case(full), out bundled);
         }
         else if (File.Exists(full))
         {
-            byte[] bytes = File.ReadAllBytes(full);
+            // #65: the same bytes File.ReadAllBytes gives, judged as read (a .m or .raw file is not a v2 manifest, so
+            // IsBundledV2Case's rule for it is the plain file rule ReadOnceBundled applies).
+            byte[] bytes = BundledNetworks.ReadOnceBundled(full, out bundled);
             sha = Hex(SHA256.HashData(bytes));
             string ext = Path.GetExtension(full).ToLowerInvariant();
             if (ext == ".m")
@@ -604,7 +626,7 @@ public sealed class Session
 
         if (Licence is { } gate)
         {
-            GateResult admitted = gate.Check(model.BusCount, bundledBefore && BundledNetworks.IsBundledV2Case(full));
+            GateResult admitted = gate.Check(model.BusCount, bundled);
             if (!admitted.Allowed) throw new ScriptException(ErrorPhase.Execution, l.Path.Pos, admitted.Message);
         }
 
@@ -619,18 +641,21 @@ public sealed class Session
         Live = null;
         Replay = null;
         ClockUs = 0;
-        Pending = [];
+        _pending = [];
         _inputs.Add(new InputEntry(seq, l.Pos.Line, kind, written, sha));
         o.Append(F($"loaded \"{model.Name}\": {model.Buses.Count} buses, {model.Branches.Count} branches, {model.AllGenerators.Count} generators, {Case.LoadNames.Count} loads, base {model.BaseMva} MVA, {model.FrequencyHz} Hz, sha256 {sha[..12]}\n"));
     }
 
+    // #952 (D8): each file is read through the shared input limit (InputFile, 256 MiB per file), as the folder's loader
+    // reads it; a file over the limit is refused naming the file and the limit. No shipped case folder holds a file near
+    // it (the largest is a few tens of MB), so every shipped folder hashes to the same digest as before.
     private static string HashFolder(string dir)
     {
         var lines = new List<string>();
         foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
         {
             string rel = Path.GetRelativePath(dir, file).Replace('\\', '/');
-            lines.Add(rel + "\0" + Hex(SHA256.HashData(File.ReadAllBytes(file))));
+            lines.Add(rel + "\0" + Hex(SHA256.HashData(InputFile.ReadAllBytes(file))));
         }
         lines.Sort(StringComparer.Ordinal);
         return Hex(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", lines))));
@@ -833,6 +858,7 @@ public sealed class Session
             string? dir = Path.GetDirectoryName(full);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllBytes(full, bytes);
+            _createdFiles.Add(full);
         }
         string sha = Hex(SHA256.HashData(bytes));
         _outputs.Add(new OutputEntry(seq, e.Pos.Line, "export", e.Path.Value, bytes.Length, sha));
@@ -844,7 +870,7 @@ public sealed class Session
     private void RunSelect(SelectEngineStatement se, int seq, StringBuilder o)
     {
         ClockUs = 0;
-        Pending = [];
+        _pending = [];
         Live = null;
         Replay = null;
         string kind = se.Engine.Value.ToString().ToUpperInvariant();
@@ -891,11 +917,10 @@ public sealed class Session
                 throw new ScriptException(ErrorPhase.Execution, st.Pos, $"STEP SIM of {ticks} ticks is over this host's limit of {perStep} ticks for one STEP SIM (use a shorter duration or a longer engine step)");
             if (lim.MaxTotalTicks is { } total && _totalTicks + ticks > total)
                 throw new ScriptException(ErrorPhase.Execution, st.Pos, $"this host allows {total} stepped ticks in one session; {_totalTicks} are used and this STEP SIM needs {ticks} more");
-            _totalTicks += ticks;
         }
 
         // Events due in this step: those at or before the start of its last tick, in time order, script order within a time.
-        List<PendingEvent> due = Pending.Where(p => p.TimeUs < to).OrderBy(p => p.TimeUs).ThenBy(p => p.Order).ToList();
+        List<PendingEvent> due = _pending.Where(p => p.TimeUs < to).OrderBy(p => p.TimeUs).ThenBy(p => p.Order).ToList();
 
         // Dry run: every due event must apply to the plant (and the engine) as it will be when its turn comes. The first that
         // cannot is reported at its own line and column, before the engine has moved.
@@ -913,10 +938,13 @@ public sealed class Session
             catch (ScriptException ex) { throw new ScriptException(ErrorPhase.Execution, ex.Pos.Line == 0 ? pe.Statement.Pos : ex.Pos, "scheduled event (AT " + Binder.Q(pe.Statement.Time).Value + "): " + ex.Message); }
         }
 
+        // #1428: the ticks are charged only once the due events have passed the dry run, so a refused step uses none of the budget.
+        if (Limits is not null && StepUs > 0) _totalTicks += dur / StepUs;
+
         if (EngineKind == EngineKind.Live) StepLive(seq, st, from, to, due, o);
         else StepReplay(seq, st, from, to, due, o);
 
-        Pending = Pending.Where(p => !due.Contains(p)).ToList();
+        _pending = _pending.Where(p => !due.Contains(p)).ToList();
         ClockUs = to;
     }
 

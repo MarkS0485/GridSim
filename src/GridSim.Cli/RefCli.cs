@@ -39,6 +39,9 @@ internal static class RefCli
             if (unknown is not null) return UsageError($"unknown flag {unknown}.");
             if (args.Count != 2) return UsageError(args.Count == 0 ? "a subcommand is needed." : "one subcommand and one value are needed.");
             string sub = args[0], value = args[1];
+            // #820: --seed keys the scatter arrangement only; on encode, decode or from-id it was parsed and silently ignored.
+            if (seed is not null && sub is "encode" or "decode" or "from-id")
+                return UsageError($"--seed applies to scatter only; {sub} does not use it.");
 
             switch (sub)
             {

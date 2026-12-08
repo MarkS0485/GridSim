@@ -25,11 +25,12 @@ public static class InterconnectorCorridors
     public const string Viking = "Viking";
 
     /// <summary>The corridors: a display name and the member ids whose live imports sum into one credible group.</summary>
-    public static IReadOnlyList<(string Name, IReadOnlyList<string> Members)> All { get; } = new (string, IReadOnlyList<string>)[]
+    /// <remarks>#741: read-only views (the table and each member list), so a caller cannot rewrite the global grouping.</remarks>
+    public static IReadOnlyList<(string Name, IReadOnlyList<string> Members)> All { get; } = Array.AsReadOnly(new (string, IReadOnlyList<string>)[]
     {
-        ("Sellindge (IFA+ElecLink)", new[] { Ifa, ElecLink }),
-        ("North Sea (NSL+Viking)", new[] { Nsl, Viking }),
-    };
+        ("Sellindge (IFA+ElecLink)", Array.AsReadOnly(new[] { Ifa, ElecLink })),
+        ("North Sea (NSL+Viking)", Array.AsReadOnly(new[] { Nsl, Viking })),
+    });
 
     /// <summary>
     /// Map a link name from any source (model generator name, bridge raw block, lake interconnector list) onto a

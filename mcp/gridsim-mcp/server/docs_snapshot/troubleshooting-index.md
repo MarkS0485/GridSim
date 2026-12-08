@@ -30,6 +30,7 @@ Read an entry with break_it, or in the manual. Sections about services this serv
 ## Dynamics and stability
 - `stability: No synchronous machines with inertia: the classical stability model has no rotor to integrate.`
 - `error: stability: fault bus N is not in case '<name>'.`
+- `error: stability: --rms refused the case: ...` or `... --rms stopped on an internal fault ...`
 - `error: --avr and --pss apply to the RMS engine only (add --rms).`
 - `impedance-stability` exits 0 on an `UNSTABLE` verdict
 - `REJECTED (forward inference)` from `freq`, `replay` or an event verb

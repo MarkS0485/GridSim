@@ -11,7 +11,16 @@ public enum JobOutcome
     Deferred,
     /// <summary>Threw. <see cref="JobResult.Error"/> carries the message; the cycle continues.</summary>
     Faulted,
+    /// <summary>#1327 (D7): ran, but declined to study this model (a size gate such as
+    /// <see cref="CycleOptions.HarmonicsBusLimit"/>): nothing was analysed. <see cref="JobResult.Error"/> carries the reason,
+    /// and the payload is the job's <see cref="JobSkipped"/>. Never counted as completed coverage.</summary>
+    Skipped,
 }
+
+/// <summary>#1327 (D7): what a job returns when it declines to study the frame's model (for example the harmonics job above
+/// its bus limit). The scheduler reports it as <see cref="JobOutcome.Skipped"/> with <paramref name="Reason"/>, not as
+/// completed.</summary>
+public sealed record JobSkipped(string Reason);
 
 /// <summary>The outcome of one job in one cycle, plus its measured cost (for telemetry and the cost model).</summary>
 public sealed record JobResult(

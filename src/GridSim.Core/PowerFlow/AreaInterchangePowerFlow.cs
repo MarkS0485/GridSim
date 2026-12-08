@@ -89,6 +89,14 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
         ArgumentNullException.ThrowIfNull(areas);
         if (maxPasses < 1) throw new ArgumentOutOfRangeException(nameof(maxPasses), maxPasses, "at least one pass is needed");
         reported ??= Array.Empty<AreaMembership>();
+        // #912 / #1085: the checks below and every later solve read private copies of the bus lists and the metered ends,
+        // so a caller changing its own collections after construction cannot change what was validated.
+        areas = areas.Select(s => s is null ? s! : s with { Buses = s.Buses?.ToArray()! }).ToArray();
+        reported = reported.Select(m => m is null ? m! : m with { Buses = m.Buses?.ToArray()! }).ToArray();
+        Dictionary<int, BranchEnd>? metered = meteredEnds is null ? null : new Dictionary<int, BranchEnd>(meteredEnds);
+        if (metered is not null)
+            foreach ((int k, BranchEnd end) in metered)
+                if (!Enum.IsDefined(end)) throw new ArgumentException($"area interchange: branch {k}'s metered end is {(int)end}, neither From nor To.");   // #961
         var seenArea = new HashSet<int>();
         var areaOfBus = new Dictionary<int, int>();
         foreach (AreaInterchangeSpec s in areas)
@@ -112,7 +120,7 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
         _engine = engine;
         _areas = areas.OrderBy(a => a.Area).ToArray();
         _reported = reported.OrderBy(a => a.Area).ToArray();
-        _metered = meteredEnds ?? new Dictionary<int, BranchEnd>();
+        _metered = metered ?? new Dictionary<int, BranchEnd>();
         _maxPasses = maxPasses;
     }
 
@@ -143,6 +151,9 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
 
     /// <summary>Solve <paramref name="model"/> with the area interchanges controlled.</summary>
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
+        => SolveUnstamped(model, options).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
+
+    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options)
     {
         ArgumentNullException.ThrowIfNull(model);
         LastNote = null;
@@ -188,6 +199,8 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
         for (int i = 0; i < g; i++) pg[i] = model.Generators[i].Pg;
         var k0 = new double[_areas.Length];      // the adjustment placed so far, per area
         var frozen = new bool[_areas.Length];
+        var k0Solved = new double[k0.Length];
+        var frozenSolved = new bool[_areas.Length];
         PowerFlowResult? r = null;
         double[] exports = new double[_areas.Length];
         bool changedAny = false;
@@ -213,6 +226,10 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
                 throw new InvalidOperationException("area interchange: the engine's result does not give one flow per branch.");
 
             bool changed = false;
+            // numerics2-005 (#275): the set points and frozen flags this solve was made with, for the outcomes of a run that
+            // stops at the pass cap (the loop below updates them for a next solve that is never made).
+            Array.Copy(k0, k0Solved, k0.Length);
+            Array.Copy(frozen, frozenSolved, frozen.Length);
             for (int a = 0; a < _areas.Length; a++)
             {
                 AreaInterchangeSpec s = _areas[a];
@@ -240,7 +257,7 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
             }
             changedAny = true;
         }
-        LastAreas = Outcomes(model, r!, k0, frozen, unsettledAll: false);
+        LastAreas = Outcomes(model, r!, k0Solved, frozenSolved, unsettledAll: false);
         Settled = false;
         LastNote = Join($"the area interchange did not settle within {_maxPasses} passes", dcNote);
         return r!;
@@ -288,6 +305,15 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
         }
         if (!finite || !(sum > 0.0))
             for (int j = 0; j < idx.Length; j++) a[j] = 1.0;
+        else if (double.IsPositiveInfinity(sum))
+        {
+            // #729: finite ranges whose sum overflows (two of 1e308) made every normalised share 0 in Allocate, so no
+            // correction was placed. The ranges are scaled by the largest (same proportions, a finite sum); a sum that
+            // does not overflow never comes here, so its shares are unchanged to the bit.
+            double max = 0.0;
+            for (int j = 0; j < idx.Length; j++) max = Math.Max(max, a[j]);
+            for (int j = 0; j < idx.Length; j++) a[j] /= max;
+        }
         return a;
     }
 
@@ -312,6 +338,9 @@ public sealed class AreaInterchangePowerFlow : IPowerFlowSolver
             bool f = inArea.Contains(br.From), t = inArea.Contains(br.To);
             if (f == t) continue;
             BranchEnd end = meteredEnds is not null && meteredEnds.TryGetValue(k, out BranchEnd me) ? me : BranchEnd.From;
+            // #961: an undefined end used to be read as the To end.
+            if (end != BranchEnd.From && end != BranchEnd.To)
+                throw new ArgumentException($"area interchange: branch {k}'s metered end is {(int)end}, neither From nor To.", nameof(meteredEnds));
             LineFlow lf = r.LineFlows[k];
             double p = end == BranchEnd.From ? lf.PFromMw : lf.PToMw;
             bool meteredInside = end == BranchEnd.From ? f : t;

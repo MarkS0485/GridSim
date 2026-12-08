@@ -50,7 +50,7 @@ public class CrashLogTests
     [Fact]
     public void Format_handles_no_args_and_a_non_exception_object()
     {
-        string text = CrashLog.Format("GridSim.Wpf", "not an exception", null, DateTime.UnixEpoch);
+        string text = CrashLog.Format("GridSim.App.Desktop", "not an exception", null, DateTime.UnixEpoch);
         Assert.Contains("args:    (none)", text, StringComparison.Ordinal);
         Assert.Contains("non-exception object thrown: System.String: not an exception", text, StringComparison.Ordinal);
     }
@@ -147,15 +147,5 @@ public class CrashLogTests
         Assert.True(report > 0, "the handler must call CrashReport.Write for an unexpected exception");
         Assert.DoesNotContain("Environment.Exit", handler[report..], StringComparison.Ordinal);
         Assert.Contains("is FileNotFoundException or DirectoryNotFoundException or CaseLoadException", handler, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Wpf_app_registers_all_three_crash_handlers_at_startup()
-    {
-        string src = File.ReadAllText(Path.Combine(Root(), "src", "GridSim.Wpf", "App.xaml.cs"));
-        Assert.Contains("DispatcherUnhandledException += OnDispatcherUnhandledException;", src, StringComparison.Ordinal);
-        Assert.Contains("AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;", src, StringComparison.Ordinal);
-        Assert.Contains("TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;", src, StringComparison.Ordinal);
-        Assert.Contains("CrashLog.Write(\"GridSim.Wpf\"", src, StringComparison.Ordinal);
     }
 }

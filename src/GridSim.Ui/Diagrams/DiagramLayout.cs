@@ -111,6 +111,18 @@ public static class DiagramLayout
             default: throw new ArgumentOutOfRangeException(nameof(end), end, "not a feeder end");
         }
 
+        // #740: every symbol and connection id the bay adds is checked before the model is touched, so a collision refuses
+        // the whole bay and leaves the diagram (and its version) as it was. The connection ids are Connect's default form.
+        string checkId = busbarId, checkPort = tapPort.Name;
+        foreach ((string Id, DiagramSymbolKind Kind, string Near, string? Far, string Label) c in chain)
+        {
+            if (model.HasSymbol(c.Id)) throw new ArgumentException($"duplicate symbol id '{c.Id}'", nameof(bayId));
+            string cid = $"{checkId}.{checkPort}-{c.Id}.{c.Near}";
+            if (model.HasConnection(cid)) throw new ArgumentException($"duplicate connection id '{cid}'", nameof(bayId));
+            checkId = c.Id;
+            checkPort = c.Far ?? "";
+        }
+
         var ids = new List<string>(chain.Count);
         var conns = new List<string>(chain.Count);
         string prevId = busbarId, prevPort = tapPort.Name;
@@ -145,6 +157,11 @@ public static class DiagramLayout
             throw new ArgumentException($"the lower busbar must be at least {4 * BayStart} below the upper (gap {lo.Position.Y - up.Position.Y})", nameof(lowerBusbarId));
         double x = up.Position.X;
         string cb1 = id + "/CB1", tx = id + "/TX", cb2 = id + "/CB2";
+        // #740: the ids first (see FeederBay), so a collision changes nothing.
+        foreach (string sid in new[] { cb1, tx, cb2 })
+            if (model.HasSymbol(sid)) throw new ArgumentException($"duplicate symbol id '{sid}'", nameof(id));
+        foreach (string cid in new[] { $"{upperBusbarId}.{up.Name}-{cb1}.A", $"{cb1}.B-{tx}.HV", $"{tx}.LV-{cb2}.A", $"{cb2}.B-{lowerBusbarId}.{lo.Name}" })
+            if (model.HasConnection(cid)) throw new ArgumentException($"duplicate connection id '{cid}'", nameof(id));
         model.Add(new DiagramSymbol(cb1, DiagramSymbolKind.CircuitBreaker, new ScreenPoint(x, up.Position.Y + BayStart)));
         model.Add(new DiagramSymbol(tx, DiagramSymbolKind.Transformer2W, new ScreenPoint(x, (up.Position.Y + lo.Position.Y) / 2), DiagramRotation.None, label));
         model.Add(new DiagramSymbol(cb2, DiagramSymbolKind.CircuitBreaker, new ScreenPoint(x, lo.Position.Y - BayStart)));

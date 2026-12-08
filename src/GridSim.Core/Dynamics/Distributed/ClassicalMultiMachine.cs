@@ -106,9 +106,20 @@ public static class ClassicalMultiMachine
         if (yReduced.GetLength(0) != n || yReduced.GetLength(1) != n)
             throw new ArgumentException("yReduced must be an nxn matrix.", nameof(yReduced));
         if (!(stepSeconds > 0) || !double.IsFinite(stepSeconds)) throw new ArgumentOutOfRangeException(nameof(stepSeconds), stepSeconds, "the step must be a finite number of seconds above 0 (NaN used to pass this check).");
+        // #181 dynamics-020: the duration and the nominal frequency were not checked, so a NaN, negative or huge duration
+        // was cast to an int step count unchecked (the DYN-10 pattern) and a NaN f0 ran a NaN swing.
+        if (!(durationSeconds >= 0) || !double.IsFinite(durationSeconds) || durationSeconds / stepSeconds > int.MaxValue - 1)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds), durationSeconds,
+                "the duration must be a finite number of seconds, 0 or above, of at most int.MaxValue - 1 steps.");
+        if (!(f0 > 0) || !double.IsFinite(f0))
+            throw new ArgumentOutOfRangeException(nameof(f0), f0, "the nominal frequency must be a finite number of hertz above 0.");
+        // #703: NaN never trips the COI comparison and +inf passes every separation, so either reported synchronism for any
+        // trajectory (the adaptive kernel already refuses them).
+        if (!(slipLimitRad > 0.0) || !double.IsFinite(slipLimitRad))
+            throw new ArgumentOutOfRangeException(nameof(slipLimitRad), slipLimitRad, "the slip limit must be a finite angle above 0 rad.");
 
         double ws = 2.0 * Math.PI * f0;
-        int steps = (int)Math.Round(durationSeconds / stepSeconds);
+        int steps = (int)Models.MultiMachineSubtransient.CoveringStepCount(durationSeconds, stepSeconds);   // #927: covers the duration (was Math.Round)
         // N047: the fault-edge tolerance (see Faulted below), the RMS engine's R249 rule.
         double edgeTolerance = stepSeconds * Models.MultiMachineSubtransient.StageTimeToleranceSteps;
 
@@ -272,6 +283,45 @@ public static class ClassicalMultiMachine
         var traces = new List<MachineTrace>(n);
         for (int i = 0; i < n; i++) traces.Add(new MachineTrace(tSeries[i], dSeries[i], wSeries[i]));
         return new Result(traces, inSync);
+    }
+
+    /// <summary>
+    /// #180: the electrical power of every machine at the angles <paramref name="delta"/> and internal voltages
+    /// <paramref name="eq"/> on the reduced admittance <paramref name="yReduced"/>, formed by EXACTLY the IEEE operations
+    /// the integrator's derivative uses (the same G / B split of the reduced matrix, the same deterministic batch SinCos of
+    /// the angle-difference row, the self term zeroed out of the row and added explicitly, the same two fixed-order
+    /// <see cref="Numerics.SimdKernels.Dot(double[], int, double[], int, int)"/> sums, which give the same bits at every
+    /// vector tier). <see cref="ClassicalInit"/> sets Pm to this, so the derivative's Pm - Pe at the undisturbed initial
+    /// state is exactly 0 and an undisturbed run is stationary bit for bit.
+    /// </summary>
+    internal static double[] ElectricalPowerAt(double[] eq, double[] delta, Complex[,] yReduced)
+    {
+        ArgumentNullException.ThrowIfNull(eq);
+        ArgumentNullException.ThrowIfNull(delta);
+        ArgumentNullException.ThrowIfNull(yReduced);
+        int n = eq.Length;
+        if (delta.Length != n || yReduced.GetLength(0) != n || yReduced.GetLength(1) != n)
+            throw new ArgumentException("eq, delta and yReduced must have the same machine count.", nameof(yReduced));
+        // Row-major copies of G and B, as the derivative reads its two-dimensional g / b arrays row by row.
+        var g = new double[n * n];
+        var b = new double[n * n];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) { g[i * n + j] = yReduced[i, j].Real; b[i * n + j] = yReduced[i, j].Imaginary; }
+        double[] dij = new double[n], sinB = new double[n], cosB = new double[n];
+        double[] ecos = new double[n], esin = new double[n];
+        var pe = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            double deli = delta[i];
+            for (int j = 0; j < n; j++) dij[j] = deli - delta[j];
+            Numerics.SimdKernels.SinCos(dij, sinB, cosB, n);
+            for (int j = 0; j < n; j++) { double e = eq[j]; ecos[j] = e * cosB[j]; esin[j] = e * sinB[j]; }
+            ecos[i] = 0.0; esin[i] = 0.0;
+            pe[i] = eq[i] * eq[i] * g[i * n + i]
+                  + eq[i] * (Numerics.SimdKernels.Dot(g, i * n, ecos, 0, n)
+                           + Numerics.SimdKernels.Dot(b, i * n, esin, 0, n));
+        }
+        return pe;
     }
 
     /// <summary>y = base + slope*h - one RK4 sub-step probe point, written into caller buffers

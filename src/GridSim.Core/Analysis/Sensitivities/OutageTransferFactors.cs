@@ -21,6 +21,7 @@ public static class OutageTransferFactors
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(factors);
+        factors.RequireBuiltFor(model, "Outage transfer factors");   // #1267 (P3)
         if (outageBranch < 0 || outageBranch >= model.Branches.Count)
             throw new ArgumentOutOfRangeException(nameof(outageBranch), outageBranch, $"the model has {model.Branches.Count} branches.");
         if (!model.Branches[outageBranch].InService)

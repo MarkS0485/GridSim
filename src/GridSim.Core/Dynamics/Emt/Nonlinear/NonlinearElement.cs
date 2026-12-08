@@ -51,6 +51,7 @@ public abstract class NonlinearElement : NodalElement
     protected virtual double StateValue => double.NaN;
 
     internal sealed override bool IsNonlinear => true;
+    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, From, To);
     internal sealed override void Configure(double dt, IntegrationRule rule) => ConfigureStep(dt, rule);
     internal sealed override void Reset() { ResetState(); _scale = 0.0; _iLast = InitialCurrent; }
     internal sealed override double CurrentScale => _scale;
@@ -116,6 +117,14 @@ public sealed class PiecewiseCurve
             // One point: a straight line through the origin.
             _x = new[] { 0.0, points[0].X, points[0].X * 2.0 };
             _y = new[] { 0.0, points[0].Y, points[0].Y * 2.0 };
+        }
+        // #1360: finite, increasing knots can still give a segment slope that overflows (1e308 / 1e-308), and the doubled
+        // knot of a one-point curve can overflow; either made Evaluate return NaN.
+        for (int k = 1; k < _x.Length; k++)
+        {
+            double slope = (_y[k] - _y[k - 1]) / (_x[k] - _x[k - 1]);
+            if (!double.IsFinite(_x[k]) || !double.IsFinite(_y[k]) || !double.IsFinite(slope))
+                throw new ArgumentException($"Characteristic segment {k} has a slope or end point that is not a finite number.", nameof(points));
         }
     }
 

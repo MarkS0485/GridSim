@@ -11,8 +11,8 @@ public sealed record HarmonicModelOptions
 {
     /// <summary>Default order set: odd harmonics 3..49 (the classic power-electronic spectrum; triplens are
     /// carried and only vanish in a balanced three-phase treatment, Phase 5).</summary>
-    public static readonly IReadOnlyList<int> DefaultOrders =
-        Enumerable.Range(1, 24).Select(k => 2 * k + 1).ToArray(); // 3,5,7,...,49
+    public static readonly IReadOnlyList<int> DefaultOrders =   // #659: read-only, so the shared default cannot be edited
+        Array.AsReadOnly(Enumerable.Range(1, 24).Select(k => 2 * k + 1).ToArray()); // 3,5,7,...,49
 
     /// <summary>The harmonic orders the penetration / scan drivers sweep. (The <c>Y(h)</c> builder takes one h.)
     /// Validated when set (<see cref="ValidateOrders"/>): at least one order, every order a positive integer, no order

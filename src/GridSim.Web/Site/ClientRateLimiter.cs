@@ -26,10 +26,15 @@ public sealed class ClientRateLimiter
     private const int PruneAbove = 4096;
     private static readonly TimeSpan IdleLife = TimeSpan.FromMinutes(2);
 
+    // #585: an entry's freshness and its removal are decided under the entry's own lock, so a prune can never drop a
+    // bucket a request has just refreshed (the next request used to start a full bucket, resetting the client's limit).
+    // A request that finds its entry already pruned takes the map's current one instead.
     private sealed class Entry(TokenBucket bucket, long stamp)
     {
         public TokenBucket Bucket { get; } = bucket;
         public long LastUse { get; set; } = stamp;
+        public bool Removed { get; set; }
+        public object Gate { get; } = new();
     }
 
     private readonly ConcurrentDictionary<string, Entry> _clients = new(StringComparer.Ordinal);
@@ -77,9 +82,16 @@ public sealed class ClientRateLimiter
         if (!Enabled || clientKey is null) return true;
         long now = _clock.GetTimestamp();
         if (_clients.Count > PruneAbove) Prune(now);
-        Entry e = _clients.GetOrAdd(clientKey, _ => new Entry(new TokenBucket(MaxPerMinute / 60.0, MaxPerMinute, _clock), now));
-        e.LastUse = now;
-        return e.Bucket.TryTake();
+        while (true)
+        {
+            Entry e = _clients.GetOrAdd(clientKey, _ => new Entry(new TokenBucket(MaxPerMinute / 60.0, MaxPerMinute, _clock), now));
+            lock (e.Gate)
+            {
+                if (e.Removed) continue;   // pruned between the lookup and the lock: use the map's entry
+                e.LastUse = now;
+                return e.Bucket.TryTake();
+            }
+        }
     }
 
     /// <summary>Seconds a refused client should wait: one token takes 60 / MaxPerMinute seconds, at least 1.</summary>
@@ -88,6 +100,11 @@ public sealed class ClientRateLimiter
     private void Prune(long now)
     {
         foreach ((string key, Entry e) in _clients)
-            if (_clock.GetElapsedTime(e.LastUse, now) > IdleLife) _clients.TryRemove(key, out _);
+            lock (e.Gate)
+            {
+                if (e.Removed || _clock.GetElapsedTime(e.LastUse, now) <= IdleLife) continue;
+                e.Removed = true;
+                _clients.TryRemove(new KeyValuePair<string, Entry>(key, e));
+            }
     }
 }

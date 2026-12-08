@@ -138,7 +138,7 @@ public static class BusFrequencyMeter
     }
 
     /// <summary>The largest magnitude of <c>(f[k] - f[k - nw]) / (nw dt)</c> over the series (0 for a series shorter than
-    /// the window).</summary>
+    /// the window; NaN when any windowed difference is NaN).</summary>
     public static double WorstWindowedRocof(double[] frequencyHz, int windowSamples, double stepSeconds)
     {
         ArgumentNullException.ThrowIfNull(frequencyHz);
@@ -148,7 +148,10 @@ public static class BusFrequencyMeter
         for (int k = windowSamples; k < frequencyHz.Length; k++)
         {
             double r = Math.Abs(frequencyHz[k] - frequencyHz[k - windowSamples]) / span;
-            if (!(r <= worst)) worst = r;   // NaN-safe: a NaN sample makes the result NaN, never hides it
+            // GR-504: a NaN sample makes the result NaN, never hides it. The old !(r <= worst) set worst to NaN and then let the
+            // next finite r (also !(r <= NaN)) replace it, erasing both the NaN and any larger rate seen before it.
+            if (double.IsNaN(r)) return double.NaN;
+            if (r > worst) worst = r;
         }
         return worst;
     }
@@ -175,6 +178,9 @@ public static class BusFrequencyMeter
         for (int k = 1; k < angleRad.Length; k++)
         {
             double d = angleRad[k] - angleRad[k - 1];
+            // #1042: an infinite difference never leaves the loops below (a NaN one skips them and stays NaN, as before).
+            if (double.IsInfinity(d))
+                throw new ArgumentException(FormattableString.Invariant($"The angle trace is not finite at sample {k} ({angleRad[k - 1]}, {angleRad[k]} rad); it cannot be unwrapped."), nameof(angleRad));
             double raw = d;
             while (d > Math.PI) d -= 2.0 * Math.PI;
             while (d <= -Math.PI) d += 2.0 * Math.PI;

@@ -60,6 +60,9 @@ public static class FormingKernel
             throw new InvalidOperationException(
                 "Grid-forming requested with zero real and zero virtual inertia - nothing forms the frequency. " +
                 "Set DynamicsConfig.VirtualInertiaMwS > 0 (or --forming-inertia).");
+        // #597: an infinite inertia makes the swing gain f0 / (2E) zero, so a disturbance would move nothing.
+        if (!double.IsFinite(e))
+            throw new InvalidOperationException("Grid-forming inertia (real plus virtual) must be finite; an infinite inertia freezes the frequency.");
         return e;
     }
 

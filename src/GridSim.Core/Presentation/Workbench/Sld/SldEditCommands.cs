@@ -104,6 +104,10 @@ public sealed class SldCaseDocument : ISldDocument, IDisposable
 
     public string Name => _displayName ?? Path.GetFileName(_s.RootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
     public string Folder => _s.RootPath;
+
+    /// <summary>The case editor's licence WARNING for the case as it stands (a user case over the free tier's bus cap), or
+    /// null. A warning only: the SLD editor never refuses on the licence.</summary>
+    public string? LicenceWarning => SaveGate.LicenceWarning(_s.BusCount, _s.IsBundled);
     public bool CanEdit => true;
     public GridModel Grid => _grid;
     public SldModel Model => _model;
@@ -121,7 +125,9 @@ public sealed class SldCaseDocument : ISldDocument, IDisposable
     public static SldCaseDocument Open(string folder, LicenceGate gate)
     {
         CaseSession s;
-        try { s = CaseSession.OpenV1(folder, gate); }
+        // B-licence-warn: the SLD editor needs no licence (the case editor's rule): a user case over the free tier's bus cap
+        // opens with a WARNING (LicenceWarning, and the save report's note); running it is still gated where it runs.
+        try { s = CaseSession.OpenV1(folder, gate, CaseLicenceRule.Warn); }
         catch (CaseLicenceDeniedException ex) { throw new InvalidDataException("The licence gate refused the case: " + ex.Message, ex); }
         if (s.Preflight.LoaderError is { } err) throw new InvalidDataException("The case does not load: " + err);
         return new SldCaseDocument(s, StageLoad(s) ?? throw new InvalidDataException("The case does not load."));
@@ -469,6 +475,10 @@ public sealed class SldSubstationDocument : ISldDocument
     private SubstationModel _model;
     private SldModel _sld;
     private string _text;
+    // final-013 (#400): the text as opened (or as last saved) and the writer's form of that model, so an edit that comes back
+    // to the opened content (a toggle and its undo) shows and keeps the file's own text and is not dirty.
+    private string _baselineText;
+    private string? _baselineWritten;
     private readonly List<(string Description, SldSetSwitch Do, SldSetSwitch Inverse)> _undo = [];
     private readonly List<(string Description, SldSetSwitch Do, SldSetSwitch Inverse)> _redo = [];
     private long _revision;
@@ -478,6 +488,7 @@ public sealed class SldSubstationDocument : ISldDocument
         _path = path;
         _baseline = bytes;
         _text = new System.Text.UTF8Encoding(false).GetString(bytes);
+        _baselineText = _text;
         _model = model;
         _sld = SldModel.From(model);
     }
@@ -531,9 +542,12 @@ public sealed class SldSubstationDocument : ISldDocument
     {
         var subs = _model.Substations.Select(s => s with { Switches = s.Switches.Select(x => x.Id == c.SwitchId ? x with { NormalOpen = c.Open } : x).ToList() }).ToList();
         // Every member but the substations is carried over member-wise, so nothing the file holds is lost on a switch edit.
+        _baselineWritten ??= SubstationJson.Write(_model);   // the first edit: _model is still the opened model
         SubstationModel next = _model.WithSubstations(subs);
         _text = SubstationJson.Write(next);
         _model = SubstationJson.Read(_text);   // the written form read back: what is shown is what is saved
+        // final-013 (#400): back at the opened content, the document holds the opened text again (clean; Save writes nothing).
+        if (string.Equals(_text, _baselineWritten, StringComparison.Ordinal)) _text = _baselineText;
         _sld = SldModel.From(_model);
         _revision++;
     }
@@ -558,17 +572,27 @@ public sealed class SldSubstationDocument : ISldDocument
         return SldCommandResult.Done("Redid: " + e.Description + ".");
     }
 
+    private static readonly object SubstationSaveLock = new();
+
     /// <summary>Write the file (a temporary sibling, then a move over the original). Nothing is written when nothing changed; a document opened from text cannot be saved.</summary>
     public SldSaveResult Save()
     {
         if (!File.Exists(_path)) return new SldSaveResult(false, "NOT SAVED: this document was not opened from a file.", ["NOT SAVED: this document was not opened from a file."]);
         if (!IsDirty) return new SldSaveResult(false, "No changes to save.", ["No changes to save."]);
-        if (!File.ReadAllBytes(_path).AsSpan().SequenceEqual(_baseline))
-            return new SldSaveResult(false, "NOT SAVED: the file changed on disk since it was opened.", ["NOT SAVED: the file changed on disk since it was opened."]);
-        string tmp = _path + ".gridsim-new";
-        File.WriteAllBytes(tmp, new System.Text.UTF8Encoding(false).GetBytes(_text));
-        File.Move(tmp, _path, overwrite: true);
+        // #872: the compare and the replace are one step for every document in this process (the web Workbench opens
+        // one file for many users), so two documents opened from one baseline cannot both pass the check and the
+        // later save silently discard the earlier one; the second now finds the file changed and is refused.
+        lock (SubstationSaveLock)
+        {
+            if (!File.ReadAllBytes(_path).AsSpan().SequenceEqual(_baseline))
+                return new SldSaveResult(false, "NOT SAVED: the file changed on disk since it was opened.", ["NOT SAVED: the file changed on disk since it was opened."]);
+            string tmp = _path + ".gridsim-new";
+            File.WriteAllBytes(tmp, new System.Text.UTF8Encoding(false).GetBytes(_text));
+            File.Move(tmp, _path, overwrite: true);
+        }
         _baseline = new System.Text.UTF8Encoding(false).GetBytes(_text);
+        _baselineText = _text;
+        _baselineWritten = _text;   // a saved (dirty) text is the writer's form
         return new SldSaveResult(true, "Saved " + Name + ".", ["Saved " + Name + "."]);
     }
 }

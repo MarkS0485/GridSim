@@ -22,13 +22,36 @@ namespace GridSim.Core.Analysis.StudyCases;
 /// </summary>
 public static class StudyCaseExpansion
 {
+    /// <summary>#1465 (D7, rule 6): the default limit on the memory the resolved cases of one expansion may hold (4 GiB,
+    /// by <see cref="EstimatedCaseBytes"/>): about 2,000 cases of gb-full. <see cref="Expand(PlanningMaster, StudyCaseModel,
+    /// BoundGroups?, Func{GridModel, string}, long)"/> takes another limit.</summary>
+    public const long DefaultMaxCaseBytes = 4L * 1024 * 1024 * 1024;
+
+    /// <summary>#1465: the memory <paramref name="cases"/> resolved copies of <paramref name="model"/> hold, estimated at 256
+    /// bytes per bus, branch and generator.</summary>
+    public static long EstimatedCaseBytes(GridModel model, long cases)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return Math.Max(0, cases) * 256L * (model.Buses.Count + model.Branches.Count + model.AllGenerators.Count + 1L);
+    }
+
     public static StudyCaseExpansionResult Expand(PlanningMaster master, StudyCaseModel studyCase, BoundGroups? groups,
-        Func<GridModel, string> caseHasher)
+        Func<GridModel, string> caseHasher) => Expand(master, studyCase, groups, caseHasher, DefaultMaxCaseBytes);
+
+    /// <summary>The expansion (see the class summary). #1465 (D7, rule 6): the number of (scenario, instant) cases and of
+    /// jobs is counted from the validated study case before any case is resolved, and an expansion whose resolved cases
+    /// would hold more than <paramref name="maxCaseBytes"/> is refused with <see cref="StudyCaseException"/> naming the
+    /// limit. A run's <c>--max-jobs</c> still applies when the jobs run (the run manifest lists every job of the
+    /// expansion).</summary>
+    public static StudyCaseExpansionResult Expand(PlanningMaster master, StudyCaseModel studyCase, BoundGroups? groups,
+        Func<GridModel, string> caseHasher, long maxCaseBytes)
     {
         ArgumentNullException.ThrowIfNull(master);
         ArgumentNullException.ThrowIfNull(studyCase);
         ArgumentNullException.ThrowIfNull(caseHasher);
+        if (maxCaseBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maxCaseBytes), maxCaseBytes, "The case memory limit must be positive.");
         Validate(studyCase, groups);
+        RequireWithinCaseLimit(master.Model, studyCase, maxCaseBytes);
 
         string masterCase = caseHasher(master.Model);
         var order = new List<string>();
@@ -69,6 +92,29 @@ public static class StudyCaseExpansion
         if (caseHasher(master.Model) != masterCase)
             throw new InvalidOperationException("The master model changed during expansion.");
         return new StudyCaseExpansionResult(master.MasterSha256, masterCase, cases, jobs);
+    }
+
+    // #1465: count the cases (and jobs) the loop below makes, from the validated study case alone, and refuse an expansion
+    // over the limit before any case is resolved.
+    private static void RequireWithinCaseLimit(GridModel model, StudyCaseModel studyCase, long maxCaseBytes)
+    {
+        long cases = 0, jobs = 0;
+        var ids = new List<string>();
+        if (studyCase.Studies.Any(s => s.Scenario is null)) ids.Add(StudyCaseVersions.BaseScenario);
+        ids.AddRange(studyCase.Scenarios.Select(s => s.Id));
+        foreach (string scenarioId in ids)
+        {
+            int studies = studyCase.Studies.Count(s => s.ScenarioId == scenarioId);
+            if (studies == 0) continue;
+            OperationScenario? scenario = scenarioId == StudyCaseVersions.BaseScenario ? null : studyCase.Scenarios.First(s => s.Id == scenarioId);
+            long instants = scenario?.Instants is null ? studyCase.Instants.Count : studyCase.Instants.Count(i => scenario.Instants.Contains(i.Id));
+            cases += instants;
+            jobs += instants * studies;
+        }
+        long need = EstimatedCaseBytes(model, cases);
+        if (need > maxCaseBytes)
+            throw new StudyCaseException(FormattableString.Invariant(
+                $"The study case expands to {cases} resolved cases ({jobs} jobs), about {need / (1024 * 1024)} MiB of cases, over the expansion limit of {maxCaseBytes / (1024 * 1024)} MiB (StudyCaseExpansion.DefaultMaxCaseBytes). Split the study case."));
     }
 
     private static string MembershipOf(GroupSummaryStudy study, BoundGroups? groups)

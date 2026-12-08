@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GridSimSample/GridSimSample.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GridSimSample.Tests/GridSimSample.Tests.csproj" />
+  </Folder>
+  <Folder Name="/bench/">
+    <Project Path="bench/GridSimSample.Bench/GridSimSample.Bench.csproj" />
+  </Folder>
+</Solution>

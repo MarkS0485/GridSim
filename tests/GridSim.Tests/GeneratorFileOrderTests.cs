@@ -38,8 +38,9 @@ public class GeneratorFileOrderTests
 
         Assert.Equal(new[] { "G1", "G2", "G3" }, copy.AllGenerators.Select(g => g.Name).ToArray());
         Assert.Equal(new[] { 11.0, 20.0, 31.0 }, copy.AllGenerators.Select(g => g.Pg).ToArray());
-        // The in-service list is exactly the list given, as before.
-        Assert.Same(redispatched, copy.Generators);
+        // The in-service list is exactly the list given, as before: since #824 (D7) the model's own copy of it.
+        Assert.Equal(redispatched, copy.Generators);
+        Assert.NotSame(redispatched, copy.Generators);
     }
 
     [Fact]

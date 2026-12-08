@@ -45,10 +45,7 @@ public sealed partial class B4GbLossThresholdsTests
     {
         Assert.Contains("StatusLampRules.IsRocofEvent(headline.RocofHzPerS)", Src("src", "GridSim.Web", "Projection", "StatusLamp.cs"));
         Assert.DoesNotContain("rocof >= FrequencyLimits.RocofLimitLegacyHzPerS", Src("src", "GridSim.Web", "Projection", "StatusLamp.cs"));
-        // Test retargeted 2026-10-20 (UI programme 0.2): the desktop lamp moved to
-        // src/GridSim.Ui/Dashboard/DashboardModel.cs; assertion unchanged, and strengthened: the WPF view-model must
-        // derive from that model, so the WPF lamp is the one pinned here.
+        // The desktop lamp is in src/GridSim.Ui/Dashboard/DashboardModel.cs.
         Assert.Contains("StatusLampRules.IsRocofEvent(f.RocofHzPerS)", Src("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs"));
-        Assert.Contains("public sealed class DashboardViewModel : DashboardModel", Src("src", "GridSim.Wpf", "DashboardViewModel.cs"));
     }
 }

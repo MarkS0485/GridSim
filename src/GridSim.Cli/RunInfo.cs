@@ -40,8 +40,53 @@ public static class RunInfo
         };
     }
 
+    /// <summary>experiment/accel-tier: the bulk tier's backend label ("cuda", "cpu"...) when a run used it (set by
+    /// <c>cycle --accel</c>); null otherwise.</summary>
+    public static string? AcceleratorTier { get; set; }
+
+    /// <summary>
+    /// experiment/accel-tier: the additive <c>accelerator</c> object of the run metadata: what the stock driver reported
+    /// (GridSim.Drivers probe) and one NVML reading per NVIDIA device when the metadata was written, so a timing can be
+    /// read against the card it ran on and the state it was in. Null unless a GPU backend or the bulk tier ran, so other
+    /// runs' metadata is unchanged.
+    /// </summary>
+    public static object? AcceleratorMetadata()
+    {
+        if (AcceleratorTier is null && !IsGpuBackend) return null;
+        GridSim.Drivers.AcceleratorReport rep = GridSim.Drivers.AcceleratorProbe.Probe();
+        using GridSim.Drivers.NvmlTelemetry? nvml = rep.Devices.Count > 0 ? GridSim.Drivers.NvmlTelemetry.TryOpen(out _) : null;
+        return new
+        {
+            tier = AcceleratorTier ?? "off",
+            cudaDriver = rep.CudaPresent ? rep.CudaVersionText : null,
+            nvidiaDriver = rep.NvmlDriverVersion,
+            devices = rep.Devices.Select(d => new
+            {
+                ordinal = d.Ordinal,
+                name = d.Name,
+                pciBusId = d.PciBusId,
+                computeCapability = $"{d.CcMajor}.{d.CcMinor}",
+                smCount = d.SmCount,
+                fp32ToFp64 = d.Fp32ToFp64Ratio,
+                memoryBytes = d.TotalMemoryBytes,
+                bar1Bytes = d.Bar1TotalBytes,
+                eccEnabled = d.EccEnabled,
+                telemetry = nvml?.Sample(d.PciBusId) is { } t ? new
+                {
+                    gpuUtilPct = t.GpuUtilPct,
+                    smClockMHz = t.SmClockMHz,
+                    memoryClockMHz = t.MemoryClockMHz,
+                    powerW = t.PowerW,
+                    temperatureC = t.TemperatureC,
+                    memoryUsedBytes = t.MemoryUsedBytes,
+                } : null,
+            }).ToArray(),
+            notes = rep.Notes,
+        };
+    }
+
     /// <summary>Indented JSON options, shared so no call builds its own (CA1869).</summary>
-    internal static readonly JsonSerializerOptions MetadataJson = new() { WriteIndented = true };
+    internal static readonly JsonSerializerOptions MetadataJson = new() { WriteIndented = true, NewLine = "\n" };
 
     /// <summary>Indented JSON options shared by the CLI's small report writers (one cached instance, CA1869).</summary>
     internal static JsonSerializerOptions IndentedJson => MetadataJson;
@@ -195,11 +240,15 @@ public static class RunInfo
             ramGb = Math.Round(RamGb(), 1),
             run = runDescription,
         };
-        if (GpuSolvesMetadata() is { } gpu)
+        object? gpu = GpuSolvesMetadata();
+        object? accel = AcceleratorMetadata();
+        if (gpu is not null || accel is not null)
         {
-            // RC4: additive on a GPU backend only; the CPU sidecar is byte-for-byte what it was.
+            // RC4: additive on a GPU backend only; the CPU sidecar is byte-for-byte what it was. experiment/accel-tier: the
+            // same for "accelerator", present only with a GPU backend or the cycle bulk tier.
             var node = JsonSerializer.SerializeToNode(meta, MetadataJson)!.AsObject();
-            node["gpuSolves"] = JsonSerializer.SerializeToNode(gpu, MetadataJson);
+            if (gpu is not null) node["gpuSolves"] = JsonSerializer.SerializeToNode(gpu, MetadataJson);
+            if (accel is not null) node["accelerator"] = JsonSerializer.SerializeToNode(accel, MetadataJson);
             File.WriteAllText(path, node.ToJsonString(MetadataJson));
             return;
         }

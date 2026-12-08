@@ -176,4 +176,19 @@ public sealed class SubstationJsonAndOverlayTests
         Assert.Throws<SubstationTopologyException>(() =>
             SubstationOverlayProjection.Project(Base(), ov.Records, new Dictionary<string, bool> { ["nope"] = true }));
     }
+
+    /// <summary>io3-006 (#327): the slack machine's only bay open on an unsplit bus: the generator is out of service and the bus
+    /// is no longer the slack (it stayed Slack and was solved as an infinite source at its stored voltage).</summary>
+    [Fact]
+    public void Io3_006_an_open_generator_bay_on_an_unsplit_slack_bus_makes_it_pq()
+    {
+        const string sub1 = """{ "id": "sub1", "kind": "substation", "refs": {}, "params": { "name": "Plant" } }""";
+        const string bbG = """{ "id": "bbG", "kind": "busbarSection", "parent": "sub1", "refs": { "bus": { "bus": 1 } }, "params": {} }""";
+        const string bayG = """{ "id": "bayG", "kind": "switchingDevice", "parent": "sub1", "refs": { "from": { "record": "bbG" }, "generator": { "generator": "G" } }, "params": { "device": "breaker", "normalOpen": true } }""";
+        CaseAssetOverlay ov = Overlay(sub1, bbG, bayG);
+        SubstationOverlayProjectionResult p = SubstationOverlayProjection.Project(Base(), ov.Records);
+        Assert.False(p.Model.AllGenerators.Single(g => g.Name == "G").InService);
+        Assert.Equal(BusType.Pq, p.Model.Buses.Single(b => b.Id == 1).Type);
+        Assert.Contains(p.Dispositions, d => d.StartsWith("bus 1: every in-service generator", StringComparison.Ordinal));
+    }
 }

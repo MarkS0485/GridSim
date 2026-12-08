@@ -10,7 +10,7 @@ namespace GridSim.Ui.Presentation;
 /// <para>Moved here from the WPF <c>Visuals/Palette.cs</c> (UI programme Phase 0.2) so the planned Avalonia app reads
 /// the same colours from the same code. The arithmetic is the old WPF arithmetic, operation for operation: every byte
 /// of every colour is unchanged (the WPF <c>Palette</c> now converts these results to its own <c>Color</c> type, and
-/// <c>UiColourRampsTests</c> pins the ramps against a verbatim copy of the old code).</para>
+/// <c>UiColourRampsTests</c> (retired with WPF, 2026-12-01) pinned the ramps against a verbatim copy of the old code).</para>
 /// </summary>
 public static class ColourRamps
 {

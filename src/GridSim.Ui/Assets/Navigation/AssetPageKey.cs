@@ -2,7 +2,7 @@ namespace GridSim.Ui.Assets.Navigation;
 
 // UI programme ASSETS A3: the identity of a page the asset explorer shows. The A2 page models keep the identity they
 // were opened with (a model index confirmed by bus or ends and model name, or a bus id) private, and their public
-// surface is pinned against the old WPF pages (UiAssetPagesParityTests fails on any property added to either side), so
+// surface is pinned against the old WPF pages (UiAssetPagesParityTests, retired with WPF on 2026-12-01, failed on any property added to either side), so
 // the navigator does not ask a page who it is: it records the key at the moment the explorer makes the page, through
 // the explorer's own page factories (NavigableAssetExplorer). The key is exactly the argument list of that factory.
 

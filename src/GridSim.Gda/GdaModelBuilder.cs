@@ -303,6 +303,10 @@ public static class GdaModelBuilder
     public static GdaBuildResult Build(LtdsDataset ds, GdaBuildOptions? options = null)
     {
         var opt = options ?? new GdaBuildOptions();
+        // #1417: an undefined convention used to take the ohmic path (anything but PercentOn100Mva did), so a typo or a
+        // newer enum value converted every impedance on the wrong base. Refused before any value is converted.
+        if (!Enum.IsDefined(ds.Convention))
+            throw new ArgumentOutOfRangeException(nameof(ds), ds.Convention, "The LTDS dataset's impedance convention is not one this build knows.");
         bool percent = ds.Convention == ImpedanceConvention.PercentOn100Mva;
         var notes = new List<string>();
         notes.AddRange(ds.SourceNotes);   // N194: the reader's own notes first (none for NGED; one for NPg since N202)

@@ -51,6 +51,12 @@ public sealed class Ieeet1
         if (exciterTimeSeconds <= 0.0) throw new ArgumentOutOfRangeException(nameof(exciterTimeSeconds), "Te must be > 0.");
         if (feedbackTimeSeconds <= 0.0) throw new ArgumentOutOfRangeException(nameof(feedbackTimeSeconds), "Tf must be > 0.");
         if (saturationA < 0.0) throw new ArgumentOutOfRangeException(nameof(saturationA), "Aex must be >= 0.");
+        // #608: the checks above pass NaN (and infinity); an infinite Te froze the exciter and a NaN Kf made the first
+        // rate feedback NaN (NaN * 0).
+        if (!double.IsFinite(exciterTimeSeconds))
+            throw new ArgumentOutOfRangeException(nameof(exciterTimeSeconds), exciterTimeSeconds, "IEEET1: Te must be a finite number of seconds.");
+        if (!double.IsFinite(feedbackGain))
+            throw new ArgumentOutOfRangeException(nameof(feedbackGain), feedbackGain, "IEEET1: Kf must be a finite number.");
         _ka = regulatorGain; _ta = regulatorTimeSeconds; _ke = exciterConstant; _te = exciterTimeSeconds;
         _aex = saturationA; _bex = saturationB; _kf = feedbackGain; _tf = feedbackTimeSeconds;
         _regulator = new FirstOrderLag(regulatorGain, regulatorTimeSeconds, regulatorMinPu, regulatorMaxPu);

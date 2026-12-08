@@ -47,11 +47,14 @@ public sealed class ScadaService
 
         // Every web point is refreshed on every frame (no STALE state), so each reading's stamp is this frame's clock.
         string stamp = FrameProjector.FormatClock(f.Hour);
+        // GR-483: as the desktop console (ScadaModel), a solved quantity from a frame that did not converge is never good
+        // data; nor is a value that is missing from the result or not a finite number.
+        bool solveValid = r.Converged;
 
         foreach (Point p in _register)
         {
             double value = 0, loadPct = 0;
-            bool alarm = false;
+            bool alarm = false, invalid = false;
             string quality = "GOOD";
 
             switch (p.Kind)
@@ -61,6 +64,7 @@ public sealed class ScadaService
                     int si = idIndex.GetValueOrDefault(b.Id, -1);
                     double vm = si >= 0 && si < r.Vm.Length ? r.Vm[si] : 1.0;
                     value = vm * b.BaseKv;
+                    invalid = !solveValid || si < 0 || si >= r.Vm.Length || !double.IsFinite(value);
                     alarm = vm < ScadaThresholds.VoltageBandLowPu || vm > ScadaThresholds.VoltageBandHighPu;   // outside a generous operational band
                     break;
                 case Kind.BranchP:
@@ -85,9 +89,11 @@ public sealed class ScadaService
                             else if (!watch && wasWatch) _inWatch.Remove(p.Tag);
                         }
                     }
+                    invalid = !solveValid || p.Index >= r.LineFlows.Count || !double.IsFinite(value) || !double.IsFinite(loadPct);
                     break;
                 case Kind.OltcTap:
                     value = p.Index < f.Model.Branches.Count ? f.Model.Branches[p.Index].TapRatio : 1.0;
+                    invalid = !solveValid;
                     break;
                 case Kind.SystemFreq:
                     value = f.FrequencyHz;
@@ -95,19 +101,22 @@ public sealed class ScadaService
                     // +/-0.2 Hz operational band), not the wider statutory band. N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04):
                     // the band about the frame's own nominal (the constants themselves at 50 Hz).
                     alarm = ScadaThresholds.IsFrequencyAlarm(f.FrequencyHz, f.Model.FrequencyHz);
+                    invalid = !double.IsFinite(f.FrequencyHz);
                     break;
             }
 
-            if (alarm) { quality = "ALARM"; alarms++; } else good++;
+            // GR-483: an invalid reading is neither good nor an alarm, and it neither raises nor clears an alarm.
+            if (invalid) { quality = "INVALID"; alarm = false; }
+            else if (alarm) { quality = "ALARM"; alarms++; } else good++;
 
             // Log rising/falling edges into the alarm event log.
             bool wasAlarmed = _inAlarm.Contains(p.Tag);
-            if (alarm && !wasAlarmed)
+            if (!invalid && alarm && !wasAlarmed)
             {
                 _inAlarm.Add(p.Tag);
                 LogEvent(FrameProjector.FormatClock(f.Hour), PriorityOf(p.Kind), p.Tag, $"{p.Description} entered alarm ({value:0.00} {p.Units})");
             }
-            else if (!alarm && wasAlarmed)
+            else if (!invalid && !alarm && wasAlarmed)
             {
                 _inAlarm.Remove(p.Tag);
                 LogEvent(FrameProjector.FormatClock(f.Hour), ScadaThresholds.PriorityInformation, p.Tag, $"{p.Description} cleared");

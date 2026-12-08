@@ -23,7 +23,7 @@ namespace GridSim.Ui.Tabs.Generation;
 /// none) and has already written the log line and the alarm.</para>
 ///
 /// <para>No numerics are new here: the study is <see cref="DashboardModel.AnalyseTrip"/> (Core
-/// <c>FrequencyDynamics</c>), fed the same three numbers the WPF window computed. UiTripSwingStudyParityTests compares
+/// <c>FrequencyDynamics</c>), fed the same three numbers the WPF window computed. UiTripSwingStudyParityTests (retired with WPF, 2026-12-01) compared
 /// every input, the log line, the alarm and the whole dashboard state against a verbatim copy of the old WPF code.</para>
 /// </summary>
 public static class TripSwingStudy

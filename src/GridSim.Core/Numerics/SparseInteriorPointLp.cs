@@ -13,7 +13,8 @@ public enum SparseLpStatus
 {
     /// <summary>Primal feasibility, dual feasibility and the duality gap all met the tolerance.</summary>
     Optimal,
-    /// <summary>The iterates grew without bound (above 1e12): the LP is infeasible or unbounded. No optimum is returned.</summary>
+    /// <summary>The iterates grew without bound (above 1e12, or 1e6 times the largest datum when that is more): the LP is
+    /// infeasible or unbounded. No optimum is returned.</summary>
     InfeasibleOrUnbounded,
     /// <summary>The iteration cap was reached first.</summary>
     IterationCap,
@@ -53,6 +54,17 @@ public sealed record SparseLpResult(
 /// relative dual residual |rc| / (1 + |c|) and the relative gap |c'x - (b'y + lo'z - hi'w)| / (1 + |c'x|) are all at or
 /// below the tolerance (1e-9 by default; infinity norms). Every loop runs in a fixed order, so the result is
 /// bit-identical from run to run.</para>
+///
+/// <para><b>Badly scaled data (#347).</b> The method starts from unit multipliers and slacks of at least 1 and regularises
+/// with an absolute 1e-9, so an LP whose right-hand side and bounds, or whose costs, are far from 1 (quantities in W or
+/// Wh rather than MW) can fail to converge although it is feasible and bounded. Such a solve that ends without an optimum
+/// is retried once on the same LP scaled by powers of two: x, b and the bounds by 2^-kp, c by 2^-kq, where 2^kp and 2^kq
+/// are the binary orders of the largest |b| or |bound| and of the largest |c|, taken only when that order is above 20 or
+/// below -20 (else 0). Powers of two do not round (short of subnormal numbers), so the scaled LP is the same LP; its
+/// optimum is scaled back exactly (x by 2^kp; y, z, w by 2^kq) and the objective is c'x of the original data. The retry's
+/// result is returned only when it is optimal; otherwise the first result is. The first solve is the unscaled method
+/// itself, so every LP that reaches its optimum unscaled gives the same steps and bits as before, and an LP with data
+/// within 2^-20 .. 2^21 is never retried.</para>
 /// </summary>
 public static class SparseInteriorPointLp
 {
@@ -66,6 +78,17 @@ public static class SparseInteriorPointLp
     private const double Regularisation = 1e-9;
     private const double DivergenceLimit = 1e12;
 
+    // #347: a retry is scaled only when the data's binary order is beyond this (2^21 ~ 2.1e6 and 2^-20 ~ 9.5e-7).
+    private const int ScaleDeadBand = 20;
+
+    // leftovers-002 (#347): the middle of [lo, hi] without overflow: (lo + hi) / 2 when that is finite (the same bits as
+    // before), else lo / 2 + hi / 2.
+    private static double Middle(double lo, double hi)
+    {
+        double m = (lo + hi) / 2;
+        return double.IsFinite(m) ? m : lo / 2 + hi / 2;
+    }
+
     /// <summary>Solve <paramref name="lp"/>. Throws <see cref="ArgumentException"/> for a malformed problem (sizes that
     /// do not agree, an entry outside A, a value that is not finite, a lower bound above its upper bound or an infinite
     /// bound on the wrong side).</summary>
@@ -78,6 +101,56 @@ public static class SparseInteriorPointLp
         if (maxIterations < 1)
             throw new ArgumentOutOfRangeException(nameof(maxIterations), maxIterations, "The LP needs at least one iteration.");
 
+        SparseLpResult first = Core(lp, tolerance, maxIterations);
+        if (first.Optimal) return first;
+
+        // #347: badly scaled data: one retry on the LP scaled by powers of two (exact), returned only when it is optimal.
+        int kp = ScaleOrder(Math.Max(NormInf(lp.B), FiniteBoundNorm(lp.Lower, lp.Upper)));
+        int kq = ScaleOrder(NormInf(lp.C));
+        if (kp == 0 && kq == 0) return first;
+        var scaled = new SparseLpProblem(lp.Rows, lp.Columns, lp.A, ScaleAll(lp.B, -kp), ScaleAll(lp.C, -kq),
+            ScaleAll(lp.Lower, -kp), ScaleAll(lp.Upper, -kp));
+        SparseLpResult second = Core(scaled, tolerance, maxIterations);
+        if (!second.Optimal) return first;
+        double[] x = ScaleAll(second.X, kp);
+        return new SparseLpResult(second.Status, second.Iterations, Dot(lp.C, x), x, ScaleAll(second.Y, kq),
+            ScaleAll(second.LowerDual, kq), ScaleAll(second.UpperDual, kq), second.PrimalResidual, second.DualResidual,
+            second.RelativeGap,
+            FormattableString.Invariant($"{second.Message} on the LP scaled by 2^{-kp} (x, b, bounds) and 2^{-kq} (c); unscaled: {first.Message}"));
+    }
+
+    /// <summary>#347: the binary order of <paramref name="largest"/> when it is beyond the dead band, else 0.</summary>
+    private static int ScaleOrder(double largest)
+    {
+        if (!(largest > 0) || !double.IsFinite(largest)) return 0;
+        int e = Math.ILogB(largest);
+        return Math.Abs(e) > ScaleDeadBand ? e : 0;
+    }
+
+    /// <summary>The largest finite |bound|.</summary>
+    private static double FiniteBoundNorm(double[] lo, double[] hi)
+    {
+        double mx = 0;
+        for (int j = 0; j < lo.Length; j++)
+        {
+            if (double.IsFinite(lo[j])) mx = Math.Max(mx, Math.Abs(lo[j]));
+            if (double.IsFinite(hi[j])) mx = Math.Max(mx, Math.Abs(hi[j]));
+        }
+        return mx;
+    }
+
+    /// <summary>A copy of <paramref name="v"/> times 2^<paramref name="k"/> (exact; infinities and zeros kept).</summary>
+    private static double[] ScaleAll(double[] v, int k)
+    {
+        var r = new double[v.Length];
+        for (int i = 0; i < v.Length; i++) r[i] = Math.ScaleB(v[i], k);
+        return r;
+    }
+
+    /// <summary>The interior point method itself on a validated <paramref name="lp"/> (the body of <see cref="Solve"/>
+    /// before #347, unchanged).</summary>
+    private static SparseLpResult Core(SparseLpProblem lp, double tolerance, int maxIterations)
+    {
         int m = lp.Rows, n = lp.Columns;
         double[] lo = lp.Lower, hi = lp.Upper, b = lp.B, c = lp.C;
         var hasLo = new bool[n];
@@ -99,7 +172,7 @@ public static class SparseInteriorPointLp
         var y = new double[m];
         for (int j = 0; j < n; j++)
         {
-            x[j] = hasLo[j] && hasHi[j] ? (lo[j] + hi[j]) / 2 : hasLo[j] ? lo[j] + 1 : hasHi[j] ? hi[j] - 1 : 0.0;
+            x[j] = hasLo[j] && hasHi[j] ? Middle(lo[j], hi[j]) : hasLo[j] ? lo[j] + 1 : hasHi[j] ? hi[j] - 1 : 0.0;
             if (hasLo[j]) { s[j] = Math.Max(x[j] - lo[j], 1.0); z[j] = 1.0; }
             if (hasHi[j]) { t[j] = Math.Max(hi[j] - x[j], 1.0); w[j] = 1.0; }
         }
@@ -114,6 +187,10 @@ public static class SparseInteriorPointLp
             if (hasHi[j]) boundNorm = Math.Max(boundNorm, Math.Abs(hi[j]));
         }
         double cNorm = NormInf(c);
+        // leftovers-002 (#347): the divergence test is relative to the data: an LP whose bounds or costs pass 1e6 (so its
+        // optimum or multipliers may pass 1e12) has the limit 1e6 x its largest datum; it was reported InfeasibleOrUnbounded
+        // even at iteration 0 (a box midpoint above 1e12). Data up to 1e6 keep the limit 1e12.
+        double divergenceLimit = Math.Max(DivergenceLimit, 1e6 * Math.Max(Math.Max(bNorm, cNorm), boundNorm));
 
         var rb = new double[m];
         var rc = new double[n];
@@ -156,10 +233,10 @@ public static class SparseInteriorPointLp
                 message = $"optimal after {it} iteration(s)";
                 break;
             }
-            if (NormInf(x) > DivergenceLimit || NormInf(y) > DivergenceLimit || NormInf(z) > DivergenceLimit || NormInf(w) > DivergenceLimit)
+            if (NormInf(x) > divergenceLimit || NormInf(y) > divergenceLimit || NormInf(z) > divergenceLimit || NormInf(w) > divergenceLimit)
             {
                 status = SparseLpStatus.InfeasibleOrUnbounded;
-                message = $"the iterates passed {DivergenceLimit.ToString("E0", CultureInfo.InvariantCulture)} after {it} iteration(s): the LP is infeasible or unbounded";
+                message = $"the iterates passed {divergenceLimit.ToString("E0", CultureInfo.InvariantCulture)} after {it} iteration(s): the LP is infeasible or unbounded";
                 break;
             }
             if (it == maxIterations) break;
@@ -313,8 +390,8 @@ public static class SparseInteriorPointLp
             if (!double.IsFinite(lp.C[j])) throw new ArgumentException($"LP: c[{j}] is not a finite number.", nameof(lp));
             double l = lp.Lower[j], h = lp.Upper[j];
             if (double.IsNaN(l) || double.IsNaN(h) || double.IsPositiveInfinity(l) || double.IsNegativeInfinity(h))
-                throw new ArgumentException($"LP: variable {j} has bounds {l} .. {h}; a bound must be a number, a lower one finite or -inf, an upper one finite or +inf.", nameof(lp));
-            if (l > h) throw new ArgumentException($"LP: variable {j} has its lower bound {l} above its upper bound {h}.", nameof(lp));
+                throw new ArgumentException(FormattableString.Invariant($"LP: variable {j} has bounds {l} .. {h}; a bound must be a number, a lower one finite or -inf, an upper one finite or +inf."), nameof(lp));
+            if (l > h) throw new ArgumentException(FormattableString.Invariant($"LP: variable {j} has its lower bound {l} above its upper bound {h}."), nameof(lp));
         }
     }
 

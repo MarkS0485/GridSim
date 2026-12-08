@@ -358,7 +358,7 @@ internal sealed class RmsSequenceNetworks
             throw new InvalidOperationException($"{what}: the zero-sequence network at the fault point cannot be solved ({ex.Message}).", ex);
         }
         if (!double.IsFinite(z0.Real) || !double.IsFinite(z0.Imaginary))
-            throw new InvalidOperationException($"{what}: the zero-sequence Thevenin impedance at the fault point is not finite ({z0}).");
+            throw new InvalidOperationException(FormattableString.Invariant($"{what}: the zero-sequence Thevenin impedance at the fault point is not finite ({z0})."));
         return (z2, z0, true);
     }
 
@@ -393,7 +393,7 @@ internal sealed class RmsSequenceNetworks
             throw new InvalidOperationException($"{what}: the {sequence}-sequence network at the fault point cannot be solved ({ex.Message}).", ex);
         }
         if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
-            throw new InvalidOperationException($"{what}: the {sequence}-sequence Thevenin impedance at the fault point is not finite ({z}).");
+            throw new InvalidOperationException(FormattableString.Invariant($"{what}: the {sequence}-sequence Thevenin impedance at the fault point is not finite ({z})."));
         return z;
     }
 
@@ -561,15 +561,15 @@ public static partial class RmsTransientStability
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(clearingActions);
         if (!(stepSeconds > 0.0) || !double.IsFinite(stepSeconds))
-            throw new ArgumentOutOfRangeException(nameof(stepSeconds), $"The CCT step must be positive and finite (got {stepSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(stepSeconds), FormattableString.Invariant($"The CCT step must be positive and finite (got {stepSeconds})."));
         if (!(maxSeconds > 0.0) || !double.IsFinite(maxSeconds))
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window must be positive and finite (got {maxSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window must be positive and finite (got {maxSeconds})."));
         if (iterations < 1)
             throw new ArgumentOutOfRangeException(nameof(iterations), $"The CCT bisection needs at least one halving (got {iterations}).");
         if (scanSteps < 0)
             throw new ArgumentOutOfRangeException(nameof(scanSteps), $"The CCT scan depth must be 0 or more steps (got {scanSteps}).");
         if (!(onsetSeconds > 0.0) || !double.IsFinite(onsetSeconds))
-            throw new ArgumentOutOfRangeException(nameof(onsetSeconds), $"The fault onset must be positive and finite (got {onsetSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(onsetSeconds), FormattableString.Invariant($"The fault onset must be positive and finite (got {onsetSeconds})."));
         for (int i = 0; i < clearingActions.Count; i++)
         {
             RmsEvent? a = clearingActions[i] ?? throw new ArgumentException($"clearingActions[{i}] is null.", nameof(clearingActions));
@@ -583,10 +583,10 @@ public static partial class RmsTransientStability
 
         double stepsInWindow = maxSeconds / stepSeconds + MultiMachineSubtransient.StageTimeToleranceSteps;
         if (stepsInWindow < 1.0)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s is shorter than "
-                + $"one integration step ({stepSeconds} s); there is no clearing time to search.");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s is shorter than ")
+                + FormattableString.Invariant($"one integration step ({stepSeconds} s); there is no clearing time to search."));
         if (stepsInWindow > int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s holds more than {int.MaxValue} steps.");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s holds more than {int.MaxValue} steps."));
         int maxSteps = (int)Math.Floor(stepsInWindow);
 
         int unsettledTrials = 0;

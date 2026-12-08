@@ -82,14 +82,23 @@ public static class StepRegulators
                 if (r.Taps[0] != r.Taps[1] || r.Taps[1] != r.Taps[2])
                     throw new ArgumentException($"regulator '{r.Name}': a closed delta carries one ratio, so its three taps must be equal (got {r.Taps[0]}, {r.Taps[1]}, {r.Taps[2]}).");
                 break;
+            default:
+                // #1014: an undefined connection passed here and Build then added no unit at all (the regulator vanished).
+                throw new ArgumentException($"regulator '{r.Name}': connection {(int)r.Connection} is not a regulator connection (wye, open delta or closed delta).");
         }
         if (r.Ldc is not null)
         {
             if (r.Connection != RegulatorConnection.Wye) throw new ArgumentException($"regulator '{r.Name}': line-drop compensation is modelled for wye regulators only; a delta regulator keeps its fixed taps.");
             if (r.Ldc.Count != r.Phases.Count) throw new ArgumentException($"regulator '{r.Name}': one compensator setting per listed phase is needed.");
             foreach (LdcSettings l in r.Ldc)
+            {
                 if (!(l.VSetVolts > 0 && l.BandwidthVolts > 0 && l.PtRatio > 0 && l.CtPrimaryAmps > 0 && double.IsFinite(l.RVolts) && double.IsFinite(l.XVolts)))
                     throw new ArgumentException($"regulator '{r.Name}': compensator settings need a voltage level, bandwidth, PT ratio and CT rating above 0 and finite R and X.");
+                // #528: an infinite level, bandwidth, PT or CT setting passed the check above and drove the tap search to a
+                // plausible wrong answer (full boost, or "in band" without moving).
+                if (!(double.IsFinite(l.VSetVolts) && double.IsFinite(l.BandwidthVolts) && double.IsFinite(l.PtRatio) && double.IsFinite(l.CtPrimaryAmps)))
+                    throw new ArgumentException($"regulator '{r.Name}': the compensator voltage level, bandwidth, PT ratio and CT rating must be finite.");
+            }
         }
     }
 
@@ -179,12 +188,15 @@ public sealed class RegulatedFrame
         IReadOnlyList<FrameTransformerUnit>? units = null, IReadOnlyList<BankSpec>? banks = null, IReadOnlyList<StepRegulator>? regulators = null)
     {
         Name = name;
+        ArgumentNullException.ThrowIfNull(sources);
         _nodes = nodes.ToList();
-        _sources = sources;
+        // #739: every caller collection is copied (nodes, branches and units already were), so a list changed after this
+        // constructor validated it cannot change what Build assembles.
+        _sources = sources.ToArray();
         _branches = branches.ToList();
-        _loads = loads ?? Array.Empty<FrameLoad>();
-        _earthing = earthing ?? Array.Empty<EarthingElement>();
-        _grids = grids ?? Array.Empty<EarthGrid>();
+        _loads = loads is null ? Array.Empty<FrameLoad>() : loads.ToArray();
+        _earthing = earthing is null ? Array.Empty<EarthingElement>() : earthing.ToArray();
+        _grids = grids is null ? Array.Empty<EarthGrid>() : grids.ToArray();
         _units = (units ?? Array.Empty<FrameTransformerUnit>()).ToList();
         foreach (BankSpec b in banks ?? Array.Empty<BankSpec>())
         {
@@ -194,7 +206,10 @@ public sealed class RegulatedFrame
             _branches.AddRange(p.Branches);
             _notes.AddRange(p.Notes);
         }
-        Regulators = regulators ?? Array.Empty<StepRegulator>();
+        // #739: the regulators too, each with its own copy of its phase, tap and compensator lists (validated here once).
+        Regulators = regulators is null
+            ? Array.Empty<StepRegulator>()
+            : Array.AsReadOnly(regulators.Select(r => r with { Phases = r.Phases.ToArray(), Taps = r.Taps.ToArray(), Ldc = r.Ldc?.ToArray() }).ToArray());
         foreach (StepRegulator r in Regulators) StepRegulators.Validate(r);
     }
 

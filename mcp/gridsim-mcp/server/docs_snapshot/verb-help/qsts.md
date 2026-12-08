@@ -50,7 +50,9 @@ Controllers (timed mode):
   `ratedMva`.
 - **Storage**: `ratedMw`, `capacityMwh`, `initialSoc`, `socMin`, `socMax`, `chargeEfficiency`, `dischargeEfficiency`, and
   `dispatch.mode` `schedule` (MW `profile`, discharge positive), `peak-shave` (keep the active power into `branch` at its
-  From end between `lowMw` and `highMw`) or `self-consumption` (cover its bus's demand net of PV there). The power is held
+  From end, From to To positive, between `lowMw` and `highMw`; the unit must be downstream of the branch, on its To side
+  and fed through it radially, or the study is refused naming the unit and the branch) or `self-consumption` (cover its
+  bus's demand net of PV there). The power is held
   for the step; E(k+1) = E(k) + eta_c Pc dt - Pd / eta_d dt; the power is limited so the energy stays within the SOC limits.
 
 The study file (`gridsim-qsts/1`; every key checked, unknown keys refused):
@@ -110,8 +112,10 @@ Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file
 ([Result files](#result-files)): the summary (`case`, `buses`, `engine`, `mode`, `step_seconds`, `steps`, `completed`,
 `unsettled_steps`, `tap_operations`, `capacitor_operations`, `vmin_pu`, `vmax_pu`, `load_mwh`, `loss_mwh`, `source_mwh`,
 `pv_available_mwh`, `pv_mwh`, `pv_curtailed_mwh`, `storage_charge_mwh`, `storage_discharge_mwh`, `buses_violating`,
-`branches_violating`, `digest`: a SHA-256 over every number of the run, equal between two runs exactly when they agree to
-the bit) and the tables `steps` (`step,time_s,settled,solves,iterations,vmin_pu,vmin_bus,vmax_pu,vmax_bus,
+`branches_violating`, `digest`: `qsts-v2:` and a SHA-256 over the run's identity (control mode, step length, bus ids,
+device names, operation counts) and every number of the run, equal between two runs exactly when they describe the same
+study and devices and agree to the bit; a 64-hex digest with no prefix, recorded before this format, still verifies as
+version 1, which hashed the numbers only, #818) and the tables `steps` (`step,time_s,settled,solves,iterations,vmin_pu,vmin_bus,vmax_pu,vmax_bus,
 max_loading_pct,max_loading_branch,loss_mw,loss_mvar,load_mw,source_mw,pv_available_mw,pv_mw,pv_mvar,storage_mw`),
 `devices` (`kind,name,operations`), `operations` (the log: `step,time_s,kind,device,from,to,sensed,control_iteration`),
 `bus_violations` (`bus_id,seconds_above,seconds_below,pu_seconds_above,pu_seconds_below,max_pu,min_pu`),

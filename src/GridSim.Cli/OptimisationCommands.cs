@@ -113,7 +113,9 @@ internal static class OptimisationCommands
         FillReport(rows);
         if (path is null) return;
         string text = Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase) ? OptimisationReport.Json(verb, rows) : OptimisationReport.Csv(rows);
-        File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
+        // cli-c-024: through the output policy (D-DOC-072), as dist-opt writes the same table: a target that is an input of
+        // the run is refused (exit 2) instead of being replaced, and a missing folder is created.
+        File.WriteAllText(CliFiles.Output(path, $"{verb} result table"), CliFiles.Lf(text), new System.Text.UTF8Encoding(false));   // #154
         Console.WriteLine($"  result written to {path}");
     }
 
@@ -183,7 +185,7 @@ internal static class OptimisationCommands
         if (a.Str("--controls") is { } cf)
         {
             string text;
-            try { text = File.ReadAllText(cf); }
+            try { text = GridSim.Core.IO.InputFile.ReadAllText(cf); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"error: acopf-opt: cannot read --controls '{cf}': {ex.Message}"); return CliExit.InputError; }
             controls = OpfControlSet.Parse(text, m);
         }
@@ -307,7 +309,7 @@ internal static class OptimisationCommands
 
     private static string ReadText(string flag, string path)
     {
-        try { return File.ReadAllText(path); }
+        try { return GridSim.Core.IO.InputFile.ReadAllText(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new InvalidDataException($"cannot read {flag} '{path}': {ex.Message}"); }
     }
 
@@ -316,7 +318,7 @@ internal static class OptimisationCommands
     private static IReadOnlyList<double> ReadRamps(string path, GridModel m)
     {
         string text;
-        try { text = File.ReadAllText(path); }
+        try { text = GridSim.Core.IO.InputFile.ReadAllText(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new InvalidDataException($"cannot read --ramp-file '{path}': {ex.Message}"); }
         try
         {
@@ -372,13 +374,16 @@ internal static class OptimisationCommands
         if (a.Positional!.EndsWith(".m", StringComparison.OrdinalIgnoreCase))
         {
             string path = Gated.ResolveMatpower(a.Positional);
-            MatpowerParseResult withOpen = MatpowerParser.ParseWithOpenBranches(File.ReadAllText(path), Path.GetFileNameWithoutExtension(path), frequencyHz: m.FrequencyHz);
+            MatpowerParseResult withOpen = MatpowerParser.ParseWithOpenBranches(GridSim.Core.IO.InputFile.ReadAllText(path), Path.GetFileNameWithoutExtension(path), frequencyHz: m.FrequencyHz);
             GridModel reread = MatpowerUnitNormalizer.Normalize(withOpen.Model);
-            // CLI-20: the second read is studied, so it must be the network the gate admitted: the same buses (a file
-            // swapped between the two reads is refused), and the gated load's frequency.
-            if (reread.BusCount != m.BusCount || !reread.Buses.Select(b => b.Id).SequenceEqual(m.Buses.Select(b => b.Id)))
+            // CLI-20: the second read is studied, so it must be the network the gate admitted, with the gated load's
+            // frequency. Every in-service element is compared (#293: it used to compare only the bus ids, so a file whose
+            // branches, loads or units changed between the two reads was studied): the system base, every bus, every
+            // generator and the in-service branches in order. Only the open (status 0) branches may differ: the gated
+            // load drops them, and keeping them is the point of the second read.
+            if (OpenBranchReread.ChangedBetweenReads(m, reread) is { } what)
             {
-                Console.Error.WriteLine($"error: reconfig: '{path}' changed while it was read (its buses differ from the case that was loaded); run it again.");
+                Console.Error.WriteLine($"error: reconfig: '{path}' changed while it was read ({what} differ from the case that was loaded); run it again.");
                 return CliExit.InputError;
             }
             m = reread;
@@ -394,6 +399,14 @@ internal static class OptimisationCommands
         Console.WriteLine($"  final open branches [{string.Join(",", r.OpenBranches)}]  losses {F(r.LossMw * 1000.0, "F6")} kW  minimum voltage {F(r.VminPu, "F5")} pu");
         Console.WriteLine($"  {r.Status}: {r.Message}");
         WriteOut(outPath, "reconfig", OptimisationReport.Rows(r));
+        // #293: a search stopped at --max-swaps has not reached a local optimum (a further swap may still reduce the
+        // losses), so it exits 3 like every other search cut off by its cap (cpf --max-steps, taps); the result is
+        // still printed and written.
+        if (r.Status == ReconfigStatus.SwapLimit)
+        {
+            Console.Error.WriteLine($"error: reconfig: stopped at --max-swaps {maxSwaps.ToString(Inv)} before a local optimum; the configuration reported is not optimal (raise --max-swaps).");
+            return CliExit.Verdict;
+        }
         return CliExit.Ok;
     }
 }

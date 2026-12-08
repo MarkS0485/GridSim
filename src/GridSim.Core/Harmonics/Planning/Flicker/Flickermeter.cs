@@ -77,8 +77,12 @@ public static class Flickermeter
 {
     public const string AwaitingStandardText = "AWAITING STANDARD TEXT (IEC 61000-4-15 coefficients, smoothing and test points are not freely available)";
 
-    /// <summary>The weights of the Pst combination (see the class remarks for the source).</summary>
+    /// <summary>The weights of the Pst combination (see the class remarks for the source). #668: this public array is
+    /// a copy for reading; <see cref="CombinePst"/> uses a private copy of the same five values, so editing this array
+    /// cannot change a Pst. (The field keeps its type: the plug-in isolation tests reference it as an array.)</summary>
     public static readonly double[] PstWeights = [0.0314, 0.0525, 0.0657, 0.28, 0.08];
+
+    private static readonly double[] StandardPstWeights = [0.0314, 0.0525, 0.0657, 0.28, 0.08];
 
     /// <summary>One second-order section in direct form I: y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2].</summary>
     internal sealed class Biquad
@@ -205,7 +209,7 @@ public static class Flickermeter
 
     /// <summary>The Pst combination of the five levels with <see cref="PstWeights"/>.</summary>
     public static double CombinePst(double p01, double p1s, double p3s, double p10s, double p50s)
-        => Math.Sqrt(PstWeights[0] * p01 + PstWeights[1] * p1s + PstWeights[2] * p3s + PstWeights[3] * p10s + PstWeights[4] * p50s);
+        => Math.Sqrt(StandardPstWeights[0] * p01 + StandardPstWeights[1] * p1s + StandardPstWeights[2] * p3s + StandardPstWeights[3] * p10s + StandardPstWeights[4] * p50s);
 
     private static double Smoothed(IReadOnlyList<double> sorted, IReadOnlyList<double> points)
     {

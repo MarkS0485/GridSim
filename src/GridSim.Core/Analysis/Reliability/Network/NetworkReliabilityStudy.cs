@@ -107,14 +107,31 @@ public static class NetworkReliabilityStudy
 
         IReadOnlyList<FailureComponent> components = FailureModel.Resolve(model, request.Groups, request.FailureData, request.Overrides);
         if (components.Count == 0) throw new ArgumentException("The failure-data groups contain no in-service branch.");
+        // Sweep analysis-017: a failable branch must be a branch of the supply tree. One the tree does not reach (a dead
+        // section, a branch from a bus to itself) has no path to the source, and ServiceRestoration.Plan read
+        // ParentBranch[-1] for it (an IndexOutOfRangeException). It is refused by name, as an unsupplied load point is.
+        foreach (FailureComponent c in components)
+            if (tree.UpBus[c.Branch] < 0)
+            {
+                Branch br = model.Branches[c.Branch];
+                throw new ArgumentException($"Failure group '{c.Group}': branch {c.Branch} ({br.From}-{br.To}) is not supplied from the source in the intact network "
+                    + "(a dead section, or a branch from a bus to itself), so it has no outage path to study.");
+            }
         var restoration = new ServiceRestoration(model, tree, clearing, switching, deviceLabel, switchLabel, request.Ties ?? [],
             loads.Select(l => l.BusPos).ToArray(), request.Ac);
         var plans = new List<EventPlan>(components.Count);
-        foreach (FailureComponent c in components) plans.Add(restoration.Plan(c.Branch));
+        try { foreach (FailureComponent c in components) plans.Add(restoration.Plan(c.Branch)); }
+        catch (NetworkScopeException ex) { return OutOfScope(method, ex.Message, baseAc); }   // #1429
         var prepared = new PreparedNetworkStudy(components, plans, loads, request.SwitchingHours, request.HoursPerYear);
 
         (IReadOnlyList<LoadPointReliability> points, IReadOnlyList<MissingRateData> missing, IReadOnlyList<NetworkOutageEvent> events) = OutageEnumeration.Run(prepared);
         IReadOnlyList<ReliabilityIndex> indices = CustomerIndices.System(points, request.HoursPerYear, out double customers);
+        // #876: finite rates and times can still overflow in a product or a sum; such figures are refused, never reported.
+        foreach (LoadPointReliability lp in points)
+            if (!Finite(lp.InterruptionsPerYear) || !Finite(lp.OutageHoursPerYear) || !Finite(lp.HoursPerInterruption) || !Finite(lp.EnergyNotSuppliedMwhPerYear))
+                throw new ArgumentException($"Load point '{lp.Id}': the failure figures overflow (not finite); check the rates, lengths and times.");
+        foreach (ReliabilityIndex ix in indices)
+            if (!Finite(ix.Value)) throw new ArgumentException($"The {ix.Name} index overflows (not finite); check the rates, lengths and times.");
         bool complete = missing.Count == 0 && indices.All(i => i.Value is not null || i.Name == "CAIDI");
 
         if (request.Method == NetworkMethod.MonteCarlo)
@@ -147,6 +164,8 @@ public static class NetworkReliabilityStudy
         return model.CopyWith(branches: model.Branches.Select((b, i) => tieBranches.Contains(i) && b.InService ? b with { InService = false } : b).ToList());
     }
 
+    private static bool Finite(double? v) => v is not double x || double.IsFinite(x);
+
     private static NetworkReliabilityResult OutOfScope(string method, string reason, string baseAc) =>
         new("OUT OF SCOPE", reason, method, [], [], [], [], 0, baseAc, null, Scope);
 
@@ -169,6 +188,8 @@ public static class NetworkReliabilityStudy
         if (r.Ac.Enabled && (!double.IsFinite(r.Ac.MinPu) || !double.IsFinite(r.Ac.MaxPu) || r.Ac.MinPu <= 0 || r.Ac.MaxPu < r.Ac.MinPu))
             throw new ArgumentException("acVerification voltage bounds must be finite, positive and ordered.");
         if (r.Order < 1) throw new ArgumentException("order must be 1 or more.");
+        // #1325: an undefined method used to run as enumeration under the enumeration label.
+        if (!Enum.IsDefined(r.Method)) throw new ArgumentException($"method {(int)r.Method} is not a defined method (enumeration or monte-carlo).");
         if (r.Method == NetworkMethod.Enumeration && r.MonteCarlo is not null)
             throw new ArgumentException("monteCarlo settings belong to method monte-carlo.");
     }

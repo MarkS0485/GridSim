@@ -73,4 +73,22 @@ public sealed class SubstationStateLicenceGateTests : IDisposable
         Assert.True(r.ExitCode == 0, r.ToString());
         Assert.Contains("40 bus(es)", r.StdOut, StringComparison.Ordinal);
     }
+
+    // Sweep cli-c-021: cgmes-export's node-breaker route read and projected the same file with no gate, so a case above the
+    // tier's limit was exported (and, with --sv solve, solved). It is refused as substation-state refuses it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cgmes_export_of_a_projected_case_above_the_free_tier_limit_is_refused(bool solve)
+    {
+        string site = Path.Combine(_dir, "big-export.json");
+        File.WriteAllText(site, SubstationJson.Write(Chain(1600)));
+        string outDir = Path.Combine(_dir, "cgmes-" + solve);
+        string[] args = solve ? new[] { "cgmes-export", site, "--dir", outDir, "--sv", "solve" } : new[] { "cgmes-export", site, "--dir", outDir };
+        CliProcess.Result r = CliProcess.RunBuiltWithEnvironment(FreeTier(), args);
+        Assert.True(r.ExitCode == 2, r.ToString());
+        Assert.Contains("1,600", r.StdErr, StringComparison.Ordinal);
+        Assert.Contains("1,500", r.StdErr, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(outDir) && Directory.EnumerateFiles(outDir).Any(), "nothing is exported for a refused case");
+    }
 }

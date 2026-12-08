@@ -1,0 +1,19 @@
+{
+  "case": "case9",
+  "bus": 5,
+  "objective": "Maximum",
+  "ikppKa": 1.4683989584292976,
+  "peakIpKa": 4.1437878182061025,
+  "breakingIbKa": 1.4683989584292976,
+  "thermalIthKa": 1.488152664878893,
+  "kappa": 1.9954389433686228,
+  "roverX": 0.10501342238071013,
+  "build": {
+    "version": "2.1.174",
+    "commit": "ffe9f8a2",
+    "buildHash": "99EA5272E59B0AF9EF6F26F11D0E643F5C679D8218DA6177093E193D8824A245",
+    "buildStatus": "UNSUPPORTED BUILD",
+    "simdTier": "Avx256"
+  },
+  "caseSha256": "08ff2c3a8d510502dacf8bae013b85b9023d5170027c759f27a31db5512d402f"
+}

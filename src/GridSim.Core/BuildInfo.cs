@@ -6,7 +6,7 @@ namespace GridSim.Core;
 /// The version of this GridSim build, read once from the assembly attributes the .NET SDK writes at build time.
 ///
 /// There is exactly one version number in the repository: the <c>&lt;Version&gt;</c> in Directory.Build.props
-/// (F02). Every project (Core, Gda, Gpu, Cli, Web, Wpf) is built with it, so reading it from this Core assembly
+/// (F02). Every project (Core, Gda, Gpu, Cli, Web, the desktop app) is built with it, so reading it from this Core assembly
 /// gives the same answer as reading it from the app that is running. The SDK stamps it as the assembly's
 /// InformationalVersion in the form <c>1.95.111+&lt;40-character git commit sha&gt;</c>; the "+sha" part is present
 /// only when the build ran inside a git checkout (or was handed <c>-p:SourceRevisionId=...</c>).

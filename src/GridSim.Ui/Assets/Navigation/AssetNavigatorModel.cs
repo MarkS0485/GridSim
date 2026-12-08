@@ -430,6 +430,9 @@ public sealed class AssetNavigatorModel : ObservableModel
         if (!ReferenceEquals(frame.Model, _model))
         {
             bool same = AssetTree.SameStructure(_model, frame.Model);
+            // #1464: only a model replacing an earlier one is a case switch. The first frame (no model before it) arrives
+            // on the history the navigator was built with (the landing page), which belongs to no case and is kept.
+            bool caseSwitch = !same && _model is not null;
             _model = frame.Model;
             if (!same)
             {
@@ -437,6 +440,10 @@ public sealed class AssetNavigatorModel : ObservableModel
                 // shows (one rebuild, over the index), else when it is next shown.
                 bool hadIndex = _index is not null;
                 _index = null;
+                // #1464 (D7): a case switch. The pages back / forward would reopen were built on the previous case's index
+                // (an overview page keeps the index it was made with), so they would show that case's records beside this
+                // case's live frame: the history is cleared.
+                if (caseSwitch) ClearHistory();
                 _indexWanted = _source.Kind != AssetSourceKind.Undeclared;
                 if (_indexWanted && Explorer.Active) EnsureIndex();
                 else Rebuild(AssetTree.Build(frame.Model));
@@ -731,6 +738,15 @@ public sealed class AssetNavigatorModel : ObservableModel
         AssetTreeNode? node = e.NodeId is null ? null : _tree.ById(e.NodeId);
         if (node is null || node.Page != e.Key) node = _tree.NodeFor(e.Key);
         SetSelected(node);
+        RaiseHistory();
+    }
+
+    // #1464: forget every page of the history (a new case's structure arrived).
+    private void ClearHistory()
+    {
+        if (_history.Count == 0 && _at == -1) return;
+        _history.Clear();
+        _at = -1;
         RaiseHistory();
     }
 

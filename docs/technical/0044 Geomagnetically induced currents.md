@@ -1,4 +1,4 @@
-# Geomagnetically induced currents (GIC)
+# 44. Geomagnetically induced currents (GIC)
 
 GridSim computes geomagnetically induced currents for a uniform geoelectric field by the DC network method of the NERC
 *Application Guide: Computing Geomagnetically-Induced Current in the Bulk-Power System* (December 2013). The code is in

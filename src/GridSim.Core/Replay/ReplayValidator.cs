@@ -107,12 +107,30 @@ public static class ReplayValidator
         return cfg with { DurationSeconds = Math.Max(cfg.DurationSeconds, lastAt + PostEventTailSeconds) };
     }
 
+    // #1284: the tolerances are the gate's acceptance thresholds, so each must be a finite number >= 0. An infinite one
+    // passed every baseline as Reproduced (and an infinite RMSE threshold disabled the Marginal cap); a NaN one failed
+    // every comparison. The default and every shipped spec are finite and positive, so nothing they give changes.
+    private static void RequireUsableTolerance(ReplayTolerance tol)
+    {
+        (double Value, string Name)[] fields =
+        [
+            (tol.RocofRelTol, nameof(ReplayTolerance.RocofRelTol)),
+            (tol.NadirAbsToleranceHz, nameof(ReplayTolerance.NadirAbsToleranceHz)),
+            (tol.RmseWarnHz, nameof(ReplayTolerance.RmseWarnHz)),
+            (tol.NadirTimeToleranceS, nameof(ReplayTolerance.NadirTimeToleranceS)),
+        ];
+        foreach ((double value, string name) in fields)
+            if (!(double.IsFinite(value) && value >= 0))
+                throw new ArgumentOutOfRangeException(nameof(tol), value, $"ReplayTolerance.{name} must be a finite number >= 0.");
+    }
+
     public static ReplayResult Validate(GridEvent ev, DynamicsConfig? config = null, ReplayTolerance? tol = null)
     {
         tol ??= ReplayTolerance.Default;
         // N327 part 2 (CF5): an output tag (Counterfactual, UnvalidatedAtScale) is never a replay input. Every tag the
         // event carries is checked before anything is simulated; an event with none of them replays exactly as before.
         RequireReplayInputs(ev);
+        RequireUsableTolerance(tol);
         // CF6 (main's ruling on N359): the gate itself accepts a placeholder or synthetic event (a design-basis study input);
         // only output presented as a replay of history refuses one (RequireRecordedReplay, called by replay-event), and every
         // study output inherits the weaker tag (EffectiveProvenance).
@@ -338,6 +356,14 @@ public static class ReplayValidator
         List<FrequencySample> raw = (catalogTrace
             ? NesoFrequencyCsv.ReadSideFile(path, GridSim.Core.Security.SideFile.TraceMaxBytes, $"event '{ev.Id}': nesoTraceCsvPath")
             : NesoFrequencyCsv.Read(path)).ToList();
+        // #524: GR-785's refusal of a repeated time (below) runs on the upsampled list, and the upsampler skips a repeated
+        // time stamp (GR-572), keeping one of two conflicting readings at one instant; so a repeat in the rows as read is
+        // refused here, before anything is interpolated. (A time that goes backwards is refused by the upsampler.)
+        for (int i = 1; i < raw.Count; i++)
+            if (raw[i].Time == raw[i - 1].Time)
+                throw new InvalidDataException(
+                    $"Recorded trace row {i} ({raw[i].Time:O}) repeats the time of row {i - 1}; " +
+                    "a trace must be strictly increasing in time.");
         // GR-832: the upsampling factor is the integrator steps per second; a step of more than 2 s rounded it to 0.
         int upsample = (int)Math.Round(1.0 / cfg.StepSeconds, MidpointRounding.AwayFromZero);
         if (upsample < 1)

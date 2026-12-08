@@ -61,9 +61,17 @@ public static class RestorationSequencer
         double qLimitTolMvar = 1.0,
         PowerFlowOptions? options = null)
     {
+        // GPT #606: the checks' own thresholds. A NaN bound or tolerance made every comparison false, so a violation or
+        // a pinned generator was never reported; reversed bounds or a negative tolerance were nonsense.
+        if (!double.IsFinite(vMin) || !double.IsFinite(vMax) || !(vMin <= vMax))
+            throw new ArgumentOutOfRangeException(nameof(vMin), FormattableString.Invariant(
+                $"Restoration voltage band {vMin} .. {vMax} pu must be finite and in order."));
+        if (!double.IsFinite(qLimitTolMvar) || qLimitTolMvar < 0)
+            throw new ArgumentOutOfRangeException(nameof(qLimitTolMvar), qLimitTolMvar, "The reactive-limit tolerance must be a finite number at or above 0 MVAr.");
         var sequenced = new HashSet<string>(StringComparer.Ordinal);
         var branchNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Branch b in model.Branches) if (b.Name is { } bn) branchNames.Add(bn);
+        var sharedNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Branch b in model.Branches) if (b.Name is { } bn && !branchNames.Add(bn)) sharedNames.Add(bn);
         foreach (string name in energizeOrder)
         {
             // Fail loud on a sequence that cannot mean what it says: a misspelt name would silently energise
@@ -72,7 +80,17 @@ public static class RestorationSequencer
                 throw new ArgumentException($"Restoration sequence names branch '{name}', which is not in model '{model.Name}'.", nameof(energizeOrder));
             if (!sequenced.Add(name))
                 throw new ArgumentException($"Restoration sequence names branch '{name}' more than once.", nameof(energizeOrder));
+            // GPT #604: a name shared by several branches would close all of them at one step; refused as ambiguous.
+            if (sharedNames.Contains(name))
+                throw new ArgumentException($"Restoration sequence names branch '{name}', which names more than one branch of model '{model.Name}'; give each sequenced branch a unique name.", nameof(energizeOrder));
         }
+        // #784: a sequenced branch is closed whatever its stored service flag, but GridModel.Validate holds the tap rule
+        // (0 a line, above 0 a ratio) only for in-service branches, so a stored-open branch with a negative tap reached the
+        // admittance stamp and aborted the whole evaluation with an exception from deep in the solve. Refused here by name.
+        foreach (Branch b in model.Branches)
+            if (b.Name is { } nm && sequenced.Contains(nm) && double.IsFinite(b.TapRatio) && b.TapRatio < 0)
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"Restoration sequence energises branch '{nm}', whose tap ratio {b.TapRatio} is negative (0 is a line, above 0 a transformer ratio)."), nameof(energizeOrder));
         var energized = new HashSet<string>(StringComparer.Ordinal);
         PowerFlowOptions opt = (options ?? new PowerFlowOptions()) with { EnforceQLimits = true };
 
@@ -84,9 +102,11 @@ public static class RestorationSequencer
             qMin[g.Bus] = qMin.GetValueOrDefault(g.Bus) + (double.IsInfinity(g.Qmin) ? double.NegativeInfinity : g.Qmin);
             qMax[g.Bus] = qMax.GetValueOrDefault(g.Bus) + (double.IsInfinity(g.Qmax) ? double.PositiveInfinity : g.Qmax);
         }
-        var qdByBus = new Dictionary<int, double>();
-        foreach (Bus b in model.Buses) qdByBus[b.Id] = b.Qd;
-        int slackId = model.Buses.First(b => b.Type == BusType.Slack).Id;
+        var busById = new Dictionary<int, Bus>();
+        foreach (Bus b in model.Buses) busById[b.Id] = b;
+        // #178 analysis-013: refused by name (First() threw a bare 'Sequence contains no matching element').
+        int slackId = (model.Buses.FirstOrDefault(b => b.Type == BusType.Slack)
+            ?? throw new ArgumentException($"Restoration model '{model.Name}' has no slack (black-start) bus; the sequence is energised from it.", nameof(model))).Id;
 
         var steps = new List<RestorationStepResult>(energizeOrder.Count);
         for (int step = 0; step < energizeOrder.Count; step++)
@@ -141,7 +161,9 @@ public static class RestorationSequencer
 
                     if (qMax.ContainsKey(id))
                     {
-                        double qGen = r.QInjMvar[i] + qdByBus.GetValueOrDefault(id); // gen = injection + load
+                        // gen = injection + load. GPT #462: the load at the SOLVED voltage (LoadAtVoltage: a constant-power
+                        // bus gets its stored Qd back untouched, so only a voltage-dependent ZIP load moves).
+                        double qGen = r.QInjMvar[i] + (busById.TryGetValue(id, out Bus? lb) ? LoadAtVoltage.Mw(lb, vm).QMvar : 0.0);
                         if (qGen >= qMax[id] - qLimitTolMvar && double.IsFinite(qMax[id])) pinned.Add(id);
                         else if (qGen <= qMin[id] + qLimitTolMvar && double.IsFinite(qMin[id])) pinned.Add(id);
                     }

@@ -32,12 +32,17 @@ public sealed class UnscentedKalmanStateEstimator
     private double[] _x = Array.Empty<double>();
     private double[,] _p = new double[0, 0];
     private bool _initialized;
+    private DateTime? _committedTakenUtc;   // #1396: the stamp of the last committed window (null: none dated yet)
 
     public UnscentedKalmanStateEstimator(
         GridModel model, IProcessModel? process = null, double initialStateVariance = 1.0,
         double alpha = 1e-3, double beta = 2.0, double kappa = 0.0)
     {
         RestrictionReview.AssertPermitted(MethodName, usesDynamicsModel: true);
+        // Sweep numerics-013 (CBH-014 for the UKF): the prior variance must be a finite number above 0, as the EKF requires.
+        if (!(double.IsFinite(initialStateVariance) && initialStateVariance > 0))
+            throw new ArgumentOutOfRangeException(nameof(initialStateVariance), initialStateVariance,
+                "The initial state variance must be a finite number above 0.");
         _model = model;
         _n = model.BusCount;
         _process = process;
@@ -102,6 +107,7 @@ public sealed class UnscentedKalmanStateEstimator
     public DseEstimate Step(MeasurementSet window, double dtSeconds = 1.0)
     {
         window.Validate(_model);
+        DseWindowOrder.RequireNotEarlier(_committedTakenUtc, window.TakenUtc);   // #1396
         // GR-070: the filter's own per-window cap (the streaming engine checks the same first, so serve's message is
         // unchanged): the innovation covariance is m x m and inverted densely every window, so a Core caller passing a
         // 20,000-row window directly used to form and invert a multi-gigabyte matrix.
@@ -264,6 +270,7 @@ public sealed class UnscentedKalmanStateEstimator
         _stateSize = s;
         _process = process;
         _initialized = true;
+        _committedTakenUtc = DseWindowOrder.After(_committedTakenUtc, window.TakenUtc);
 
         return BuildEstimate(mm, window.TakenUtc);
     }

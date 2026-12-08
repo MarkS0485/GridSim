@@ -19,7 +19,8 @@ public sealed partial class CommandRegistry
     private readonly Dictionary<string, AppCommand> _byId = new(StringComparer.Ordinal);
 
     /// <summary>Every registered command, in registration order.</summary>
-    public IReadOnlyList<AppCommand> Commands => _commands;
+    /// <remarks>#685: a read-only view, so a caller cannot cast it back to the list and desynchronise the id map.</remarks>
+    public IReadOnlyList<AppCommand> Commands => _commands.AsReadOnly();
 
     /// <summary>
     /// Add <paramref name="command"/>. Throws <see cref="ArgumentException"/> with the reason when it breaks any rule:

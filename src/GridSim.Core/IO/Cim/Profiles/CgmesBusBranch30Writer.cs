@@ -432,7 +432,7 @@ public static class CgmesBusBranch30Writer
         {
             var sb = new StringBuilder();
             var s = new XmlWriterSettings { Indent = true, IndentChars = "  ", NewLineChars = "\n", NewLineHandling = NewLineHandling.Replace, OmitXmlDeclaration = true };
-            using (var xw = XmlWriter.Create(sb, s)) root.WriteTo(xw);
+            using (var xw = XmlWriter.Create(sb, s)) CimExporter.WriteChecked(root, xw);   // io-007 (#146)
             return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + sb + "\n";
         }
     }

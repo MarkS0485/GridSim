@@ -42,6 +42,8 @@ internal static class RocmInterop
     public const string HipSolverLib = "hipsolver";
     public const string RocSparseLib = "rocsparse";
     public const string RocBlasLib = "rocblas";
+    public const string RocSolverLib = "rocsolver";
+    public const string HipRtcLib = "hiprtc";
 
     // A runtime-only ROCm install (e.g. a cloud container) often ships only versioned shared objects
     // (librocsparse.so.1) without the unversioned dev symlink that DllImport("rocsparse") expects.
@@ -54,32 +56,12 @@ internal static class RocmInterop
         catch { /* resolver already set for this assembly - fine */ }
     }
 
-    private static IntPtr ResolveRocmLibrary(string name, System.Reflection.Assembly asm, DllImportSearchPath? path)
-    {
-        string[] candidates = name switch
-        {
-            // GR-466: the Windows HIP SDK 6.x runtime ships a versioned DLL (amdhip64_6.dll) beside or instead of the plain name.
-            HipRuntimeLib => new[] { "libamdhip64.so", "libamdhip64.so.6", "libamdhip64.so.5", "amdhip64.dll", "amdhip64_6.dll" },
-            HipSolverLib => new[] { "libhipsolver.so", "libhipsolver.so.0", "libhipsolver.so.1", "hipsolver.dll" },
-            RocSparseLib => new[] { "librocsparse.so", "librocsparse.so.0", "librocsparse.so.1", "rocsparse.dll" },
-            RocBlasLib => new[] { "librocblas.so", "librocblas.so.0", "librocblas.so.4", "rocblas.dll" },
-            // The CUDA driver-API diagnostic probe (GpuContext) imports "cuda"; the real driver library is
-            // nvcuda.dll on Windows and the versioned-only libcuda.so.1 on Linux, neither of which the
-            // default "cuda.dll"/"libcuda.so" resolution finds. Handle it here (this is the single
-            // per-assembly resolver, so GpuContext can't register its own).
-            "cuda" => OperatingSystem.IsWindows()
-                ? new[] { "nvcuda.dll" }
-                : new[] { "libcuda.so.1", "libcuda.so" },
-            _ => Array.Empty<string>(),
-        };
-        string rocmDir = Environment.GetEnvironmentVariable("ROCM_PATH") ?? "/opt/rocm";
-        foreach (string c in candidates)
-        {
-            if (NativeLibrary.TryLoad(c, out IntPtr h)) return h;
-            if (NativeLibrary.TryLoad(System.IO.Path.Combine(rocmDir, "lib", c), out h)) return h;
-        }
-        return IntPtr.Zero;   // not ours / not found -> fall back to the default resolver
-    }
+    // experiment/accel-tier: the file names (ROCm's versioned .so / GR-466's amdhip64_6.dll, and the "cuda" name the
+    // GpuContext driver-API diagnostic imports) now live in GridSim.Drivers.NativeDriverLibraries, the one table both
+    // assemblies' resolvers read. The search routes are unchanged: ROCm = default search then $ROCM_PATH/lib; "cuda" =
+    // default search.
+    private static IntPtr ResolveRocmLibrary(string name, System.Reflection.Assembly asm, DllImportSearchPath? path) =>
+        GridSim.Drivers.NativeDriverLibraries.Resolve(name, asm);   // Zero = not ours / not found -> default resolver
 
     /// <summary>
     /// GR-043: load <paramref name="name"/> by the route the solver P/Invokes take: this assembly's resolver first (the
@@ -441,4 +423,139 @@ internal static class RocmInterop
     [DllImport(RocBlasLib, EntryPoint = "rocblas_ddgmm")]
     public static extern int rocblas_ddgmm(
         IntPtr handle, RocblasSide side, int m, int n, IntPtr A, int lda, IntPtr x, int incx, IntPtr C, int ldc);
+
+    // ---------------------------------------------------------------------------------
+    // rocSOLVER  (rocsolver) - strided-batched dense LU for RocmBatchedDenseSolver
+    // ---------------------------------------------------------------------------------
+    //
+    // rocSOLVER takes a rocblas_handle (rocblas_create_handle above) and manages its own device workspace through it, so
+    // there is no bufferSize query. rocblas_int is 32-bit; rocblas_stride is int64_t (the element distance between two
+    // consecutive systems of the batch). Column-major (LAPACK) storage; ipiv is 1-based. info[s] > 0 means U(info,info)
+    // of system s is EXACTLY zero (the factorisation finished; the system is singular), 0 = success. A rocblas_status is
+    // returned (0 = success, rocblas_status_memory_error = 5 = allocation failure). Verified vs ROCm 6.x
+    // rocsolver-functions.h (rocsolver_dgetrf_strided_batched / rocsolver_dgetrs_strided_batched).
+
+    /// <summary>
+    /// rocblas_status rocsolver_dgetrf_strided_batched(rocblas_handle handle, const rocblas_int m, const rocblas_int n,
+    ///     double* A, const rocblas_int lda, const rocblas_stride strideA, rocblas_int* ipiv, const rocblas_stride strideP,
+    ///     rocblas_int* info, const rocblas_int batch_count).
+    /// LU-factorises <paramref name="batchCount"/> column-major m x n matrices in place, system s at A + s*strideA.
+    /// </summary>
+    [DllImport(RocSolverLib, EntryPoint = "rocsolver_dgetrf_strided_batched")]
+    public static extern int rocsolver_dgetrf_strided_batched(
+        IntPtr handle, int m, int n, IntPtr A, int lda, long strideA, IntPtr ipiv, long strideP, IntPtr info, int batchCount);
+
+    /// <summary>
+    /// rocblas_status rocsolver_dgetrs_strided_batched(rocblas_handle handle, const rocblas_operation trans,
+    ///     const rocblas_int n, const rocblas_int nrhs, double* A, const rocblas_int lda, const rocblas_stride strideA,
+    ///     const rocblas_int* ipiv, const rocblas_stride strideP, double* B, const rocblas_int ldb,
+    ///     const rocblas_stride strideB, const rocblas_int batch_count).
+    /// Solves A_s X_s = B_s for every system with the factors from getrf; B is overwritten. <paramref name="trans"/> uses
+    /// the rocblas_operation codes (none = 111), the same numbering as <see cref="RocsparseOperation"/>.
+    /// </summary>
+    [DllImport(RocSolverLib, EntryPoint = "rocsolver_dgetrs_strided_batched")]
+    public static extern int rocsolver_dgetrs_strided_batched(
+        IntPtr handle, RocsparseOperation trans, int n, int nrhs, IntPtr A, int lda, long strideA,
+        IntPtr ipiv, long strideP, IntPtr B, int ldb, long strideB, int batchCount);
+
+    // ---------------------------------------------------------------------------------
+    // HIP module API + async copies (amdhip64) - for the hipRTC-compiled pair-screen kernel
+    // ---------------------------------------------------------------------------------
+    // All verified vs ROCm 6.x hip_runtime_api.h. hipModule_t / hipFunction_t / hipStream_t are opaque pointers.
+
+    /// <summary>hipError_t hipModuleLoadData(hipModule_t* module, const void* image). Loads a code object held in host memory.</summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipModuleLoadData")]
+    public static extern int hipModuleLoadData(out IntPtr module, byte[] image);
+
+    /// <summary>hipError_t hipModuleUnload(hipModule_t module).</summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipModuleUnload")]
+    public static extern int hipModuleUnload(IntPtr module);
+
+    /// <summary>hipError_t hipModuleGetFunction(hipFunction_t* function, hipModule_t module, const char* kname).
+    /// <paramref name="kname"/> is a NUL-terminated ASCII name.</summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipModuleGetFunction")]
+    public static extern int hipModuleGetFunction(out IntPtr function, IntPtr module, byte[] kname);
+
+    /// <summary>
+    /// hipError_t hipModuleLaunchKernel(hipFunction_t f, unsigned gridDimX, unsigned gridDimY, unsigned gridDimZ,
+    ///     unsigned blockDimX, unsigned blockDimY, unsigned blockDimZ, unsigned sharedMemBytes, hipStream_t stream,
+    ///     void** kernelParams, void** extra).
+    /// <paramref name="kernelParams"/> holds one pointer per kernel argument, each pointing at that argument's value.
+    /// </summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipModuleLaunchKernel")]
+    public static extern int hipModuleLaunchKernel(
+        IntPtr function, uint gridDimX, uint gridDimY, uint gridDimZ, uint blockDimX, uint blockDimY, uint blockDimZ,
+        uint sharedMemBytes, IntPtr stream, IntPtr[] kernelParams, IntPtr extra);
+
+    /// <summary>hipError_t hipMemcpyAsync(void* dst, const void* src, size_t sizeBytes, hipMemcpyKind kind, hipStream_t stream).
+    /// Both addresses raw: a device pointer and a pinned (page-locked or pinned-heap) host address.</summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipMemcpyAsync")]
+    public static extern int hipMemcpyAsync(IntPtr dst, IntPtr src, nuint sizeBytes, HipMemcpyKind kind, IntPtr stream);
+
+    /// <summary>hipError_t hipStreamSynchronize(hipStream_t stream). Blocks until the stream's work is done.</summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipStreamSynchronize")]
+    public static extern int hipStreamSynchronize(IntPtr stream);
+
+    /// <summary>const char* hipGetErrorString(hipError_t error). A static string owned by the runtime.</summary>
+    [DllImport(HipRuntimeLib, EntryPoint = "hipGetErrorString")]
+    public static extern IntPtr hipGetErrorString(int error);
+
+    // ---------------------------------------------------------------------------------
+    // hipRTC  (hiprtc) - runtime compilation of the pair-screen kernel (no hipcc at build time)
+    // ---------------------------------------------------------------------------------
+    // All verified vs ROCm 6.x hiprtc.h. hiprtcResult: HIPRTC_SUCCESS = 0. hiprtcProgram is an opaque pointer. Strings are
+    // passed as NUL-terminated UTF-8 bytes (or arrays of pointers to them) so no runtime string marshalling is involved.
+
+    /// <summary>hiprtcResult success sentinel (HIPRTC_SUCCESS == 0). (hiprtc.h)</summary>
+    public const int HipRtcSuccess = 0;
+
+    /// <summary>hiprtcResult hiprtcVersion(int* major, int* minor). The cheap probe that hipRTC is loadable.</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcVersion")]
+    public static extern int hiprtcVersion(out int major, out int minor);
+
+    /// <summary>
+    /// hiprtcResult hiprtcCreateProgram(hiprtcProgram* prog, const char* src, const char* name, int numHeaders,
+    ///     const char** headers, const char** includeNames). No headers are used (null, null).
+    /// </summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcCreateProgram")]
+    public static extern int hiprtcCreateProgram(out IntPtr prog, byte[] src, byte[] name, int numHeaders, IntPtr headers, IntPtr includeNames);
+
+    /// <summary>hiprtcResult hiprtcCompileProgram(hiprtcProgram prog, int numOptions, const char** options).</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcCompileProgram")]
+    public static extern int hiprtcCompileProgram(IntPtr prog, int numOptions, IntPtr[] options);
+
+    /// <summary>hiprtcResult hiprtcGetProgramLogSize(hiprtcProgram prog, size_t* logSizeRet).</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcGetProgramLogSize")]
+    public static extern int hiprtcGetProgramLogSize(IntPtr prog, out nuint logSize);
+
+    /// <summary>hiprtcResult hiprtcGetProgramLog(hiprtcProgram prog, char* log).</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcGetProgramLog")]
+    public static extern int hiprtcGetProgramLog(IntPtr prog, [Out] byte[] log);
+
+    /// <summary>hiprtcResult hiprtcGetCodeSize(hiprtcProgram prog, size_t* codeSizeRet).</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcGetCodeSize")]
+    public static extern int hiprtcGetCodeSize(IntPtr prog, out nuint codeSize);
+
+    /// <summary>hiprtcResult hiprtcGetCode(hiprtcProgram prog, char* code). The code object for hipModuleLoadData.</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcGetCode")]
+    public static extern int hiprtcGetCode(IntPtr prog, [Out] byte[] code);
+
+    /// <summary>hiprtcResult hiprtcDestroyProgram(hiprtcProgram* prog).</summary>
+    [DllImport(HipRtcLib, EntryPoint = "hiprtcDestroyProgram")]
+    public static extern int hiprtcDestroyProgram(ref IntPtr prog);
+
+    /// <summary>The HIP runtime's text for <paramref name="error"/>, or the number when the runtime gives none. Never throws.</summary>
+    internal static string HipErrorText(int error)
+    {
+        try
+        {
+            IntPtr p = hipGetErrorString(error);
+            string? s = p == IntPtr.Zero ? null : Marshal.PtrToStringAnsi(p);
+            return string.IsNullOrEmpty(s) ? $"hipError {error}" : $"{s} (hipError {error})";
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return $"hipError {error}";
+        }
+    }
 }

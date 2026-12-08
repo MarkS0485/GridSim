@@ -13,7 +13,7 @@ public static class ModelFormat
 
     /// <summary>The model roles: where a model plugs into the dynamics engine. RC5 WP12 adds <c>injection</c> (a generator-bound
     /// current source) and <c>load</c> (a bus load model); a document that names neither parses exactly as before.</summary>
-    public static readonly IReadOnlyList<string> Roles = new[] { "exciter", "governor", "stabiliser", "generic", "injection", "load" };
+    public static readonly IReadOnlyList<string> Roles = Array.AsReadOnly(new[] { "exciter", "governor", "stabiliser", "generic", "injection", "load" });
 
     /// <summary>RC5 wp32b: the <c>relay</c> role (<see cref="DeclarativeRelay"/>), read beside <see cref="Roles"/>. It is kept out of
     /// that list; the refusal of an unknown role names it as well.</summary>
@@ -206,8 +206,8 @@ public sealed class ModelDocument
     private static double Num(JsonElement el, string path)
     {
         if (el.ValueKind != JsonValueKind.Number) throw Bad(path, "must be a number.");
-        double v = el.GetDouble();
-        if (!double.IsFinite(v)) throw Bad(path, "must be a finite number.");
+        // #197: TryGetDouble, as GetDouble throws a FormatException (not a refusal) for a number beyond the double range.
+        if (!el.TryGetDouble(out double v) || !double.IsFinite(v)) throw Bad(path, "must be a finite number.");
         return v;
     }
 
@@ -307,7 +307,7 @@ public sealed class ModelDocument
                     string cp = $"$.constraints[{i++}]";
                     var d = Members(e, cp, new[] { "sumOf", "equals" }, new[] { "tolerance" });
                     List<string> names = Arr(d["sumOf"], cp + ".sumOf").Select((x, k) => Name(x, $"{cp}.sumOf[{k}]")).ToList();
-                    sums.Add((names, Num(d["equals"], cp + ".equals"),
+                    sums.Add((names.AsReadOnly(), Num(d["equals"], cp + ".equals"),
                         d.TryGetValue("tolerance", out JsonElement te) ? Num(te, cp + ".tolerance") : 0.0));
                 }
             }
@@ -338,13 +338,13 @@ public sealed class ModelDocument
                 Role = role,
                 Source = source,
                 Description = m.TryGetValue("description", out JsonElement de2) ? Str(de2, "$.description") : null,
-                Parameters = pars,
-                Derived = derived,
-                SumConstraints = sums,
-                Inputs = ins,
-                Outputs = outs,
-                Blocks = blocks,
-                Initialisation = new ModelInitialisation(initIns, steps, eq),
+                Parameters = pars.AsReadOnly(),
+                Derived = derived.AsReadOnly(),
+                SumConstraints = sums.AsReadOnly(),
+                Inputs = ins.AsReadOnly(),
+                Outputs = outs.AsReadOnly(),
+                Blocks = blocks.AsReadOnly(),
+                Initialisation = new ModelInitialisation(initIns.AsReadOnly(), steps.AsReadOnly(), eq),
                 Sha256 = hash,
             };
         }
@@ -396,11 +396,11 @@ public sealed class ModelDocument
         {
             var td = Members(te, path + ".table", new[] { "x", "y", "xUnit", "yUnit" }, Array.Empty<string>());
             table = new ModelTable(
-                Arr(td["x"], path + ".table.x").Select((v, k) => Num(v, $"{path}.table.x[{k}]")).ToList(),
-                Arr(td["y"], path + ".table.y").Select((v, k) => Num(v, $"{path}.table.y[{k}]")).ToList(),
+                Arr(td["x"], path + ".table.x").Select((v, k) => Num(v, $"{path}.table.x[{k}]")).ToList().AsReadOnly(),
+                Arr(td["y"], path + ".table.y").Select((v, k) => Num(v, $"{path}.table.y[{k}]")).ToList().AsReadOnly(),
                 Str(td["xUnit"], path + ".table.xUnit"), Str(td["yUnit"], path + ".table.yUnit"));
         }
-        return new ModelBlock(Name(d["id"], path + ".id"), Str(d["type"], path + ".type"), inputs, pars,
+        return new ModelBlock(Name(d["id"], path + ".id"), Str(d["type"], path + ".type"), inputs.AsReadOnly(), pars.AsReadOnly(),
             d.TryGetValue("signs", out JsonElement se) ? Str(se, path + ".signs") : null, table, path)
         {
             Expr = d.TryGetValue("expr", out JsonElement xe) ? Str(xe, path + ".expr") : null,
@@ -420,7 +420,7 @@ public sealed class ModelDocument
                 {
                     var d = Members(e, path, new[] { "action", "block", "values" }, Array.Empty<string>());
                     return new ModelInitInitialise(Name(d["block"], path + ".block"),
-                        Arr(d["values"], path + ".values").Select((v, k) => Ref(v, $"{path}.values[{k}]", true)).ToList(), path);
+                        Arr(d["values"], path + ".values").Select((v, k) => Ref(v, $"{path}.values[{k}]", true)).ToList().AsReadOnly(), path);
                 }
                 case "require":
                 {

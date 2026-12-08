@@ -84,7 +84,9 @@ public sealed class Ieeeg1
         _rDroop = droopPu;
 
         // T1 = T2 = 0 (no phase shaping) is the pure gain K; a lead with no lag is improper and stays refused by LeadLag.
-        bool noShaping = governorLagSeconds <= ControlBlocks.InstantThresholdSeconds
+        // #600: the lag must be 0 or above too; a negative T1 used to take this shortcut and run as a pure gain, where
+        // LeadLag (below) refuses it.
+        bool noShaping = governorLagSeconds >= 0.0 && governorLagSeconds <= ControlBlocks.InstantThresholdSeconds
             && governorLeadSeconds >= 0.0 && governorLeadSeconds <= ControlBlocks.InstantThresholdSeconds;
         _governor = noShaping ? null : new LeadLag(governorLeadSeconds, governorLagSeconds);
 

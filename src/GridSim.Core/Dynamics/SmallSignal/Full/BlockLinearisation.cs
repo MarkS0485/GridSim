@@ -82,8 +82,8 @@ public sealed class LinearBlockModel
 }
 
 /// <summary>
-/// R4-12: analytic linearisation of a compiled R4-08 declarative model about its initial state. Every catalogue block has
-/// a closed-form Jacobian (no finite differences): gain, div, sum, product, limit, dead band, table, exponential
+/// R4-12: analytic linearisation of a compiled R4-08 declarative model about its initial state. Every catalogue block but
+/// 'expr' has a closed-form Jacobian (no finite differences): gain, div, sum, product, limit, dead band, table, exponential
 /// saturation, min, max, switch and constant by their partial derivatives at the operating point; lag, lead-lag, washout,
 /// integrator, PI and the saturated exciter pole by their continuous-time state equations; hold as a constant.
 /// A fixed delay has no finite-order state space and is refused (a Pade approximation would be an approximation made on the
@@ -601,6 +601,11 @@ public static class BlockLinearisation
                 }
                 case "const":
                     return P(op, "value");
+                case "expr":
+                    // #321 dynamics3-005: 'expr' is a combinational catalogue block, but its Jacobian would need a
+                    // symbolic derivative of the written expression; it is refused by name, never differenced.
+                    throw Refuse("unknown-block", "block " + id,
+                        "no closed-form linearisation is defined for an 'expr' block (an expression of its inputs); it is refused rather than approximated by finite differences.");
                 default:
                     throw Refuse("unknown-block", "block " + id, $"'{op.Spec.Type}' is not a combinational block.");
             }

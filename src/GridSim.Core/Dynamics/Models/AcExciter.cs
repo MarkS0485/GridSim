@@ -70,6 +70,9 @@ public sealed class AcExciter
         double feedbackGain, double feedbackTimeSeconds, double rectifierKc, double demagnetisingKd, double exciterConstant,
         double satE1, double satSe1, double satE2, double satSe2)
     {
+        // #1036: an undefined variant was labelled ESAC1A but skipped its VR checks; only the two variants are built.
+        if (variant is not (AcExciterVariant.Exac1 or AcExciterVariant.Esac1a))
+            throw new ArgumentOutOfRangeException(nameof(variant), variant, "The AC exciter variant must be Exac1 or Esac1a.");
         string who = variant == AcExciterVariant.Exac1 ? "EXAC1" : "ESAC1A";
         if (!(regulatorGain > 0) || !double.IsFinite(regulatorGain)) throw new ArgumentOutOfRangeException(nameof(regulatorGain), regulatorGain, $"{who}: KA must be a finite number above 0.");
         if (!(exciterTimeSeconds > 0) || !double.IsFinite(exciterTimeSeconds)) throw new ArgumentOutOfRangeException(nameof(exciterTimeSeconds), exciterTimeSeconds, $"{who}: TE must be a finite number above 0.");
@@ -131,7 +134,7 @@ public sealed class AcExciter
             if (!(double.IsFinite(ez) && double.IsFinite(ep) && ez >= 0 && ep > ez))
                 throw new ArgumentException($"{who}: the saturation point with SE 0 (E {F(ez)}) must lie below the other (E {F(ep)}, SE {F(sep)}) for a curve that starts there; got E1 {F(e1)}, SE1 {F(se1)}, E2 {F(e2)}, SE2 {F(se2)}.");
             double dz = ep - ez;
-            return (ez, sep * ep / (dz * dz));
+            return Representable(who, ez, sep * ep / (dz * dz));
         }
         if (!(se1 > 0) || !(se2 > 0) || !(e1 > 0) || !(e2 > 0) || !double.IsFinite(e1) || !double.IsFinite(e2))
             throw new ArgumentException($"{who}: the saturation points need E1, E2, SE(E1) and SE(E2) all above 0 (or both SE 0 for none); got E1 {F(e1)}, SE1 {F(se1)}, E2 {F(e2)}, SE2 {F(se2)}.");
@@ -141,7 +144,17 @@ public sealed class AcExciter
         if (!(r < 1)) throw new ArgumentException($"{who}: E*SE(E) must rise from the lower point to the higher one for a rising saturation curve (got {F(e1 * se1)} at E {F(e1)} and {F(e2 * se2)} at E {F(e2)}).");
         double a = (e1 - r * e2) / (1 - r);
         double d = e2 - a;
-        return (a, se2 * e2 / (d * d));
+        return Representable(who, a, se2 * e2 / (d * d));
+    }
+
+    // #908: finite data can still overflow the fit (SE 1e308 at E 2 gives B = +infinity), and SE itself was not checked for
+    // finiteness on the one-zero branch; the saturation product would then be infinite above the knee. A finite fit is
+    // returned unchanged, bit for bit.
+    private static (double A, double B) Representable(string who, double a, double b)
+    {
+        if (!double.IsFinite(a) || !double.IsFinite(b))
+            throw new ArgumentException(FormattableString.Invariant($"{who}: the saturation data give a curve that is not finite (A {a}, B {b}); check SE(E1) and SE(E2)."));
+        return (a, b);
     }
 
     /// <summary>VE*SE(VE): B (VE - A)^2 above A, else 0.</summary>
@@ -186,7 +199,27 @@ public sealed class AcExciter
         double v3 = efd / 1.732 + k;
         double in3 = k / v3;
         if (in3 > 0.75 && in3 <= 1.0) return v3;
-        throw new InvalidOperationException(FormattableString.Invariant($"{kind}: no exciter voltage gives Efd = {efd} pu at field current {ifd} pu with KC = {kc} (the rectifier regulation curve is not invertible there)."));
+        throw new InvalidOperationException(NoPreimageMessage(kind, kc, efd, ifd, k));
+    }
+
+    /// <summary>
+    /// Bug #251: the refusal when no FEX branch reproduces its own IN. The published three-digit FEX constants do not meet
+    /// at the branch boundaries IN = 0.433 and IN = 0.75, so the forward map Efd(VE) = VE FEX(KC IFD / VE) jumps there and a
+    /// narrow band of fields has no exact preimage. The message names the exciter, the required Efd and the two Efd values
+    /// the curve gives on either side of the boundary (VE = KC IFD / IN at that boundary). Message only: the refusal itself
+    /// and every value returned above are unchanged.
+    /// </summary>
+    private static string NoPreimageMessage(string kind, double kc, double efd, double ifd, double k)
+    {
+        // Efd / (KC IFD) above 1 can only fall in the gap at 0.433; below 1, only in the gap at 0.75.
+        bool first = efd > k;
+        double inB = first ? 0.433 : 0.75;
+        double veB = k / inB;
+        double lower = veB * Fex(inB);                                                    // the lower-IN branch at the boundary
+        double upper = veB * (first ? Math.Sqrt(0.75 - inB * inB) : 1.732 * (1.0 - inB)); // the higher-IN branch at the boundary
+        double lo = Math.Min(lower, upper), hi = Math.Max(lower, upper);
+        return FormattableString.Invariant(
+            $"{kind}: refused at initialisation: the machine's steady state requires Efd = {efd} pu at field current {ifd} pu (KC = {kc}), but the IEEE 421.5 rectifier regulation curve FEX jumps at IN = {inB}: at the exciter voltage VE = {veB} pu it gives Efd = {lo} pu on one side and {hi} pu on the other, so no exciter voltage gives exactly the required Efd (the published FEX branches do not meet there).");
     }
 
     /// <summary>The regulator output VR the exciter needs at the equilibrium with field <paramref name="efd"/> (field

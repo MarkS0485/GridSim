@@ -81,7 +81,7 @@ internal static class FrequencyTraceFile
     public static IReadOnlyList<FrequencyTraceSample> Read(string path, double? nominalHz, out double usedNominalHz)
     {
         if (!File.Exists(path)) throw new FileNotFoundException($"trace file '{path}' was not found.", path);
-        return Parse(File.ReadAllLines(path), path, nominalHz, out usedNominalHz);
+        return Parse(GridSim.Core.IO.InputFile.ReadAllLines(path), path, nominalHz, out usedNominalHz);
     }
 
     /// <summary>
@@ -330,15 +330,22 @@ internal static class DynDataCli
     }
 
     /// <summary>
-    /// The per-generator damping D for the small-signal model: the file's damping for a bound machine (the same quantity
-    /// as the RMS study's: per unit on the system base, in <c>d omega / dt = (Pm - Pe - D omega) / 2H</c>, the form both
-    /// engines integrate), otherwise <paramref name="baseDamping"/> (--damping) or 0. Aligned to <c>model.Generators</c>.
+    /// The per-generator damping D, per unit on the SYSTEM base, for the classical and small-signal swing
+    /// <c>d omega / dt = (Pm - Pe - D omega) / 2H</c> (Pm, Pe and H on the system base): for a bound machine the file's
+    /// damping, which is per unit on the machine's own base (the PSS/E convention, D in pu on MBASE, as
+    /// schemas/schemaNotes.md, the DYR reader and the RMS study's SubtransientInit read it), carried to the system base
+    /// as D x MBase / BaseMva (D8, #523; the machine base is <see cref="GridSim.Core.Dynamics.Models.MachineBase.EffectiveMva"/>);
+    /// otherwise <paramref name="baseDamping"/> (--damping, already on the system base) or 0. Aligned to
+    /// <c>model.Generators</c>. A machine whose MBase is the system base keeps the file's value bit for bit (the factor is
+    /// exactly 1).
     /// </summary>
     public static double[] Damping(GridModel model, double[]? baseDamping, MachineDynamicsSet dyn)
     {
         var d = new double[model.Generators.Count];
         for (int i = 0; i < d.Length; i++)
-            d[i] = dyn.For(i) is { } e ? e.Data.Damping : baseDamping?[i] ?? 0.0;
+            d[i] = dyn.For(i) is { } e
+                ? e.Data.Damping * (GridSim.Core.Dynamics.Models.MachineBase.EffectiveMva(model.Generators[i], model.BaseMva) / model.BaseMva)
+                : baseDamping?[i] ?? 0.0;
         return d;
     }
 }

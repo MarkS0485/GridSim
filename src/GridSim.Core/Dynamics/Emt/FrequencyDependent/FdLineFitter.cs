@@ -149,8 +149,13 @@ public static class FdLineFitter
         for (int k = 0; k < ycF.Poles.Length; k++) gm += ycF.Residues[k] * lam[k];
         if (!(gm > 0)) throw R(FormattableString.Invariant($"Mode '{name}': the companion conductance of the fitted admittance at step {dt:R} s is not positive ({gm:E3} S); the fit is refused."));
 
+        // dynamics-015 (#156): the grid figures are reported for the functions the model uses: after a passivity correction
+        // the least real part of Yc is the shifted one (every grid value moved by ycShift) and |A| the scaled one. An
+        // uncorrected fit reports exactly what it did.
+        double minReUsed = ycShift > 0.0 ? minRe + ycShift : Math.Min(minRe, ycF.D);
+        double maxAUsed = aScale < 1.0 ? maxA * aScale : Math.Min(maxA, 1.0);
         var rep = new FdModeFitReport(name, options.Order, tau, maxEy, Math.Sqrt(sumEy / m), maxEa, Math.Sqrt(sumEa / m),
-            ycShift, aScale, Math.Min(minRe, ycF.D), Math.Min(maxA, 1.0), gm);
+            ycShift, aScale, minReUsed, maxAUsed, gm);
         return (new FdMode(name, ycF, aF, tau), rep);
     }
 

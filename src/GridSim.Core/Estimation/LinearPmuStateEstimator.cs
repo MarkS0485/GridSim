@@ -58,16 +58,45 @@ public sealed record LinearPmuResult(bool Converged, IReadOnlyList<int> BusIds, 
 /// </summary>
 public static class LinearPmuStateEstimator
 {
+    /// <summary>#554 (D7, rule 6): the default limit on the dense memory one estimate allocates (8 GiB, by
+    /// <see cref="EstimatedDenseBytes"/>). gb-full (3,539 buses) with a phasor at every bus and on every branch needs about
+    /// 1.8 GB, well inside it; a bus-count cap like the dense methods' 3,000 would refuse gb-full, which this estimator runs
+    /// today. <see cref="Estimate(GridModel, IReadOnlyList{PmuVoltageMeasurement}, IReadOnlyList{PmuCurrentMeasurement}, long)"/>
+    /// takes another limit.</summary>
+    public const long DefaultMaxDenseBytes = 8L * 1024 * 1024 * 1024;
+
+    /// <summary>#554: the dense memory of an estimate (bytes): the (2n) x (2n) gain matrix and its inverse, and two dense
+    /// 2n-long measurement rows per phasor, 8 bytes per number.</summary>
+    public static long EstimatedDenseBytes(int busCount, int phasors)
+    {
+        long cols = 2L * Math.Max(0, busCount);
+        return 8L * (2L * cols * cols + 2L * Math.Max(0, phasors) * cols);
+    }
+
     /// <summary>Solve the rectangular state from voltage and current phasors in one linear step.</summary>
     public static LinearPmuResult Estimate(
         GridModel model,
         IReadOnlyList<PmuVoltageMeasurement> voltages,
-        IReadOnlyList<PmuCurrentMeasurement> currents)
+        IReadOnlyList<PmuCurrentMeasurement> currents) => Estimate(model, voltages, currents, DefaultMaxDenseBytes);
+
+    /// <summary>Solve the rectangular state from voltage and current phasors in one linear step. #554 (D7, rule 6): an
+    /// estimate whose dense arrays (<see cref="EstimatedDenseBytes"/>) would exceed <paramref name="maxDenseBytes"/> is
+    /// refused with <see cref="InvalidDataException"/> naming the limit, before any of them is allocated.</summary>
+    public static LinearPmuResult Estimate(
+        GridModel model,
+        IReadOnlyList<PmuVoltageMeasurement> voltages,
+        IReadOnlyList<PmuCurrentMeasurement> currents,
+        long maxDenseBytes)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(voltages);
         ArgumentNullException.ThrowIfNull(currents);
+        if (maxDenseBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maxDenseBytes), maxDenseBytes, "The dense memory limit must be positive.");
         int n = model.BusCount;
+        long need = EstimatedDenseBytes(n, voltages.Count + currents.Count);
+        if (need > maxDenseBytes)
+            throw new InvalidDataException(FormattableString.Invariant(
+                $"The linear PMU estimate of {n} buses with {voltages.Count + currents.Count} phasors needs about {need / (1024 * 1024)} MiB of dense arrays, over the dense estimation limit of {maxDenseBytes / (1024 * 1024)} MiB (LinearPmuStateEstimator.DefaultMaxDenseBytes)."));
         int cols = 2 * n; // [Vre_0..n-1, Vim_0..n-1]
         var idToIndex = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) idToIndex[model.Buses[i].Id] = i;
@@ -148,6 +177,19 @@ public static class LinearPmuStateEstimator
             for (int i = 0; i < cols; i++) { hxRe += hre[i] * x[i]; hxIm += him[i] * x[i]; }
             double rRe = zre - hxRe, rIm = zim - hxIm;
             obj += a * rRe * rRe + 2.0 * b * rRe * rIm + d * rIm * rIm; // r^T R^-1 r
+        }
+
+        // CBH-013 (bug hunt 2026-11-28): finite inputs at the edge of the double range (a phasor near double.MaxValue, a
+        // sigma of 1e155 whose square's inverse underflows) overflow or underflow the weighted sums, and the solve can come
+        // back NaN without the inverse refusing it; the result used to say Converged with a NaN state. A non-finite state
+        // or objective is not an estimate: it is reported as not converged, with the NaN arrays of the singular case.
+        bool finite = double.IsFinite(obj);
+        for (int i = 0; i < n && finite; i++) finite = double.IsFinite(vm[i]) && double.IsFinite(vaDeg[i]);
+        if (!finite)
+        {
+            var none = new double[n];
+            Array.Fill(none, double.NaN);
+            return new LinearPmuResult(false, model.Buses.Select(b => b.Id).ToArray(), none, (double[])none.Clone(), double.NaN);
         }
 
         return new LinearPmuResult(true, model.Buses.Select(b => b.Id).ToArray(), vm, vaDeg, obj);
@@ -241,6 +283,10 @@ public static class LinearPmuStateEstimator
         // The same pi-model stamps as YBus.Build / MeasurementModel.
         Complex ys = Complex.One / new Complex(branch.R, branch.X);
         Complex bc = new(0, branch.B / 2.0);
+        // Sweep numerics-005: a negative or NaN ratio is refused as AdmittanceStamp (GR-480) refuses it for YBus and the WLS
+        // measurement model; it used to be stamped as an untapped line. Ratios of 0 and above are unchanged.
+        if (branch.TapRatio < 0 || double.IsNaN(branch.TapRatio))
+            throw new ArgumentOutOfRangeException(nameof(model), branch.TapRatio, $"Branch {branch.From}-{branch.To}: a transformer tap ratio must be 0 (a line) or above.");
         double tapA = branch.TapRatio <= 0 ? 1.0 : branch.TapRatio;
         Complex tap = DetMath.FromPolar(tapA, branch.PhaseShiftDeg * Math.PI / 180.0);
         Complex yff = (ys + bc) / (tapA * tapA);

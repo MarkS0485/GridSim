@@ -14,6 +14,8 @@ namespace GridSim.Cli;
 /// verb, a bad flag value, an unknown case NAME, a bus id that is not in the case, a forward-inference rejection.</item>
 /// <item>3: a verdict or convergence failure. The study ran and its answer is a failure (did not converge, not
 /// reproduced, infeasible, a preflight probe that failed).</item>
+/// <item>5: internal fault (#268). A verb that reports its own study failures caught an exception that only a defect in
+/// GridSim raises; it wrote the crash log and stopped.</item>
 /// </list>
 ///
 /// This file has no dependency on the rest of the CLI, so the test project compiles it in (see GridSim.Tests.csproj)
@@ -32,6 +34,14 @@ internal static class CliExit
 
     /// <summary>Verdict or convergence failure: the study ran and its answer is a failure.</summary>
     public const int Verdict = 3;
+
+    /// <summary>
+    /// #268: internal fault. A verb that catches the failures of its own study (today <c>stability --rms</c>) caught an
+    /// exception that only a defect in GridSim raises (see <see cref="IsInternalFault"/>). It writes the crash log and ends
+    /// with this code, so a script never reads a GridSim defect as its own usage or input mistake. 4 is taken by
+    /// <c>breaking-change validate</c>, so this is the next free number.
+    /// </summary>
+    public const int InternalFault = 5;
 
     /// <summary>
     /// D-DOC-130 (one rule for every verb): the exit code for a case that failed to load. An argument that names no
@@ -61,6 +71,28 @@ internal static class CliExit
             if (msg.EndsWith(suffix, StringComparison.Ordinal)) msg = msg[..^suffix.Length];
         }
         return msg;
+    }
+
+    /// <summary>
+    /// #268: true for an exception that only a defect raises: a null reference or a null argument, an index out of range,
+    /// a missing dictionary key, a bad cast or array store, an arithmetic overflow or division by zero, an unimplemented
+    /// path; an <see cref="AggregateException"/> is one when any exception in it is. A refusal of the input
+    /// (<see cref="InvalidOperationException"/>, <see cref="ArgumentException"/> other than a null argument,
+    /// <see cref="InvalidDataException"/>, <see cref="FormatException"/>, <see cref="NotSupportedException"/>) and a file
+    /// that cannot be read or written (<see cref="IOException"/>) are not.
+    /// </summary>
+    public static bool IsInternalFault(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        if (ex is AggregateException agg)
+        {
+            foreach (Exception inner in agg.Flatten().InnerExceptions)
+                if (IsInternalFault(inner)) return true;
+            return false;
+        }
+        return ex is NullReferenceException or ArgumentNullException or IndexOutOfRangeException or KeyNotFoundException
+            or InvalidCastException or ArrayTypeMismatchException or RankException or ArithmeticException
+            or NotImplementedException;
     }
 }
 

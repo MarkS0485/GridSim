@@ -1,0 +1,89 @@
+{
+  "dispatch": [
+    {
+      "genBus": 1,
+      "pg": 10,
+      "costPerMwh": 50
+    },
+    {
+      "genBus": 2,
+      "pg": 34.99999999999999,
+      "costPerMwh": 50
+    },
+    {
+      "genBus": 3,
+      "pg": 270,
+      "costPerMwh": 50
+    }
+  ],
+  "totalCost": 15750,
+  "totalGenMw": 315,
+  "totalLoadMw": 315,
+  "bindingLines": [],
+  "feasible": true,
+  "networkConstrained": false,
+  "securityLpStatus": "Optimal",
+  "islands": null,
+  "prices": {
+    "buses": [
+      {
+        "busId": 1,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 2,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 3,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 4,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 5,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 6,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 7,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 8,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      },
+      {
+        "busId": 9,
+        "lmp": 49.999999999999986,
+        "energyComponent": 49.999999999999986,
+        "congestionComponent": 0
+      }
+    ],
+    "lines": []
+  },
+  "usedGeneratorCosts": false,
+  "solverFailure": null,
+  "unrelievableLines": []
+}

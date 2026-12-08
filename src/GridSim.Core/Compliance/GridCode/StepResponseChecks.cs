@@ -96,6 +96,13 @@ public static class StepResponseChecks
         ArgumentNullException.ThrowIfNull(trace);
         var n = new List<string>(notes ?? Array.Empty<string>());
         IReadOnlyList<double> t = trace.TimeSeconds, v = trace.TerminalVoltagePu;
+        // #1277: a non-finite time or voltage sample makes the trace unmeasurable; it is NOT EVALUATED, never judged.
+        if (!AllFinite(t) || !AllFinite(v))
+            return new[]
+            {
+                new GridCodeCheckResult(AvrId, req.Clause, RuleOutcome.NotEvaluated, null, req.FirstReachSeconds, null, "s", "the trace holds a non-finite time or voltage sample, so the response cannot be measured") { Case = "first reach", Notes = n },
+                new GridCodeCheckResult(AvrId, req.Clause, RuleOutcome.NotEvaluated, null, req.SettleSeconds, null, "s", "the trace holds a non-finite time or voltage sample, so the response cannot be measured") { Case = "settling" },
+            };
         double? over = StepResponseMetrics.Overshoot(t, v, 0.0, req.FromPu, req.ToPu);
         if (over is double os) n.Add(string.Create(CultureInfo.InvariantCulture, $"overshoot {R(os)} of the change (the clause asks for a damped oscillatory response and sets no overshoot limit)"));
         var rows = new List<GridCodeCheckResult>();
@@ -167,6 +174,13 @@ public static class StepResponseChecks
         ArgumentNullException.ThrowIfNull(times);
         ArgumentNullException.ThrowIfNull(qMvar);
         var n = new List<string>(notes ?? Array.Empty<string>());
+        // #788: a non-finite sample fails every comparison (a NaN read as no turn, so zero oscillation and a PASS).
+        if (!AllFinite(times) || !AllFinite(qMvar) || (reactiveCurrentPu is not null && !AllFinite(reactiveCurrentPu)))
+            return new[]
+            {
+                new GridCodeCheckResult(VctrlId, req.Clause, RuleOutcome.NotEvaluated, null, null, null, "s", "the trace holds a non-finite sample, so the response cannot be measured") { Case = "commencement", Notes = n },
+                new GridCodeCheckResult(VctrlId, req.MvarSecondsClause, RuleOutcome.NotEvaluated, null, null, null, "Mvar s", req.MvarSecondsText) { Case = "MVAr seconds" },
+            };
         int pre = -1;
         for (int k = 0; k < times.Count; k++) if (times[k] < stepSeconds) pre = k;
         var rows = new List<GridCodeCheckResult>();
@@ -218,6 +232,9 @@ public static class StepResponseChecks
             head.Add(Ne("oscillation", "90 % of the change is never reached, so the oscillation window has no start"));
         else if (times[^1] - stepSeconds < t9 + req.OscillationWindowSeconds)
             head.Add(Ne("oscillation", string.Create(CultureInfo.InvariantCulture, $"the run ends before {R(req.OscillationWindowSeconds)} s after reaching 90 %")));
+        // #798: a window holding fewer than three samples cannot show an oscillation; it is not measured (it read as 0, a PASS).
+        else if (StepResponseMetrics.OscillationPeakToPeak(times, qMvar, stepSeconds, t9, t9 + req.OscillationWindowSeconds) is null)
+            head.Add(Ne("oscillation", string.Create(CultureInfo.InvariantCulture, $"the {R(req.OscillationWindowSeconds)} s after reaching 90 % hold fewer than three samples, so no oscillation can be measured")));
         else
         {
             double p2p = StepResponseMetrics.OscillationPeakToPeak(times, qMvar, stepSeconds, t9, t9 + req.OscillationWindowSeconds) ?? 0.0;
@@ -228,6 +245,12 @@ public static class StepResponseChecks
         }
         head.AddRange(rows);
         return head;
+    }
+
+    private static bool AllFinite(IReadOnlyList<double> x)
+    {
+        for (int k = 0; k < x.Count; k++) if (!double.IsFinite(x[k])) return false;
+        return true;
     }
 
     /// <summary>

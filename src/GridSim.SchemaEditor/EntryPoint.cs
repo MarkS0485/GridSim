@@ -10,11 +10,15 @@ namespace GridSim.SchemaEditor;
 /// The case editor's entry point. Usage: <c>GridSim.SchemaEditor &lt;case-folder | x.case.json | x.network.json&gt; [--check]</c>.
 ///
 /// Exit codes follow the programme's contract (PLAN.md binding rule 3), which the planning note's sketch predates:
-/// 0 OK; 1 input error (the case cannot be read: missing folder, malformed file); 2 usage error, or the licence
-/// refuses the case (as the CLI's licence gate exits 2), or the console is not interactive; 3 validation failure
-/// (--check found errors); 78 the telemetry guard refused to start (<c>GridSim.Core.Diagnostics.TelemetryGuard</c>, run
+/// 0 OK; 1 input error (the case cannot be read: missing folder, malformed file); 2 usage error, or the console is not
+/// interactive; 3 validation failure (--check found errors); 78 the telemetry guard refused to start (<c>GridSim.Core.Diagnostics.TelemetryGuard</c>, run
 /// first in <c>Main</c>). With --check the gate runs, the report is printed and nothing is written; without it the
 /// full-screen editor opens.
+/// B183 (2026-11-29): the editor needs no licence. Any case of any size opens, checks and saves
+/// (<see cref="CaseLicenceRule.Warn"/>); a user case over the free tier's 1,500 buses gets a WARNING note in the report
+/// ("GridSim needs a licence to run cases over 1,500 buses (the case editor does not)"), which never changes the exit
+/// code. The licence is enforced where GridSim runs a case (the CLI, desktop, web), not here. (Exit 2 used to include
+/// "the licence refuses the case".)
 /// </summary>
 internal static class EntryPoint
 {
@@ -24,9 +28,11 @@ internal static class EntryPoint
         "  <case-folder>   a v1 case folder (buses.json, generation.json, ...)\n" +
         "  x.case.json     a v2 case manifest (gridsim-case/2) and the network files it lists\n" +
         "  x.network.json  a single v2 network file (gridsim-network/2)\n" +
-        "  --check        run the save gate (schemas, loader, licence) and print the report; write nothing\n" +
+        "  --check        run the save gate (schemas, loader) and print the report; write nothing\n" +
+        "No licence is needed to edit, check or save a case of any size; over 1,500 buses the report warns that\n" +
+        "GridSim needs a licence to run it.\n" +
         "  --version      print the version\n" +
-        "Exit codes: 0 ok, 1 input error, 2 usage or licence, 3 check failed, 78 telemetry guard.";
+        "Exit codes: 0 ok, 1 input error, 2 usage, 3 check failed, 78 telemetry guard.";
 
     /// <summary>The app's own assemblies, each of which must carry the TelemetryOff build marker: the editor and the one
     /// GridSim assembly it references.</summary>
@@ -67,12 +73,10 @@ internal static class EntryPoint
         try
         {
             // A file is a v2 document (a *.case.json manifest or a *.network.json); a folder is a v1 case.
-            session = File.Exists(path) ? CaseSession.OpenV2(path, resolveLicence(null)) : CaseSession.OpenV1(path, resolveLicence(null));
-        }
-        catch (CaseLicenceDeniedException ex)
-        {
-            stderr.WriteLine(ex.Message);
-            return 2;
+            // B183: the editor's licence rule is Warn (never refuses); the gate is resolved for the header's licence line.
+            session = File.Exists(path)
+                ? CaseSession.OpenV2(path, resolveLicence(null), CaseLicenceRule.Warn)
+                : CaseSession.OpenV1(path, resolveLicence(null), CaseLicenceRule.Warn);
         }
         catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException or InvalidDataException or IOException or UnauthorizedAccessException)
         {

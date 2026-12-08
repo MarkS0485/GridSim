@@ -37,4 +37,7 @@ The converter model comes from the case's bound asset class when there is one, o
 Exit 3 on a non-converged power flow; exit 2 on an unknown case name, a second case argument, a positional case and a
 different `--dir`, or no generator at the chosen bus; exit 1 for a missing or unloadable file or folder. A completed
 scan exits 0 whether the verdict is STABLE or UNSTABLE. The case may sit anywhere on the line and may be a built-in
-name, a `.m` file or a case folder.
+name, a `.m` file or a case folder. Every flag value is read and checked before the case is loaded or solved, so a
+refused value (the exit-2 cases in the table, a non-integer `--bus`, a flag given twice) is exit 2 naming the flag
+whatever the case (B218: on a case whose power flow does not converge it was exit 3). The one exception is `--pll-bw`
+with a grid-forming asset class, which needs the case to know the class and is refused after the solve.

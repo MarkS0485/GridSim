@@ -73,10 +73,20 @@ public enum Iec61400QControlMode
 /// <param name="Y">The output at each input point, finite.</param>
 public sealed record Iec61400Table(IReadOnlyList<double> X, IReadOnlyList<double> Y)
 {
-    /// <summary>A table holding <paramref name="value"/> for every input.</summary>
-    public static Iec61400Table Constant(double value) => new(ZeroPoint, new[] { value });
+    /// <summary>The input points (a read-only copy of the list given; #670).</summary>
+    public IReadOnlyList<double> X { get; } = Snapshot(X);
 
-    private static readonly double[] ZeroPoint = { 0.0 };
+    /// <summary>The output at each input point (a read-only copy of the list given; #670).</summary>
+    public IReadOnlyList<double> Y { get; } = Snapshot(Y);
+
+    /// <summary>A table holding <paramref name="value"/> for every input.</summary>
+    public static Iec61400Table Constant(double value) => new(new[] { 0.0 }, new[] { value });
+
+    // #670: the table used to keep the caller's lists, which Evaluate reads on every step, so a list changed after
+    // validation (or the shared input array of Constant) changed a validated table. The values are copied as given, so
+    // every lookup returns the same bits. A null list stays null for Check to report.
+    private static IReadOnlyList<double> Snapshot(IReadOnlyList<double> values) =>
+        values is null ? null! : Array.AsReadOnly(values.ToArray());
 
     /// <summary>The output at input <paramref name="x"/>.</summary>
     public double Evaluate(double x)
@@ -102,6 +112,15 @@ public sealed record Iec61400Table(IReadOnlyList<double> X, IReadOnlyList<double
             if (!double.IsFinite(X[i]) || !double.IsFinite(Y[i])) problems.Add($"{name}: point {i.ToString(CultureInfo.InvariantCulture)} is not finite.");
             else if (i > 0 && !(X[i] > X[i - 1])) problems.Add($"{name}: the inputs must rise strictly (point {i.ToString(CultureInfo.InvariantCulture)}).");
         }
+    }
+
+    /// <summary>#656 / #657: a table whose outputs are delays or current limits must not hold a negative output. Run after
+    /// <see cref="Check"/> (a shape problem there is reported there, not again here).</summary>
+    internal void CheckOutputsNotNegative(string name, List<string> problems)
+    {
+        if (X is null || Y is null || X.Count == 0 || X.Count != Y.Count) return;
+        for (int i = 0; i < Y.Count; i++)
+            if (Y[i] < 0.0) problems.Add($"{name}: the output at point {i.ToString(CultureInfo.InvariantCulture)} is negative; it must be 0 or above.");
     }
 }
 
@@ -266,6 +285,7 @@ public sealed record Iec61400Data(Iec61400TurbineType Type, int Edition, Iec6140
             p.Add("the generator system, P control, Q control, current limiter, PLL and measurement are all required.");
             return p;
         }
+        if (!Enum.IsDefined(data.Type)) p.Add($"type {((int)data.Type).ToString(CultureInfo.InvariantCulture)} is not Type 4A or Type 4B.");   // #675
         if (data.Type == Iec61400TurbineType.Type4B && data.Mechanical is null) p.Add("a Type 4B unit needs the two-mass drive train (mechanical).");
         if (data.Type == Iec61400TurbineType.Type4A && data.Mechanical is not null) p.Add("a Type 4A unit has no drive train model; remove mechanical.");
 
@@ -284,6 +304,7 @@ public sealed record Iec61400Data(Iec61400TurbineType Type, int Edition, Iec6140
             ("umin", q.Umin), ("uqdip", q.Uqdip), ("uqrise", q.Uqrise), ("uref0", q.Uref0) })
             Finite(n, v);
         NonNeg("kiq", q.Kiq); NonNeg("kiu", q.Kiu); NonNeg("tpost", q.Tpost); NonNeg("tqord", q.Tqord); Pos("tuss", q.Tuss);
+        if (double.IsPositiveInfinity(q.Tuss)) p.Add($"tuss = {Num(q.Tuss)} must be finite.");   // #925: Pos passes +infinity, a lag that never moves
         if (!(q.Udb1 <= 0.0)) p.Add($"udb1 = {Num(q.Udb1)} must be 0 or below.");
         if (!(q.Udb2 >= 0.0) || !double.IsFinite(q.Udb2)) p.Add($"udb2 = {Num(q.Udb2)} must be 0 or above.");
         if (!(q.Iqmin < q.Iqmax)) p.Add($"iqmin = {Num(q.Iqmin)} must be below iqmax = {Num(q.Iqmax)}.");
@@ -295,7 +316,12 @@ public sealed record Iec61400Data(Iec61400TurbineType Type, int Edition, Iec6140
         Iec61400CurrentLimit c = data.CurrentLimit;
         Pos("imax", c.Imax); Pos("imaxdip", c.Imaxdip); Finite("kpqu", c.Kpqu); Finite("upqumax", c.Upqumax);
         if (c.Ipvdl is null || c.Iqvdl is null) p.Add("the current limiter needs both tables (ipvdl and iqvdl).");
-        else { c.Ipvdl.Check("ipvdl", p); c.Iqvdl.Check("iqvdl", p); }
+        else
+        {
+            c.Ipvdl.Check("ipvdl", p); c.Iqvdl.Check("iqvdl", p);
+            // #657: these are current limits; a negative output reversed the active current or inverted the reactive band.
+            c.Ipvdl.CheckOutputsNotNegative("ipvdl", p); c.Iqvdl.CheckOutputsNotNegative("iqvdl", p);
+        }
 
         if (data.Mechanical is { } m)
         {
@@ -319,6 +345,9 @@ public sealed record Iec61400Data(Iec61400TurbineType Type, int Edition, Iec6140
             else
             {
                 pr.TUover.Check("tuover", p); pr.TUunder.Check("tuunder", p); pr.TFover.Check("tfover", p); pr.TFunder.Check("tfunder", p);
+                // #656: these are trip delays; a negative one tripped a step earlier than the immediate setting 0.
+                pr.TUover.CheckOutputsNotNegative("tuover", p); pr.TUunder.CheckOutputsNotNegative("tuunder", p);
+                pr.TFover.CheckOutputsNotNegative("tfover", p); pr.TFunder.CheckOutputsNotNegative("tfunder", p);
             }
             NonNeg("protection tufilt", pr.Tufilt); NonNeg("protection tffilt", pr.Tffilt); Pos("dfmax", pr.Dfmax);
         }

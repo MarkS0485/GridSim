@@ -45,6 +45,22 @@ internal static class RpcTokenFiles
         return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int pid) ? pid : null;
     }
 
+    /// <summary>#1420: how old a legacy-shape token file (<see cref="MidShapePid"/>, <see cref="OldShapePid"/>) must be before
+    /// it may be swept: 30 days.</summary>
+    internal static readonly TimeSpan LegacyTtl = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// #1420: whether a legacy-shape token file whose process id is not running on this machine may be deleted. Its name
+    /// cannot tell this machine's files from another machine's whose cleaned name agrees (a shared home on a cluster), so
+    /// an absent local process is not enough: the file must also be older than <see cref="LegacyTtl"/> (a token is written
+    /// once when its host starts, so this is the host's age) and owned by the current user. Outside Windows the owner is
+    /// the file's user id against this process's effective user id, and an owner that cannot be read keeps the file; on
+    /// Windows the folder is the user's own local application-data folder, which admits only that user.
+    /// </summary>
+    internal static bool LegacySweepable(DateTime lastWriteUtc, DateTime nowUtc, uint? ownerUserId, uint? currentUserId, bool windows)
+        => nowUtc - lastWriteUtc > LegacyTtl
+            && (windows || (ownerUserId is uint owner && currentUserId is uint me && owner == me));
+
     /// <summary>R2-04: <c>rpc-&lt;host&gt;-&lt;pid&gt;-&lt;random&gt;.token</c>.</summary>
     internal static string Name(string host, int pid, string random)
         => "rpc-" + host + "-" + pid.ToString(CultureInfo.InvariantCulture) + "-" + random + ".token";

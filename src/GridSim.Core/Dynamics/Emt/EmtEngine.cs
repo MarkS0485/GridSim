@@ -139,6 +139,8 @@ public sealed class EmtEngine
         ArgumentNullException.ThrowIfNull(network);
         if (!(dt > 0) || !double.IsFinite(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "EMT timestep must be positive and finite.");
         options ??= new EmtOptions();
+        // #835: an undefined rule ran trapezoidal companions but failed the trapezoidal test that arms CDA at events.
+        if (!Enum.IsDefined(options.Rule)) throw new ArgumentOutOfRangeException(nameof(options), "The integration rule must be Trapezoidal or BackwardEuler.");
         _baseRule = options.Rule;
         _useCda = options.UseCda;
         _rule = options.Rule;
@@ -171,7 +173,7 @@ public sealed class EmtEngine
                     RequireFiniteSeries(b.Id, "L", b.L);
                     if (b.L < 0)
                         throw new ArgumentException(
-                            $"EMT series branch {b.Id} ({b.From}->{b.To}) has negative inductance L = {b.L:R}. A capacitive " +
+                            FormattableString.Invariant($"EMT series branch {b.Id} ({b.From}->{b.To}) has negative inductance L = {b.L:R}. A capacitive ") +
                             "series arm (series compensation, X < 0) must be a SeriesCapacitorBranch.", nameof(network));
                     if (b.R == 0 && b.L == 0)
                         throw new ArgumentException(
@@ -187,7 +189,7 @@ public sealed class EmtEngine
                     RequireFiniteSeries(sc.Id, "C", sc.C);
                     if (!(sc.C > 0))
                         throw new ArgumentException(
-                            $"EMT series capacitor branch {sc.Id} ({sc.From}->{sc.To}) needs a positive capacitance; got C = {sc.C:R}.",
+                            FormattableString.Invariant($"EMT series capacitor branch {sc.Id} ({sc.From}->{sc.To}) needs a positive capacitance; got C = {sc.C:R}."),
                             nameof(network));
                     double capS = TapScale(sc.Id, sc.From, sc.To, sc.Tap);
                     branches.Add(new Br { K = sc.From, M = sc.To, Kind = Kind.SeriesRc, R = sc.R, C = sc.C, History = true, ElementId = sc.Id,
@@ -401,7 +403,7 @@ public sealed class EmtEngine
     private static void RequireFiniteSeries(int id, string what, double value)
     {
         if (!double.IsFinite(value))
-            throw new ArgumentException($"EMT series element {id} has a non-finite {what} ({value:R}).");
+            throw new ArgumentException(FormattableString.Invariant($"EMT series element {id} has a non-finite {what} ({value:R})."));
     }
 
     /// <summary>
@@ -414,7 +416,7 @@ public sealed class EmtEngine
     {
         if (!(tap > 0) || !double.IsFinite(tap))
             throw new ArgumentException(
-                $"EMT series element {id} ({from}->{to}) has tap ratio {tap:R}; an ideal transformer needs a positive finite ratio.");
+                FormattableString.Invariant($"EMT series element {id} ({from}->{to}) has tap ratio {tap:R}; an ideal transformer needs a positive finite ratio."));
         return 1.0 / tap;
     }
 
@@ -511,6 +513,13 @@ public sealed class EmtEngine
                     if (mf) builder.Add(icIdx[m], icIdx[m], g);
                     if (kf && mf) { builder.Add(icIdx[k], icIdx[m], -g * s); builder.Add(icIdx[m], icIdx[k], -g * s); }
                 }
+            }
+            // #82: at t = 0+ no wave has come back along a travelling-wave line, so each end is its surge conductance Yc to
+            // ground (as the time step stamps it): part of the rest solve, not absent from it.
+            foreach (Line ln in _lines)
+            {
+                if (ln.K >= 0 && icIdx[ln.K] >= 0) builder.Add(icIdx[ln.K], icIdx[ln.K], ln.Yc);
+                if (ln.M >= 0 && icIdx[ln.M] >= 0) builder.Add(icIdx[ln.M], icIdx[ln.M], ln.Yc);
             }
             var rhs = new double[icFree];
             foreach ((int node, Func<double, double> inj) in _injectors) if (node >= 0 && icIdx[node] >= 0) rhs[icIdx[node]] += inj(0.0);
@@ -710,6 +719,13 @@ public sealed class EmtEngine
             else if (kFree) anchored[b.K] = true;   // other end is ground or a fixed node
             else if (mFree) anchored[b.M] = true;
         }
+        // #82: a travelling-wave line end is Yc to ground at rest, so it anchors its node (a node reached only by a line is
+        // not floating).
+        foreach (Line ln in _lines)
+        {
+            if (ln.K >= 0 && !fixedNode[ln.K]) anchored[ln.K] = true;
+            if (ln.M >= 0 && !fixedNode[ln.M]) anchored[ln.M] = true;
+        }
 
         var rootAnchored = new bool[_n];
         for (int i = 0; i < _n; i++) if (!fixedNode[i] && anchored[i]) rootAnchored[Find(i)] = true;
@@ -751,9 +767,9 @@ public sealed class EmtEngine
             // which step it is, and the run's own dt.
             if (!double.IsFinite(_comp[i].Geq))
                 throw new InvalidOperationException(
-                    $"EMT element {_branches[i].ElementId} ({_branches[i].K}->{_branches[i].M}) has a non-finite companion " +
-                    $"conductance ({_comp[i].Geq:R}) at dt = {_dt:R} s" +
-                    (_dt.Equals(_constructedDt) ? "" : $" (a Critical Damping Adjustment half-step of the run's dt = {_constructedDt:R} s)") +
+                    FormattableString.Invariant($"EMT element {_branches[i].ElementId} ({_branches[i].K}->{_branches[i].M}) has a non-finite companion ") +
+                    FormattableString.Invariant($"conductance ({_comp[i].Geq:R}) at dt = {_dt:R} s") +
+                    (_dt.Equals(_constructedDt) ? "" : FormattableString.Invariant($" (a Critical Damping Adjustment half-step of the run's dt = {_constructedDt:R} s)")) +
                     ": its resistance is zero or cancels its companion resistance.");
         }
 
@@ -918,9 +934,9 @@ public sealed class EmtEngine
         foreach (EmtEvent ev in events)
         {
             if (ev is not SwitchEvent se)
-                bad.Add($"{ev.GetType().Name} at {ev.AtSeconds} s (this engine applies only switch events)");
+                bad.Add(FormattableString.Invariant($"{ev.GetType().Name} at {ev.AtSeconds} s (this engine applies only switch events)"));
             else if (!_switchMap.ContainsKey(se.ElementId))
-                bad.Add($"switch event at {se.AtSeconds} s names element {se.ElementId}, which is not a switch");
+                bad.Add(FormattableString.Invariant($"switch event at {se.AtSeconds} s names element {se.ElementId}, which is not a switch"));
         }
         if (bad.Count > 0)
             throw new ArgumentException(
@@ -939,16 +955,16 @@ public sealed class EmtEngine
     {
         if (!double.IsFinite(duration) || !(duration > 0))
             throw new ArgumentException(
-                $"EmtCase.DurationSeconds = {duration:R} s; an EMT run needs a positive, finite duration.", nameof(duration));
+                FormattableString.Invariant($"EmtCase.DurationSeconds = {duration:R} s; an EMT run needs a positive, finite duration."), nameof(duration));
         double exact = Math.Round(duration / dt);
         if (exact < 1)
             throw new ArgumentException(
-                $"EmtCase.DurationSeconds = {duration:R} s is less than half of one timestep (dt = {dt:R} s), so the run " +
+                FormattableString.Invariant($"EmtCase.DurationSeconds = {duration:R} s is less than half of one timestep (dt = {dt:R} s), so the run ") +
                 "would take no step at all; use a longer duration or a smaller timestep.", nameof(duration));
         if (exact > int.MaxValue - 1)
             throw new ArgumentException(
-                $"EmtCase.DurationSeconds = {duration:R} s at dt = {dt:R} s is {exact:R} steps, more than one run can record " +
-                $"({int.MaxValue - 1}).", nameof(duration));
+                FormattableString.Invariant($"EmtCase.DurationSeconds = {duration:R} s at dt = {dt:R} s is {exact:R} steps, more than one run can record ") +
+                FormattableString.Invariant($"({int.MaxValue - 1})."), nameof(duration));
         return (int)exact;   // the same value (int)Math.Round(duration / dt) always gave
     }
 
@@ -968,9 +984,9 @@ public sealed class EmtEngine
             ArgumentNullException.ThrowIfNull(ev, nameof(events));
             string what = ev is SwitchEvent se ? $"switch event on element {se.ElementId}" : ev.GetType().Name;
             if (!double.IsFinite(ev.AtSeconds) || ev.AtSeconds < 0)
-                bad.Add($"{what} at {ev.AtSeconds:R} s (an event time must be a finite number of seconds, 0 or later)");
+                bad.Add(FormattableString.Invariant($"{what} at {ev.AtSeconds:R} s (an event time must be a finite number of seconds, 0 or later)"));
             else if (!(ev.AtSeconds <= lastFiringTime))
-                bad.Add($"{what} at {ev.AtSeconds:R} s (after the run's last step, so it would never be applied)");
+                bad.Add(FormattableString.Invariant($"{what} at {ev.AtSeconds:R} s (after the run's last step, so it would never be applied)"));
         }
         if (bad.Count > 0)
             throw new ArgumentException("EMT case has events at times the run cannot apply: " + string.Join("; ", bad) + ".", nameof(events));
@@ -1022,13 +1038,14 @@ public sealed class EmtEngine
     /// bit for bit. The network must be the same object, or the same node count and the same elements in the same
     /// order, compared by value; a source's EMF / injection function cannot be compared (two lambdas with the same
     /// body are different objects), so for a <see cref="VoltageSource"/> or <see cref="CurrentSource"/> the id,
-    /// bus and source resistance are compared and the ENGINE's function is the one that runs.
+    /// bus and source resistance are compared here, and GR-468 then compares the functions by value at every instant
+    /// the run evaluates them (<see cref="SourceWaveformDifference"/>).
     /// </summary>
     private void ValidateCase(EmtCase c)
     {
         if (!c.DtSeconds.Equals(_constructedDt))
             throw new ArgumentException(
-                $"EmtCase.DtSeconds = {c.DtSeconds:R} s but this engine was built with dt = {_constructedDt:R} s. The companions " +
+                FormattableString.Invariant($"EmtCase.DtSeconds = {c.DtSeconds:R} s but this engine was built with dt = {_constructedDt:R} s. The companions ") +
                 "and travelling-wave delays are fixed at construction; build the engine with the case's dt.", nameof(c));
         ArgumentNullException.ThrowIfNull(c.Network, "c.Network");
         string? diff = NetworkDifference(_network, c.Network);
@@ -1055,6 +1072,37 @@ public sealed class EmtEngine
                 _ => a.Equals(b),
             };
             if (!same) return $"element {i} is {b} versus {a}";
+        }
+        return null;
+    }
+
+    /// <summary>GR-468: a source's EMF / injection function cannot be compared as an object, but it can be compared by
+    /// value at every instant the run evaluates it: t = 0, each step time step*dt, and each CDA half step
+    /// step*dt - dt/2 (the same expressions <see cref="Simulate"/> uses). Two separately built lambdas that give the
+    /// same values bit for bit at those instants run the same trajectory and are accepted; any other difference is
+    /// named. Null when every source agrees (or the networks are the same object).</summary>
+    private static string? SourceWaveformDifference(EmtNetwork built, EmtNetwork given, int steps, double dt)
+    {
+        if (ReferenceEquals(built, given)) return null;
+        for (int i = 0; i < built.Elements.Count; i++)
+        {
+            Func<double, double>? a = null, b = null;
+            switch (built.Elements[i], given.Elements[i])
+            {
+                case (VoltageSource x, VoltageSource y): a = x.Emf; b = y.Emf; break;
+                case (CurrentSource x, CurrentSource y): a = x.Inj; b = y.Inj; break;
+            }
+            if (a is null || b is null || ReferenceEquals(a, b)) continue;
+            for (int step = 0; step <= steps; step++)
+            {
+                double t = step * dt;
+                if (!a(t).Equals(b(t)))
+                    return FormattableString.Invariant($"source {built.Elements[i].Id} gives {b(t):R} at t = {t:R} s versus {a(t):R}");
+                if (step == 0) continue;
+                double h = t - dt / 2.0;
+                if (!a(h).Equals(b(h)))
+                    return FormattableString.Invariant($"source {built.Elements[i].Id} gives {b(h):R} at t = {h:R} s versus {a(h):R}");
+            }
         }
         return null;
     }
@@ -1091,6 +1139,11 @@ public sealed class EmtEngine
 
         double dt = c.DtSeconds;
         int steps = StepCount(c.DurationSeconds, dt);   // D-DOC-022: refuses a run of no steps
+        string? waveDiff = SourceWaveformDifference(_network, c.Network, steps, dt);   // GR-468
+        if (waveDiff is not null)
+            throw new ArgumentException(
+                $"EmtCase.Network is not the network this engine was built from ({waveDiff}). The engine runs the network " +
+                "it was constructed with; pass that network in the case.", nameof(c));
         double eps = dt * EmtConstants.EventTimeToleranceFraction;
         // D-DOC-019: refuse an event time that is not a number, negative, or after the last step, BEFORE sorting (a
         // NaN time sorts unpredictably and then never fires).
@@ -1108,7 +1161,6 @@ public sealed class EmtEngine
         for (int j = 0; j < c.Probes.Count; j++) { p0[j] = Read(c.Probes[j]); RequireFiniteProbe(p0[j], c.Probes[j].Name, 0.0); }
         points.Add(new EmtPoint(0.0, p0));
 
-        var sw = Stopwatch.StartNew();
         using (GcScope.LowLatency())
         {
             for (int step = 1; step <= steps; step++)
@@ -1147,10 +1199,9 @@ public sealed class EmtEngine
                 points.Add(new EmtPoint(t, probe));
             }
         }
-        sw.Stop();
 
         var names = c.Probes.Select(p => p.Name).ToArray();
-        return new EmtResult(names, points, new EmtRunStats(steps, Refactorizations, maxAbs, sw.Elapsed.TotalMilliseconds));
+        return new EmtResult(names, points, new EmtRunStats(steps, Refactorizations, maxAbs));
     }
 
     // GR-570: a NaN or infinite probe value is a numerical failure, never a result. The single-phase engine used to

@@ -120,7 +120,9 @@ gridFollowingInverter, gridFormingInverter, oltc for a transformer class, lineTy
 binding rules as the manifest's `bindings` (match types in lower case), each element's class as its `template`, and
 the placed protective devices as the network file's `protections`, so the written case loads with the same classes,
 rules and devices. A bundle that cannot be written exactly (a class name that cannot be a template id, such as one
-taken from an imported template `id@rev`) is not written at all, and a note says why. Notes name what is not written:
+taken from an imported template `id@rev`, or a class parameter its v2 kind spec refuses by the loader's own check, such
+as a v1 numeric `batteryChemistry` code where the kind declares names, or a key the kind does not declare) is not
+written at all, and a note says why. Notes name what is not written:
 such a bundle and the element template references into it, cost curves, DC lines, out-of-service branches (v2 refuses them for now), winding data
 that would need the branches reordered, and the names given to unnamed generators (`unit-<n>`) and branches
 (`branch-<n>`), since v2 requires names. A bus without a base voltage above 0 kV cannot be written to v2 (exit 1). The

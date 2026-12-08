@@ -78,7 +78,14 @@ internal static class CliFiles
         // and outputs. The inputs and case folders recorded here are exactly what this method has always recorded.
         foreach (ClassifiedToken t in Classify(args))
         {
-            if (t.Kind == "input") files.Add(t.Full);
+            if (t.Kind == "input")
+            {
+                files.Add(t.Full);
+                // #520: a v2 manifest's network and asset files are read by the run too, so they are inputs as well (its
+                // library imports live under the bundled data folder, which is protected already).
+                if (t.Full.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                    foreach (string dep in ManifestDependencies(t.Full)) files.Add(dep);
+            }
             else if (t.Kind == "case-folder")
                 folders.Add((WithSeparator(t.Full), $"it is a file of the case folder '{t.Full}' that this run reads"));
         }
@@ -119,6 +126,10 @@ internal static class CliFiles
             {
                 int eq = tok.IndexOf('=', StringComparison.Ordinal);
                 string flag = eq >= 0 ? tok[..eq] : tok;
+                // #1370: bare --enableExport is a switch (the global parser takes its path only in the '=' form, and refuses
+                // "--enableExport <path>"), so it has no value here: the token after it is examined on its own, and a case
+                // folder or input file there stays protected. Only "--enableExport=<path>" names an output.
+                if (eq < 0 && flag == "--enableExport") continue;
                 if (OutputFlags.Contains(flag))
                 {
                     // The value of an output flag is an output: skip it ("--out x" or "--out=x"). A flag followed by
@@ -133,6 +144,18 @@ internal static class CliFiles
                 if (eq < 0) continue;   // a plain flag; its value (if any) is the next token, examined on its own
                 tok = tok[(eq + 1)..];  // --flag=value: the value may name an input
             }
+            // #521: a comma is a legal file-name character. A token that names an existing file or case folder AS WRITTEN is
+            // that one input, before it is read as a comma list (otherwise "case,copy.m" became two missing pieces and the
+            // file could be named as --out and overwritten).
+            if (tok.Contains(',', StringComparison.Ordinal) && FullOrNull(tok) is string whole)
+            {
+                if (File.Exists(whole)) { list.Add(new ClassifiedToken(at, null, tok, whole, "input")); continue; }
+                if (Directory.Exists(whole) && File.Exists(Path.Combine(whole, "system.json")))
+                {
+                    list.Add(new ClassifiedToken(at, null, tok, whole, "case-folder"));
+                    continue;
+                }
+            }
             // A comma list (bench --cases a,b,c; transient --cases) names several cases.
             string[] pieces = tok.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             for (int k = 0; k < pieces.Length; k++)
@@ -145,6 +168,37 @@ internal static class CliFiles
             }
         }
         return list;
+    }
+
+    /// <summary>#520: the existing network and asset files a v2 case manifest (<c>gridsim-case/</c>) lists, resolved
+    /// against the manifest's folder by the same rule as the run journal; empty for any other JSON file.</summary>
+    internal static List<string> ManifestDependencies(string manifest)
+    {
+        var deps = new List<string>();
+        System.Text.Json.JsonDocument d;
+        // A manifest is a few kilobytes; a large .json input (a network, a result) is not one, so it is not parsed here.
+        try { if (new FileInfo(manifest).Length > 16L * 1024 * 1024) return deps; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return deps; }
+        try { d =System.Text.Json.JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(manifest))); }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { return deps; }
+        using (d)
+        {
+            System.Text.Json.JsonElement r = d.RootElement;
+            if (r.ValueKind != System.Text.Json.JsonValueKind.Object || !r.TryGetProperty("schema", out System.Text.Json.JsonElement sc)
+                || sc.ValueKind != System.Text.Json.JsonValueKind.String
+                || !(sc.GetString() ?? "").StartsWith("gridsim-case/", StringComparison.Ordinal)) return deps;
+            string dir = Path.GetDirectoryName(manifest)!;
+            foreach (string kind in new[] { "network", "assets" })
+                if (r.TryGetProperty(kind, out System.Text.Json.JsonElement list) && list.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    foreach (System.Text.Json.JsonElement item in list.EnumerateArray())
+                    {
+                        if (item.ValueKind != System.Text.Json.JsonValueKind.String) continue;
+                        // Resolved against the manifest's folder; protecting a listed file the loader would refuse to read
+                        // (outside the case folder) only errs on the safe side.
+                        if (FullOrNull(Path.Combine(dir, item.GetString()!)) is string full && File.Exists(full)) deps.Add(full);
+                    }
+        }
+        return deps;
     }
 
     private static string? FullOrNull(string token)
@@ -200,6 +254,37 @@ internal static class CliFiles
     }
 
     /// <summary>
+    /// #1365 / #1372: a verb that READS a path the command-line classification could not see as an input declares it here
+    /// once it knows (modal's positional case after its valueless --json, which the classification took for the value of
+    /// the shared writer's --json; modal-full's --models folder, which holds machines.json rather than system.json). An
+    /// existing file becomes an input; an existing folder becomes a protected folder (every existing file in it is an
+    /// input). A path that names nothing on disk (a built-in case name) is left alone. Only ever adds protection.
+    /// </summary>
+    public static void DeclareInput(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        string? full = FullOrNull(path);
+        if (full is null) return;
+        lock (Gate)
+        {
+            if (File.Exists(full))
+            {
+                if (_inputFiles.Contains(full)) return;
+                _inputFiles = new HashSet<string>(_inputFiles, PathComparer) { full };
+            }
+            else if (Directory.Exists(full))
+            {
+                string folder = WithSeparator(full);
+                if (_protectedFolders.Exists(f => PathComparer.Equals(f.Folder, folder))) return;
+                _protectedFolders = new List<(string Folder, string Why)>(_protectedFolders)
+                {
+                    (folder, $"it is a file of the folder '{full}' that this run reads"),
+                };
+            }
+        }
+    }
+
+    /// <summary>
     /// Why <paramref name="path"/> may not be written by this run, or null when it may (rule 3 above). Pure: it neither
     /// creates nor touches anything.
     /// </summary>
@@ -212,11 +297,90 @@ internal static class CliFiles
         List<(string Folder, string Why)> folders;
         lock (Gate) { files = _inputFiles; folders = _protectedFolders; }
         if (files.Contains(full)) return "it is an input of this run (named on the command line)";
+        // cli-b-010 (#122): an existing target that is an input under another name: a symbolic link to it (or a path through
+        // a linked folder), or, outside Windows, a name that differs from an input's only in letter case (macOS volumes
+        // ignore case by default, so it may be the same file; refusing is the safe side).
         if (File.Exists(full))
+        {
+            string real = RealPath(full);
+            foreach (string input in files)
+            {
+                if (!File.Exists(input)) continue;
+                string realInput = RealPath(input);
+                if (PathComparer.Equals(realInput, real)) return "it is an input of this run (named on the command line), reached through a link";
+                if (!OperatingSystem.IsWindows() && string.Equals(realInput, real, StringComparison.OrdinalIgnoreCase))
+                    return "its name differs from an input of this run only in letter case, and the volume may ignore case";
+            }
+            // #839 / #122: a hard link to an input has a name of its own that no path comparison can tie to the input, and a
+            // direct writer that truncates it destroys the input too. The file system's own identity of the two files is
+            // compared (GridSim.Core.IO.FileIdentity: volume and file index on Windows, device and inode elsewhere); where
+            // it cannot be read the checks above stand alone, as before.
+            if (GridSim.Core.IO.FileIdentity.Of(full) is GridSim.Core.IO.FileIdentity target)
+                foreach (string input in files)
+                    if (File.Exists(input) && GridSim.Core.IO.FileIdentity.Of(input) == target)
+                        return "it is an input of this run (named on the command line) under another name: the same file on disk (a hard link)";
+        }
+        if (File.Exists(full))
+        {
+            // #122: a protected folder (the bundled data folder, a case folder) is matched by the name as given and by the
+            // resolved path of both sides (a link to the folder or to a folder above the file), and outside Windows also
+            // ignoring letter case (the safe side, as for inputs: the volume may ignore case).
+            string real = RealPath(full);
             foreach ((string folder, string why) in folders)
+            {
+                string realFolder = WithSeparator(RealPath(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
                 if (full.StartsWith(folder, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                     return why;
+                if (real.StartsWith(realFolder, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                    return why + ", reached through a link";
+                if (!OperatingSystem.IsWindows() && (full.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || real.StartsWith(realFolder, StringComparison.OrdinalIgnoreCase)))
+                    return why + " (its name differs only in letter case, and the volume may ignore case)";
+            }
+        }
         return null;
+    }
+
+    /// <summary>The path of <paramref name="full"/> with every link on it resolved: the file itself and every folder above
+    /// it, from the root down (cli-b-010; #122 resolves every ancestor, not only the parent, so a linked folder anywhere
+    /// above an input or a protected folder is seen). The path itself when the links cannot be read.</summary>
+    private static string RealPath(string full)
+    {
+        try
+        {
+            string p = Path.GetFullPath(full);
+            for (int pass = 0; pass < 8; pass++)   // a link target may itself lie below a link: a few passes, never a loop
+            {
+                string resolved = ResolveEach(p);
+                if (string.Equals(resolved, p, StringComparison.Ordinal)) return p;
+                p = resolved;
+            }
+            return p;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return full; }
+    }
+
+    private static string ResolveEach(string full)
+    {
+        string? root = Path.GetPathRoot(full);
+        if (string.IsNullOrEmpty(root)) return full;
+        string[] parts = full[root.Length..].Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+        string cur = root;
+        foreach (string part in parts)
+        {
+            cur = Path.Combine(cur, part);
+            var info = new FileInfo(cur);
+            if (info.Exists || Directory.Exists(cur))
+            {
+                FileSystemInfo? target = info.LinkTarget is null ? null : info.ResolveLinkTarget(returnFinalTarget: true);
+                if (target is null && Directory.Exists(cur))
+                {
+                    var dir = new DirectoryInfo(cur);
+                    if (dir.LinkTarget is not null) target = dir.ResolveLinkTarget(returnFinalTarget: true);
+                }
+                if (target is not null) cur = Path.GetFullPath(target.FullName);
+            }
+        }
+        return cur;
     }
 
     /// <summary>
@@ -308,12 +472,19 @@ internal static class CliFiles
         return null;
     }
 
-    /// <summary>Open an output text file through the policy (UTF-8 without a BOM, as before).</summary>
-    public static StreamWriter CreateText(string path, string what) => new(Output(path, what));
+    /// <summary>Open an output text file through the policy (UTF-8 without a BOM, as before). #154 (B186): its lines end
+    /// in LF on every OS.</summary>
+    public static StreamWriter CreateText(string path, string what) => new(Output(path, what)) { NewLine = "\n" };
 
-    /// <summary>Write a whole output text file through the policy (UTF-8 without a BOM, as before).</summary>
+    /// <summary>Write a whole output text file through the policy (UTF-8 without a BOM, as before), with LF line ends
+    /// (#154, B186).</summary>
     public static void WriteAllText(string path, string contents, string what) =>
-        File.WriteAllText(Output(path, what), contents);
+        File.WriteAllText(Output(path, what), Lf(contents));
+
+    /// <summary>#154 (B186): result and CSV files end their lines in LF on every OS, so a result file is byte-identical
+    /// on Windows and Linux. Text assembled with <c>StringBuilder.AppendLine</c> or <c>Environment.NewLine</c> carries the
+    /// platform's CRLF on Windows; this turns every CRLF into LF and leaves everything else as it is.</summary>
+    public static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 }
 
 /// <summary>

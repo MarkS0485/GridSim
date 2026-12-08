@@ -182,19 +182,16 @@ internal static class PPerformanceOracles
         }
 
         // Mechanical power = electrical output at delta0, so an undisturbed case is a fixed point.
-        var pm = new double[gm];
-        for (int i = 0; i < gm; i++)
-        {
-            double pe = eq[i] * eq[i] * yRed[i, i].Real;
-            for (int j = 0; j < gm; j++)
-            {
-                if (j == i) continue;
-                double dij = delta0[i] - delta0[j];
-                (double sinD, double cosD) = DetMath.SinCos(dij);
-                pe += eq[i] * eq[j] * (yRed[i, j].Real * cosD + yRed[i, j].Imaginary * sinD);
-            }
-            pm[i] = pe;
-        }
+        // Not verbatim since 2026-12-06 (box run 1, D2 #180): Pm is formed by the kernel's own derivative arithmetic,
+        // ClassicalMultiMachine.ElectricalPowerAt, as ClassicalInit now forms it. Proof the 1.95.225 loop was wrong: at
+        // t = 0, omega = 0, so d(omega)/dt = (Pm - Pe)/2H must be exactly 0, and Pe is what the kernel computes,
+        //   eq_i^2 G_ii + eq_i (Dot(G_i, eq cos d) + Dot(B_i, eq sin d))   (four partial sums, then (s0 + s1) + (s2 + s3)),
+        // while the old loop summed eq_i^2 G_ii, then eq_i eq_j (G_ij cos + B_ij sin) for j != i left to right. The two
+        // association orders differ in the last bits (case9: Pm[2] 0.8499999999999995 old vs 0.8499999999999994 kernel,
+        // box run 1), so the undisturbed case drifted (about 1e-21 pu in omega per step). This oracle checks the dense
+        // reduction against the sparse one; its Pm now follows the corrected rule on the dense yRed, which is itself
+        // compared bit for bit.
+        double[] pm = ClassicalMultiMachine.ElectricalPowerAt(eq, delta0, yRed);
 
         return new ClassicalInit.Prepared(h, pm, eq, delta0, yRed, genBuses, yRedFault, holdNonMachines ? machineIdx : null);
     }

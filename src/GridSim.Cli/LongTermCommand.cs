@@ -69,7 +69,7 @@ internal static class LongTermCommand
         {
             model = load(casePath);
             if (!File.Exists(inputPath)) throw new InvalidDataException($"long-term input '{inputPath}' does not exist.");
-            input = LongTermCase.Parse(File.ReadAllBytes(inputPath), model);
+            input = LongTermCase.Parse(GridSim.Core.IO.InputFile.ReadAllBytes(inputPath), model);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException)
         {
@@ -88,14 +88,24 @@ internal static class LongTermCommand
             return CliExit.InputError;
         }
 
+        // #825: once CreateNew has made the file, a failed write removes it again, so no truncated CSV is left to block a retry
+        // (an existing file is refused above and never opened, so it is never removed).
+        bool created = false;
         try
         {
             using (var fs = new FileStream(output, FileMode.CreateNew, FileAccess.Write))
-            using (var w = new StreamWriter(fs, new System.Text.UTF8Encoding(false)))
+            {
+                created = true;
+                using var w = new StreamWriter(fs, new System.Text.UTF8Encoding(false)) { NewLine = "\n" };
                 w.Write(r.ToCsv());
+            }
         }
         catch (IOException ex)
         {
+            if (created)
+            {
+                try { File.Delete(output); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
             Console.Error.WriteLine("error: long-term: cannot write the result: " + ex.Message);
             return CliExit.InputError;
         }

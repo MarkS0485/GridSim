@@ -135,7 +135,15 @@ public static class MultiMachineFluxDecay
             throw new ArgumentException("h, eq0, delta0, xdMinusXdpSys, tdop and efd must all have the same length.");
         for (int i = 0; i < n; i++)
             if (!(tdop[i] > 0.0))
-                throw new ArgumentOutOfRangeException(nameof(tdop), $"T'do for machine {i} must be > 0 (got {tdop[i]}).");
+                throw new ArgumentOutOfRangeException(nameof(tdop), FormattableString.Invariant($"T'do for machine {i} must be > 0 (got {tdop[i]})."));
+        // #707: the flux-decay data feed the field lag directly; a NaN or infinite value poisoned E'q and the whole swing.
+        for (int i = 0; i < n; i++)
+        {
+            if (!double.IsFinite(xdMinusXdpSys[i]))
+                throw new ArgumentOutOfRangeException(nameof(xdMinusXdpSys), xdMinusXdpSys[i], FormattableString.Invariant($"Xd - X'd for machine {i} must be a finite number."));
+            if (!double.IsFinite(efd[i]))
+                throw new ArgumentOutOfRangeException(nameof(efd), efd[i], FormattableString.Invariant($"The field voltage Efd for machine {i} must be a finite number."));
+        }
 
         // One exact-ZOH field flux-linkage lag per machine, preset to the initial EMF.
         var flux = new FirstOrderLag[n];

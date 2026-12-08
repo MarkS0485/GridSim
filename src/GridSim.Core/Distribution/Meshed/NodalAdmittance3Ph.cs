@@ -421,7 +421,15 @@ public sealed class NodalAdmittance3Ph
 /// <summary>Small dense complex matrix helpers for primitive branch and winding matrices (at most a few rows).</summary>
 internal static class SmallComplexMatrix
 {
-    private static double Mag(Complex c) => Math.Sqrt(c.Real * c.Real + c.Imaginary * c.Imaginary);
+    private static double Mag(Complex c)
+    {
+        double s = c.Real * c.Real + c.Imaginary * c.Imaginary;
+        // #767: the squares overflow for entries near 1e154 and above (and underflow to 0 near 1e-162 and below), which made
+        // the pivot scale infinite (or zero) and called an invertible matrix singular. Only then is the magnitude taken by
+        // the scaled (overflow-free) Complex.Abs; every other entry keeps the exact expression it always had.
+        if (double.IsInfinity(s) || (s == 0.0 && c != Complex.Zero)) return Complex.Abs(c);
+        return Math.Sqrt(s);
+    }
 
     /// <summary>The inverse by Gauss-Jordan elimination with partial pivoting, or null when singular (a pivot below 1e-14 of the largest entry).</summary>
     public static Complex[,]? Invert(Complex[,] a, int n)

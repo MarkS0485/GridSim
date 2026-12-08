@@ -117,8 +117,10 @@ public sealed class Doc12StabilityDynamicsTests
         Assert.Equal(sys.Delta0, zero.Delta0);
         AssertSameMatrix(sys.YReduced, zero.YReduced);
         AssertSameMatrix(sys.YReducedFaulted!, zero.YReducedFaulted!);
-        // H on the system base is the machine's H itself (the base ratio is 1), not 0.
-        for (int i = 0; i < zero.H.Length; i++) Assert.Equal(model.Generators[i].H, zero.H[i]);
+        // H on the system base is the machine's H on a base ratio of 1 (H x BaseMva / BaseMva), not 0. Fixed 2026-12-01:
+        // this asserted H itself, but x * b / b need not return x in IEEE doubles (640 / 192 = 3.3333333333333335 comes
+        // back as 3.3333333333333339, one ulp high); the code is right and the comparison stays exact.
+        for (int i = 0; i < zero.H.Length; i++) Assert.Equal(model.Generators[i].H * model.BaseMva / model.BaseMva, zero.H[i]);
     }
 
     /// <summary>D-DOC-055: a positive MBase is untouched: H on the system base is still H * MBase / BaseMva, bit for bit,
@@ -394,7 +396,7 @@ public sealed class Doc12StabilityDynamicsTests
         AssertExit(0, r);
         Assert.Contains("  Bus   H sys (s)   |E'| pu  delta0 (deg)\n", r.StdOut.Replace("\r\n", "\n"), StringComparison.Ordinal);
         Assert.DoesNotContain("pudelta0", r.StdOut, StringComparison.Ordinal);
-        Assert.Contains("    1      58.509     1.047           0.9\n", r.StdOut.Replace("\r\n", "\n"), StringComparison.Ordinal);
+        Assert.Contains("    1      23.640     1.057           2.3\n", r.StdOut.Replace("\r\n", "\n"), StringComparison.Ordinal);
     }
 
     /// <summary>D-DOC-133: the screen header counts the integrated machines and the held units (data/uk: 13 machines and
@@ -497,12 +499,14 @@ public sealed class Doc12StabilityDynamicsTests
 
     // ---- D-DOC-191 / 213: comments say what the code does -------------------------------------------------------------
 
-    /// <summary>D-DOC-191: the CctSearch comment states the measured WSCC-9 bus 2 pocket (175 steps, 350 ms), which the
-    /// screen reports.</summary>
+    /// <summary>D-DOC-191: the CctSearch comment states the measured WSCC-9 pocket, which the screen reports. #447: since
+    /// the #350 re-base (Mark's ruling: case9 MBase = rating) the pocket is bus 1's (CCT 336 ms, holds again at 350 ms);
+    /// bus 2's is gone (226 ms, no pocket), so the comment and this test moved to bus 1 together.</summary>
     [Fact]
     public void D191_cct_search_comment_matches_the_run()
     {
         string src = File.ReadAllText(Path.Combine(CliProcess.Root(), "src", "GridSim.Core", "Dynamics", "Models", "CctSearch.cs"));
+        Assert.Contains("on WSCC-9 bus 1 (classical, CLI setup, 60 Hz) clearing after 168 steps (336 ms) holds", src, StringComparison.Ordinal);
         Assert.Contains("175 (350 ms) holds again", src, StringComparison.Ordinal);
         Assert.DoesNotContain("174 (348 ms) holds again", src, StringComparison.Ordinal);
         CliProcess.Result r = CliProcess.RunBuilt("stability", "case9", "--screen");
@@ -511,6 +515,10 @@ public sealed class Doc12StabilityDynamicsTests
         // 60 Hz, so the bus 2 CCT scales by 1 / sqrt(1.2) (D2 predicted 342 / sqrt(1.2) = 312.2 ms); the non-monotone
         // pocket remains. Before -> after: "342   NON-MONOTONE: holds again at 350 ms" -> "312   NON-MONOTONE: holds
         // again at 320 ms". The source-comment checks above (the 50 Hz CctSearch measurement) are unchanged.
-        Assert.Contains("312   NON-MONOTONE: holds again at 320 ms", r.StdOut, StringComparison.Ordinal);
+        // Moved 2026-12 (#447, #350 re-base; proof: Mark's ruling made the old case9 machine data wrong, so a pocket measured
+        // on it is a property of wrong data). Measured on main 823b684d: bus 2 is 226 ms with no pocket; the pocket is
+        // bus 1's: "336   NON-MONOTONE: holds again at 350 ms".
+        Assert.Contains("336   NON-MONOTONE: holds again at 350 ms", r.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("312   NON-MONOTONE", r.StdOut, StringComparison.Ordinal);
     }
 }

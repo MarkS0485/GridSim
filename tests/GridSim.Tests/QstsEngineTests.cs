@@ -266,8 +266,16 @@ public sealed class QstsEngineTests
     // The day on DayFeeder (load profile, volt-var PV, a timed bank, timed OLTC), digested over every number. Pinned so the
     // same bits are required in every SIMD mode the slices run in (default, DOTNET_EnableHWIntrinsic=0,
     // DOTNET_EnableAVX2=0): the digest is SHA-256 over the raw bits, so one ulp anywhere changes it.
-    internal const string PinnedDayDigestNewton = "e861289401c9e18fc70c6c8246f7ff9f5f02cb19c18f2e8e71cd815e453dc6a5";
-    internal const string PinnedDayDigestSweep = "42a25d41872eb552736a621d4b8eea856598fbce4665d89af9a8314bcecf0092";
+    // Re-pinned 2026-12-06 (box run 1, D4 #818): Digest() is now version 2 ("qsts-v2:" + SHA-256 over the result's
+    // identity and its numbers, each array with its length). Proof the v1 digest was wrong as an identity:
+    // GptDeferredD4Tests.D818 runs two studies that differ only in a storage unit's name; their v1 digests are equal.
+    // The numbers themselves are not meant to move: Digest(1) must still give the v1 pin below (the bits of every
+    // number, unchanged), so only the format moved. Box run 1 (default SIMD tier, run and rerun): dense and sparse gave
+    // the same v2 digest.
+    internal const string PinnedDayDigestNewton = "qsts-v2:427aa3d7582761690af42cf3d5582e2cb95b7e581055aba1997216aa8ae76541";
+    internal const string PinnedDayDigestSweep = "qsts-v2:e4641b9a88e19b5cf3bdd1ce6108e46839620d60b58f73f47e3a53472f221fcf";
+    internal const string PinnedDayDigestNewtonV1 = "e861289401c9e18fc70c6c8246f7ff9f5f02cb19c18f2e8e71cd815e453dc6a5";
+    internal const string PinnedDayDigestSweepV1 = "42a25d41872eb552736a621d4b8eea856598fbce4665d89af9a8314bcecf0092";
 
     [Theory]
     [InlineData("dense")]
@@ -280,6 +288,8 @@ public sealed class QstsEngineTests
         Assert.True(q.TotalTapOperations > 0 && q.TotalCapacitorOperations > 0, $"taps {q.TotalTapOperations} banks {q.TotalCapacitorOperations}");
         string digest = q.Digest(), pinned = engine == "sweep" ? PinnedDayDigestSweep : PinnedDayDigestNewton;
         Assert.True(digest == pinned, $"{engine}: digest {digest}, pinned {pinned}");
+        string v1 = q.Digest(1), pinnedV1 = engine == "sweep" ? PinnedDayDigestSweepV1 : PinnedDayDigestNewtonV1;
+        Assert.True(v1 == pinnedV1, $"{engine}: v1 digest {v1}, pinned {pinnedV1}");
     }
 
     [Fact]

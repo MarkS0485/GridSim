@@ -27,7 +27,22 @@ public sealed class FleetUnitBank
     public FleetUnitBank(FleetSpec fleet)
     {
         ArgumentNullException.ThrowIfNull(fleet);
-        _units = fleet.Units;
+        ArgumentNullException.ThrowIfNull(fleet.Units);
+        // #1323: the bank keeps its own snapshot of the units; it held the caller's list, so a unit added afterwards was
+        // indexed past the state arrays sized here (and a removed or replaced one left the state on the wrong unit).
+        // Same units, same order.
+        _units = fleet.Units.ToArray();
+        // #1380: a directly built fleet gets the checks FleetSpec.Uniform makes (GR-844): every unit's inertia, fast-response
+        // cap, time constant, deadband and stagger a finite number, 0 or above. A negative or NaN field used to be run.
+        for (int u = 0; u < _units.Count; u++)
+        {
+            FleetUnit unit = _units[u] ?? throw new ArgumentException($"Fleet unit {u} is null.", nameof(fleet));
+            CheckUnitField(unit.RotationalInertiaMwS, nameof(FleetUnit.RotationalInertiaMwS), u, nameof(fleet));
+            CheckUnitField(unit.FastResponseMw, nameof(FleetUnit.FastResponseMw), u, nameof(fleet));
+            CheckUnitField(unit.FastResponseTimeConstantS, nameof(FleetUnit.FastResponseTimeConstantS), u, nameof(fleet));
+            CheckUnitField(unit.FastResponseDeadbandHz, nameof(FleetUnit.FastResponseDeadbandHz), u, nameof(fleet));
+            CheckUnitField(unit.StaggerSeconds, nameof(FleetUnit.StaggerSeconds), u, nameof(fleet));
+        }
         _ffrMw = new double[_units.Count];
         _armAtS = new double[_units.Count];
         _insideSinceS = new double[_units.Count];
@@ -36,6 +51,13 @@ public sealed class FleetUnitBank
             _armAtS[u] = double.PositiveInfinity;        // not yet armed
             _insideSinceS[u] = double.PositiveInfinity;  // set on the first step inside the deadband
         }
+    }
+
+    // #1380: the GR-844 rule of FleetSpec.Uniform, for one field of one unit.
+    private static void CheckUnitField(double v, string field, int unit, string paramName)
+    {
+        if (!(v >= 0) || double.IsInfinity(v))
+            throw new ArgumentOutOfRangeException(paramName, v, $"Fleet unit {unit}: {field} must be a finite number, 0 or above.");
     }
 
     /// <summary>The fast response the whole fleet is delivering now (MW): the unit states added left to right from +0.0.</summary>

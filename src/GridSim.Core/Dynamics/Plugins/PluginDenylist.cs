@@ -292,4 +292,68 @@ public static class PluginDenylist
         }
         return null;
     }
+
+    /// <summary>
+    /// #291: the reason a call of <paramref name="member"/> of <paramref name="type"/> (the type's full name without type
+    /// arguments; <paramref name="instantiation"/> is the same with them, for example
+    /// <c>System.Collections.Generic.Comparer`1&lt;System.String&gt;</c>) with the parameter types
+    /// <paramref name="parameterTypes"/> reads the process culture implicitly, or null when it does not. The lists above deny
+    /// the explicit culture getters; these framework members read the current culture inside, so the same plug-in compared,
+    /// cased or formatted text differently on a tr-TR or de-DE machine. A culture-free overload stays allowed: one taking a
+    /// <c>StringComparison</c>, an <c>IFormatProvider</c> or a <c>CultureInfo</c> (the explicit culture getters stay denied, so
+    /// such a culture is a fixed one), and the <c>char</c> overloads of <c>StartsWith</c>, <c>EndsWith</c>, <c>IndexOf</c> and
+    /// <c>LastIndexOf</c>, which are ordinal. No field holds this rule (the deny lists' shape is pinned): it is a switch.
+    /// </summary>
+    public static string? CultureRefusal(string type, string instantiation, string member, IReadOnlyList<string> parameterTypes)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(instantiation);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(parameterTypes);
+        bool cultureFree = false;
+        foreach (string p in parameterTypes)
+            if (p is "System.StringComparison" or "System.IFormatProvider" or "System.Globalization.CultureInfo") cultureFree = true;
+        string culture = $"{type}.{member} without a StringComparison, IFormatProvider or CultureInfo reads the current culture; a plug-in uses the ordinal or invariant overload";
+        switch (type, member)
+        {
+            case ("System.String", "CompareTo"):
+                return "System.String.CompareTo compares by the current culture; a plug-in uses string.CompareOrdinal or string.Compare with a StringComparison";
+            case ("System.String", "Compare"):
+            case ("System.String", "Format"):
+            case ("System.String", "ToLower"):
+            case ("System.String", "ToUpper"):
+            case ("System.Char", "ToLower"):
+            case ("System.Char", "ToUpper"):
+            case ("System.Text.StringBuilder", "AppendFormat"):
+                return cultureFree ? null : culture;
+            case ("System.String", "StartsWith"):
+            case ("System.String", "EndsWith"):
+            case ("System.String", "IndexOf"):
+            case ("System.String", "LastIndexOf"):
+                return cultureFree || (parameterTypes.Count > 0 && parameterTypes[0] == "System.Char") ? null : culture;
+            case ("System.Text.StringBuilder", "Append"):
+            case ("System.Text.StringBuilder", "Insert"):
+                foreach (string p in parameterTypes)
+                    if (p is "System.Double" or "System.Single" or "System.Decimal" or "System.Half")
+                        return $"{type}.{member} of a {p} formats it by the current culture; a plug-in formats it with an IFormatProvider (CultureInfo.InvariantCulture) first";
+                return null;
+            case ("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler", ".ctor"):
+            case ("System.Text.StringBuilder+AppendInterpolatedStringHandler", ".ctor"):
+                return cultureFree ? null
+                    : "an interpolated string with a formatted value formats it by the current culture; a plug-in writes string.Create(CultureInfo.InvariantCulture, $\"...\")";
+            // #879: the current-culture comparers are culture objects passed as arguments (to a Sort or a dictionary), so the
+            // overload that takes them reads as culture-free; their getters are refused instead.
+            case ("System.StringComparer", "get_CurrentCulture"):
+            case ("System.StringComparer", "get_CurrentCultureIgnoreCase"):
+                return $"{type}.{member[4..]} compares by the current culture; a plug-in uses StringComparer.Ordinal";
+            case ("System.Collections.Generic.Comparer`1", "get_Default"):
+                return instantiation == "System.Collections.Generic.Comparer`1<System.String>"
+                    ? "Comparer<string>.Default compares by the current culture; a plug-in uses StringComparer.Ordinal" : null;
+            case ("System.Collections.Generic.List`1", "Sort"):
+                return instantiation == "System.Collections.Generic.List`1<System.String>" && parameterTypes.Count == 0
+                    ? "List<string>.Sort() compares by the current culture; a plug-in sorts with StringComparer.Ordinal" : null;
+            default:
+                return null;
+        }
+    }
 }

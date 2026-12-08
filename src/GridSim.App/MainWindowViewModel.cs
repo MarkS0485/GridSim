@@ -64,6 +64,9 @@ public sealed class MainWindowViewModel : ObservableObject
         // tab shows it read-only (carried, not used by the solver). The loader refuses a case whose overlay fails its
         // checker, so there are no checker problems to hand on in Run mode.
         Run.ModelLoaded += (_, _) => Tabs.Assets.SetSource(AssetCaseSource.From(Run.CurrentSource), licence, Run.LoadedOverlay);
+        // #997: a bridge source is declared as soon as it is chosen, so a connect that fails (no ModelLoaded) does not leave
+        // the tab on the previous case's source, offering AUTHOR for a case Run no longer shows.
+        Run.BridgeSourceChosen += (_, source) => Tabs.Assets.SetSource(AssetCaseSource.From(source), licence);
         // UI programme ASSETS fix S6: in bridge mode the substation page's GDA per-asset card is asked for on EVERY route
         // to a substation page (tree, search, back / forward, SCADA row, Open in Assets, OPEN IN EXPLORER, cross-links),
         // through the one AssetInsightSource; outside bridge mode (and on a head without the bridge) it stays hidden.
@@ -335,7 +338,14 @@ public sealed class MainWindowViewModel : ObservableObject
     /// the status bar carries the WPF log line for the load; on a refusal it says the case was not loaded, and the
     /// reason (the host's or the licence gate's own words) is in the run's error area in the alarm colour.
     /// </summary>
-    public async Task LoadCaseAsync(ModelSource source)
+    public async Task LoadCaseAsync(ModelSource source) => _ = await LoadCaseUnlessAuthorKeptAsync(source).ConfigureAwait(true);
+
+    /// <summary>
+    /// #1469: <see cref="LoadCaseAsync"/>, returning false when the Author-mode Save / Discard / Cancel prompt kept the case
+    /// being edited (nothing was chosen or loaded), else true (the case was chosen, and loaded or refused). The shell's
+    /// hand-open paths record a source in this session's lists only when it returns true.
+    /// </summary>
+    internal async Task<bool> LoadCaseUnlessAuthorKeptAsync(ModelSource source)
     {
         // UI programme Phase 4.1: a case being edited is never dropped by a load without the user's say (Save / Discard /
         // Cancel). Cancel (or a refused save) keeps the session in Author mode and loads nothing.
@@ -343,13 +353,14 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             StatusText = $"Not loaded: {source.Label}. The case being edited in AUTHOR was kept (Cancel, or its save was refused).";
             if (Run.CurrentSource is { } current) ShowInPicker(current);   // the picker goes back to the case still loaded
-            return;
+            return false;
         }
         ChooseCase(source);
         string? refusal = await Run.LoadAsync(source).ConfigureAwait(true);
         StatusText = refusal is null
             ? Run.LoadedText
             : $"Chosen: {source.Label}. Not loaded yet: it was refused, and the reason is shown in red.";
+        return true;
     }
 
     /// <summary>Show that <paramref name="command"/> failed, with the reason, in the status bar.</summary>

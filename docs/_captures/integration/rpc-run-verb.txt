@@ -1,0 +1,5 @@
+status ok exitCode 3
+document members: schema, tool, buildStatus, verb, args, exitCode, summary, tables
+stdout first line: GridSim  -  N-1 branch screening: IEEE 9-bus (WSCC)
+status error exitCode 2
+{'kind': 'bad-argument', 'message': "--json is the endpoint's to give: it writes the result to a temporary file and returns the document."}
