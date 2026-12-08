@@ -238,9 +238,7 @@
         {
             await JS.InvokeVoidAsync("gridsimMap.setTopology", CanvasId, Topology);
             await JS.InvokeVoidAsync("gridsimMap.setColorMode", CanvasId, _mode);
-            // #1414: sent both ways. The map is reused across a route's case change, so a live session after a raw replay
-            // must switch the script's backdrop flag off again, or its right-click and T-key TRIP stay disabled.
-            await JS.InvokeVoidAsync("gridsimMap.setBackdrop", CanvasId, Backdrop);
+            if (Backdrop) await JS.InvokeVoidAsync("gridsimMap.setBackdrop", CanvasId, true);
             _pushedTopo = Topology;
             _pushedTick = int.MinValue;
             _pushedWaveTick = int.MinValue;

@@ -190,12 +190,6 @@ public static class DcScopf
             monitored.Add(l);
         }
 
-        // #464: a pair the outage does not touch (LODF exactly 0) keeps its base flow after the outage. Its post-outage row
-        // is implied by the base RateA row only when the post-outage rating is at least RateA; a lower selected rating
-        // (RateB or RateC below RateA) is a real limit on that flow, so the pair is kept. With the default RateA, or any
-        // post rating at or above it, the same pairs are skipped as before.
-        bool Touched(int c, int l) => lodf[c][l] != 0.0 || postRate[l] < model.Branches[l].RateAMva;
-
         double demand = 0;
         foreach (Bus b in model.Buses) demand += DcDemand.BusMw(b);   // B33: Pd + Gs
 
@@ -204,7 +198,7 @@ public static class DcScopf
         if (!options.ConstraintGeneration)
             for (int c = 0; c < outages.Count; c++)
                 foreach (int l in monitored)
-                    if (l != outages[c] && Touched(c, l)) active.Add((c, l));
+                    if (l != outages[c] && lodf[c][l] != 0.0) active.Add((c, l));
 
         int rounds = 0, lpIterations = 0;
         while (true)
@@ -228,7 +222,7 @@ public static class DcScopf
                 {
                     if (l == outages[c]) continue;
                     double f = lodf[c][l];
-                    if (!Touched(c, l) || active.Contains((c, l))) continue;
+                    if (f == 0.0 || active.Contains((c, l))) continue;
                     double post = flow[l] + f * fk;
                     if (Math.Abs(post) > postRate[l] + ViolationToleranceMw) { active.Add((c, l)); added++; }
                 }
@@ -269,8 +263,7 @@ public static class DcScopf
                     // constraint-generation loop above and the full constraint set do. Their post-outage flow is the base
                     // flow, so a base-binding branch whose post rating equals RateA was listed once more per contingency,
                     // as if each outage bound it; it is listed once, as the pre-outage binding (Contingency -1).
-                    // #464: a lower post-outage rating than RateA is its own limit, so such a pair is reported per outage.
-                    if (!Touched(c, l)) continue;
+                    if (lodf[c][l] == 0.0) continue;
                     double post = flow[l] + lodf[c][l] * fk;
                     if (Math.Abs(post) >= postRate[l] - BindingToleranceMw)
                         bindings.Add(new ScopfBinding(l, BranchName(model, l), outages[c], post, postRate[l]));
@@ -359,7 +352,7 @@ public static class DcScopf
             b.Add(0.0);
             a.Add((row, q, 1.0));
             a.Add((row, flowCol[l], -1.0));
-            if (lodf[ci][l] != 0.0) a.Add((row, flowCol[outages[ci]], -lodf[ci][l]));   // #464: an untouched pair has no outage term
+            a.Add((row, flowCol[outages[ci]], -lodf[ci][l]));
         }
         var problem = new SparseLpProblem(b.Count, c.Count, a, b.ToArray(), c.ToArray(), lo.ToArray(), hi.ToArray());
         return new Lp(problem, flowCol, balance0);

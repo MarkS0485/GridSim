@@ -103,17 +103,3 @@ public sealed class UnixFactAttribute : FactAttribute
     /// <summary>Why the test is Unix only (shown in the skip reason).</summary>
     public string Why { get; }
 }
-
-/// <summary>#1476: a fact that is SKIPPED (with the reason, never passed) when the suite runs as root on Linux or macOS, where file
-/// permissions do not bind; everywhere else it runs. For a test whose subject is a file the user cannot write.</summary>
-public sealed class NotRootFactAttribute : FactAttribute
-{
-    public NotRootFactAttribute(string why)
-    {
-        Why = why;
-        Skip = !OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess ? $"not as root: {why}" : null;
-    }
-
-    /// <summary>Why the test cannot run as root (shown in the skip reason).</summary>
-    public string Why { get; }
-}

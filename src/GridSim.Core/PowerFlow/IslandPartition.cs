@@ -9,7 +9,7 @@ public sealed record IslandReport(
     int BlackedOutIslands,             // islands with no scheduled infeed and no unit able to produce real power -> de-energised, removed from the solve
     IReadOnlyList<int> ElectedSlackBuses,   // buses promoted to reference (island had generation but no slack)
     IReadOnlyList<int> BlackedOutBuses,     // buses dropped from the solve (dead islands)
-    double LostLoadMw,                 // demand on blacked-out buses (lost supply): ZIP load plus Gs V^2 at the stored voltage (D1, #1134)
+    double LostLoadMw,                 // demand on blacked-out buses (lost supply)
     // GR-491: generation on blacked-out buses. ALWAYS 0 by construction: an island is blacked out only when none of its
     // units is scheduled (every Pg is 0) and none can produce real power, so there is no infeed to lose. Kept as a
     // documented zero so the report's shape (and LiveSim's netBlackout = LostLoadMw - LostGenMw) is stable; pinned by
@@ -107,10 +107,7 @@ public static class IslandPartition
         double lostLoad = 0, lostGen = 0;
         int energized = 0, blackedOut = 0;
 
-        // #228 numerics-015: islands in the order of their lowest bus index (the order the dictionary was filled in), and
-        // the blacked-out buses in the order they were found, by rule rather than by .NET's enumeration order.
-        var deadInOrder = new List<int>();
-        foreach (List<int> comp in components.Values.OrderBy(c => c[0]))
+        foreach (List<int> comp in components.Values)
         {
             bool hasSlack = comp.Any(i => model.Buses[i].Type == BusType.Slack);
             bool hasGen = comp.Any(i => genOnBus.ContainsKey(i) && genOnBus[i].Sum(g => Math.Abs(g.Pg)) > 0);
@@ -150,13 +147,8 @@ public static class IslandPartition
                 blackedOut++;
                 foreach (int i in comp)
                 {
-                    if (deadBusIdx.Add(i)) deadInOrder.Add(i);
-                    // D1 (#1134, P1): the bus's demand under its ZIP law plus its shunt conductance draw Gs V^2, both at its
-                    // stored voltage (the last solved state when warm-started; this pass runs before the solve), since the
-                    // shunt's consumption disappears with the bus too. LiveSim books this as the blackout's frequency step.
-                    // A bus with no varying ZIP and Gs 0 adds exactly its Pd, as before.
-                    Bus dead = model.Buses[i];
-                    lostLoad += LoadAtVoltage.RealDemandMw(dead, LoadAtVoltage.StoredVmPu(dead));
+                    deadBusIdx.Add(i);
+                    lostLoad += model.Buses[i].Pd;
                     if (genOnBus.TryGetValue(i, out List<Generator>? gl)) lostGen += gl.Sum(g => g.Pg);
                 }
             }
@@ -169,10 +161,6 @@ public static class IslandPartition
         // Rebuild the model: promote elected slack buses, drop dead-island buses + their branches + generators.
         var electedIds = new HashSet<int>(elected);
         var deadIds = new HashSet<int>(deadBusIdx.Select(i => model.Buses[i].Id));
-        var deadIdList = new List<int>(deadIds.Count);
-        var listed = new HashSet<int>();
-        foreach (int i in deadInOrder)
-            if (listed.Add(model.Buses[i].Id)) deadIdList.Add(model.Buses[i].Id);
 
         var buses = new List<Bus>(model.Buses.Count);
         foreach (Bus b in model.Buses)
@@ -273,7 +261,7 @@ public static class IslandPartition
             droppedGeneratorRows: model.DroppedGeneratorRows + (model.AllGenerators.Count - gens.Count),
             generatorsAreWholeFleet: true);
         return (adjusted, new IslandReport(components.Count, energized, blackedOut,
-            elected, deadIdList, lostLoad, lostGen) { ElectedIslands = electedIslands, DroppedDevices = droppedDevices });
+            elected, deadIds.ToList(), lostLoad, lostGen) { ElectedIslands = electedIslands, DroppedDevices = droppedDevices });
     }
 
     private static IslandReport Empty(int islands) =>

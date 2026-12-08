@@ -41,9 +41,6 @@ public sealed record DgsAttributeMap(string Name, DgsDisposition Disposition, Dg
 /// <param name="GridSimKind">The record kind it becomes ("" for classes that do not become equipment).</param>
 public sealed record DgsClassMapEntry(string Class, DgsDisposition Disposition, string GridSimKind, string Note, IReadOnlyList<DgsAttributeMap> Attributes)
 {
-    // GPT #665: a read-only copy, so a caller cannot cast the attribute list back to the array and change the mapping.
-    public IReadOnlyList<DgsAttributeMap> Attributes { get; init; } = Array.AsReadOnly(Attributes.ToArray());
-
     public DgsAttributeMap? Attribute(string name) => Attributes.FirstOrDefault(a => a.Name == name);
 }
 
@@ -54,8 +51,7 @@ public static class DgsClassMap
     private const DgsDisposition M = DgsDisposition.Mapped, X = DgsDisposition.Approximated, C = DgsDisposition.Carried, R = DgsDisposition.Refused;
     private const DgsConfidence Ok = DgsConfidence.Confirmed, Un = DgsConfidence.Unconfirmed;
 
-    // GPT #665: Entries and RefusedClasses are read-only wrappers (not castable back to the arrays).
-    public static readonly IReadOnlyList<DgsClassMapEntry> Entries = Array.AsReadOnly(new DgsClassMapEntry[]
+    public static readonly IReadOnlyList<DgsClassMapEntry> Entries = new DgsClassMapEntry[]
     {
         new("ElmTerm", M, "connectivity node", "A terminal is one connectivity node; its class and ID are kept as the node id.", new[]
         {
@@ -157,14 +153,14 @@ public static class DgsClassMap
             A("outserv", M, Ok, "", "omitted", "1: left out and listed as out of service"),
             A("loc_name", C, Un, "", "identity", ""),
         }),
-    });
+    };
 
     /// <summary>Element classes the importer recognises by name and REFUSES (not implemented), so the report can say
     /// "refused" rather than "unknown" for them. The list is not a claim about their DGS layout.</summary>
-    public static readonly IReadOnlyList<string> RefusedClasses = Array.AsReadOnly(new[]
+    public static readonly IReadOnlyList<string> RefusedClasses = new[]
     {
         "ElmTr3", "ElmTr4", "ElmVsc", "ElmSvs", "ElmGenstat", "ElmPvsys", "ElmZpu", "ElmSind", "ElmScap", "ElmRelay", "ElmDsl", "ElmComp", "ElmAsm",
-    });
+    };
 
     public static DgsClassMapEntry? Find(string cls) => Entries.FirstOrDefault(e => e.Class == cls);
 

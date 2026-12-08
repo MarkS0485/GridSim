@@ -20,7 +20,7 @@ dotnet build GridSim.slnx -c Release
 ```
 
 Every skeleton in this chapter was built as ordinary source files in a scratch project that references `GridSim.Core`
-(and `GridSim.Gda` for the DNO reader and `GridSim.Web` for the tab projection), the CLI
+(and `GridSim.Gda` for the DNO reader, `GridSim.Web` for the tab projection and `GridSim.Wpf` for the view model), the CLI
 verb was built into a copy of `GridSim.Cli`, and the test snippets were run with xunit in a second scratch project. The
 scratch projects live under `results/`, which git ignores, and are never committed. A scratch project under the
 repository root takes `Directory.Build.props`, so the analysers apply to it as they do to `src/`.
@@ -72,7 +72,7 @@ dotnet test GridSim.slnx -c Release --no-build --filter "FullyQualifiedName~Solv
 | Analysis job | `AnalysisJob` (`src/GridSim.Core/Scheduling/AnalysisJob.cs`) | `AnalysisJobLibrary.Build` | [Technical 1](<../technical/0001 Architecture.md>) |
 | Evidence capability | `GridEvent`, `DeviceConfig`, `SweepAxes` | `EvidenceReport.Build` | [Technical 7](<../technical/0007 The evidence engine.md>) |
 | CLI verb | the dispatch in `src/GridSim.Cli/Program.cs` | [`0019 CLI reference.md`](<0019 CLI reference.md>) | [Manual 19](<0019 CLI reference.md>) |
-| Desktop view, web tab | `ObservableModel` tab model, `FrameEnvelope` DTO | `TabModels` (`src/GridSim.App/Tabs/TabModels.cs`), `Dashboard.razor` | [Manual 8](<0008 The desktop app.md>), [10](<0010 Analysis views.md>) |
+| Desktop view, web tab | `Notify` view model, `FrameEnvelope` DTO | `DashboardViewModel.Update`, `Dashboard.razor` | [Manual 8](<0008 The desktop app.md>), [10](<0010 Analysis views.md>) |
 
 The full contract for each row, with every shipped implementation, is the Seams section of
 [Technical 1, Architecture](<../technical/0001 Architecture.md>).
@@ -89,7 +89,7 @@ These come from the acceptance criteria in [`CONTRIBUTING.md`](../../CONTRIBUTIN
    Assert.Equal(BitConverter.DoubleToInt64Bits(before[i]), BitConverter.DoubleToInt64Bits(after[i]));
    ```
 
-   New numerics on a verified path need re-verification. GPU arithmetic is outside the contract, and the CPU solvers are
+   New numerics on a validated path need re-validation. GPU arithmetic is outside the contract, and the CPU solvers are
    the reference a GPU backend is compared with. The mechanisms that deliver bit-identity (one shared Newton step,
    fixed summation orders, bit-exact SIMD kernels, results written into pre-allocated slots by index, one private
    engine per worker) are listed in [Technical 1](<../technical/0001 Architecture.md>) and, with the test that
@@ -187,7 +187,7 @@ For a new numerical method, copy the structure of `BackwardForwardSweep` for res
 1. Add a member to `SolverKind` and a case to `SolverSelector.Create` and `SolverSelector.Label`; extend `Resolve` only if it
    is chosen from the network shape.
 2. Add it to the web table `SolverChoice` (`src/GridSim.Web/Sessions/SolverChoice.cs`, the `?solver=` values), to the desktop
-   picker (`TransportChoices.Solvers` in `src/GridSim.Ui/Hosting/TransportChoices.cs`) and to the `--solver` mapping of `transient`
+   picker (`SolverChoices` in `src/GridSim.Wpf/MainWindow.xaml.cs`) and to the `--solver` mapping of `transient`
    (`RunTransientBatch` in `Program.cs`), which fails loud on an unknown value.
 3. If a CLI verb should run it on the selected backend, add it to `SolverBackend` (`Solver`, `NewtonSolver`, `Pick`), never
    to the verb.
@@ -700,7 +700,7 @@ kind that is per-unit or an angle and is missing from them is silently mis-scale
 `h` independently. Add the kind to `tools/crossval/se_residual_check.py` (the `SUPPORTED_KINDS` tuple, the `h` evaluation and
 the Jacobian row) and, if pandapower can measure it, to `tools/crossval/crossval_estimation.py`. `crossval_estimation.py`
 refuses `IMagPu` and `IAngDeg` with exit 3 because pandapower's current measurements are in kA on its own base, and it
-refuses any kind it does not know, naming it; an export that contains such a kind cannot be cross-checked with
+refuses any kind it does not know, naming it; an export that contains such a kind cannot be cross-validated with
 pandapower (see [ch. 27, Validation tools](<0027 Validation tools.md>)). Add an item of the new kind to
 the export test: `EstimateExportContractTests` pins the field names of the `gridsim-estimate-export/1` document on a
 case9 export, but its measurement-item check reads only `VmPu` and `PFlowMw` items and it does not enumerate
@@ -1600,43 +1600,121 @@ in the verb's set), `CliExitCodeContractTests`, `CliFailLoudFlagContractTests`, 
 
 ## A desktop view and a web tab
 
-The desktop app (`GridSim.App.Desktop`) and the web app (`GridSim.Web`) are presentation only. Both show the same solved
+The desktop app (`GridSim.Wpf`) and the web app (`GridSim.Web`) are presentation only. Both show the same solved
 `SimFrame`, so a number worth showing lives in `GridSim.Core` once and both faces read it.
 
 **Put the logic in Core.** Non-trivial physics or presentation rules go in a pure, unit-tested `GridSim.Core` class, not in
-the tab model. `GridSim.Core.Presentation` (`src/GridSim.Core/Presentation/`) holds the shared presenters
+the view model. `GridSim.Core.Presentation` (`src/GridSim.Core/Presentation/`) holds the shared presenters
 (`FrequencyRiskPresenter`, `StatusLampRules`, `CarbonFactors`, `InterconnectorCorridors`, `CredibleLossBasis`,
 `ScadaThresholds`, `MechanicalThresholds`) and `Dynamics/StabilityMetrics.cs` the stability metrics. The test project does not
-reference the desktop projects, so a desktop tab model is tested by source-level checks
-(`DesktopPresentationSourceContractTests`, `PresentationConstantsAntiDriftTests`) and, in `tests/GridSim.App.Tests`, by
-driving the views headless; logic in a tab model is logic nobody can
+reference `GridSim.Wpf`, so a WPF view model is tested only by source-level checks
+(`WpfPresentationSourceContractTests`, `PresentationConstantsAntiDriftTests`); logic in a view model is logic nobody can
 test. `WebProjectionAntiDriftTests` recomputes a projected number straight from the Core presenter and fails if the web value
 diverges from it. Show a real solved number, a Core-derived one, or an explicit `-`; never a plausible
-invention, and never a number from a frame that did not converge (`DashboardModel.Update` in `GridSim.Ui` sets `NOT CONVERGED`
-before any other status verdict). Read voltages and taps from `f.Model` and `f.Result`: `SimFrame.Model` is the regulated model the solve
+invention, and never a number from a frame that did not converge (`DashboardViewModel.Update` sets `NOT CONVERGED` before any
+other status verdict). Read voltages and taps from `f.Model` and `f.Result`: `SimFrame.Model` is the regulated model the solve
 produced, not the model that was put in.
 
-**Desktop: the pieces.** A desktop tab is a model in `GridSim.Ui` and a view in `GridSim.App`, so the logic has no
-user-interface framework in it:
+**Desktop: the view model.** A tab is a sub-view-model `class XVm : Notify` (`Notify`, with `Set(ref field, value)` and
+`Raise(name)`, is in `src/GridSim.Wpf/DashboardViewModel.cs`) with a per-frame `Update(SimFrame f, ..., string clock)`. Rows
+are small `Notify` classes created once and mutated frame to frame: `Update` runs on the UI thread, so it must be cheap and
+allocation-light. This one was built against the WPF project:
 
-1. A tab model `class XModel : ObservableModel` in `src/GridSim.Ui/Tabs/X/XModel.cs`, with a per-frame `Update(SimFrame f)`.
-   Every value it shows is a string, a number, a bool or a colour token (`UiColour`), never a brush, so the same model
-   could back another front end. `Update` runs on the UI thread, so it must be cheap; a tab whose per-frame work is heavy
-   gates it on an `Active` flag that is set while the tab is showing (`DomainsModel.Active`).
-2. A view `src/GridSim.App/Tabs/XView.axaml` (a `UserControl` with `x:DataType` set to the model) and its one-constructor
-   code-behind `XView.axaml.cs`. It binds the model's properties, and turns each colour token into a brush through the
-   `TokenBrush` converter.
-3. Wiring in three places. A property and a header constant on `TabModels` (`src/GridSim.App/Tabs/TabModels.cs`), a call in
-   its per-frame fan-out (`X.Update(f);` then `TabUpdated?.Invoke(XHeader);`), and a
-   `<TabItem Header="X" Classes="RoomTabItem"><tabs:XView DataContext="{Binding Tabs.X}" /></TabItem>` in `MainWindow.axaml`,
-   placed before ASSETS (the last tab). The tab order is NETWORK, GENERATION & INERTIA, THE MACHINE, SCADA, OPERATOR,
-   MARKET, FREQUENCY SECURITY, MECHANICAL, HUMAN SCALE, SPEED DOMAINS, INVERTER FLEET, EXPERIMENTAL, HARMONICS, CYCLE,
-   ASSETS. The tab gates are set from the tab's header text, not its index, so inserting a tab cannot point a gate at the
-   wrong one.
+```csharp
+using System.Collections.ObjectModel;
+using GridSim.Core.Simulation;
 
-**Copy** the SPEED DOMAINS tab (`Tabs/Domains/DomainsModel.cs`, `Tabs/DomainsView.axaml`) for a small tab. This chapter has
-no compiled skeleton for the desktop half, because the skeletons above were built in a scratch project and a desktop view
-needs the whole application around it.
+namespace GridSim.Wpf.Views;
+
+public sealed class BranchLossRow : Notify
+{
+    private string _name = "";
+    private string _lossMw = "-";
+    public string Name { get => _name; set => Set(ref _name, value); }
+    public string LossMw { get => _lossMw; set => Set(ref _lossMw, value); }
+}
+
+public sealed class LossesVm : Notify
+{
+    private const int RowCount = 5;
+    public ObservableCollection<BranchLossRow> Rows { get; } = new();
+
+    private string _total = "-";
+    public string TotalLossMw { get => _total; set => Set(ref _total, value); }
+
+    private string _stamp = "";
+    public string Stamp { get => _stamp; set => Set(ref _stamp, value); }
+
+    public LossesVm() { for (int i = 0; i < RowCount; i++) Rows.Add(new BranchLossRow()); }
+
+    public void Update(SimFrame f, string clock)
+    {
+        if (!f.Result.Converged) { TotalLossMw = "NOT CONVERGED"; return; }     // never present an unconverged iterate as a number
+        var top = f.Result.LineFlows.OrderByDescending(l => l.PLossMw).Take(RowCount).ToList();
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            Rows[i].Name = i < top.Count ? (string.IsNullOrEmpty(top[i].Name) ? $"{top[i].From}-{top[i].To}" : top[i].Name) : "-";
+            Rows[i].LossMw = i < top.Count ? top[i].PLossMw.ToString("F3") : "-";
+        }
+        TotalLossMw = f.Result.TotalLossMw.ToString("F2");
+        Stamp = clock;
+    }
+}
+```
+
+On case9 it showed `4.64` and its first row as `8-9 2.300`. The view is a `UserControl` whose root `Grid` takes
+`DataContext="{Binding Losses}"` from the dashboard view model, as `NesoRp1View.xaml` and `DomainsView.xaml` do:
+
+```xml
+<UserControl x:Class="GridSim.Wpf.Views.LossesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="10" DataContext="{Binding Losses}">
+        <StackPanel>
+            <TextBlock Text="LOSSES" Style="{StaticResource PanelHeader}" />
+            <TextBlock Text="{Binding TotalLossMw}" FontSize="28" />
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding LossMw}" />
+                            <TextBlock Text="{Binding Name}" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Grid>
+</UserControl>
+```
+
+The code-behind is one line, and the namespaces are `GridSim.Wpf.Views` for the view model and the view:
+
+```csharp
+using System.Windows.Controls;
+
+namespace GridSim.Wpf.Views;
+
+public partial class LossesView : UserControl
+{
+    public LossesView() => InitializeComponent();
+}
+```
+
+**Desktop: wire it** in three places. A property on the root `DashboardViewModel`
+(`public Views.LossesVm Losses { get; } = new();`), a call in the `Update(SimFrame f, IReadOnlyList<BoundaryFlow> boundaries)`
+fan-out (`Losses.Update(f, Clock);`), and a `<TabItem Header="LOSSES" Style="{StaticResource RoomTabItem}"><views:LossesView /></TabItem>`
+in `MainWindow.xaml`, placed before ASSETS. The tab order is NETWORK, GENERATION & INERTIA, THE MACHINE, SCADA, OPERATOR, MARKET,
+NESO RP1, MECHANICAL, HUMAN SCALE, SPEED DOMAINS, INVERTER FLEET, EXPERIMENTAL, HARMONICS, CYCLE, ASSETS, ABOUT.
+`Tabs_SelectionChanged`, `OpenInExplorer_Click` and `OnScadaNavigate` in `MainWindow.xaml.cs` identify the explorer by its
+position at the end of the strip (`Tabs.Items.Count - 1`), so insert before ASSETS and never after ABOUT (see
+[Limits](#limits)). A tab whose per-frame work is heavy gates it on an `Active` flag that `Tabs_SelectionChanged` sets from
+the tab's header text, not its index (`ExperimentalVm.Active`), so inserting a tab cannot point the gate at the wrong one.
+A clickable row is a `Button` styled `{StaticResource RowLinkBtn}` (a list row that is itself a link: hand cursor, row look,
+lifts on hover) with its `Command` bound to a `RelayCommand` (`src/GridSim.Wpf/Views/Assets/AssetPages.cs`), as in
+`InspectorView.xaml`; no view in the project uses a `MouseBinding`.
+**Copy** the NESO RP1 tab (`Views/NesoRp1Vm.cs`, `Views/NesoRp1View.xaml`) for a large tab and `Views/DomainsVm.cs` with
+`DomainsView.xaml` for a small one.
 
 **Web: the pieces.** A web tab is a DTO, a pure projection, an envelope slot, a session enrichment, a component and a tab
 name:
@@ -1696,9 +1774,9 @@ public void The_tab_projection_carries_the_numbers_the_solver_produced()
 
 **Pitfalls.** Every tick's `FrameEnvelope` carries every tab's DTO, so keep a DTO small and put a heavy study behind an
 on-demand call (the HARMONICS tab runs its study from a button, through `RunStudy`). A projection that reads the model must
-read the post-solve model. A threshold shared by both faces is owned by one Core presenter; where the desktop tab model keeps a
-literal mirror of it, `PresentationConstantsAntiDriftTests` pins the desktop constant equal to the web `PresentationLimits`
-value, or to the literal it replaced. It checks only `StatusLampRules.IdleInterconnectorMw` against Core, and the desktop copy
+read the post-solve model. A threshold shared by both faces is owned by one Core presenter; where the WPF view model keeps a
+literal mirror of it, `PresentationConstantsAntiDriftTests` pins the WPF constant equal to the web `PresentationLimits`
+value, or to the literal it replaced. It checks only `StatusLampRules.IdleInterconnectorMw` against Core, and the WPF copy
 of that one is removed.
 
 ## Reaching a new capability from Python
@@ -1728,7 +1806,7 @@ A slice is one unit of work that leaves the tree green: code, tests, documentati
    (`1.95.NNN`); no `.csproj` sets its own. Add a matching heading `## [1.95.NNN]` to `CHANGELOG.md`, ascending, newest at
    the bottom, with the entry beneath it. `VersionContractTests` fails if a project overrides the version, if the CHANGELOG
    has no heading for the current version, if `BuildInfo` disagrees with the file, or if a loadable assembly carries a
-   different informational version. `gridsim --version`, the web footer and the desktop About box (Help > About GridSim) all show it.
+   different informational version. `gridsim --version`, the web footer and the desktop About tab all show it.
 4. **Documentation, per slice.** Update the technical chapter that owns the subsystem (equations as implemented, parameters
    with source symbols, the invariants with their tests, a worked example, a source map), the user manual chapter that
    uses it, and `0019 CLI reference.md` for a CLI change. Follow [STYLE.md](../developer/STYLE.md): plain ASCII, EN-GB spelling,
@@ -1754,6 +1832,8 @@ A slice is one unit of work that leaves the tree green: code, tests, documentati
 - The CIM importer, bridge and exporter are library code: no `gridsim` verb reads or writes CIM, and `convert` handles
   MATPOWER and JSON only.
 - ROCm has no native batched entry point, so `SolverBackend.DenseBatch` returns the CPU batched reference for it.
+- The desktop shell identifies the ASSETS tab as the last tab (`Tabs.Items.Count - 1` in `Tabs_SelectionChanged`,
+  `OpenInExplorer_Click` and `OnScadaNavigate`), but ABOUT is last, so those handlers act on ABOUT.
 - A word in `cycle --jobs` that matches no job key is accepted: no job runs, the report shows `jobs 0 (0 High / 0 Low)` and
   the verb exits 0.
 - An unknown case name exits 2 on verbs that load through `LoadSelected` and exits 1 on verbs that catch the load themselves

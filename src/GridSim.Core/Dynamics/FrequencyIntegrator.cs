@@ -37,18 +37,6 @@ public sealed class FrequencyIntegrator : IFrequencyIntegrator
         FrequencyHz = _resp.StartFrequencyHz;
     }
 
-    /// <summary>D4 (#1288 / #1293): the integrator's state (frequency, RoCoF, the responders' lags), for a caller that must
-    /// put a step back.</summary>
-    internal object CaptureState() => (FrequencyHz, RocofHzPerS, _resp.CaptureState());
-
-    /// <summary>D4: put a state captured by <see cref="CaptureState"/> back.</summary>
-    internal void RestoreState(object state)
-    {
-        var s = ((double F, double Rocof, (double, double, double, double[]) Resp))state;
-        FrequencyHz = s.F; RocofHzPerS = s.Rocof;
-        _resp.RestoreState(s.Resp);
-    }
-
     /// <summary>
     /// Advance the frequency by <paramref name="dtSeconds"/> under a net power imbalance
     /// <paramref name="eventMw"/> (MW; <b>negative = deficit</b>, e.g. a loss of infeed). Governor,

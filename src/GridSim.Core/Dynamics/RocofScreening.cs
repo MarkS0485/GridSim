@@ -71,12 +71,11 @@ public static class RocofScreening
         double activeRocofLimitHzPerS, DynamicsConfig? config, FrequencyBands bands)
     {
         ArgumentNullException.ThrowIfNull(bands);
-        FrequencyLimits.RequireRocofLimit(activeRocofLimitHzPerS);   // #1332
         DynamicsConfig cfg = config ?? new DynamicsConfig();
         // Fail loud: grading a response integrated at one nominal against the bands of another would mix two systems.
         if (cfg.NominalHz != bands.NominalHz)
             throw new ArgumentException(
-                FormattableString.Invariant($"RocofScreening.Screen: the bands are for a {bands.NominalHz:R} Hz system but the swing runs at {cfg.NominalHz:R} Hz."),
+                $"RocofScreening.Screen: the bands are for a {bands.NominalHz:R} Hz system but the swing runs at {cfg.NominalHz:R} Hz.",
                 nameof(bands));
         double demand = Math.Max(SwingKernel.MinDemandMw, demandMw);
 

@@ -131,11 +131,10 @@ public static class UcteParser
     public const double ZeroImpedanceXPu = 0.0001;
 
     /// <summary>The nominal voltage (kV) of each voltage level code (the 7th character of a node code).</summary>
-    // GPT #696: a read-only wrapper, so a caller cannot cast it back to the dictionary and change the import table.
     public static readonly IReadOnlyDictionary<char, double> NominalKv = new Dictionary<char, double>
     {
         ['0'] = 750, ['1'] = 380, ['2'] = 220, ['3'] = 150, ['4'] = 120, ['5'] = 110, ['6'] = 70, ['7'] = 27, ['8'] = 330, ['9'] = 500,
-    }.AsReadOnly();
+    };
 
     /// <summary>Read UCTE-DEF text into a model. See <see cref="ParseWithDiagnostics"/>.</summary>
     public static GridModel Parse(string text, string? name = null, UcteReadOptions? options = null)
@@ -291,8 +290,6 @@ public static class UcteParser
             double r = l.Real(23, 28, "R", 0), x = l.Real(30, 35, "X", 0), b = l.Real(37, 44, "B", 0);
             if (status == 0 && (r < 0 || x < 0)) throw l.Error("R and X of a real element must not be negative");
             double? limit = l.OptReal(46, 51, "current limit");
-            // GPT #594: a negative limit used to become 0, the unrated value; only a blank field means no rating.
-            if (limit < 0) throw l.Error("the current limit must not be negative (a blank field means no rating)");
             string nm = l.Rest(53);
             if (status == 2)
             {
@@ -351,7 +348,6 @@ public static class UcteParser
             if (status == 0 && (r < 0 || x < 0)) throw l.Error("R and X of a real element must not be negative");
             if (r == 0 && x == 0) throw l.Error("R and X are both 0; a transformer must have an impedance");
             double? limit = l.OptReal(71, 76, "current limit");
-            if (limit < 0) throw l.Error("the current limit must not be negative (a blank field means no rating)");   // GPT #594
             string nm = l.Rest(78);
             if (tableUsers.Contains((c1, c2, ord))) { tablesUsed++; if (tablesFirst == 0) tablesFirst = l.Number; }
 

@@ -53,7 +53,7 @@ public static class RmsEventsExport
     // Phase 0.1 (source-generated JSON, so the core can run under NativeAOT): the same options (indented, no naming
     // policy), bound to the source-generated RmsEventsExportJsonContext (end of file): no runtime reflection.
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
-    internal static readonly RmsEventsExportJsonContext Json = new(new JsonSerializerOptions { WriteIndented = true, NewLine = "\n" });
+    internal static readonly RmsEventsExportJsonContext Json = new(new JsonSerializerOptions { WriteIndented = true });
 
     private static string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
@@ -171,32 +171,20 @@ public static class RmsEventsExport
         ArgumentNullException.ThrowIfNull(headerLines);
         RequireEvery(everySteps);
         if (run.Devices is not { Count: > 0 } dv) return null;
-        if (run.Machines.Count == 0) throw new ArgumentException("the RMS run has no machine trace (time axis) to export.", nameof(run));
-        IReadOnlyList<double> t = run.Machines[0].TimeSeconds;
-        // #199: a device trace is checked like the machine and converter traces (fail loud rather than write rows that
-        // are silently missing or misattributed): one sample per time-axis sample, one value per state name.
-        for (int d = 0; d < dv.Count; d++)
-        {
-            RmsDeviceTrace x = dv[d];
-            if (x.Samples.Count != t.Count)
-                throw new ArgumentException($"device trace {d} ({x.Name}) has {x.Samples.Count} samples for {t.Count} time steps.", nameof(run));
-            for (int k = 0; k < x.Samples.Count; k++)
-                if (x.Samples[k] is null || x.Samples[k].Length != x.StateNames.Count)
-                    throw new ArgumentException($"device trace {d} ({x.Name}) sample {k} does not hold one value per state ({x.StateNames.Count}).", nameof(run));
-        }
         var sb = new StringBuilder();
         foreach (string h in headerLines) sb.Append("# ").Append(h).Append('\n');
         sb.Append("# ").Append(ProvenanceLine(indicativeNote)).Append('\n');
         sb.Append(DevicesHeader).Append('\n');
+        IReadOnlyList<double> t = run.Machines[0].TimeSeconds;
         for (int k = 0; k < t.Count; k += everySteps)
             for (int d = 0; d < dv.Count; d++)
             {
                 RmsDeviceTrace x = dv[d];
-                // #199: every text cell through the same guard and quoting as the name (B31, RFC 4180).
-                string name = CsvName(x.Name), model = CsvName(x.Model);
+                if (k >= x.Samples.Count) continue;
+                string name = CsvName(x.Name);
                 for (int s = 0; s < x.StateNames.Count; s++)
                     sb.Append(R(t[k])).Append(',').Append(d.ToString(CultureInfo.InvariantCulture)).Append(',').Append(name).Append(',')
-                      .Append(model).Append(',').Append(CsvName(x.StateNames[s])).Append(',').Append(R(x.Samples[k][s])).Append('\n');
+                      .Append(x.Model).Append(',').Append(x.StateNames[s]).Append(',').Append(R(x.Samples[k][s])).Append('\n');
             }
         return sb.ToString();
     }
@@ -261,7 +249,6 @@ public static class RmsEventsExport
             {
                 machines = MachinesCsv,
                 converters = run.Converters is { Count: > 0 } ? ConvertersCsv : null,
-                devices = run.Devices is { Count: > 0 } ? DevicesCsv : null,
             },
             provenance = new ProvenanceRow { tag = Provenance.ToString(), note = "a model trajectory of the RMS event study, not a record" },
             indicative = indicative,
@@ -338,11 +325,6 @@ public static class RmsEventsExport
     {
         public required string machines { get; init; }
         public required string? converters { get; init; }
-
-        /// <summary>#199: the device states CSV, named only when one is written; left out of the document otherwise, so a
-        /// run with no device models writes the same bytes as before.</summary>
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        public string? devices { get; init; }
     }
 
     /// <summary>{ tag, note }.</summary>

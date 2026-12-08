@@ -201,9 +201,6 @@ public static class GeneratorCostFile
                 if (!double.IsFinite(v))
                     throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
                         $"Generator cost file: {who} has a non-finite cost value ({v:R}); a cost file holds finite numbers only."));
-            // GPT #827: the curve's model and shape are checked as Apply checks them, so the writer never drops an odd
-            // trailing number or emits a curve its own reader refuses.
-            GeneratorCostCurve.From(c0, $"Generator cost file: {who}");
             if (byName && (string.IsNullOrEmpty(g.Name) || model.AllGenerators.Count(x => x.Name == g.Name) != 1))
                 throw new InvalidDataException(
                     $"Generator cost file: the model's loader dropped {model.DroppedGeneratorRows} generator row(s), so units must be " +
@@ -211,7 +208,7 @@ public static class GeneratorCostFile
                     "the file could not be applied back to this model.");
         }
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true, NewLine = "\n" }))
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
         {
             w.WriteStartObject();
             w.WriteString("format", Format);

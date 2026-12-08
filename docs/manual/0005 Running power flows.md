@@ -1,6 +1,6 @@
 # 5. Running power flows
 
-Power flow is the foundation of every study in GridSim, and it is fast: a 20,758-bus case solves in 0.76 s from a flat start ([benchmarks](../developer/benchmarks/index.md)). A power flow takes a network, a set of generator set-points and a set of loads, and solves for the voltage
+A power flow takes a network, a set of generator set-points and a set of loads, and solves for the voltage
 magnitude and angle at every bus. Everything else GridSim reports (branch flows, losses, loading, protection
 verdicts) is derived from that one solved state. `gridsim <case>` is the shortest route to it: load a case, solve it,
 and either print an engineering report (`--once`), animate a day of demand (the default), or write the full
@@ -251,7 +251,7 @@ $ gridsim case9
 GridSim  -  IEEE 9-bus (WSCC)
 9 buses  9 branches  3 generators  base 100 MVA  60 Hz
 ========================================================================
-Converged (4 NR iters, 0 OLTC passes, max mismatch 1.64E-014 p.u.)
+Converged (4 NR iters, 0 OLTC passes, max mismatch 1.65E-014 p.u.)
 Generator output 0.32 GW  Demand 0.32 GW  Losses 4.6 MW  Inertia 7.5 GVAs
 ...
 Voltage range: 0.996 - 1.040 p.u. (in band)

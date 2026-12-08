@@ -155,10 +155,6 @@ public sealed class BoundGroups
     {
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(model);
-        // #1431: the authored groups are frozen at bind time (a copy of every membership list behind a read-only view), so a
-        // caller editing its own lists afterwards cannot split the resolved membership from the authored one.
-        ModelGroup[] frozen = set.Groups.Select(Freeze).ToArray();
-        set = new ModelGroupSet(set.CaseBundleSha256, Array.AsReadOnly(frozen));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var busPosition = new Dictionary<int, int>();
         for (int i = 0; i < model.Buses.Count; i++) busPosition.TryAdd(model.Buses[i].Id, i);
@@ -214,7 +210,7 @@ public sealed class BoundGroups
             IReadOnlyList<int> busIds = ordered ? g.Buses.ToArray() : g.Buses.OrderBy(b => busPosition[b]).ToArray();
             IReadOnlyList<int> gens = ordered ? g.Generators.Select(x => x.Index).ToArray() : g.Generators.Select(x => x.Index).Order().ToArray();
             IReadOnlyList<int> brs = ordered ? g.Branches.Select(x => x.Index).ToArray() : g.Branches.Select(x => x.Index).Order().ToArray();
-            bound.Add(new BoundGroup(g, Array.AsReadOnly(busIds.ToArray()), Array.AsReadOnly(gens.ToArray()), Array.AsReadOnly(brs.ToArray())));
+            bound.Add(new BoundGroup(g, busIds, gens, brs));
         }
 
         // Exclusive kinds: an element in two groups of one exclusive kind is refused, naming both groups.
@@ -236,15 +232,8 @@ public sealed class BoundGroups
                         throw new StudyCaseException($"Branch {x} is in both {ModelGroup.KindName(kind)} groups '{branchOwner[x]}' and '{g.Id}'; a {ModelGroup.KindName(kind)} is exclusive.");
             }
         }
-        return new BoundGroups(set, bound.AsReadOnly());
+        return new BoundGroups(set, bound);
     }
-
-    private static ModelGroup Freeze(ModelGroup g) => g is null ? g! : g with
-    {
-        Buses = FreezeList(g.Buses), Generators = FreezeList(g.Generators), Branches = FreezeList(g.Branches),
-    };
-
-    private static IReadOnlyList<T> FreezeList<T>(IReadOnlyList<T> list) => list is null ? list! : Array.AsReadOnly(list.ToArray());
 
     /// <summary>The in-fleet generator indices of a group: its own generator members, or, when it lists none, every
     /// unit (in fleet order) whose bus is a member bus.</summary>

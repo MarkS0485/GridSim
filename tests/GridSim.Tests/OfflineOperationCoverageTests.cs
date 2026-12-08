@@ -24,11 +24,9 @@ public sealed class OfflineOperationCoverageTests
     /// <summary>The (b) table of the chapter: the only files allowed to use a .NET network API (as in OfflineOperationTests).</summary>
     private static readonly string[] Allowlist =
     [
-        "src/GridSim.Cli/ComputeCommand.cs",
         "src/GridSim.Cli/InterposeTransport.cs",
         "src/GridSim.Cli/RpcCommand.cs",
         "src/GridSim.Core/Net/GridBridgeClient.cs",
-        "src/GridSim.Compute.Client/Program.cs",
         "src/GridSim.Core/Synchrophasor/C37118LiveTransport.cs",
         "src/GridSim.Web/Sessions/SimSession.cs",
     ];
@@ -158,8 +156,11 @@ public sealed class OfflineOperationCoverageTests
             .Select(p => SiteSettings.Section + ":" + p.Name).ToArray();
         Assert.Contains("Site:ShareImageUrl", urlSettings);
         Assert.Contains("Site:FooterLinks", urlSettings);
-        foreach (string s in urlSettings.Concat(new[] { "GRIDSIM_LICENCE_FILE" }))
+        foreach (string s in urlSettings.Concat(new[] { "Sso:Authority", "Sso:PublicOrigin", "GRIDSIM_LICENCE_FILE" }))
             Assert.Contains("`" + s + "`", section, StringComparison.Ordinal);
+        Assert.Equal("Sso", WebSite.Data.Sso.EstateSsoOptions.Section);
+        Assert.NotNull(typeof(WebSite.Data.Sso.EstateSsoOptions).GetProperty("Authority"));
+        Assert.NotNull(typeof(WebSite.Data.Sso.EstateSsoOptions).GetProperty("PublicOrigin"));
     }
 
     [Fact]

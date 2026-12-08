@@ -27,11 +27,12 @@ namespace GridSim.Web.Site;
 /// at start-up, and <c>GET /api/realtime</c> only reads its output (Viewer), so there is nothing there to authorise.
 /// The bridge is reached only through a <c>/ws/sim</c> start (<c>bridge:...</c> case ids), which the Operator band covers.</para>
 ///
-/// <para><b>Who the caller is.</b> A signed-in caller (through the app's own cookie) is named by
+/// <para><b>Who the caller is.</b> A signed-in caller (the estate cookie or the SSO consumer, as they exist) is named by
 /// the identity's name (else its name-identifier claim) and holds the highest band among its role claims whose value is
 /// <c>GridSim.Viewer</c>, <c>GridSim.Analyst</c>, <c>GridSim.Operator</c> or <c>GridSim.Administrator</c> (case-insensitive;
-/// <see cref="RoleClaimPrefix"/>). The <c>GridSim.</c> prefix is deliberate: a role claim issued for another application, such
-/// as a plain "Administrator", must not silently grant control of GridSim. Any other role claim is ignored. A caller who is not signed in is anonymous and holds
+/// <see cref="RoleClaimPrefix"/>). The <c>GridSim.</c> prefix is deliberate: the role claim is shared across the estate,
+/// and an estate-wide role such as "Administrator" given for another application must not silently grant control of
+/// GridSim. Any other role claim is ignored. A caller who is not signed in is anonymous and holds
 /// <see cref="AnonymousRole"/>; a signed-in caller never holds less than an anonymous one.</para>
 ///
 /// <para><b>The default (a deliberate decision).</b> <c>GridSim:AnonymousRole</c> unset means: <see cref="OperationRole.Operator"/>

@@ -43,22 +43,9 @@ public sealed class StorageFleet
 
     public StorageFleet(IReadOnlyList<StorageSite> sites, int substepsPerStep = DefaultSubstepsPerStep)
     {
-        ArgumentNullException.ThrowIfNull(sites);
-        // #539: the fleet owns a copy of the site list, so a caller's later add, remove or reorder cannot desynchronise the
-        // sites from the per-site packs, traces and totals built here.
-        StorageSite[] owned = sites.ToArray();
-        // #1411: every site's rating is checked before any pack is stepped (a negative rating threw from Math.Clamp part way
-        // through a step, a NaN or infinite one reached the generator limits).
-        foreach (StorageSite s in owned)
-        {
-            if (s is null) throw new ArgumentException("A storage site is null.", nameof(sites));
-            if (!double.IsFinite(s.RatedMw) || s.RatedMw < 0.0)
-                throw new ArgumentOutOfRangeException(nameof(sites), s.RatedMw, $"Storage site '{s.Name}': the rating must be a finite number of MW, 0 or above.");
-        }
-        sites = owned;
-        Sites = Array.AsReadOnly(owned);
+        Sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _substeps = Math.Max(1, substepsPerStep);
-        _sources = sites.Select(s => new BatteryDcSource(s.Pack, s.ConverterEfficiency, s.ChargeConverterEfficiency)).ToArray();
+        _sources = sites.Select(s => new BatteryDcSource(s.Pack, s.ConverterEfficiency)).ToArray();
         _socTrace = sites.Select(s => new List<double> { s.Pack.Soc }).ToArray();
         _startStoredMwh = sites.Select(s => s.Pack.AvailableEnergyWh / 1e6).ToArray();
         _eOut = new double[sites.Count]; _eIn = new double[sites.Count];
@@ -80,22 +67,15 @@ public sealed class StorageFleet
 
     /// <summary>Run every site through one step of <paramref name="stepHours"/>. NUM-24: <paramref name="hour"/> is the
     /// hour of day as the caller's clock gives it; the GDA replay passes the UTC hour (its time series is UTC), so a
-    /// time-of-day schedule used there is read in UTC, not in local (for example British Summer) time.
-    /// <para>D4 (#984): the sites are asked in order, and each sees the system demand net of what the sites before it
-    /// delivered this step (<see cref="DispatchContext.SystemDemandMw"/>). Every site used to see the same gross demand, so
-    /// each peak-shave site requested the whole gap to its threshold and the fleet overshot it once per extra site (10 MW
-    /// demand, a 9.5 MW threshold and two 1 MW sites delivered 1 MW and left 9 MW). The gap is now shared out: the first
-    /// site takes what it can and the next sees only what is left. The first site sees the gross demand exactly as before,
-    /// so a one-site fleet runs bit for bit as before.</para></summary>
+    /// time-of-day schedule used there is read in UTC, not in local (for example British Summer) time.</summary>
     public IReadOnlyList<SiteStepRecord> Advance(int step, double hour, double stepHours, double demandMw, double priceGbpPerMwh)
     {
         var records = new List<SiteStepRecord>(Sites.Count);
         double subDt = stepHours * 3600.0 / _substeps;
-        double remainingDemandMw = demandMw;   // D4 (#984): the demand net of the sites already dispatched this step
         for (int k = 0; k < Sites.Count; k++)
         {
             StorageSite site = Sites[k];
-            var ctx = new DispatchContext(step, hour, stepHours, remainingDemandMw, priceGbpPerMwh, site.Pack.Soc, site.RatedMw);
+            var ctx = new DispatchContext(step, hour, stepHours, demandMw, priceGbpPerMwh, site.Pack.Soc, site.RatedMw);
             double request = Math.Clamp(site.Policy.Request(ctx), -site.RatedMw, site.RatedMw);
 
             double delivered = 0, aux = 0;
@@ -110,7 +90,6 @@ public sealed class StorageFleet
                 AppendTurningPoint(_socTrace[k], site.Pack.Soc);
             }
             delivered /= _substeps; aux /= _substeps;
-            remainingDemandMw -= delivered;   // D4 (#984): a discharge covers part of the gap, a charge adds to the demand
 
             _eOut[k] += Math.Max(delivered, 0) * stepHours;
             _eIn[k] += Math.Max(-delivered, 0) * stepHours;
@@ -119,10 +98,8 @@ public sealed class StorageFleet
             records.Add(new SiteStepRecord(site.Name, request, delivered, aux, site.Pack.Soc,
                 site.Pack.TemperatureC, site.Pack.Cell.CapacityFade, limited, reason));
         }
-        // #1026 #1412: callers get a read-only view; the list Apply reads is private, so a record cannot be swapped for a
-        // dispatch the pack never delivered.
-        _last = records.AsReadOnly();
-        return _last;
+        _last = records;
+        return records;
     }
 
     /// <summary><paramref name="model"/> with each site's delivered power injected at its bus (a converter-
@@ -146,13 +123,8 @@ public sealed class StorageFleet
                 ?? throw new InvalidOperationException(
                     $"Storage site '{site.Name}' is placed at bus {site.Bus}, which is not in model '{model.Name}'.");
             double vg = PowerFlow.VoltageSetpoint.ForBus(model, site.Bus) ?? bus.Vm;
-            // D4 (#1352): a pack with no deliverable energy left (at its SoC floor) cannot produce, so its generator's Pmax
-            // is what it actually delivered (0 when idle at the floor), not the rating. IslandPartition reads Pmax > 0 as "can
-            // generate" and elected an empty pack the slack of a storage-only island, which then supplied the island's
-            // whole demand from no energy and hid its lost load. A pack with energy keeps Pmax = rating, as before.
-            double pmax = site.Pack.AvailableEnergyWh > 0.0 ? site.RatedMw : Math.Max(0.0, r.DeliveredMw);
             gens.Add(new Generator(site.Bus, Pg: r.DeliveredMw, Qg: 0, Vg: vg, Qmin: 0, Qmax: 0,
-                Pmin: -site.RatedMw, Pmax: pmax, MBase: site.RatedMw, Name: site.Name, Type: "storage",
+                Pmin: -site.RatedMw, Pmax: site.RatedMw, MBase: site.RatedMw, Name: site.Name, Type: "storage",
                 ConverterInterfaced: true));
             auxByBus[site.Bus] = auxByBus.GetValueOrDefault(site.Bus) + r.AuxiliaryMw;
         }
@@ -160,61 +132,8 @@ public sealed class StorageFleet
         // other model property. The hand-built copy kept only the in-service list, so a writer given this model lost
         // the out-of-service units. Engines read Generators, which is the same list as before, so no number changes.
         return model.CopyWith(
-            buses: model.Buses.Select(b => auxByBus.TryGetValue(b.Id, out double a) ? WithAuxiliary(b, a) : b).ToList(),
+            buses: model.Buses.Select(b => auxByBus.TryGetValue(b.Id, out double a) ? b with { Pd = b.Pd + a } : b).ToList(),
             generators: model.Generators.Concat(gens).ToList());
-    }
-
-    /// <summary>D1 (#770): the bus with the sites' auxiliary demand <paramref name="auxMw"/> (standby, HVAC, pumps: the
-    /// pack's own measured draw) added as CONSTANT power. Folded into Pd alone it took the bus's ZIP law, so at a voltage
-    /// other than 1 pu the solve drew a different auxiliary power than <see cref="SiteStepRecord.AuxiliaryMw"/> books. A
-    /// bus with no voltage-varying ZIP is changed exactly as before (Pd + aux), bit for bit; a varying ZIP is re-based by
-    /// the QSTS device rule (<see cref="PowerFlow.LoadAtVoltage.RebaseWithConstant"/>), so the solve draws
-    /// <c>Pd x ZIP(V) + aux</c>.</summary>
-    internal static Bus WithAuxiliary(Bus b, double auxMw)
-    {
-        double pd = b.Pd + auxMw;
-        if (b.Zip is not { VariesWithVoltage: true } z || auxMw == 0.0) return b with { Pd = pd };
-        (double ap, double bp, double cp) = PowerFlow.LoadAtVoltage.RebaseWithConstant(z.Ap, z.Bp, z.Cp, b.Pd, auxMw, pd, b.Id, "real", "Storage");
-        return b with { Pd = pd, Zip = z with { Ap = ap, Bp = bp, Cp = cp } };
-    }
-
-    /// <summary>D4 (#1288): everything <see cref="Advance"/> moves (each pack, ageing included, and its source's last step;
-    /// the SoC turning points; the energy and revenue totals; the last records), so a caller whose step fails after the
-    /// advance can put the fleet back exactly (<see cref="Restore"/>).</summary>
-    internal sealed class State
-    {
-        internal required BatteryState[] Sources { get; init; }
-        internal required double[][] SocTrace { get; init; }
-        internal required double[] EOut { get; init; }
-        internal required double[] EIn { get; init; }
-        internal required double[] EAux { get; init; }
-        internal required double[] Revenue { get; init; }
-        internal required IReadOnlyList<SiteStepRecord> Last { get; init; }
-    }
-
-    /// <summary>D4 (#1288): capture the fleet's state (see <see cref="State"/>).</summary>
-    internal State Capture() => new()
-    {
-        Sources = _sources.Select(s => s.CaptureState()).ToArray(),
-        SocTrace = _socTrace.Select(t => t.ToArray()).ToArray(),
-        EOut = (double[])_eOut.Clone(), EIn = (double[])_eIn.Clone(), EAux = (double[])_eAux.Clone(), Revenue = (double[])_revenue.Clone(),
-        Last = _last,
-    };
-
-    /// <summary>D4 (#1288): put the fleet back to <paramref name="state"/>, in place (the same pack objects).</summary>
-    internal void Restore(State state)
-    {
-        for (int k = 0; k < _sources.Length; k++)
-        {
-            _sources[k].RestoreState(state.Sources[k]);
-            _socTrace[k].Clear();
-            _socTrace[k].AddRange(state.SocTrace[k]);
-        }
-        Array.Copy(state.EOut, _eOut, _eOut.Length);
-        Array.Copy(state.EIn, _eIn, _eIn.Length);
-        Array.Copy(state.EAux, _eAux, _eAux.Length);
-        Array.Copy(state.Revenue, _revenue, _revenue.Length);
-        _last = state.Last;
     }
 
     /// <summary>Per-site totals so far (see <see cref="SiteSummary"/>).</summary>

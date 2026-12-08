@@ -22,17 +22,11 @@ public static class SubstationJson
 
     // ---------------------------------------------------------------------------------------------------- writer
 
-    private static void RequireWritable(double v, string what)
-    {
-        if (!double.IsFinite(v))
-            throw new InvalidDataException(FormattableString.Invariant($"{what} is {v}, which a substation file cannot hold (JSON has no NaN or infinity)."));
-    }
-
     public static string Write(SubstationModel m)
     {
         ArgumentNullException.ThrowIfNull(m);
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true, NewLine = "\n", Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
         {
             w.WriteStartObject();
             w.WriteString("format", Format);
@@ -105,10 +99,6 @@ public static class SubstationJson
             foreach (NbGenerator x in m.Generators)
             {
                 w.WriteStartObject(); w.WriteString("id", x.Id); w.WriteString("node", x.Node);
-                // corerest-018 (#170): JSON has no NaN or infinity, and WriteNumber threw a raw ArgumentException on one; the
-                // value is refused by name instead (the reader's absent pMinMw is 0, so -Infinity cannot be left out either).
-                RequireWritable(x.Pg, $"generator '{x.Id}' pMw"); RequireWritable(x.Vg, $"generator '{x.Id}' vPu");
-                RequireWritable(x.Qg, $"generator '{x.Id}' qMvar"); RequireWritable(x.Pmin, $"generator '{x.Id}' pMinMw");
                 w.WriteNumber("pMw", x.Pg); w.WriteNumber("vPu", x.Vg); w.WriteNumber("qMvar", x.Qg);
                 if (double.IsFinite(x.Qmin)) w.WriteNumber("qMinMvar", x.Qmin);
                 if (double.IsFinite(x.Qmax)) w.WriteNumber("qMaxMvar", x.Qmax);

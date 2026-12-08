@@ -156,7 +156,7 @@ public static class TapOptimizer
     /// <summary>
     /// D-DOC-046 (October 2026): what is wrong with the model's OLTC records, one plain-English line each, in record
     /// order; empty when every record resolves. An OLTC must name exactly one branch (ordinal comparison, as the schedule
-    /// looks names up), control a bus the model has, and be the only record for its transformer (analysis-012).
+    /// looks names up) and control a bus the model has.
     /// </summary>
     public static IReadOnlyList<string> OltcProblems(GridModel model)
     {
@@ -166,13 +166,8 @@ public static class TapOptimizer
             if (b.Name is { } nm) count[nm] = count.TryGetValue(nm, out int c) ? c + 1 : 1;
         var buses = new HashSet<int>(model.Buses.Select(b => b.Id));
         var problems = new List<string>();
-        // analysis-012 (#177): two records for one transformer were two variables for one tap (the second overwrote the
-        // first in the search, and both got a recommendation). Each later record of a named transformer is refused.
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (Oltc o in model.Oltcs)
         {
-            if (o.Transformer is { } named && !seen.Add(named))
-                problems.Add($"OLTC '{named}' is given more than once (a transformer has one tap changer record)");
             int n = o.Transformer is null ? 0 : count.GetValueOrDefault(o.Transformer);
             if (n == 0) problems.Add($"OLTC '{o.Transformer}' names no branch of the case");
             else if (n > 1) problems.Add($"OLTC '{o.Transformer}' names {n} branches (a tap changer must name exactly one)");
@@ -221,16 +216,7 @@ public static class TapOptimizer
             double t = taps[i];
             if (t < o.MinTap) penalty += TapBoundPenalty + TapBoundPenaltyPerPu * (o.MinTap - t);
             else if (t > o.MaxTap) penalty += TapBoundPenalty + TapBoundPenaltyPerPu * (t - o.MaxTap);
-            Branch b0 = branches[controls[i].Branch];
-            // GR-505: an OLTC with an impedance correction table sets the transformer's R and X from it at every trial
-            // ratio other than the case's own, as the steady-state tap loop and the Volt/VAr optimisation do
-            // (TapImpedanceCorrection.At). Without a table, or at the case's ratio, only the tap changes, as before.
-            if (o.ImpedanceCorrection is { } ic && t != b0.TapRatio)
-            {
-                (double rc, double xc) = ic.At(t);
-                branches[controls[i].Branch] = b0 with { TapRatio = t, R = rc, X = xc };
-            }
-            else branches[controls[i].Branch] = b0 with { TapRatio = t };
+            branches[controls[i].Branch] = branches[controls[i].Branch] with { TapRatio = t };
         }
         // N094 (October 2026): through GridModel.CopyWith, which carries the out-of-service generators (F16) and every
         // other model property. The hand-built copy kept only the in-service list, so a writer given this model lost

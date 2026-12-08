@@ -58,7 +58,7 @@ public class JsonSourceGenEquivalenceTests
     // MeasurementSet, EventCatalog and RtuPointMap (all three used exactly these settings).
     private static readonly JsonSerializerOptions LegacyCamelEnums = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -68,7 +68,7 @@ public class JsonSourceGenEquivalenceTests
     // HarmonicSourceSet.
     private static readonly JsonSerializerOptions LegacyHarmonicSet = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -79,7 +79,7 @@ public class JsonSourceGenEquivalenceTests
     // GdaTimeSeries.
     private static readonly JsonSerializerOptions LegacyGda = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -98,7 +98,7 @@ public class JsonSourceGenEquivalenceTests
     // ScenarioSpec (DeviceConfig).
     private static readonly JsonSerializerOptions LegacyDevice = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
     };
@@ -122,7 +122,7 @@ public class JsonSourceGenEquivalenceTests
     // EvidenceReport.
     private static readonly JsonSerializerOptions LegacyEvidence = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
@@ -136,7 +136,7 @@ public class JsonSourceGenEquivalenceTests
     };
 
     // PmuLiveQuarantine sidecar.
-    private static readonly JsonSerializerOptions LegacySidecar = new() { WriteIndented = true, NewLine = "\n" };
+    private static readonly JsonSerializerOptions LegacySidecar = new() { WriteIndented = true };
 
     // The bridge: BridgeProtocol.JsonOptions is still the unchanged reflection options object, so the old path is it.
     private static JsonSerializerOptions LegacyBridge => BridgeProtocol.JsonOptions;

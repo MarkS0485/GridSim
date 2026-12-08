@@ -75,7 +75,7 @@ public sealed class EnvironmentSecretStore : ISecretStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         string direct = Environment.GetEnvironmentVariable(name) ?? "";
-        bool hasDirect = !string.IsNullOrWhiteSpace(direct);
+        if (!string.IsNullOrWhiteSpace(direct)) { value = direct; return true; }
 
         // GR-719: the ASP.NET environment form replaces ONLY the section separator ':' with a double underscore and
         // leaves every other character alone, so Bridge:API_KEY is the variable Bridge__API_KEY. That form is tried
@@ -95,13 +95,6 @@ public sealed class EnvironmentSecretStore : ISecretStore
             throw new InvalidOperationException(
                 $"Secret '{name}' is set by two environment variables, {aspNetForm} and {legacyForm}. Set only one "
                 + $"(the ASP.NET form {aspNetForm} is the documented one) and unset the other.");
-        // #105 corerest-009: the name as given and one of its environment forms both set is the same ambiguity (the name as
-        // given used to win without a word), refused the same way, naming the variables and never their values.
-        if (hasDirect && (hasAspNet || hasLegacy))
-            throw new InvalidOperationException(
-                $"Secret '{name}' is set by two environment variables, {name} and {(hasAspNet ? aspNetForm : legacyForm)}. Set only one "
-                + $"(the ASP.NET form {aspNetForm} is the documented one) and unset the other.");
-        if (hasDirect) { value = direct; return true; }
         if (hasAspNet) { value = aspNetValue; return true; }
         if (hasLegacy) { value = legacyValue; return true; }
 

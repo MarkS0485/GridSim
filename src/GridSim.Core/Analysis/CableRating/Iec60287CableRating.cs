@@ -127,27 +127,23 @@ public static class Iec60287CableRating
         ArgumentNullException.ThrowIfNull(r);
         var bad = new List<string>();
         CableConstruction c = r.Cable;
-        void Positive(string n, double v) { if (!(v > 0) || !double.IsFinite(v)) bad.Add(FormattableString.Invariant($"{n} must be a positive finite number; got {v:R}")); }
-        void NonNeg(string n, double v) { if (!(v >= 0) || !double.IsFinite(v)) bad.Add(FormattableString.Invariant($"{n} must be zero or a positive finite number; got {v:R}")); }
-        // GPT #587: an undefined material used to be taken as aluminium, and an undefined selection gave EVALUATED with no
-        // selected rating.
-        if (!Enum.IsDefined(c.Material)) bad.Add(FormattableString.Invariant($"cable.material {(int)c.Material} is not a defined conductor material"));
-        if (!Enum.IsDefined(r.Selection)) bad.Add(FormattableString.Invariant($"selection {(int)r.Selection} is not a defined rating selection"));
+        void Positive(string n, double v) { if (!(v > 0) || !double.IsFinite(v)) bad.Add($"{n} must be a positive finite number; got {v:R}"); }
+        void NonNeg(string n, double v) { if (!(v >= 0) || !double.IsFinite(v)) bad.Add($"{n} must be zero or a positive finite number; got {v:R}"); }
         Positive("cable.dcResistance20OhmPerKm", c.DcResistance20OhmPerKm);
-        if (!(c.SkinEffectKs > 0 && c.SkinEffectKs <= 1.0)) bad.Add(FormattableString.Invariant($"cable.skinEffectKs must be in (0, 1]; got {c.SkinEffectKs:R}"));
+        if (!(c.SkinEffectKs > 0 && c.SkinEffectKs <= 1.0)) bad.Add($"cable.skinEffectKs must be in (0, 1]; got {c.SkinEffectKs:R}");
         Positive("cable.conductorDiameterMm", c.ConductorDiameterMm);
         Positive("cable.insulationDiameterMm", c.InsulationDiameterMm);
         Positive("cable.screenDiameterMm", c.ScreenDiameterMm);
         Positive("cable.overallDiameterMm", c.OverallDiameterMm);
         Positive("cable.insulationThermalResistivity", c.InsulationThermalResistivity);
         Positive("cable.oversheathThermalResistivity", c.OversheathThermalResistivity);
-        if (!(c.RelativePermittivity >= 1.0) || !double.IsFinite(c.RelativePermittivity)) bad.Add(FormattableString.Invariant($"cable.relativePermittivity must be at least 1; got {c.RelativePermittivity:R}"));
+        if (!(c.RelativePermittivity >= 1.0) || !double.IsFinite(c.RelativePermittivity)) bad.Add($"cable.relativePermittivity must be at least 1; got {c.RelativePermittivity:R}");
         NonNeg("cable.lossTangent", c.LossTangent);
         if (!double.IsFinite(c.MaxConductorTemperatureC)) bad.Add("cable.maxConductorTemperatureC must be finite");
         if (!(c.ConductorDiameterMm < c.InsulationDiameterMm && c.InsulationDiameterMm <= c.ScreenDiameterMm && c.ScreenDiameterMm < c.OverallDiameterMm))
             bad.Add("diameters must satisfy conductor < insulation <= screen < overall");
         NonNeg("system.u0Kv", r.System.U0Kv);
-        if (r.System.FrequencyHz is not (50.0 or 60.0)) bad.Add(FormattableString.Invariant($"system.frequencyHz must be 50 or 60; got {r.System.FrequencyHz:R}"));
+        if (r.System.FrequencyHz is not (50.0 or 60.0)) bad.Add($"system.frequencyHz must be 50 or 60; got {r.System.FrequencyHz:R}");
         Positive("installation.depthToAxisM", r.Installation.DepthToAxisM);
         Positive("installation.soilThermalResistivity", r.Installation.SoilThermalResistivity);
         if (!double.IsFinite(r.Installation.AmbientGroundTemperatureC)) bad.Add("installation.ambientGroundTemperatureC must be finite");
@@ -165,10 +161,10 @@ public static class Iec60287CableRating
         if (!(c.MaxConductorTemperatureC > r.Installation.AmbientGroundTemperatureC))
             bad.Add("the maximum conductor temperature must exceed the ambient ground temperature");
         double u = 2.0 * r.Installation.DepthToAxisM / (c.OverallDiameterMm / 1000.0);
-        if (!(u > 1.0)) bad.Add(FormattableString.Invariant($"u = 2L/De = {u:R}: the cable must be fully buried (L > De/2)"));
+        if (!(u > 1.0)) bad.Add($"u = 2L/De = {u:R}: the cable must be fully buried (L > De/2)");
         double rDc = c.DcResistance20OhmPerKm / 1000.0 * (1.0 + Alpha20(c.Material) * (c.MaxConductorTemperatureC - 20.0));
         double xs2 = 8.0 * Math.PI * r.System.FrequencyHz / rDc * 1e-7 * c.SkinEffectKs;
-        if (Math.Sqrt(xs2) > 2.8) bad.Add(FormattableString.Invariant($"skin-effect argument xs = {Math.Sqrt(xs2):R} exceeds 2.8, outside the implemented formula (large or segmental conductors)"));
+        if (Math.Sqrt(xs2) > 2.8) bad.Add($"skin-effect argument xs = {Math.Sqrt(xs2):R} exceeds 2.8, outside the implemented formula (large or segmental conductors)");
         return bad;
     }
 
@@ -204,7 +200,7 @@ public static class Iec60287CableRating
         double numerator = dTheta - wd * (0.5 * t1 + (t2 + t3 + t4));
         if (!(numerator > 0))
             return new CableRatingResult(Method, r.Label, "OUT OF SCOPE",
-                [FormattableString.Invariant($"dielectric losses alone ({wd:R} W/m) use the whole permissible rise of {dTheta:R} K")], r, null, null, r.Nameplate, null,
+                [$"dielectric losses alone ({wd:R} W/m) use the whole permissible rise of {dTheta:R} K"], r, null, null, r.Nameplate, null,
                 r.Selection.ToString(), null, null, ScopeText, DeferredText);
         double denominator = rAc * t1 + rAc * (1.0 + l1) * t2 + rAc * (1.0 + l1 + l2) * (t3 + t4);
         double amps = Math.Sqrt(numerator / denominator);

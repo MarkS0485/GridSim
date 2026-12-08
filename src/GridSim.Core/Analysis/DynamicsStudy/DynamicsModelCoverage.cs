@@ -339,7 +339,13 @@ public static partial class DynamicsModelCoverage
         }
 
         // The verdict of the report, in a fixed order.
-        List<string> blocking = BlockingReasonsOf(rows, unitRows);
+        var blocking = new List<string>();
+        foreach (DyrRecordCoverage r in rows)
+            if (r.Status is DyrRecordStatus.Unmatched or DyrRecordStatus.Skipped or DyrRecordStatus.Approximated or DyrRecordStatus.OutOfScope)
+                blocking.Add($"DYR line {r.Line.ToString(CultureInfo.InvariantCulture)} {r.Model} for machine '{r.Id}' at bus {r.Bus.ToString(CultureInfo.InvariantCulture)}: {r.Status}");
+        foreach (DynamicsUnitCoverage un in unitRows)
+            if (un.Status != "BOUND")
+                blocking.Add($"machine '{un.Id}' at bus {un.Bus.ToString(CultureInfo.InvariantCulture)}: {un.Status}");
         bool complete = blocking.Count == 0;
         bool simulable = rows.All(r => r.Status != DyrRecordStatus.Unmatched) && unitRows.All(un => un.Status != "UNBOUND")
             && (complete || policy == DynamicsUnmodelledPolicy.LeaveOut);
@@ -347,28 +353,6 @@ public static partial class DynamicsModelCoverage
             unitRows, readerNotes);
         return new DynamicsModelBinding(report, simulable ? set : null);
     }
-
-    /// <summary>
-    /// The blocking reasons of a report, in the fixed order: every record that is UNMATCHED, SKIPPED, APPROXIMATED or
-    /// OUT OF SCOPE (file order), then every unit that is not BOUND (model order). Empty means COMPLETE. Shared by
-    /// <c>Build</c>
-    /// and the user-model overlay's re-derivation (bug #386), so both give the same words.
-    /// </summary>
-    internal static List<string> BlockingReasonsOf(IReadOnlyList<DyrRecordCoverage> rows, IReadOnlyList<DynamicsUnitCoverage> unitRows)
-    {
-        var blocking = new List<string>();
-        foreach (DyrRecordCoverage r in rows)
-            if (IsBlockingRecordStatus(r.Status))
-                blocking.Add($"DYR line {r.Line.ToString(CultureInfo.InvariantCulture)} {r.Model} for machine '{r.Id}' at bus {r.Bus.ToString(CultureInfo.InvariantCulture)}: {r.Status}");
-        foreach (DynamicsUnitCoverage un in unitRows)
-            if (un.Status != "BOUND")
-                blocking.Add($"machine '{un.Id}' at bus {un.Bus.ToString(CultureInfo.InvariantCulture)}: {un.Status}");
-        return blocking;
-    }
-
-    /// <summary>A record status that blocks a like-for-like verdict.</summary>
-    internal static bool IsBlockingRecordStatus(string status)
-        => status is DyrRecordStatus.Unmatched or DyrRecordStatus.Skipped or DyrRecordStatus.Approximated or DyrRecordStatus.OutOfScope;
 
     /// <summary>The trace channel labels of one unit.</summary>
     public static IReadOnlyList<string> TraceLabels(int bus, string id)

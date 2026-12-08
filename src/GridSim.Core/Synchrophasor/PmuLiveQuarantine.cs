@@ -54,7 +54,7 @@ public static class PmuLiveQuarantine
     // bound to the source-generated PmuLiveQuarantineJsonContext (end of file), so the sidecar is written without
     // runtime reflection (NativeAOT).
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
-    internal static readonly PmuLiveQuarantineJsonContext SidecarJson = new(new JsonSerializerOptions { WriteIndented = true, NewLine = "\n" });
+    internal static readonly PmuLiveQuarantineJsonContext SidecarJson = new(new JsonSerializerOptions { WriteIndented = true });
 
     /// <summary>The note written into every sidecar.</summary>
     public const string Note =
@@ -75,43 +75,15 @@ public static class PmuLiveQuarantine
     /// <see cref="EvidenceLakeMarker"/> in the folder or any folder above it. The same firewall the interposer's
     /// quarantine store enforces (GridSim.Gda.Interpose.QuarantineLiveStore), repeated here because Core does not reference Gda.
     /// </summary>
-    /// <remarks>#541: every existing folder on the way up that is a symbolic link or junction is resolved to its final
-    /// target and that target's own chain is checked too (the interposer's GR-825 rule), so a folder outside the lake that
-    /// links into it is refused; before, only the path as written was walked. A link that cannot be resolved (a loop, or
-    /// a chain deeper than 32 links) is refused rather than trusted.</remarks>
     public static void RefuseIfInsideEvidenceLake(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
-        RefuseIfInsideEvidenceLake(directory, Path.GetFullPath(directory), 0);
-    }
-
-    // #541: the deepest chain of links the check follows before refusing (as QuarantineLiveStore.MaxLinkDepth).
-    private const int MaxLinkDepth = 32;
-
-    private static void RefuseIfInsideEvidenceLake(string directory, string fullPath, int depth)
-    {
-        if (depth > MaxLinkDepth)
-            throw new InvalidDataException(
-                $"the quarantine folder '{directory}': resolving links went deeper than {MaxLinkDepth} levels (a link loop?), so " +
-                "whether it lies inside the GDA public evidence lake cannot be decided; the quarantine is refused.");
-        for (DirectoryInfo? d = new DirectoryInfo(fullPath); d is not null; d = d.Parent)
+        for (DirectoryInfo? d = new DirectoryInfo(Path.GetFullPath(directory)); d is not null; d = d.Parent)
         {
             if (File.Exists(Path.Combine(d.FullName, EvidenceLakeMarker)))
                 throw new InvalidDataException(
                     $"the quarantine folder '{directory}' is inside the GDA public evidence lake ({EvidenceLakeMarker} found in " +
                     $"'{d.FullName}'); live telemetry is excluded from the lake by rule, so the quarantine is refused there.");
-            if (d.Exists && d.LinkTarget is not null)
-            {
-                FileSystemInfo? real;
-                try { real = d.ResolveLinkTarget(returnFinalTarget: true); }
-                catch (IOException ex)
-                {
-                    throw new InvalidDataException(
-                        $"the quarantine folder '{directory}': the link '{d.FullName}' cannot be resolved ({ex.Message}), so whether " +
-                        "it points into the GDA public evidence lake cannot be decided; the quarantine is refused.", ex);
-                }
-                if (real is not null) RefuseIfInsideEvidenceLake(directory, Path.GetFullPath(real.FullName), depth + 1);
-            }
         }
     }
 

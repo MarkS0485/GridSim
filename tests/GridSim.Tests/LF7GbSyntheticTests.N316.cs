@@ -51,10 +51,12 @@ public sealed partial class LF7GbSyntheticTests
         Assert.DoesNotContain("tripCase = Path.Combine(baseDir, \"data\", \"gb-synthetic\")", program, StringComparison.Ordinal);
 
         // The builder is called exactly once in the CLI, by synth (which writes the folder), and by no other CLI, web or
-        // desktop source, so no verb can build a second meaning of the name.
+        // WPF source, so no verb can build a second meaning of the name.
         Assert.Equal(1, CountOf(program, "SyntheticGb.Build("));
         Assert.Contains("GridModel synth = GridSim.Core.Synthetic.SyntheticGb.Build(sopt);", program, StringComparison.Ordinal);
-        foreach (string project in new[] { "GridSim.Cli", "GridSim.Web", "GridSim.Ui", "GridSim.Gda", "GridSim.Gpu" })
+        // Test retargeted 2026-10-20 (UI programme 0.2): code moved from src/GridSim.Wpf to src/GridSim.Ui; strengthened:
+        // GridSim.Ui is scanned too, so the moved desktop code stays covered.
+        foreach (string project in new[] { "GridSim.Cli", "GridSim.Web", "GridSim.Wpf", "GridSim.Ui", "GridSim.Gda", "GridSim.Gpu" })
         {
             string dir = Path.Combine(CliProcess.Root(), "src", project);
             if (!Directory.Exists(dir)) continue;

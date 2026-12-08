@@ -161,13 +161,9 @@ public static class WorkbenchStudies
                 outages.Add(new BranchOutage(idx, model.Branches[idx].From, model.Branches[idx].To));
             }
         }
-        if (!EnumNames.TryParse(def.Param("rating", "RateA"), true, out PostFaultRating rating))   // a name only (#234)
+        if (!Enum.TryParse(def.Param("rating", "RateA"), true, out PostFaultRating rating))
             throw new FormatException("Parameter 'rating' is not RateA, RateB or RateC.");
-        double minPu = ParseNum(def, "minPu", 0.95), maxPu = ParseNum(def, "maxPu", 1.05);
-        // #234: the band the planning study accepts (0 < minPu <= maxPu) is checked here, so a bad band is INVALID STUDY.
-        if (!(minPu > 0) || !(maxPu >= minPu))
-            throw new FormatException(FormattableString.Invariant($"Parameters 'minPu' {minPu} and 'maxPu' {maxPu} are not a voltage band (0 < minPu <= maxPu)."));
-        var study = new TransmissionSecurityPlanningStudy(def.Id, outages, minPu, maxPu,
+        var study = new TransmissionSecurityPlanningStudy(def.Id, outages, ParseNum(def, "minPu", 0.95), ParseNum(def, "maxPu", 1.05),
             rating, 50, null);
         PlanningJobResult job = StudyCaseModes.Available[TransmissionSecurityPlanningStudy.ModeName].Run(def.Id, model, study, null);
 
@@ -238,15 +234,7 @@ public static class WorkbenchStudies
             if (first is null) return Refused(def, "The model has no load (PQ) bus to take a QV curve at; give the 'bus' parameter.");
             busId = first.Id;
         }
-        double vMin = ParseNum(def, "vMin", 0.4), vMax = ParseNum(def, "vMax", 1.2), step = ParseNum(def, "step", 0.01);
-        // #234: the request QvCurve.Compute would refuse is INVALID STUDY with its reason, not an engine FAILED.
-        if (!(step > 0))
-            throw new FormatException(FormattableString.Invariant($"Parameter 'step' is {step}; the voltage step must be above 0."));
-        if (!(vMin > 0) || !(vMax > vMin))
-            throw new FormatException(FormattableString.Invariant($"Parameters 'vMin' {vMin} and 'vMax' {vMax} are not a voltage range (0 < vMin < vMax)."));
-        if (!((vMax - vMin + 2e-12) / step <= QvCurve.MaxSweepPoints))   // #983: the engine's sweep bound, as INVALID STUDY
-            throw new FormatException(FormattableString.Invariant($"Parameter 'step' is {step}; it gives more than {QvCurve.MaxSweepPoints} points over {vMin} to {vMax} pu."));
-        QvCurveResult c = QvCurve.Compute(model, busId, vMin, vMax, step);
+        QvCurveResult c = QvCurve.Compute(model, busId, ParseNum(def, "vMin", 0.4), ParseNum(def, "vMax", 1.2), ParseNum(def, "step", 0.01));
         var points = new WorkbenchTable("points", "QV points",
             [Num("vPu", "Voltage", "pu", 4), Num("qMvar", "Reactive power needed", "MVAr", 4), Flg("converged", "Converged")],
             c.Points.Select(p => Row(ModelCell.Num(p.VPu, 4), p.Converged ? ModelCell.Num(p.QMvar, 4) : ModelCell.Gap, ModelCell.Flag(p.Converged))).ToList());

@@ -188,9 +188,13 @@ public sealed partial class B4GbLossThresholdsTests
         string card = Src("src", "GridSim.Web", "Components", "Tabs", "TsgbWhatIf.razor");
         Assert.Contains("TripWhatIf.SizingMaxRocofHzPerS, TripWhatIf.SizingMinNadirHz(Bands), studyCfg", card);
         Assert.Contains("TripWhatIf.StudyConfig(NominalHz)", card);
-        // The desktop TSGB compare is in src/GridSim.Ui/Dashboard/DashboardModel.cs.
-        string desktop = Src("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs");
-        Assert.Contains("TripWhatIf.SizingMaxRocofHzPerS, TripWhatIf.SizingMinNadirHz(bands), studyCfg", desktop);
+        // Test retargeted 2026-10-20 (UI programme 0.2): the desktop TSGB compare moved to
+        // src/GridSim.Ui/Dashboard/DashboardModel.cs; assertion unchanged, and strengthened: the WPF view-model must
+        // derive from that model and run no sizing of its own.
+        string wpf = Src("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs");
+        Assert.Contains("TripWhatIf.SizingMaxRocofHzPerS, TripWhatIf.SizingMinNadirHz(bands), studyCfg", wpf);
+        Assert.Contains("public sealed class DashboardViewModel : DashboardModel", Src("src", "GridSim.Wpf", "DashboardViewModel.cs"));
+        Assert.DoesNotContain("TsgbSizer.SizeForTargets", Src("src", "GridSim.Wpf", "DashboardViewModel.cs"));
         Assert.Contains("<TripTab Frame=\"_frame\" NominalHz=\"_session.NominalHz\" />", Src("src", "GridSim.Web", "Components", "Pages", "Dashboard.razor"));
     }
 }

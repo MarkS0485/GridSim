@@ -91,84 +91,13 @@ public static class HarmonicStateEstimator
             if (!index.TryGetValue(meas.Bus, out int bi))
                 throw new ArgumentException($"Harmonic state estimation: measurement {i} names bus {meas.Bus}, which is not in the model.", nameof(measurements));
             if (!GridSim.Core.Distribution.ThreePhaseSigmaChecks.IsUsable(meas.Sigma))
-                throw new ArgumentException(FormattableString.Invariant($"Harmonic state estimation: measurement {i} at bus {meas.Bus} has sigma {meas.Sigma}, not a finite number above 0."), nameof(measurements));
-            // GR-469: a NaN or infinite measured voltage went into the right-hand side and came back as NaN injections.
-            if (!double.IsFinite(meas.Voltage.Real) || !double.IsFinite(meas.Voltage.Imaginary))
-                throw new ArgumentException(FormattableString.Invariant($"Harmonic state estimation: measurement {i} at bus {meas.Bus} has voltage ({meas.Voltage.Real}, {meas.Voltage.Imaginary}), not a finite number."), nameof(measurements));
+                throw new ArgumentException($"Harmonic state estimation: measurement {i} at bus {meas.Bus} has sigma {meas.Sigma}, not a finite number above 0.", nameof(measurements));
             for (int j = 0; j < s; j++) h[i, j] = zcol[j][bi];
             z[i] = meas.Voltage;
             w[i] = 1.0 / (meas.Sigma * meas.Sigma);
         }
 
         // Complex weighted normal equations: (H^H W H) x = H^H W z, solved densely (s is small).
-        (Complex[,] gram, Complex[] rhs) = NormalEquations(h, z, w, m, s);
-        // #834 (rule 5): the overflow branch. Each weight 1 / sigma^2 is finite, but the Gram matrix or the right-hand side
-        // can overflow (weights near 8e307). Only then are they formed again with every weight divided by 2^e,
-        // e = ilogb(largest weight), which is exact: the Gram matrix and right-hand side are both 2^-e times the true ones,
-        // and the LU solve (magnitude pivoting, Smith division) carries a common power of two through exactly, so x is the
-        // solution the unscaled arithmetic would have given without overflowing. A finite system keeps its bits.
-        int wShift = 0;
-        if (!AllFinite(gram, rhs, s))
-        {
-            double wMax = 0.0;
-            foreach (double wi in w) wMax = Math.Max(wMax, wi);
-            if (wMax > 1.0)
-            {
-                wShift = Math.ILogB(wMax) / 2 * 2;   // even, for the exact square root below
-                for (int i = 0; i < m; i++) w[i] = Math.ScaleB(w[i], -wShift);
-                (gram, rhs) = NormalEquations(h, z, w, m, s);
-            }
-        }
-
-        // N012: the clamping solve silently zeroed an unobservable source (a Gram matrix singular to working
-        // precision: two candidate sources the measurements cannot tell apart). The honest path gives the same bits
-        // on an observable set and refuses an unobservable one.
-        Complex[] xEst = DenseComplexLuSolver.SolveDenseOrNull(gram, rhs, s)
-            ?? throw new InvalidOperationException(
-                $"harmonic state estimation at order {order}: the candidate sources are not observable from these " +
-                "measurements (the weighted Gram matrix is singular to working precision); add measurements or remove " +
-                "candidates that the measurements cannot distinguish.");
-
-        // Weighted residual norm at the estimate.
-        double resSq = ResidualSquared(h, z, w, xEst, m, s);
-        // #834: the sum can overflow on its own (a finite norm above 1.3e154); only then are the weights scaled for it, as
-        // for the normal equations above.
-        if (!double.IsFinite(resSq) && wShift == 0)
-        {
-            double wMax = 0.0;
-            foreach (double wi in w) wMax = Math.Max(wMax, wi);
-            if (wMax > 1.0)
-            {
-                wShift = Math.ILogB(wMax) / 2 * 2;
-                for (int i = 0; i < m; i++) w[i] = Math.ScaleB(w[i], -wShift);
-                resSq = ResidualSquared(h, z, w, xEst, m, s);
-            }
-        }
-
-        // #834: with scaled weights resSq is 2^-wShift times the true sum; wShift is even (see above) so the square root
-        // scales back exactly (sqrt(4^k x) = 2^k sqrt(x)). wShift = 0 on every system that did not overflow.
-        double norm = Math.Sqrt(resSq);
-        if (wShift != 0) norm = Math.ScaleB(norm, wShift / 2);
-        return new HarmonicStateEstimate(order, candidateSourceBuses, xEst, norm);
-    }
-
-    /// <summary>sum w_i |z_i - (H x)_i|^2, in the order the estimator always summed it.</summary>
-    private static double ResidualSquared(Complex[,] h, Complex[] z, double[] w, Complex[] xEst, int m, int s)
-    {
-        double resSq = 0;
-        for (int i = 0; i < m; i++)
-        {
-            Complex pred = Complex.Zero;
-            for (int j = 0; j < s; j++) pred += h[i, j] * xEst[j];
-            Complex e = z[i] - pred;
-            resSq += w[i] * (e.Real * e.Real + e.Imaginary * e.Imaginary);
-        }
-        return resSq;
-    }
-
-    /// <summary>The weighted normal equations H^H W H and H^H W z, summed in the order the estimator always used.</summary>
-    private static (Complex[,] Gram, Complex[] Rhs) NormalEquations(Complex[,] h, Complex[] z, double[] w, int m, int s)
-    {
         var gram = new Complex[s, s];
         var rhs = new Complex[s];
         for (int a = 0; a < s; a++)
@@ -183,18 +112,26 @@ public static class HarmonicStateEstimator
             for (int i = 0; i < m; i++) r += Complex.Conjugate(h[i, a]) * w[i] * z[i];
             rhs[a] = r;
         }
-        return (gram, rhs);
-    }
 
-    /// <summary>#834: true when every entry of the Gram matrix and the right-hand side is finite.</summary>
-    private static bool AllFinite(Complex[,] gram, Complex[] rhs, int s)
-    {
-        for (int a = 0; a < s; a++)
+        // N012: the clamping solve silently zeroed an unobservable source (a Gram matrix singular to working
+        // precision: two candidate sources the measurements cannot tell apart). The honest path gives the same bits
+        // on an observable set and refuses an unobservable one.
+        Complex[] xEst = DenseComplexLuSolver.SolveDenseOrNull(gram, rhs, s)
+            ?? throw new InvalidOperationException(
+                $"harmonic state estimation at order {order}: the candidate sources are not observable from these " +
+                "measurements (the weighted Gram matrix is singular to working precision); add measurements or remove " +
+                "candidates that the measurements cannot distinguish.");
+
+        // Weighted residual norm at the estimate.
+        double resSq = 0;
+        for (int i = 0; i < m; i++)
         {
-            if (!double.IsFinite(rhs[a].Real) || !double.IsFinite(rhs[a].Imaginary)) return false;
-            for (int b = 0; b < s; b++)
-                if (!double.IsFinite(gram[a, b].Real) || !double.IsFinite(gram[a, b].Imaginary)) return false;
+            Complex pred = Complex.Zero;
+            for (int j = 0; j < s; j++) pred += h[i, j] * xEst[j];
+            Complex e = z[i] - pred;
+            resSq += w[i] * (e.Real * e.Real + e.Imaginary * e.Imaginary);
         }
-        return true;
+
+        return new HarmonicStateEstimate(order, candidateSourceBuses, xEst, Math.Sqrt(resSq));
     }
 }

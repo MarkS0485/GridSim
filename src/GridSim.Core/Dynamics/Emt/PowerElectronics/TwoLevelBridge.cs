@@ -55,14 +55,9 @@ public sealed class TwoLevelBridge : IConverterModel
         ArgumentNullException.ThrowIfNull(ac);
         ArgumentNullException.ThrowIfNull(valve);
         if (ac.Length != 3) throw new ArgumentException($"{name}: a bridge has three AC terminals.", nameof(ac));
-        // #853: an undefined kind needed a gate, was wired as a rectifier and switched as a gated diode.
-        if (!Enum.IsDefined(kind)) throw new ArgumentException($"{name}: the valve kind must be a defined value.", nameof(kind));
         if (kind != ValveKind.Diode && gate is null) throw new ArgumentException($"{name}: a {kind} bridge needs a gate function.", nameof(gate));
         if (valve.SnubberF < 0 || valve.SnubberOhm < 0 || (valve.SnubberF > 0 && !(valve.SnubberOhm > 0)))
             throw new ArgumentException($"{name}: a snubber needs a positive resistance and a non-negative capacitance.", nameof(valve));
-        // #855: a NaN capacitance silently dropped the snubber and an infinite value was refused only after valves were added;
-        // the valve resistances are checked here too, so a refused bridge adds nothing to the network.
-        if (ValveProblem(valve) is { } problem) throw new ArgumentException($"{name}: {problem}", nameof(valve));
         var b = new TwoLevelBridge(name) { Description = description };
         void Snub(string vname, int x, int y)
         {
@@ -84,14 +79,6 @@ public sealed class TwoLevelBridge : IConverterModel
             Snub(b.Lower(k), la, lc);
         }
         return b;
-    }
-
-    /// <summary>#855: why a valve data set cannot build a bridge, or null when it can (finite snubber values; 0 &lt; Ron &lt; Roff, both finite).</summary>
-    internal static string? ValveProblem(ValveParameters valve)
-    {
-        if (!double.IsFinite(valve.SnubberF) || !double.IsFinite(valve.SnubberOhm)) return "the snubber values must be finite.";
-        if (!(valve.RonOhm > 0) || !(valve.RoffOhm > valve.RonOhm) || !double.IsFinite(valve.RoffOhm)) return "need 0 < Ron < Roff, both finite.";
-        return null;
     }
 
     /// <summary>A voltage-source-converter bridge gated by a sine-PWM modulator (upper on while the reference exceeds the carrier).</summary>

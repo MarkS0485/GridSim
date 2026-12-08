@@ -30,7 +30,7 @@ else
                 <div class="stat-row"><span>Fan-out wall time</span><b>@Fmt(D.WallMs, "0") ms</b></div>
                 <div class="stat-row"><span>Compute spent</span><b>@Fmt(D.BudgetSpentCoreMs / 1000.0, "0.00") / @Fmt(D.BudgetTotalCoreMs / 1000.0, "0.00") core-s</b></div>
                 <div class="stat-row"><span>Utilization</span><b class="@UtilClass(D.UtilizationPercent)">@Fmt(D.UtilizationPercent, "0")%</b></div>
-                <div class="stat-row"><span>High tier</span><b class="@(D.HighTierMet ? "g-green" : "g-red")">@D.HighCompleted / @D.HighTotal complete@(D.HighSkipped > 0 ? $", {D.HighSkipped} skipped (size)" : "")</b></div>
+                <div class="stat-row"><span>High tier</span><b class="@(D.HighTierMet ? "g-green" : "g-red")">@D.HighCompleted / @D.HighTotal complete</b></div>
                 <div class="stat-row"><span>Low tier (done / admitted / deferred)</span><b>@D.LowCompleted / @D.LowAdmitted / @D.LowDeferred</b></div>
                 @if (D.LowCancelled > 0)
                 {
@@ -94,8 +94,7 @@ else
 
     private string WorstText()
     {
-        // GR-506: no N-1 result this cycle is "not analysed", never "all secure".
-        if (D?.WorstContingency is null) return D is { ContingencyAnalysed: false } ? "none - not analysed this cycle" : "none - all secure";
+        if (D?.WorstContingency is null) return "none - all secure";
         return D.WorstContingencyIslanded
             ? $"{D.WorstContingency} - islands"
             : $"{D.WorstContingency} - {D.WorstContingencyViolations} violation{(D.WorstContingencyViolations == 1 ? "" : "s")}";
@@ -103,7 +102,7 @@ else
 
     private string WorstClass()
     {
-        if (D?.WorstContingency is null) return D is { ContingencyAnalysed: false } ? "g-amber" : "g-green";
+        if (D?.WorstContingency is null) return "g-green";
         return D.WorstContingencyIslanded || D.WorstContingencyViolations > 0 ? "g-red" : "g-green";
     }
 
@@ -112,7 +111,6 @@ else
         "Completed" => "g-green",
         "Cancelled" => "g-amber",
         "Deferred" => "",
-        "Skipped" => "g-amber",   // #1327 (D7): not run on this model (size gate), never the green of a completed study
         _ => "g-red",   // Faulted
     };
 
@@ -121,7 +119,6 @@ else
         "Completed" => $"OK {j.CoreMs:0} ms",
         "Cancelled" => "! cancelled",
         "Deferred" => "| deferred",
-        "Skipped" => "- skipped: " + j.Reason,
         _ => "X faulted",
     };
 }

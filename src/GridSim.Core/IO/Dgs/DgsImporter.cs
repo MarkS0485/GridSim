@@ -126,8 +126,8 @@ public static class DgsImporter
         foreach (DgsRow r in Rows("ElmTerm"))
         {
             string? why = r.Int("outserv") == 1 ? "the terminal is out of service (outserv = 1); what it isolates is not guessed."
-                : BadOutserv(r) ?? (!(r.Real("uknom") > 0) ? "uknom (nominal kV) is missing or not above 0."
-                : Gate("ElmTerm", r));
+                : !(r.Real("uknom") > 0) ? "uknom (nominal kV) is missing or not above 0."
+                : Gate("ElmTerm", r);
             if (why is not null) { Add("ElmTerm", r, DgsObjectOutcome.Refused, why); continue; }
             var t = new Term { Row = r, Kv = r.Real("uknom")!.Value };
             string? fold = r.Text("fold_id");
@@ -175,17 +175,6 @@ public static class DgsImporter
             Add("StaSwitch", r, DgsObjectOutcome.Carried, "its cubicle's element was not imported.");
         }
         foreach (var l in switchRows.Values) l.Sort((a, b) => string.CompareOrdinal(a.Row.Id, b.Row.Id));
-        // GPT #558: the chain nodes "<cubicle ID>.n<k>" are made up here, and DGS does not reserve that name space; a node
-        // made with an object's ID used to be merged into that object's node (TryAdd kept the first). Refused by name.
-        var collisions = new List<string>();
-        foreach (var (cubId, chain) in switchRows.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-            for (int k = 1; k <= chain.Count; k++)
-            {
-                string made = cubId + ".n" + k.ToString(Inv);
-                if (allIds.TryGetValue(made, out string? owner))
-                    collisions.Add($"cubicle '{cubId}': its switch-chain node '{made}' has the ID of a {owner} object in the file; rename that object.");
-            }
-        if (collisions.Count > 0) throw new DgsFormatException(collisions);
 
         // ---- model accumulators ----
         var nodes = new Dictionary<string, (string Sub, double Kv)>(StringComparer.Ordinal);
@@ -240,7 +229,6 @@ public static class DgsImporter
         foreach (DgsRow r in Rows("ElmLne"))
         {
             if (r.Int("outserv") == 1) { Add("ElmLne", r, DgsObjectOutcome.OutOfService, "outserv = 1: left out of the model."); continue; }
-            if (BadOutserv(r) is string badOs) { Add("ElmLne", r, DgsObjectOutcome.Refused, badOs); continue; }
             string? why = Gate("ElmLne", r);
             string? typ = r.Text("typ_id");
             DgsRow? ty = null;
@@ -251,13 +239,6 @@ public static class DgsImporter
             if (why is null && (typ is null || !lineTypes.TryGetValue(typ, out ty))) why = $"typ_id '{typ}' names no TypLne row.";
             if (why is null) why = Gate("TypLne", ty!);
             if (why is null && (ty!.Real("rline") is null || ty.Real("xline") is null)) why = $"type '{typ}' needs rline and xline.";
-            // GPT #757: a negative resistance is not a passive line. GPT #754: R = X = 0 is no branch (the projected case
-            // refused it only after a successful import); a zero-impedance join is a coupler.
-            if (why is null && ty!.Real("rline") < 0) why = $"type '{typ}': rline (ohm/km) must not be negative.";
-            if (why is null && ty!.Real("rline") == 0 && ty.Real("xline") == 0) why = $"type '{typ}': rline and xline are both 0 (a zero-impedance line is not a branch; give a coupler).";
-            // #750: a negative rated current became a negative RateA, which the contingency monitor reads as unrated (0 stays
-            // the explicit unrated value).
-            if (why is null && ty!.Real("sline") is double slChk && !(slChk >= 0)) why = $"type '{typ}': sline (rated current, kA) must not be negative.";
             Cubicle? ca = null, cb = null;
             if (why is null) { TryEnd(r.Id, 0, "line", out ca, out why); }
             if (why is null) { TryEnd(r.Id, 1, "line", out cb, out why); }
@@ -279,7 +260,6 @@ public static class DgsImporter
         foreach (DgsRow r in Rows("ElmTr2"))
         {
             if (r.Int("outserv") == 1) { Add("ElmTr2", r, DgsObjectOutcome.OutOfService, "outserv = 1: left out of the model."); continue; }
-            if (BadOutserv(r) is string badOs) { Add("ElmTr2", r, DgsObjectOutcome.Refused, badOs); continue; }
             string? why = Gate("ElmTr2", r);
             string? typ = r.Text("typ_id");
             DgsRow? ty = null;
@@ -291,7 +271,6 @@ public static class DgsImporter
             {
                 strn = ty!.Real("strn") ?? 0; uh = ty.Real("utrn_h") ?? 0; ul = ty.Real("utrn_l") ?? 0; uk = ty.Real("uktr") ?? 0; pcu = ty.Real("pcutr") ?? 0;
                 if (!(strn > 0 && uh > 0 && ul > 0 && uk > 0)) why = $"type '{typ}' needs strn, utrn_h, utrn_l and uktr above 0.";
-                else if (pcu < 0) why = $"type '{typ}': pcutr (copper losses, kW) must not be negative.";   // GPT #757
             }
             Cubicle? ca = null, cb = null;
             if (why is null) { TryEnd(r.Id, 0, "transformer", out ca, out why); }
@@ -317,7 +296,6 @@ public static class DgsImporter
         foreach (DgsRow r in Rows("ElmLod"))
         {
             if (r.Int("outserv") == 1) { Add("ElmLod", r, DgsObjectOutcome.OutOfService, "outserv = 1: left out of the model."); continue; }
-            if (BadOutserv(r) is string badOs) { Add("ElmLod", r, DgsObjectOutcome.Refused, badOs); continue; }
             string? why = Gate("ElmLod", r);
             if (why is null && r.Real("plini") is null) why = "plini (MW) is missing.";
             Cubicle? c = null;
@@ -334,7 +312,6 @@ public static class DgsImporter
             foreach (DgsRow r in Rows(cls))
             {
                 if (r.Int("outserv") == 1) { Add(cls, r, DgsObjectOutcome.OutOfService, "outserv = 1: left out of the model."); continue; }
-                if (BadOutserv(r) is string badOs) { Add(cls, r, DgsObjectOutcome.Refused, badOs); continue; }
                 string? why = Gate(cls, r);
                 bool slack = r.Int("ip_ctrl") == 1;
                 string? bustp = r.Text("bustp");
@@ -350,16 +327,13 @@ public static class DgsImporter
                 double pg = (cls == "ElmXnet" && bustp == "SL") ? 0.0 : r.Real("pgini") ?? 0.0;
                 gens.Add(new NbGenerator(r.Id, Materialise(c!), pg, r.Real("usetp") ?? 1.0, 0.0, Slack: slack));
                 bool approx = cls == "ElmSym" || r.Real("snss") is not null;
-                // GPT #751: a carried qgini keeps its value in the report (it has no electrical effect).
-                string qgNote = cls == "ElmSym" && r.Real("qgini") is double qg ? $" qgini = {qg.ToString("R", Inv)} MVAr (not applied)." : "";
                 Add(cls, r, approx ? DgsObjectOutcome.Approximated : DgsObjectOutcome.Mapped,
-                    (slack ? "slack; " : "") + (cls == "ElmSym" ? "reactive limits not read (unlimited); qgini carried." + qgNote : "short-circuit data not used."), r.Id);
+                    (slack ? "slack; " : "") + (cls == "ElmSym" ? "reactive limits not read (unlimited); qgini carried." : "short-circuit data not used."), r.Id);
             }
         // ---- shunts ----
         foreach (DgsRow r in Rows("ElmShnt"))
         {
             if (r.Int("outserv") == 1) { Add("ElmShnt", r, DgsObjectOutcome.OutOfService, "outserv = 1: left out of the model."); continue; }
-            if (BadOutserv(r) is string badOs) { Add("ElmShnt", r, DgsObjectOutcome.Refused, badOs); continue; }
             string? why = Gate("ElmShnt", r);
             if (why is null && r.Text("shtype") is string st && st != "2") why = $"shtype '{st}' is not 2 (capacitor); other shunt kinds are refused.";
             if (why is null && r.Real("qcapn") is null) why = "qcapn (MVAr) is missing.";
@@ -372,7 +346,7 @@ public static class DgsImporter
         // ---- couplers ----
         foreach (DgsRow r in Rows("ElmCoup"))
         {
-            string? why = r.Int("outserv") == 1 ? "the coupler is out of service (outserv = 1); refused rather than guessed." : BadOutserv(r) ?? Gate("ElmCoup", r);
+            string? why = r.Int("outserv") == 1 ? "the coupler is out of service (outserv = 1); refused rather than guessed." : Gate("ElmCoup", r);
             if (why is null) why = SwitchStateKind(r, out _, out _);
             Cubicle? ca = null, cb = null;
             if (why is null) TryEnd(r.Id, 0, "coupler", out ca, out why);
@@ -441,11 +415,6 @@ public static class DgsImporter
     }
 
     private static string LevelId(double kv) => "kV" + kv.ToString("R", Inv);
-
-    /// <summary>GPT #752: outserv is a 0 / 1 service flag; any other value is refused (it used to be taken as in service).
-    /// Null when absent, 0 or 1.</summary>
-    private static string? BadOutserv(DgsRow r) =>
-        r.Int("outserv") is long os && os != 0 && os != 1 ? $"outserv = {os.ToString(Inv)} is not 0 or 1 (a service flag)." : null;
 
     /// <summary>Reads on_off and aUsage. Returns null when fine, else the refusal text.</summary>
     private static string? SwitchStateKind(DgsRow r, out bool open, out SwitchKind kind)

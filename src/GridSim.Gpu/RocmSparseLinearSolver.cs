@@ -83,16 +83,6 @@ public sealed class RocmSparseLinearSolver : ISparseLinearSolver
         if (!RocmContext.IsAvailable)
             return HostSolve(a, b);
 
-        // #1472: an empty system is the CPU solver's no-op (an empty solution); it used to reach zero-byte hipMallocs.
-        if (n == 0) return HostSolve(a, b);
-
-        // #1407: a NaN or infinite right-hand side is refused before it is uploaded, as the ILGPU and CPU sparse solvers
-        // refuse it; it used to enter the device iteration and come back as an ordinary give-up. Read-only: finite input
-        // runs exactly as before.
-        int badRow = NumericTolerances.FirstNonFinite(b);
-        if (badRow >= 0)
-            throw new ArgumentException(NumericTolerances.NonFiniteRightHandSide("ROCm sparse solve", b[badRow], badRow), nameof(b));
-
         int nnz = a.Val.Length;
         int maxIter = NumericTolerances.DefaultKrylovMaxIterations(n);
 
@@ -298,9 +288,7 @@ public sealed class RocmSparseLinearSolver : ISparseLinearSolver
     {
         var x = new double[n];
         int st = RocmInterop.hipMemcpy(x, dX, (nuint)n * sizeof(double), RocmInterop.HipMemcpyKind.DeviceToHost);
-        // #1406: a failed copy-back is a device fault, not a numerical give-up: it throws as every other HIP failure does
-        // (out of memory still falls back). It used to return null and pass as ordinary non-convergence.
-        CheckHip(st, "D2H x");
+        if (st != RocmInterop.HipSuccess) return null;
         for (int i = 0; i < n; i++)
             if (double.IsNaN(x[i]) || double.IsInfinity(x[i])) return null; // caller falls back
         return x;

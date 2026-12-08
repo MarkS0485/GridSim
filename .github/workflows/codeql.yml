@@ -24,7 +24,7 @@ env:
 jobs:
   analyse:
     name: Analyse C#
-    runs-on: windows-latest     # the solution builds natively here
+    runs-on: windows-latest     # the desktop app (WPF) is part of the solution and builds natively here
     permissions:
       contents: read
       security-events: write    # upload the results to code scanning

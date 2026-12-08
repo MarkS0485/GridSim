@@ -485,19 +485,14 @@ public class DynamicsStudyTests
         Assert.Equal(DynamicsDisposition.Unstable, r.Status);
 
         // Tripping both lines into bus 1 islands the slack machine's bus... the engine refuses a stage it cannot solve? Use
-        // a machine tripped twice, which the engine refuses by name (bug #384: a clearance with no fault, used here before,
-        // is now an input error before any work; machine trips are still checked by the run).
+        // a clearance with no fault, which the engine refuses by name.
         DynamicsStudyResult f = DynamicsStudyRunner.Run(Case14(new[]
         {
-            new DynamicsCaseRequest("trip-twice", DynamicsCaseKind.Events, new[]
-            {
-                new DynamicsEventRequest(DynamicsEventKind.MachineTrip, 0.1, Machine: M(3)),
-                new DynamicsEventRequest(DynamicsEventKind.MachineTrip, 0.2, Machine: M(3)),
-            }),
+            new DynamicsCaseRequest("clear-without-fault", DynamicsCaseKind.Events, new[] { new DynamicsEventRequest(DynamicsEventKind.FaultClear, 0.1, Bus: 4) }),
             Fault4("fault-4"),
         }));
         Assert.Equal(DynamicsDisposition.Failed, f.Cases[0].Disposition);
-        Assert.Contains("the generator is already tripped by an earlier event", f.Cases[0].Reason, StringComparison.Ordinal);
+        Assert.Contains("there is no fault in place at bus 4", f.Cases[0].Reason, StringComparison.Ordinal);
         Assert.Equal(DynamicsDisposition.Stable, f.Cases[1].Disposition);
         Assert.Equal(DynamicsDisposition.Incomplete, f.Status);
         Assert.Equal(new DynamicsCaseCounts(2, 2, 1, 1, 0, 0), f.Counts);

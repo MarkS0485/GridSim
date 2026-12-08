@@ -25,7 +25,7 @@ public static class KronReduction
     /// the wording is exactly the one this class always used (moved here unchanged, so every message is the same string).
     /// </summary>
     internal static string NearSingularPivotMessage(int k, double pivotMagnitude, double pivotFloor, double aNorm) =>
-        FormattableString.Invariant($"Cannot eliminate bus index {k}: self-admittance {pivotMagnitude:E3} is at or below the near-singular tolerance {pivotFloor:E3} (1e-12 x the largest admittance in its row; matrix scale {aNorm:E3}, whose whole-matrix floor {GridSim.Core.Numerics.NumericTolerances.PivotFloor(aNorm):E3} is no longer the test) - bus is (near-)isolated.");
+        $"Cannot eliminate bus index {k}: self-admittance {pivotMagnitude:E3} is at or below the near-singular tolerance {pivotFloor:E3} (1e-12 x the largest admittance in its row; matrix scale {aNorm:E3}, whose whole-matrix floor {GridSim.Core.Numerics.NumericTolerances.PivotFloor(aNorm):E3} is no longer the test) - bus is (near-)isolated.";
 
     /// <summary>
     /// Reduce <paramref name="y"/> to the buses in <paramref name="keepIndices"/> (matrix indices, not

@@ -30,10 +30,6 @@ public static class UkpnSource
         @"^Maximum_Demand_(\d{2})_(\d{2})_MW$",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>#573: the positive-sequence impedance columns of the circuit and two-winding transformer tables.</summary>
-    private static readonly string[][] ImpedanceColumns =
-        [["Positive_Sequence_Impedance_R_Percent"], ["Positive_Sequence_Impedance_X_Percent"]];
-
     /// <summary>Load UKPN from a GDA lake root. Same as <see cref="Load(string, Action{string}?)"/> with no notes.</summary>
     public static LtdsDataset Load(string root) => Load(root, null);
 
@@ -131,10 +127,6 @@ public static class UkpnSource
             foreach (IRow r in t.Rows())
             {
                 circuitRows++;
-                // #573: R and X read as 0 when their column is absent, so a renamed header built a resistance-only (or
-                // reactance-only) circuit with no word. Checked on the first data row (a header-only stub reads as before).
-                if (circuitRows == 1)
-                    RequiredColumns.Require(t.Headers, "UKPN " + Path.GetFileName(circuitSrc.Path), ImpedanceColumns);
                 string lic = r["LicenceArea"];
                 string n1 = Key(r["FromNode"], lic), n2 = Key(r["ToNode"], lic);
                 if (n1.Length == 0 || n2.Length == 0) continue;
@@ -159,8 +151,6 @@ public static class UkpnSource
             foreach (IRow r in t.Rows())
             {
                 txRows++;
-                if (txRows == 1)   // #573: as the circuits
-                    RequiredColumns.Require(t.Headers, "UKPN " + Path.GetFileName(txSrc.Path), ImpedanceColumns);
                 string lic = r["LicenceArea"];
                 string hv = Key(r["HV_Node"], lic), lv = Key(r["LV_Node"], lic);
                 if (hv.Length == 0 || lv.Length == 0) continue;
@@ -922,13 +912,9 @@ public static class UkpnSource
                     s = s.Trim();
                     if (s.Length == 0) return fallback;
                     // GR-379: the GDA number rule (GdaNumber), exactly as CsvRow.Double.
-                    if (!GdaNumber.TryParse(s, column, out double parsed)) return fallback;
-                    // #531: CsvRow.Double refuses a cell that parses to NaN or an infinity; this row did not, so the
-                    // source format decided between a refusal and a non-finite model.
-                    return double.IsFinite(parsed) ? parsed : throw NotFinite(column, s);
+                    return GdaNumber.TryParse(s, column, out double parsed) ? parsed : fallback;
                 }
                 case double d:
-                    if (!double.IsFinite(d)) throw NotFinite(column, d.ToString(CultureInfo.InvariantCulture));   // #531
                     if (SignificantDigits(d) > 15) _tally.Add(_file, _i, CsvTable.Normalize(column));
                     return d;
                 case long l:
@@ -944,9 +930,6 @@ public static class UkpnSource
                         "this number. Use the CSV.");
             }
         }
-
-        private InvalidDataException NotFinite(string column, string text) => new(
-            $"UKPN {System.IO.Path.GetFileName(_file)}: row {_i + 1}, column '{column}': cell '{text}' is not a finite number.");
     }
 
     /// <summary>

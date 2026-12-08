@@ -76,12 +76,6 @@ public sealed record G74Data(IReadOnlyList<G74GeneratorData> Generators, IReadOn
                     motors.Add(new G74MotorData(name, bus, mva, ilr, dm, tau, mw, pp));
                 }
             }
-            // #1336: a generator's row is found by (bus, name); two rows with one key would leave the second unread (the
-            // first is taken), so a duplicate key is refused. Two generators of one name stay allowed in the case itself.
-            var seenKeys = new HashSet<(int, string?)>();
-            for (int j = 0; j < gens.Count; j++)
-                if (!seenKeys.Add((gens[j].Bus, gens[j].Name)))
-                    problems.Add($"generators[{j}]: a second entry for {(gens[j].Name is null ? "the unnamed generator" : $"'{gens[j].Name}'")} at bus {gens[j].Bus}; which one applies would be a guess");
             if (problems.Count > 0) throw new FormatException("g74 data: " + string.Join("; ", problems));
             return new G74Data(gens, motors);
         }

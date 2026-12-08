@@ -50,7 +50,7 @@ public static class NeverOverwrite
     public static string WriteAllText(string path, string text)
     {
         using FileStream fs = CreateNew(path, out string actual);
-        using var w = new StreamWriter(fs) { NewLine = "\n" };
+        using var w = new StreamWriter(fs);
         w.Write(text);
         return actual;
     }

@@ -5,12 +5,15 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// DOC-14 (docs-session findings, stream 14: desktop and presentation). The rules each fix needs are in Core (or
-/// GridSim.Ui) where they can be driven directly, and the wiring is pinned by source-contract checks. Each section
-/// names its D-DOC item. (The checks that read the WPF app's sources went with the WPF app, 2026-11-30.)
+/// DOC-14 (docs-session findings, stream 14: desktop and presentation). The test project does not reference
+/// GridSim.Wpf (a Windows-only WinExe), so the rules each fix needs are moved into Core where they can be driven
+/// directly, and the WPF wiring is pinned by source-contract checks in the style of
+/// <see cref="WpfPresentationSourceContractTests"/>. Each section names its D-DOC item.
 /// </summary>
 public class Doc14DesktopPresentationTests
 {
+    private static string Wpf(string file) => PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", file);
+
     // The pickers exactly as MainWindow offers them (zone cases, preset days, sources), and a realistic tab strip
     // and model list, so the resolution is tested against the shapes the app passes in.
     private static readonly string[] Zones =
@@ -140,7 +143,65 @@ public class Doc14DesktopPresentationTests
         Assert.Equal(5, p.Errors.Count);
     }
 
-    // ================================ helper for the source-contract checks below ================================
+    [Fact]
+    public void D074_D142_the_window_reads_its_launch_arguments_through_core_and_closes_on_a_refusal()
+    {
+        string src = Wpf("MainWindow.xaml.cs");
+        // The old ad hoc reads are gone: no "first non-dash word" model pick, no ArgVal helper.
+        Assert.DoesNotContain("!a.StartsWith('-')", src, StringComparison.Ordinal);
+        Assert.DoesNotContain("ArgVal(", src, StringComparison.Ordinal);
+        Assert.Contains("DesktopLaunchArgs.Parse(cmdArgs.Skip(1).ToArray()).Resolve(", src, StringComparison.Ordinal);
+        Assert.Matches(new Regex(@"if \(!plan\.Ok\)\s*\{[^}]*MessageBox\.Show\(plan\.RefusalText\(\)[^}]*Shutdown\(LaunchArgumentsRefusedExitCode\);\s*return;"), src);
+        Assert.Contains("private const int LaunchArgumentsRefusedExitCode = 2;", src, StringComparison.Ordinal);
+    }
+
+    // ================================ D-DOC-073: tab jumps by name ================================
+
+    [Fact]
+    public void D073_no_tab_jump_or_gate_uses_the_last_tab_as_ASSETS()
+    {
+        string src = Wpf("MainWindow.xaml.cs");
+        // (StepPicker.Items.Count - 1 is the STEP picker's clamp, unrelated; the tab-strip forms are what must be gone.)
+        Assert.DoesNotContain("Tabs.Items.Count - 1", src, StringComparison.Ordinal);
+        Assert.DoesNotContain("tc.Items.Count - 1", src, StringComparison.Ordinal);
+        Assert.Contains("private const string AssetsTabHeader = \"ASSETS\";", src, StringComparison.Ordinal);
+        // The explorer gate reads the selected tab's header.
+        Assert.Contains("_vm.Assets.Active = tc.SelectedItem is System.Windows.Controls.TabItem { Header: AssetsTabHeader };", src, StringComparison.Ordinal);
+        // OPEN IN EXPLORER and the SCADA click-through both select the tab by name.
+        Assert.Equal(2, Regex.Count(src, @"SelectTab\(AssetsTabHeader\);"));
+        // The header the code names exists in the XAML, and ABOUT (the reason the index test broke) sits after it.
+        string xaml = Wpf("MainWindow.xaml");
+        int assets = xaml.IndexOf("<TabItem Header=\"ASSETS\"", StringComparison.Ordinal);
+        int about = xaml.IndexOf("<TabItem Header=\"ABOUT\"", StringComparison.Ordinal);
+        Assert.True(assets > 0, "MainWindow.xaml must carry the ASSETS tab");
+        Assert.True(about > assets, "the test guards the case where ASSETS is not the last tab");
+    }
+
+    // ================================ D-DOC-138: invariant culture ================================
+
+    [Fact]
+    public void D138_the_desktop_app_pins_the_invariant_culture_before_any_window_exists()
+    {
+        string src = Wpf("App.xaml.cs");
+        Assert.Contains("CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;", src, StringComparison.Ordinal);
+        Assert.Contains("CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;", src, StringComparison.Ordinal);
+        // XAML StringFormat bindings use the element language, not the thread culture: pinned too.
+        Assert.Contains("FrameworkElement.LanguageProperty.OverrideMetadata(", src, StringComparison.Ordinal);
+        Assert.Contains("XmlLanguage.GetLanguage(CultureInfo.InvariantCulture.IetfLanguageTag)", src, StringComparison.Ordinal);
+        // Pinned in OnStartup before base.OnStartup (which creates the StartupUri window).
+        int pin = src.IndexOf("PinInvariantCulture();", StringComparison.Ordinal);
+        int baseStart = src.IndexOf("base.OnStartup(e);", StringComparison.Ordinal);
+        Assert.True(pin > 0 && baseStart > pin, "the culture must be pinned before the first window is built");
+    }
+
+    [Fact]
+    public void D138_the_invariant_language_tag_is_empty_which_wpf_maps_to_the_invariant_culture()
+    {
+        // The pin relies on this .NET fact: InvariantCulture's IETF tag is "" (XmlLanguage.Empty, invariant formatting).
+        Assert.Equal("", System.Globalization.CultureInfo.InvariantCulture.IetfLanguageTag);
+    }
+
+    // ================================ D-DOC-141: bridge PLAY / PAUSE holds the display ================================
 
     /// <summary>The body of the first method or lambda block that follows <paramref name="anchor"/>.</summary>
     private static string BlockAfter(string src, string anchor)
@@ -157,14 +218,66 @@ public class Doc14DesktopPresentationTests
         throw new InvalidOperationException("unbalanced braces");
     }
 
+    [Fact]
+    public void D141_bridge_mode_opens_playing_and_pause_holds_the_display_not_only_the_animation()
+    {
+        string src = Wpf("MainWindow.xaml.cs");
+
+        // LoadBridge opens playing (label PAUSE), not as PLAY over a stream that already renders.
+        string load = BlockAfter(src, "private async void LoadBridge(ModelSource s)");
+        // Test retargeted 2026-10-20 (UI programme 0.2): the window's DispatcherTimer moved into
+        // src/GridSim.Ui/Hosting/SimHost.cs (the host loop), so "stop the local step driver" is now _host.Playing = false
+        // where it was _timer?.Stop(); the line still says, in the same order, not paused, local driver off, label PAUSE.
+        // Strengthened: the host is also detached in LoadBridge (no local feed is left to play).
+        Assert.Contains("_paused = false; _host.Playing = false; PauseBtn.Content = \" PAUSE\";", load, StringComparison.Ordinal);
+        Assert.Contains("_host.Detach();", load, StringComparison.Ordinal);
+        Assert.DoesNotContain("PauseBtn.Content = \" PLAY\"", load, StringComparison.Ordinal);
+
+        // The state handler holds the frame, HUD and overlays while paused; the market handler holds its blocks.
+        string state = BlockAfter(src, "client.StateReceived += (f, scalars, overlays) => Dispatcher.BeginInvoke(() =>");
+        int hold = state.IndexOf("if (_paused) { _heldHud = scalars; return; }", StringComparison.Ordinal);
+        int hud = state.IndexOf("_vm.UpdateHud(", StringComparison.Ordinal);
+        int render = state.IndexOf("RenderReplayFrame(f);", StringComparison.Ordinal);
+        Assert.True(hold >= 0 && hud > hold && render > hold, "a paused display must return before the HUD and the map are touched");
+        string market = BlockAfter(src, "client.MarketDataReceived += (f, op, mk) => Dispatcher.BeginInvoke(() =>");
+        Assert.Contains("if (_paused) { _heldMarket = (op, mk, _bridgeTickUtc); return; }", market, StringComparison.Ordinal);
+
+        // PAUSE on a bridge feed goes to SetBridgePaused, never to the local timer toggle.
+        string pause = BlockAfter(src, "private void Pause_Click(object sender, RoutedEventArgs e)");
+        int bridgeBranch = pause.IndexOf("if (_bridge is not null) { SetBridgePaused(!_paused); return; }", StringComparison.Ordinal);
+        int toggle = pause.IndexOf("_paused = !_paused;", StringComparison.Ordinal);
+        Assert.True(bridgeBranch >= 0 && toggle > bridgeBranch, "the bridge branch must come first");
+
+        // PLAY releases the newest held frame (unless a what-if is on the map) and applies the held side channels.
+        string release = BlockAfter(src, "private void SetBridgePaused(bool pause)");
+        Assert.Contains("PAUSED  *  {_bridgeCase}  *  display held, stream still running", release, StringComparison.Ordinal);
+        Assert.Contains("_vm.UpdateHud(hud.InertiaMwS, hud.ConditionIndex, hud.RocofHeadroomHzS);", release, StringComparison.Ordinal);
+        Assert.Contains("_vm.UpdateMarketData(held.Op, held.Mk, held.TickUtc);", release, StringComparison.Ordinal);
+        int whatIf = release.IndexOf("if (_whatIf)", StringComparison.Ordinal);
+        int show = release.IndexOf("RenderReplayFrame(f);", StringComparison.Ordinal);
+        Assert.True(whatIf >= 0 && show > whatIf, "a what-if result keeps the live frame off the map, as before");
+
+        // A restarted stream and RETURN TO LIVE both play again.
+        Assert.Contains("_paused = false; PauseBtn.Content = \" PAUSE\"; _heldHud = null; _heldMarket = null;",
+            BlockAfter(src, "private async void ApplyBridgeStream()"), StringComparison.Ordinal);
+        Assert.Contains("if (_bridge is not null && _paused) { SetBridgePaused(false); return; }",
+            BlockAfter(src, "private void ReturnToLive()"), StringComparison.Ordinal);
+    }
+
     // ================================ D-DOC-143: MarketVm.Reset ================================
 
     [Fact]
     public void D143_market_reset_clears_every_value_the_lake_writes_and_runs_on_every_timeline_break()
     {
-        // src/GridSim.Ui/Tabs/Market/MarketModel.cs: the colour tokens are bound properties SetMarketData writes, so
-        // the rule below requires Reset to clear them too.
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/MarketVm.cs moved to
+        // src/GridSim.Ui/Tabs/Market/MarketModel.cs; assertions unchanged (the colour tokens that replaced the brushes
+        // are bound properties SetMarketData writes, so the rule below now requires Reset to clear them too), and
+        // strengthened: the WPF view-model must derive from that model and override neither method.
         string vm = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "Market", "MarketModel.cs");
+        string marketAdapter = Wpf("Views/MarketVm.cs");
+        Assert.Contains("public sealed class MarketVm : MarketModel", marketAdapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetMarketData(", marketAdapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reset()", marketAdapter, StringComparison.Ordinal);
         string set = BlockAfter(vm, "public void SetMarketData(");
         // The interconnector rows are rebuilt from scratch (their object initialisers are not tab properties); the
         // scalar properties are everything written before that.
@@ -186,10 +299,16 @@ public class Doc14DesktopPresentationTests
         Assert.Contains("_priceHist.Clear();", reset, StringComparison.Ordinal);
         Assert.Contains("_pricePeriod = null;", reset, StringComparison.Ordinal);
 
-        // ResetTimeline (model switch, replay, bridge connect and restart) is in src/GridSim.Ui/Dashboard/DashboardModel.cs
-        // and calls the tab resets through its ResetTabs hook as its first statement, so the resets run on every
-        // timeline break before anything else. (The WPF ResetTabs override that called the Market, RP1 and OPERATOR
-        // resets went with the WPF app, 2026-11-30.)
+        // ResetTimeline (model switch, replay, bridge connect and restart) calls it beside the RP1 and OPERATOR resets.
+        // Test retargeted 2026-10-20 (UI programme 0.2): ResetTimeline moved to src/GridSim.Ui/Dashboard/DashboardModel.cs,
+        // which calls the WPF tab resets through its ResetTabs hook; the three resets are asserted unchanged, in the WPF
+        // ResetTabs override; strengthened: ResetTimeline must call ResetTabs, as its first statement, so the resets run
+        // on every timeline break before anything else, as they did.
+        string dash = Wpf("DashboardViewModel.cs");
+        string timeline = BlockAfter(dash, "protected override void ResetTabs()");
+        Assert.Contains("Market.Reset();", timeline, StringComparison.Ordinal);
+        Assert.Contains("NesoRp1.Reset();", timeline, StringComparison.Ordinal);
+        Assert.Contains("Operator.Reset();", timeline, StringComparison.Ordinal);
         string timelineUi = BlockAfter(PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs"), "public void ResetTimeline()");
         Assert.Matches(new Regex(@"public void ResetTimeline\(\)\s*\{\s*ResetTabs\(\);"), timelineUi);
     }
@@ -245,12 +364,21 @@ public class Doc14DesktopPresentationTests
     [Fact]
     public void D200_the_rp1_trace_uses_the_settlement_period_rule_with_its_one_day_length()
     {
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/NesoRp1Vm.cs moved to
+        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs; assertions unchanged, and strengthened: the WPF view-model must
+        // derive from that model and may not keep a price trace of its own.
         string rp1 = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "NesoRp1", "NesoRp1Model.cs");
+        string rp1Adapter = Wpf("Views/NesoRp1Vm.cs");
+        Assert.Contains("public sealed class NesoRp1Vm : NesoRp1Model", rp1Adapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImbalancePriceTrace.", rp1Adapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("Queue<double>", rp1Adapter, StringComparison.Ordinal);
         Assert.Contains("private readonly Queue<double> _price = new();", rp1, StringComparison.Ordinal);
         Assert.Contains("ImbalancePriceTrace.Append(_price, px, at, ref _pricePeriod, PriceTraceLen)", rp1, StringComparison.Ordinal);
         Assert.Contains("ImbalancePriceTrace.Append(_price, px, PriceTraceLen)", rp1, StringComparison.Ordinal);
         Assert.DoesNotContain("_price.Add(px);", rp1, StringComparison.Ordinal);
         Assert.Contains("_pricePeriod = null;", BlockAfter(rp1, "public void Reset()"), StringComparison.Ordinal);
+        // The dashboard hands RP1 the tick's instant, as it does MARKET.
+        Assert.Contains("NesoRp1.SetRp1Data(op, mk, tickUtc);", Wpf("DashboardViewModel.cs"), StringComparison.Ordinal);
     }
 
     // ================================ D-DOC-144: shard coverage labelled honestly ================================
@@ -258,13 +386,18 @@ public class Doc14DesktopPresentationTests
     [Fact]
     public void D144_shard_coverage_is_labelled_cumulative_since_load_on_both_shells()
     {
-        // ShardsCovered only grows (a HashSet of every shard ever completed), so "rolling" was false. Both shells
-        // (the web app and the desktop app) say what it is, with one wording.
+        // ShardsCovered only grows (a HashSet of every shard ever completed), so "rolling" was false. Both shells now
+        // say what it is, with one wording.
         const string label = "N-1 shards covered since load";
+        string wpf = Wpf("Views/CycleView.xaml");
         string web = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Web", "Components", "Tabs", "CycleTab.razor");
+        Assert.Contains($"<TextBlock Text=\"{label}\"", wpf, StringComparison.Ordinal);
         Assert.Contains($"<span>{label}</span>", web, StringComparison.Ordinal);
+        Assert.DoesNotContain("rolling coverage", wpf, StringComparison.Ordinal);
         Assert.DoesNotContain("rolling coverage", web, StringComparison.Ordinal);
-        // The desktop view (src/GridSim.App/Tabs/CycleView.axaml) carries the same label and refuses the same wording.
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/CycleView.xaml was ported to
+        // src/GridSim.App/Tabs/CycleView.axaml; the assertions on the WPF XAML are unchanged (it is still shipped), and
+        // strengthened: the Avalonia view carries the same label and refuses the same wording, so both desktop shells say it.
         string axaml = PresentationConstantsAntiDriftTests.Source("src", "GridSim.App", "Tabs", "CycleView.axaml");
         Assert.Contains($"<TextBlock Text=\"{label}\"", axaml, StringComparison.Ordinal);
         Assert.DoesNotContain("rolling coverage", axaml, StringComparison.Ordinal);
@@ -287,8 +420,13 @@ public class Doc14DesktopPresentationTests
         for (int i = 0; i < 500; i++) trace.Add(i % 10);
         Assert.Equal(FrequencyRiskPresenter.TraceCapacity, trace.Points.Count);
 
-        // The model carries the title, and the desktop view (src/GridSim.App/Tabs/NesoRp1View.axaml) binds it and
-        // refuses the old wording, so the trend is labelled in frames.
+        string xaml = Wpf("Views/NesoRp1View.xaml");
+        Assert.DoesNotContain("30 min", xaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"{Binding StabilityTrendTitle}\"", xaml, StringComparison.Ordinal);
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/NesoRp1Vm.cs moved to
+        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs (the WPF XAML above is unchanged and still read); the property
+        // assertion is unchanged, and strengthened: the Avalonia port of the view (src/GridSim.App/Tabs/NesoRp1View.axaml)
+        // binds the same title and refuses the same wording, so both desktop shells label the trend in frames.
         Assert.Contains("public string StabilityTrendTitle { get; } = FrequencyRiskPresenter.StabilityTrendTitle;",
             PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "NesoRp1", "NesoRp1Model.cs"), StringComparison.Ordinal);
         string axaml = PresentationConstantsAntiDriftTests.Source("src", "GridSim.App", "Tabs", "NesoRp1View.axaml");
@@ -298,14 +436,63 @@ public class Doc14DesktopPresentationTests
 
     // ================================ D-DOC-145: STATIC DEMO tags on the desktop asset pages ================================
 
-    [Fact]
-    public void D145_the_protection_demo_flag_exists_on_the_transformer_page()
+    [Theory]
+    [InlineData("Views/Assets/TransformerTemplates.xaml", "THERMAL")]
+    [InlineData("Views/Assets/TransformerTemplates.xaml", "DISSOLVED GAS ANALYSIS")]
+    [InlineData("Views/Assets/TransformerTemplates.xaml", "PROTECTION")]
+    [InlineData("Views/Assets/TransformerTemplates.xaml", "EVENT LOG")]
+    [InlineData("Views/Assets/CircuitTemplates.xaml", "ROUTE INTEGRITY")]
+    [InlineData("Views/Assets/CircuitTemplates.xaml", "THERMAL ENVELOPE")]
+    [InlineData("Views/Assets/CircuitTemplates.xaml", "ACCESS &amp; CIVIL")]
+    [InlineData("Views/Assets/CircuitTemplates.xaml", "EVENT LOG")]
+    [InlineData("Views/Assets/GeneratorTemplates.xaml", "SUBSYSTEMS")]
+    [InlineData("Views/Assets/GeneratorTemplates.xaml", "EVENT LOG")]
+    public void D145_every_fixed_value_panel_header_carries_the_static_demo_tag(string file, string header)
     {
-        // The STATIC DEMO tags on the fixed-value panel headers, the tag style and the DEMO dial captions are pinned on
-        // the desktop view by App.Tests AssetsViewParityTests; the PROTECTION tag is shown by the page's ProtectionIsDemo
-        // flag (both directions are asserted by behaviour in UiAssetFixesTests, S7_...). (The checks that read the WPF
-        // asset templates went with the WPF app, 2026-11-30.)
+        // The header and the tag share one DockPanel (the tag docked right, or after the header in the generator rows).
+        string xaml = Wpf(file);
+        var m = Regex.Match(xaml,
+            @"<DockPanel[^>]*>\s*(?:<TextBlock Style=""\{StaticResource StaticDemoTag\}""[^>]*/>\s*<TextBlock Text=""" + Regex.Escape(header)
+            + @"""[^>]*/>|<TextBlock Text=""" + Regex.Escape(header) + @"""[^>]*/>\s*<TextBlock Style=""\{StaticResource StaticDemoTag\}""[^>]*/>)\s*</DockPanel>");
+        Assert.True(m.Success, $"{file}: the {header} panel header must carry the STATIC DEMO tag");
+    }
+
+    [Fact]
+    public void D145_under_S7_the_protection_tag_shows_only_while_the_panel_is_the_demo()
+    {
+        // Test added 2026-10-20 (ASSETS fix S7, Mark approved; the plan's D145 retarget: "a panel fed by real data drops
+        // its tag only when the data is real, and the test asserts both directions"). The PROTECTION panel lists the
+        // case's own protection settings when the case has any for the transformer, and then it is not a demo: its tag
+        // (still present, still beside the header: the theory above) is shown by the page's ProtectionIsDemo flag. Every
+        // other STATIC DEMO tag on the WPF asset pages stays unconditional (no Visibility at all). Both directions of the
+        // flag are asserted by behaviour in UiAssetFixesTests (S7_...: demo rows with the flag on, real rows with it off)
+        // and on every transformer page the parity test compares (FixedS7ProtectionTag).
+        string tx = Wpf("Views/Assets/TransformerTemplates.xaml");
+        Assert.Matches(new Regex(@"<TextBlock Style=""\{StaticResource StaticDemoTag\}"" DockPanel\.Dock=""Right"" Visibility=""\{Binding ProtectionIsDemo, Converter=\{StaticResource BoolToVis\}\}"" />\s*<TextBlock Text=""PROTECTION"""), tx);
+        Assert.Contains("<BooleanToVisibilityConverter x:Key=\"BoolToVis\" />", tx, StringComparison.Ordinal);
+        foreach (string file in new[] { "Views/Assets/TransformerTemplates.xaml", "Views/Assets/CircuitTemplates.xaml", "Views/Assets/GeneratorTemplates.xaml" })
+        {
+            List<string> tags = Regex.Matches(Wpf(file), @"<TextBlock Style=""\{StaticResource StaticDemoTag\}""[^>]*/>").Select(m => m.Value).ToList();
+            Assert.NotEmpty(tags);
+            int bound = tags.Count(t => t.Contains("Visibility", StringComparison.Ordinal));
+            Assert.True(bound == (file.Contains("Transformer", StringComparison.Ordinal) ? 1 : 0), $"{file}: {bound} STATIC DEMO tags carry a Visibility");
+        }
         Assert.Contains("public bool ProtectionIsDemo", PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Assets", "Pages", "TransformerPages.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void D145_the_tag_style_says_STATIC_DEMO_and_the_fixed_dials_say_DEMO()
+    {
+        string theme = Wpf("Theme.xaml");
+        Assert.Matches(new Regex(@"<Style x:Key=""StaticDemoTag"" TargetType=""TextBlock"">\s*<Setter Property=""Text"" Value=""STATIC DEMO"" />"), theme);
+        // The old small grey "demo data" note is gone; the generator page uses the shared tag.
+        Assert.DoesNotContain("Text=\"demo data\"", Wpf("Views/Assets/GeneratorTemplates.xaml"), StringComparison.Ordinal);
+        // Dials and the transformer schematic that draw the fixed temperatures say so.
+        string tx = Wpf("Views/Assets/TransformerTemplates.xaml");
+        Assert.Contains("Caption=\"TOP-OIL  DEMO\"", tx, StringComparison.Ordinal);
+        Assert.Contains("Caption=\"HOT-SPOT  DEMO\"", tx, StringComparison.Ordinal);
+        Assert.Contains("Text=\"TEMPERATURES: STATIC DEMO\"", tx, StringComparison.Ordinal);
+        Assert.Contains("Caption=\"CONDUCTOR  DEMO\"", Wpf("Views/Assets/CircuitTemplates.xaml"), StringComparison.Ordinal);
     }
 
     // ================================ D-DOC-146: circuits open by index, not by name ================================
@@ -380,20 +567,32 @@ public class Doc14DesktopPresentationTests
     [Fact]
     public void D146_the_circuit_page_and_every_route_to_it_use_the_index()
     {
-        // The lookup, the row click-through and the explorer's index routes are asserted, string for string, in
-        // src/GridSim.Ui/Assets/Pages/CircuitPages.cs and AssetPages.cs; neither file may match a circuit by name or
-        // offer a name route, and UiAssetPagesParityTests.An_unnamed_and_a_repeated_name_circuit_each_open_their_own_index
-        // checks the behaviour itself.
+        // Test retargeted 2026-10-20 (UI programme ASSETS A2): src/GridSim.Wpf/Views/Assets/CircuitPages.cs and
+        // AssetPages.cs moved to src/GridSim.Ui/Assets/Pages/CircuitPages.cs and AssetPages.cs; assertions unchanged (the
+        // lookup, the row click-through and the explorer's index routes are asserted, string for string, in the moved
+        // files), and strengthened: the WPF page keeps the asserted index-first declaration, word for word, and must
+        // derive from the moved model, whose own declaration (the same parameters, with the neutral explorer type) is
+        // asserted too; neither file may match a circuit by name or offer a name route, the WPF files may hold no lookup,
+        // and UiAssetPagesParityTests.An_unnamed_and_a_repeated_name_circuit_each_open_their_own_index checks the
+        // behaviour itself.
         string pages = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Assets", "Pages", "CircuitPages.cs");
+        string wpfPages = Wpf("Views/Assets/CircuitPages.cs");
+        Assert.Contains("public sealed class CircuitDetailVm(int index, int fromBus, int toBus, string? branchName, AssetExplorerVm explorer)", wpfPages, StringComparison.Ordinal);
+        Assert.Contains("    : CircuitDetailModel<CircuitStatusRow>(index, fromBus, toBus, branchName, explorer)", wpfPages, StringComparison.Ordinal);
         Assert.Contains("public class CircuitDetailModel<TStatus>(int index, int fromBus, int toBus, string? branchName, AssetExplorerModel explorer)", pages, StringComparison.Ordinal);
         Assert.Contains("AssetLookup.FindBranch(m, index, fromBus, toBus, branchName);", pages, StringComparison.Ordinal);
         Assert.Contains("_explorer.OpenCircuit(captured, b)", pages, StringComparison.Ordinal);
-        Assert.DoesNotContain("m.Branches[k].Name == name", pages, StringComparison.Ordinal);
+        foreach (string file in new[] { pages, wpfPages })
+            Assert.DoesNotContain("m.Branches[k].Name == name", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("AssetLookup", wpfPages, StringComparison.Ordinal);
 
         string explorer = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Assets", "Pages", "AssetPages.cs");
+        string wpfExplorer = Wpf("Views/Assets/AssetPages.cs");
         Assert.Contains("public void OpenCircuit(int index, GridSim.Core.Model.Branch br) =>", explorer, StringComparison.Ordinal);
         Assert.Contains("else OpenCircuit(index, br);", explorer, StringComparison.Ordinal);
-        Assert.DoesNotContain("OpenCircuit(string", explorer, StringComparison.Ordinal);
+        foreach (string file in new[] { explorer, wpfExplorer })
+            Assert.DoesNotContain("OpenCircuit(string", file, StringComparison.Ordinal);
+        Assert.Contains("public sealed class AssetExplorerVm : AssetExplorerModel", wpfExplorer, StringComparison.Ordinal);
     }
 
     // ================================ D-DOC-147: one SCADA priority rule ================================
@@ -406,15 +605,22 @@ public class Doc14DesktopPresentationTests
         Assert.Equal("P2", ScadaThresholds.PriorityCorridorAlarm);
         Assert.Equal("P3", ScadaThresholds.PriorityInformation);
 
-        // Neither console writes a priority literal any more: both read the constants. (The desktop console is
-        // src/GridSim.Ui/Tabs/Scada/ScadaModel.cs; its amber token is pinned to #F3C13A.)
+        // Neither console writes a priority literal any more: both read the constants.
         string web = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Web", "Sessions", "ScadaService.cs");
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/ScadaVm.cs moved to
+        // src/GridSim.Ui/Tabs/Scada/ScadaModel.cs, where the WPF brush AmberBrush became the colour token AmberColour
+        // (the same four bytes): the call is pinned with the token's name, the constant, the source tag and their
+        // order unchanged. Strengthened: the token is pinned to the old brush's colour (#F3C13A), and the WPF view-model
+        // must derive from that model and carry no priority literal either.
         string wpf = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "Scada", "ScadaModel.cs");
         Assert.DoesNotMatch(new Regex(@"""P[123]"""), web);
         Assert.DoesNotMatch(new Regex(@"""P[123]"""), wpf);
         Assert.Contains("Kind.SystemFreq => ScadaThresholds.PriorityFrequencyOutOfBand,", web, StringComparison.Ordinal);
         Assert.Contains("Add(clock, ScadaThresholds.PriorityFrequencyOutOfBand, AmberColour, \"SYS.F_HZ\"", wpf, StringComparison.Ordinal);
         Assert.Contains("private static readonly UiColour AmberColour = ColourRamps.FromHex(\"#F3C13A\");", wpf, StringComparison.Ordinal);
+        string scadaAdapter = Wpf("Views/ScadaVm.cs");
+        Assert.Contains("public sealed class ScadaVm : ScadaModel", scadaAdapter, StringComparison.Ordinal);
+        Assert.DoesNotMatch(new Regex(@"""P[123]"""), scadaAdapter);
     }
 
     [Fact]
@@ -601,7 +807,10 @@ public class Doc14DesktopPresentationTests
     [Fact]
     public void D079_the_desktop_web_and_cycle_runner_use_the_shared_rule()
     {
-        // The desktop's LiveSim construction is src/GridSim.Ui/Hosting/SimHost.cs (LoadLive), which the window drives.
+        // Test retargeted 2026-10-20 (UI programme 0.2): the desktop's LiveSim construction moved from
+        // src/GridSim.Wpf/MainWindow.xaml.cs to src/GridSim.Ui/Hosting/SimHost.cs (LoadLive), which the window now drives;
+        // the assertions read it there, unchanged. Strengthened: the window itself must build no LiveSim at all, so no
+        // desktop path can bypass the shared rule.
         string wpf = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Hosting", "SimHost.cs");
         string web = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Web", "Sessions", "SimSession.cs");
         string cycle = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Core", "Scheduling", "CycleRunner.cs");
@@ -610,6 +819,7 @@ public class Doc14DesktopPresentationTests
             Assert.Contains("LiveSim.AuthoredBundleConfig(model)", src, StringComparison.Ordinal);
             Assert.DoesNotMatch(new Regex(@"AssetDynamics is not null\s*\?\s*new"), src);
         }
+        Assert.DoesNotContain("new LiveSim(", Wpf("MainWindow.xaml.cs"), StringComparison.Ordinal);
     }
 
     // ================================ D-DOC-081: cycle --jobs refuses unknown keys ================================
@@ -665,6 +875,21 @@ public class Doc14DesktopPresentationTests
             r.StdErr, StringComparison.Ordinal);
         Assert.DoesNotContain("(Parameter", r.StdErr, StringComparison.Ordinal);
         Assert.DoesNotContain("HP met every cycle", r.StdOut, StringComparison.Ordinal);
+    }
+
+    // ================================ D-DOC-201: tools/AssetSmoke builds with the solution ================================
+
+    [Fact]
+    public void D201_asset_smoke_is_in_the_solution_and_uses_current_namespaces()
+    {
+        string slnx = PresentationConstantsAntiDriftTests.Source("GridSim.slnx");
+        Assert.Contains("<Project Path=\"tools/AssetSmoke/AssetSmoke.csproj\" />", slnx, StringComparison.Ordinal);
+        string csproj = PresentationConstantsAntiDriftTests.Source("tools", "AssetSmoke", "AssetSmoke.csproj");
+        Assert.Contains("<EnableWindowsTargeting>true</EnableWindowsTargeting>", csproj, StringComparison.Ordinal);   // Linux CI builds it
+        Assert.DoesNotContain("<Version>", csproj, StringComparison.Ordinal);   // the one version lives in Directory.Build.props
+        string src = PresentationConstantsAntiDriftTests.Source("tools", "AssetSmoke", "Program.cs");
+        Assert.DoesNotContain("using GridSim.Wpf.Sim;", src, StringComparison.Ordinal);
+        Assert.Contains("using GridSim.Core.Simulation;", src, StringComparison.Ordinal);
     }
 
     // ================================ D-DOC-202: the dead priority parameter ================================

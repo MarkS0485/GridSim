@@ -31,7 +31,7 @@ public sealed record ModelRow(int Index, string Label, IReadOnlyList<ModelCell> 
 
 /// <summary>A section of a grouped table (one group, or the "ungrouped" remainder), or the whole table when it is not
 /// grouped (then <see cref="GroupId"/> is null and the title empty). <see cref="Totals"/> aligns with the columns: the sum
-/// of the section's rows in row order for a summable column, null elsewhere and where a row's cell holds no number (#1044).</summary>
+/// of the section's rows in row order for a summable column, null elsewhere.</summary>
 public sealed record ModelSection(string? GroupId, string Title, IReadOnlyList<ModelRow> Rows, IReadOnlyList<double?> Totals);
 
 public enum ModelFilterOp { Equals, NotEquals, Less, LessOrEqual, Greater, GreaterOrEqual, Contains }
@@ -59,10 +59,9 @@ public sealed record ModelTableView(ModelElementKind Kind, IReadOnlyList<ModelCo
         sb.Append("columns\t").AppendJoin('\t', Columns.Select(c => c.Key)).Append('\n');
         foreach (ModelSection s in Sections)
         {
-            // final-015 (#402): group ids, titles and cell texts (names from the case) are written as escaped fields.
-            sb.Append("section\t").Append(WorkbenchText.Field(s.GroupId ?? "")).Append('\t').Append(WorkbenchText.Field(s.Title)).Append('\n');
+            sb.Append("section\t").Append(s.GroupId ?? "").Append('\t').Append(s.Title).Append('\n');
             foreach (ModelRow r in s.Rows)
-                sb.Append("row\t").Append(r.Index).Append('\t').AppendJoin('\t', r.Cells.Select(c => c.Missing ? "" : WorkbenchText.Field(c.Text))).Append('\n');
+                sb.Append("row\t").Append(r.Index).Append('\t').AppendJoin('\t', r.Cells.Select(c => c.Missing ? "" : c.Text)).Append('\n');
             sb.Append("totals\t").AppendJoin('\t', s.Totals.Select(t => t is null ? "" : WorkbenchText.Canon(t.Value))).Append('\n');
         }
         return sb.ToString();
@@ -224,11 +223,8 @@ public static class ModelTable
         for (int c = 0; c < cols.Count; c++)
         {
             if (!cols[c].Summable) continue;
-            // #1044: a member with no number (an unbounded P max, an unset value) makes the total unknown (null, shown
-            // blank), never the subtotal of the rest presented as the whole section's.
-            if (rows.Any(r => r.Cells[c].Number is null)) continue;
             double sum = 0;
-            foreach (ModelRow r in rows) sum += r.Cells[c].Number!.Value;
+            foreach (ModelRow r in rows) if (r.Cells[c].Number is double v) sum += v;
             totals[c] = sum;
         }
         return new ModelSection(id, title, rows, totals);

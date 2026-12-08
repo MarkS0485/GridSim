@@ -28,7 +28,7 @@ GDA (Grid Data Analysis) is the author's own tool. It is not public and will not
 Start the desktop app on the estimated source of `gb-spine`, anchored 60 days back:
 
 ```bash
-dotnet run --project src/GridSim.App.Desktop -c Release -- "Live bridge" --zone gb-spine --back 60 --bridge-source estimated
+dotnet run --project src/GridSim.Wpf -c Release -- "Live bridge" --zone gb-spine --back 60 --bridge-source estimated
 ```
 
 The non-flag argument `"Live bridge"` boots the app straight onto the bridge source. `--zone`, `--back` and

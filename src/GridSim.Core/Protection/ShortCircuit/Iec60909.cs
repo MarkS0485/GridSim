@@ -145,9 +145,6 @@ public static class Iec60909
     /// </summary>
     public static double VoltageFactor(double nominalKvLL, ShortCircuitObjective objective)
     {
-        // #1006 #1329: an objective outside the enum (a cast value) used to take the minimum factor silently.
-        if (objective is not (ShortCircuitObjective.Maximum or ShortCircuitObjective.Minimum))
-            throw new ArgumentOutOfRangeException(nameof(objective), objective, "The short-circuit objective must be Maximum or Minimum.");
         bool lowVoltage = nominalKvLL <= 1.0;
         return objective == ShortCircuitObjective.Maximum
             ? (lowVoltage ? 1.05 : 1.10)
@@ -258,7 +255,7 @@ public static class Iec60909
     ///   <item><c>tmin = 0.10 s: q = 0.57 + 0.12 ln m</c></item>
     ///   <item><c>tmin &gt;= 0.25 s: q = 0.26 + 0.10 ln m</c></item>
     /// </list>
-    /// Intermediate break times are linearly interpolated; the factor is capped at 1 and floored at 0 (protection-008).
+    /// Intermediate break times are linearly interpolated; the factor is capped at 1.
     /// </summary>
     public static double MotorBreakingFactorQ(double ratedPowerPerPolePairMw, double minTimeDelaySeconds)
     {
@@ -272,10 +269,7 @@ public static class Iec60909
             2 => 0.57 + 0.12 * lnM,
             _ => 0.26 + 0.10 * lnM,
         };
-        // protection-008 (#149): also floored at 0. The closed forms go negative for a small machine (m = 0.02 MW per pole
-        // pair at 0.25 s: q = -0.13), and a negative q made the motor SUBTRACT from the breaking current; a motor's
-        // breaking contribution cannot be negative.
-        return Math.Max(0.0, Math.Min(InterpolateOverBreakTimes(minTimeDelaySeconds, QAt), 1.0));
+        return Math.Min(InterpolateOverBreakTimes(minTimeDelaySeconds, QAt), 1.0);
     }
 
     /// <summary>
@@ -609,14 +603,6 @@ public static class Iec60909
     {
         ArgumentNullException.ThrowIfNull(duty);
         ArgumentNullException.ThrowIfNull(rating);
-        // #1004 #1017: the four required nameplate values and the rated duration are finite and above 0 (an infinite
-        // rating read adequate against any duty; a zero or NaN rated duration skipped the thermal referral). The duty's
-        // fault duration is finite and not negative (0 keeps the rating as it stands, the Tk -> 0 limit).
-        if (!RatingValuesValid(rating))
-            throw new ArgumentOutOfRangeException(nameof(rating), rating,
-                "The breaker's rated voltage, making, breaking and short-time currents and its rated short-time duration must be finite numbers above 0.");
-        if (!(duty.FaultDurationSeconds >= 0.0) || !double.IsFinite(duty.FaultDurationSeconds))
-            throw new ArgumentOutOfRangeException(nameof(duty), duty.FaultDurationSeconds, "The duty's fault duration must be a finite number of seconds, 0 or more.");
         double requiredKv = HighestSystemVoltageKv(systemVoltageKv);
         bool voltageOk = rating.RatedVoltageKv >= requiredKv;
 
@@ -660,15 +646,6 @@ public static class Iec60909
             requiredKv, asymChecked, asymOk, asymMargin);
     }
 
-    /// <summary>#1004 #1017: true when the rating's four required values and its rated duration are finite and above 0
-    /// (the optional asymmetrical rating is checked by <see cref="CheckBreaker"/> itself).</summary>
-    internal static bool RatingValuesValid(BreakerRating rating)
-    {
-        static bool Pos(double v) => v > 0.0 && double.IsFinite(v);
-        return Pos(rating.RatedVoltageKv) && Pos(rating.MakingPeakKa) && Pos(rating.BreakingSymKa) && Pos(rating.ShortTimeWithstandKa)
-            && Pos(rating.ShortTimeSeconds);
-    }
-
     /// <summary>
     /// The duty from an already-reduced positive-sequence Thevenin impedance <c>Zk = R + jX</c> (pu on the
     /// system base) at a bus of nominal line-to-line voltage <paramref name="nominalKvLL"/>. Pure and
@@ -686,8 +663,6 @@ public static class Iec60909
         bool meshedNetwork = false)
     {
         if (nominalKvLL <= 0.0) throw new ArgumentOutOfRangeException(nameof(nominalKvLL), "Nominal voltage must be > 0.");
-        // #1003: an infinite (or NaN) nominal voltage makes the base current baseMva / (sqrt3 kV) zero, so every duty reads 0 kA.
-        if (!double.IsFinite(nominalKvLL)) throw new ArgumentOutOfRangeException(nameof(nominalKvLL), "Nominal voltage must be finite.");
         if (baseMva <= 0.0) throw new ArgumentOutOfRangeException(nameof(baseMva), "System base MVA must be > 0.");
         // The time and frequency inputs of the pure duty formulae, checked (they were taken as given): Tk = 0 made the
         // thermal factor NaN, a negative breaker time put idc above sqrt(2) Ik'', and f0 scales every exponent.
@@ -731,8 +706,6 @@ public static class Iec60909
         bool meshedNetwork = false)
     {
         if (nominalKvLL <= 0.0) throw new ArgumentOutOfRangeException(nameof(nominalKvLL), "Nominal voltage must be > 0.");
-        // #1003: an infinite (or NaN) nominal voltage makes the base current baseMva / (sqrt3 kV) zero, so every duty reads 0 kA.
-        if (!double.IsFinite(nominalKvLL)) throw new ArgumentOutOfRangeException(nameof(nominalKvLL), "Nominal voltage must be finite.");
         if (baseMva <= 0.0) throw new ArgumentOutOfRangeException(nameof(baseMva), "System base MVA must be > 0.");
         // Bug hunt 2026-11-01 (#167): the same time and frequency checks as FromThevenin. They were missing here, so
         // Tk = 0 gave m = (e^0 - 1) / 0 = NaN and a NaN Ith came back as a valid duty, and a negative breaker time put
@@ -2075,8 +2048,6 @@ public static class Iec60909
             if (kAll < 0) throw new ArgumentException($"fault bus {faultBusId} is not in the model", nameof(faultBusId));
             if (model.Buses[kAll].BaseKv <= 0.0)
                 throw new InvalidOperationException($"fault bus {faultBusId} has no base kV; IEC 60909 needs a nominal voltage.");
-            if (!double.IsFinite(model.Buses[kAll].BaseKv))   // #1003: an infinite base kV would scale every duty to 0 kA
-                throw new InvalidOperationException($"fault bus {faultBusId} base kV is not a finite number; IEC 60909 needs a nominal voltage.");
         }
         // D-DOC-096 (October 2026): study only the fault bus's island (see FaultIsland). Every Zbus entry outside it is
         // exactly zero, so nothing is lost; a connected model is used as it is, so its results are bit for bit as before.

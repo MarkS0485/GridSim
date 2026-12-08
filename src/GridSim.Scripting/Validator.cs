@@ -351,64 +351,6 @@ public static class Validator
         return false;
     }
 
-    /// <summary>#832: the strongly connected component of every defined procedure over its calls to defined procedures
-    /// (Tarjan's algorithm, iterative: an explicit stack, so a long call chain cannot exhaust the thread stack).</summary>
-    private static Dictionary<string, int> Components(Dictionary<string, ProcStatement> defs)
-    {
-        var edges = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (KeyValuePair<string, ProcStatement> kv in defs)
-        {
-            var to = new List<string>();
-            foreach (CallStatement c in CallsIn(kv.Value.Body))
-                if (defs.ContainsKey(c.Name.Value)) to.Add(c.Name.Value);
-            edges[kv.Key] = to;
-        }
-        var index = new Dictionary<string, int>(StringComparer.Ordinal);
-        var low = new Dictionary<string, int>(StringComparer.Ordinal);
-        var onStack = new HashSet<string>(StringComparer.Ordinal);
-        var stack = new Stack<string>();
-        var component = new Dictionary<string, int>(StringComparer.Ordinal);
-        int next = 0, comps = 0;
-        var work = new Stack<(string Node, int Edge)>();
-        foreach (string root in defs.Keys)
-        {
-            if (index.ContainsKey(root)) continue;
-            work.Push((root, 0));
-            index[root] = low[root] = next++;
-            stack.Push(root); onStack.Add(root);
-            while (work.Count > 0)
-            {
-                (string v, int e) = work.Pop();
-                List<string> outs = edges[v];
-                if (e < outs.Count)
-                {
-                    work.Push((v, e + 1));
-                    string w = outs[e];
-                    if (!index.TryGetValue(w, out int iw))
-                    {
-                        index[w] = low[w] = next++;
-                        stack.Push(w); onStack.Add(w);
-                        work.Push((w, 0));
-                    }
-                    else if (onStack.Contains(w)) low[v] = Math.Min(low[v], iw);
-                    continue;
-                }
-                if (low[v] == index[v])
-                {
-                    string x;
-                    do { x = stack.Pop(); onStack.Remove(x); component[x] = comps; } while (x != v);
-                    comps++;
-                }
-                if (work.Count > 0)
-                {
-                    string parent = work.Peek().Node;
-                    low[parent] = Math.Min(low[parent], low[v]);
-                }
-            }
-        }
-        return component;
-    }
-
     /// <summary>
     /// The whole-script look at procedures, run before anything executes: a procedure is defined once, and no procedure
     /// reaches itself through the calls in its body, directly or through others (a procedure may call one defined later in the
@@ -424,14 +366,9 @@ public static class Validator
                 if (!defs.TryAdd(p.Name.Value, p))
                     throw V(p.Name.Pos, $"a procedure named '{p.Name.Value}' is already defined at line {defs[p.Name.Value].Pos.Line}; procedures are never redefined");
             }
-        // #832: one strongly-connected-component pass (iterative, so no recursion depth grows with the script) replaces a
-        // fresh walk per call edge (O(N^2) on a long acyclic chain). A call c in p reaches p exactly when c names p, or c names
-        // a defined procedure in p's component; the loop below keeps the old order, so the same call is reported.
-        Dictionary<string, int> component = Components(defs);
         foreach (ProcStatement p in defs.Values.OrderBy(x => x.Pos.Line))
             foreach (CallStatement c in CallsIn(p.Body))
-                if (c.Name.Value == p.Name.Value
-                    || (component.TryGetValue(c.Name.Value, out int cc) && cc == component[p.Name.Value]))
+                if (Reaches(c.Name.Value, p.Name.Value, n => defs.GetValueOrDefault(n), []))
                     throw V(c.Name.Pos, c.Name.Value == p.Name.Value
                         ? $"procedure '{p.Name.Value}' calls itself: recursion is not allowed, so every script ends"
                         : $"procedure '{p.Name.Value}' calls '{c.Name.Value}', which leads back to '{p.Name.Value}': recursion is not allowed, so every script ends");

@@ -32,27 +32,7 @@ public static class BoundaryAnalysis
         ArgumentNullException.ThrowIfNull(result);
         Boundary.RequireResolvedBranchNames(model);
         result.RequireConverged("Boundary analysis");   // D-DOC-087: the convergence contract
-        RequireSameEndpoints(model, result);
         return EvaluateAfterOutage(model, result);
-    }
-
-    /// <summary>GPT #577: the flows are joined to the boundary by branch name, so a result from another model that reuses
-    /// a boundary branch's name with other end buses (a reversed branch reads as a sign flip) is refused: every boundary
-    /// branch's flow must run between the model branch's own From and To buses.</summary>
-    private static void RequireSameEndpoints(GridModel model, PowerFlowResult result)
-    {
-        var flowByName = new Dictionary<string, LineFlow>(StringComparer.Ordinal);
-        foreach (LineFlow f in result.LineFlows)
-            if (!string.IsNullOrEmpty(f.Name)) flowByName[f.Name] = f;
-        var branchByName = new Dictionary<string, Branch>(StringComparer.Ordinal);
-        foreach (Branch br in model.Branches)
-            if (br.Name is { Length: > 0 } nm) branchByName.TryAdd(nm, br);
-        foreach (Boundary b in model.Boundaries)
-            foreach (BoundaryBranch bb in b.Branches)
-                if (flowByName.TryGetValue(bb.Branch, out LineFlow? lf) && branchByName.TryGetValue(bb.Branch, out Branch? br)
-                    && (lf.From != br.From || lf.To != br.To))
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"Boundary '{b.Name}': branch '{bb.Branch}' runs {br.From}-{br.To} in model '{model.Name}' but {lf.From}-{lf.To} in the result; the result is not this model's."), nameof(result));
     }
 
     /// <summary>

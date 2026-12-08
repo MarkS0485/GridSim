@@ -9,7 +9,7 @@ namespace GridSim.Web.Projection;
 /// November 2026) is the live-frame range an N-1 job's outages were screened on ("frame 12" or "frames 12..15": a
 /// resumed shard can span several frames), null for every other job.</summary>
 public sealed record CycleJobDto(string Name, string Priority, string Outcome, double CoreMs, bool FromStaleFrame,
-    string? Frames = null, string? Reason = null);
+    string? Frames = null);
 
 /// <summary>
 /// Telemetry for the most recently completed analysis cycle: how the single-core base solve and the
@@ -37,12 +37,7 @@ public sealed record CycleDto(
     string? WorstContingency,
     int WorstContingencyViolations,
     bool WorstContingencyIslanded,
-    IReadOnlyList<CycleJobDto> Jobs,
-    // GR-506: false when no N-1 result reached this cycle (the base frame did not converge, or every N-1 job was
-    // deferred or cancelled): no worst contingency then means "not analysed", never "all secure".
-    bool ContingencyAnalysed = true,
-    // #1327 (D7): High jobs that ran and declined the model by a size gate (not completed coverage).
-    int HighSkipped = 0);
+    IReadOnlyList<CycleJobDto> Jobs);
 
 /// <summary>Projects a <see cref="CycleResult"/> into the browser DTO, folding in the N-1 shard coverage (shards completed at
 /// least once since the session's cycle service started: cumulative, not a rolling window; D-DOC-144).</summary>
@@ -54,18 +49,14 @@ public static class CycleProjection
         string? worst = null;
         int worstViol = 0;
         bool worstIslanded = false;
-        bool analysed = false;   // GR-506
 
         foreach (JobResult jr in r.Results)
         {
             jobs.Add(new CycleJobDto(jr.Name, jr.Priority.ToString(), jr.Outcome.ToString(), jr.CoreMs, jr.FromStaleFrame,
-                AnalysisJobLibrary.FrameRangeText(jr.Payload),
-                jr.Outcome == JobOutcome.Skipped ? jr.Error : null));   // #1327: the skip's reason
+                AnalysisJobLibrary.FrameRangeText(jr.Payload)));
 
             // The N-1 jobs carry a list of ContingencyResult; surface the single worst outage seen this cycle.
             if (jr.Payload is IReadOnlyList<ContingencyResult> contingencies)
-            {
-                analysed = true;
                 foreach (ContingencyResult c in contingencies)
                 {
                     if (!c.Converged)
@@ -78,7 +69,6 @@ public static class CycleProjection
                         worst = c.Outage; worstViol = c.Violations.Count;
                     }
                 }
-            }
         }
 
         // Job table: High first, then Low; within a tier, most-expensive first (what dominates the window).
@@ -109,8 +99,6 @@ public static class CycleProjection
             WorstContingency: worst,
             WorstContingencyViolations: worstViol,
             WorstContingencyIslanded: worstIslanded,
-            Jobs: jobs,
-            ContingencyAnalysed: analysed,
-            HighSkipped: r.HighSkipped);
+            Jobs: jobs);
     }
 }

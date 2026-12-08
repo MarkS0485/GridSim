@@ -1072,7 +1072,7 @@ $ gridsim crossval case9
 Exit 77 is the conventional "skipped" code. The solve of case9 converged (the first line); the second step, the
 comparison with pandapower, never ran because Python's pandapower package is not installed on the machine that made
 this capture. Exit 77 says "the check did not run", which is different from exit 0 ("the check ran and agrees") and from
-exit 3 ("the check ran and failed"). A CI gate must treat 77 as not verified. Install pandapower and run it again to
+exit 3 ("the check ran and failed"). A CI gate must treat 77 as not validated. Install pandapower and run it again to
 get the comparison.
 
 ## Exit codes

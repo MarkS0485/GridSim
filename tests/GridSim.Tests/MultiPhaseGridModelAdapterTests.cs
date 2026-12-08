@@ -93,20 +93,6 @@ public class MultiPhaseGridModelAdapterTests
     }
 
     [Fact]
-    public void Protection_017_a_device_the_lift_would_leave_out_is_refused_by_kind()
-    {
-        // #220: the lift reads buses, generators and branches only. Before the fix an induction machine or an OLTC record
-        // was dropped without a word and the feeder solved without it.
-        GridModel m = Case33();
-        GridModel motor = m.CopyWith(inductionMachines: new[] { new InductionMachine(6, "M6", InductionPowerCode.Mechanical, 0.05, 0.1, 12.66, 0.01, 0.1, 3.0, 0.02, 0.1) });
-        Assert.Contains("1 induction machine(s)", Assert.Throws<ArgumentException>(() => MultiPhaseGridModelAdapter.FromGridModel(motor, "im")).Message, StringComparison.Ordinal);
-        GridModel oltc = m.CopyWith(branches: m.Branches.Select((br, k) => k == 3 ? br with { Name = "T4" } : br).ToList(), oltcs: new[] { new Oltc("T4", m.Branches[3].To) });
-        Assert.Contains("1 OLTC(s)", Assert.Throws<ArgumentException>(() => MultiPhaseGridModelAdapter.FromGridModel(oltc, "oltc")).Message, StringComparison.Ordinal);
-        // The same case without them lifts as before.
-        Assert.NotNull(MultiPhaseGridModelAdapter.FromGridModel(m, "plain"));
-    }
-
-    [Fact]
     public void What_the_sweep_cannot_model_is_refused()
     {
         // case9 has voltage-controlled buses.

@@ -13,7 +13,7 @@ namespace GridSim.Tests;
 /// R051 (October 2026 review): the web and WPF status lamps never read PowerFlowResult.Converged, so a Newton solve
 /// that stopped at its iteration cap with voltages still inside the band showed SYSTEM NORMAL. The web lamp is now the
 /// pure <see cref="StatusLamp.Evaluate"/>; these tests pin its priority order, with NOT CONVERGED above every verdict
-/// read off the solved state. The WPF twin is checked at source level in <see cref="DesktopPresentationSourceContractTests"/>.
+/// read off the solved state. The WPF twin is checked at source level in <see cref="WpfPresentationSourceContractTests"/>.
 /// </summary>
 public class StatusLampConvergenceTests
 {

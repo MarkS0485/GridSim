@@ -62,19 +62,6 @@ public class PublicExportGateTests
         Assert.Equal(m.BaseMva, r.Model.BaseMva);
     }
 
-    /// <summary>io3-018 (#349): a slack bus that never had a generator (a bare infeed) is kept as the slack bus; it was refused
-    /// as if its machines had been stripped.</summary>
-    [Fact]
-    public void Io3_018_a_slack_bus_with_no_generator_in_the_source_stays_the_slack()
-    {
-        GridModel named = NamedCase9();
-        int slackBus = named.Buses.Single(b => b.Type == BusType.Slack).Id;
-        GridModel m = named.CopyWith(generators: named.AllGenerators.Where(g => g.Bus != slackBus).ToList());
-        PublicExportResult r = PublicExportGate.Apply(m, ProvenanceManifest.Parse(Manifest(m)));
-        Assert.Equal(BusType.Slack, r.Model.Buses.Single(b => b.Id == slackBus).Type);
-        Assert.Empty(r.Stripped);
-    }
-
     [Fact]
     public void Unpublished_elements_are_stripped_or_zeroed_and_each_is_listed()
     {

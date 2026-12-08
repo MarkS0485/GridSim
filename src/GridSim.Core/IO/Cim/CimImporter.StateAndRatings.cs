@@ -78,16 +78,10 @@ public static partial class CimImporter
             string? equipment = o.Resource("OperationalLimit.OperationalLimitSet") is string setId && byId.TryGetValue(setId, out CimObject? set)
                 ? EquipmentOfSet(set) : null;
             if (equipment is null) { skipped++; continue; }
-            // io-023 (#309): CGMES 3.0 puts the limit's normal value in the EQ profile (ApparentPowerLimit.normalValue) and
-            // the operational value in SSH (ApparentPowerLimit.value); an EQ-only 3.0 document was refused for want of the
-            // second. The SSH value is read when present (as before), else the EQ normal value.
-            string field = "ApparentPowerLimit.value";
-            double? read = o.Number(field);
-            if (read is null) { field = "ApparentPowerLimit.normalValue"; read = o.Number(field); }
-            double value = read
-                ?? throw new InvalidDataException($"CIM {o.Describe} has no ApparentPowerLimit.value (SSH) or ApparentPowerLimit.normalValue (EQ, CGMES 3.0).");
+            double value = o.Number("ApparentPowerLimit.value")
+                ?? throw new InvalidDataException($"CIM {o.Describe} has no ApparentPowerLimit.value.");
             if (!(value > 0))
-                throw new InvalidDataException($"CIM {o.Describe}: {field} = {F(value)} MVA is not a rating.");
+                throw new InvalidDataException($"CIM {o.Describe}: ApparentPowerLimit.value = {F(value)} MVA is not a rating.");
             rating[equipment] = rating.TryGetValue(equipment, out double had) ? Math.Min(had, value) : value;
         }
         if (skipped > 0)

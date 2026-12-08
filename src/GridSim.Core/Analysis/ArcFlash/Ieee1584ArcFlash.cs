@@ -222,27 +222,25 @@ public static class Ieee1584ArcFlash
         ArgumentNullException.ThrowIfNull(r);
         var bad = new List<string>();
         bool Finite(string name, double v) { if (double.IsFinite(v)) return true; bad.Add($"{name} is not a finite number"); return false; }
-        // GPT #1338: an undefined configuration used to pass as open air and then throw from the coefficient table.
-        if (!Enum.IsDefined(r.Configuration)) bad.Add(FormattableString.Invariant($"configuration {(int)r.Configuration} is not one of the five IEEE 1584-2018 electrode configurations"));
         if (r.Phases != 3) bad.Add($"phases = {r.Phases}: IEEE 1584-2018 covers three-phase AC only");
-        if (Finite("frequencyHz", r.FrequencyHz) && r.FrequencyHz is not (50.0 or 60.0)) bad.Add(FormattableString.Invariant($"frequency {r.FrequencyHz:R} Hz: only 50 or 60 Hz"));
+        if (Finite("frequencyHz", r.FrequencyHz) && r.FrequencyHz is not (50.0 or 60.0)) bad.Add($"frequency {r.FrequencyHz:R} Hz: only 50 or 60 Hz");
         bool lv = r.SystemVoltageKv <= 0.6;
         if (Finite("systemVoltageKv", r.SystemVoltageKv) && (r.SystemVoltageKv < 0.208 || r.SystemVoltageKv > 15.0))
-            bad.Add(FormattableString.Invariant($"system voltage {r.SystemVoltageKv:R} kV is outside 0.208 kV to 15 kV"));
+            bad.Add($"system voltage {r.SystemVoltageKv:R} kV is outside 0.208 kV to 15 kV");
         if (Finite("boltedFault.ka", r.BoltedFault.Ka))
         {
             (double lo, double hi) = lv ? (0.5, 106.0) : (0.2, 65.0);
             if (r.BoltedFault.Ka < lo || r.BoltedFault.Ka > hi)
-                bad.Add(FormattableString.Invariant($"bolted fault current {r.BoltedFault.Ka:R} kA is outside {lo:R} kA to {hi:R} kA for {(lv ? "Voc <= 0.6 kV" : "Voc > 0.6 kV")}"));
+                bad.Add($"bolted fault current {r.BoltedFault.Ka:R} kA is outside {lo:R} kA to {hi:R} kA for {(lv ? "Voc <= 0.6 kV" : "Voc > 0.6 kV")}");
         }
         if (Finite("gapMm", r.GapMm))
         {
             (double lo, double hi) = lv ? (6.35, 76.2) : (19.05, 254.0);
             if (r.GapMm < lo || r.GapMm > hi)
-                bad.Add(FormattableString.Invariant($"gap {r.GapMm:R} mm is outside {lo:R} mm to {hi:R} mm for {(lv ? "Voc <= 0.6 kV" : "Voc > 0.6 kV")}"));
+                bad.Add($"gap {r.GapMm:R} mm is outside {lo:R} mm to {hi:R} mm for {(lv ? "Voc <= 0.6 kV" : "Voc > 0.6 kV")}");
         }
         if (Finite("workingDistanceMm", r.WorkingDistanceMm) && r.WorkingDistanceMm < 305.0)
-            bad.Add(FormattableString.Invariant($"working distance {r.WorkingDistanceMm:R} mm is below 305 mm"));
+            bad.Add($"working distance {r.WorkingDistanceMm:R} mm is below 305 mm");
         if (IsBox(r.Configuration))
         {
             if (r.Enclosure is null) bad.Add($"{r.Configuration} is a box configuration and needs the enclosure dimensions");
@@ -252,7 +250,7 @@ public static class Ieee1584ArcFlash
                 foreach ((string n, double v) in new[] { ("heightMm", e.HeightMm), ("widthMm", e.WidthMm), ("depthMm", e.DepthMm) })
                     if (!(v > 0) || !double.IsFinite(v)) bad.Add($"enclosure.{n} must be a positive finite number");
                 if (double.IsFinite(e.WidthMm) && double.IsFinite(r.GapMm) && e.WidthMm < 4.0 * r.GapMm)
-                    bad.Add(FormattableString.Invariant($"enclosure width {e.WidthMm:R} mm is less than 4 times the gap ({4.0 * r.GapMm:R} mm)"));
+                    bad.Add($"enclosure width {e.WidthMm:R} mm is less than 4 times the gap ({4.0 * r.GapMm:R} mm)");
             }
         }
         else if (r.Enclosure is not null) bad.Add($"{r.Configuration} is an open-air configuration and takes no enclosure");

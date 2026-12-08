@@ -69,32 +69,18 @@ public static class ProvenanceTrust
         ArgumentNullException.ThrowIfNull(inputs);
         int weakest = int.MaxValue;
         ProvenanceTag weakestTag = ProvenanceTag.Recorded;
-        ProvenanceTag? otherAtWeakest = null;   // #144 corerest-014: a different tag sharing the lowest rank
         int k = 0;
         foreach (ProvenanceTag t in inputs)
         {
             RequireInput(t, $"{what}: input {k}");
             int r = Rank(t);
-            if (r < weakest) { weakest = r; weakestTag = t; otherAtWeakest = null; }
-            else if (r == weakest && t != weakestTag) otherAtWeakest = t;
+            if (r < weakest) { weakest = r; weakestTag = t; }
             k++;
         }
         if (k == 0) throw new ArgumentException($"{what}: a computed tag needs at least one input tag.", nameof(inputs));
         if (IsOutputOnly(result)) return;   // labelling a result as an output never raises trust
-        // A mix of two different tags at the lowest rank (Interpolated and Synthetic) is CuratedPlaceholder, as Weakest says,
-        // so neither one's tag may be claimed for the result.
-        if (otherAtWeakest is ProvenanceTag other)
-        {
-            if (Rank(result) > Rank(ProvenanceTag.CuratedPlaceholder))
-                throw new InvalidDataException($"{what} claims {result} but its inputs mix {weakestTag} and {other}, which is {ProvenanceTag.CuratedPlaceholder}: trust only moves down (technical ch. 8).");
-            return;
-        }
         if (Rank(result) > weakest)
             throw new InvalidDataException($"{what} claims {result} but its weakest input is {weakestTag}: trust only moves down (technical ch. 8).");
-        // #436: a different tag of the same rank (Interpolated for Synthetic inputs, or the reverse) claims a meaning no
-        // input has; only the weakest input's own tag, or a lower rank, may be claimed.
-        if (Rank(result) == weakest && result != weakestTag)
-            throw new InvalidDataException($"{what} claims {result} but its weakest input is {weakestTag}, a different tag of the same rank: trust only moves down (technical ch. 8).");
     }
 
     /// <summary>

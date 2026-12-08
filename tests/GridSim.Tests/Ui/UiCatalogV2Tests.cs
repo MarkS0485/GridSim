@@ -179,6 +179,16 @@ public sealed class UiCatalogV2Tests : IDisposable
     }
 
     [Fact]
+    public void The_WPF_window_still_calls_the_two_argument_catalogue_so_it_never_lists_v2_cases()
+    {
+        string wpfWindow = File.ReadAllText(Path.Combine(RepoRoot(), "src", "GridSim.Wpf", "MainWindow.xaml.cs"));
+        Assert.Contains("ModelCatalog.Discover(_settings, skippedFolders)", wpfWindow, StringComparison.Ordinal);
+        Assert.DoesNotContain("CatalogOptions", wpfWindow, StringComparison.Ordinal);
+        Assert.DoesNotContain("IncludeV2Cases", wpfWindow, StringComparison.Ordinal);
+        Assert.DoesNotContain("V2CasesIn", wpfWindow, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void With_v2_on_valid_manifests_are_listed_with_v2_labels_after_the_runs_and_before_the_bridge()
     {
         string app = AppFolderWithV2();

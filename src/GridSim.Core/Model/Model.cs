@@ -487,16 +487,6 @@ public readonly record struct ImpedanceCorrectionPoint(double T, double ReF, dou
 /// </summary>
 public sealed record TapImpedanceCorrection(double BaseR, double BaseX, double RatioScale, IReadOnlyList<ImpedanceCorrectionPoint> Points)
 {
-    // #785: the points are copied when the table is made (and when a 'with' replaces them), so a caller that keeps the list
-    // it passed (the PSS/E reader hands over its own List) cannot change a table the tap loop already reads.
-    private readonly IReadOnlyList<ImpedanceCorrectionPoint> _points = SnapshotPoints(Points);
-
-    /// <summary>The table's points, a read-only copy of the list given.</summary>
-    public IReadOnlyList<ImpedanceCorrectionPoint> Points { get => _points; init => _points = SnapshotPoints(value); }
-
-    private static IReadOnlyList<ImpedanceCorrectionPoint> SnapshotPoints(IReadOnlyList<ImpedanceCorrectionPoint> points) =>
-        points is null ? null! : Array.AsReadOnly(points.ToArray());
-
     /// <summary>The branch's R and X at branch tap <paramref name="tap"/>.</summary>
     public (double R, double X) At(double tap)
     {
@@ -584,29 +574,7 @@ public sealed class GridModel
     public const double DefaultBaseMva = 100.0;
 
     public required double BaseMva { get; init; }
-    // #824 (deferred decisions D7, December 2026): a GridModel holds its OWN copy of every collection it is given, so a
-    // caller that keeps the list it passed (a List it goes on filling, an array it reuses) cannot change a model after it
-    // was built and validated: immutability is the model's parallel-safety contract, and the online/offline generator
-    // split below is made once. A collection this class made itself (Owned) is taken as it is, so CopyWith and every copy
-    // that carries a list across keep it by reference. The copy holds the same elements in the same order, so every
-    // reader sees exactly the sequence it saw before and no number changes.
-    private IReadOnlyList<Bus> _buses = Array.Empty<Bus>();
-
-    public required IReadOnlyList<Bus> Buses { get => _buses; init => _buses = Own(value); }
-
-    /// <summary>#824: a read-only list this class made from a copy of a caller's collection.</summary>
-    private sealed class Owned<T>(T[] items) : System.Collections.ObjectModel.ReadOnlyCollection<T>(items);
-
-    /// <summary>#824: the model's own copy of <paramref name="value"/>: a list this class already made, or an empty array
-    /// (nothing in it to change), is taken as it is; anything else is copied.</summary>
-    private static IReadOnlyList<T> Own<T>(IReadOnlyList<T> value) =>
-        value is null or Owned<T> or T[] { Length: 0 } ? value! : new Owned<T>(value.ToArray());
-
-    // P3 (#726, #738, #1267): the model fingerprint, computed once when first asked for (ModelFingerprint.Of). Not a public
-    // property, so no serialisation of a model writes it.
-    private string? _fingerprint;
-
-    internal string Fingerprint => _fingerprint ??= ModelFingerprint.Compute(this);
+    public required IReadOnlyList<Bus> Buses { get; init; }
 
     // ---- The generator fleet (F16, October 2026) -------------------------------------------------------------
     //
@@ -638,8 +606,8 @@ public sealed class GridModel
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _allGenerators = Own(value);   // #824: the model's own copy
-            _inServiceGenerators = AnyOutOfService(_allGenerators) ? new Owned<Generator>(_allGenerators.Where(g => g.InService).ToArray()) : _allGenerators;
+            _allGenerators = value;
+            _inServiceGenerators = AnyOutOfService(value) ? value.Where(g => g.InService).ToArray() : value;
         }
     }
 
@@ -661,56 +629,44 @@ public sealed class GridModel
         return false;
     }
 
-    private IReadOnlyList<Branch> _branches = Array.Empty<Branch>();
+    public required IReadOnlyList<Branch> Branches { get; init; }
 
-    public required IReadOnlyList<Branch> Branches { get => _branches; init => _branches = Own(value); }
-
-    public IReadOnlyList<Oltc> Oltcs { get => _oltcs; init => _oltcs = Own(value); }
-    private IReadOnlyList<Oltc> _oltcs = Array.Empty<Oltc>();
-    public IReadOnlyList<Boundary> Boundaries { get => _boundaries; init => _boundaries = Own(value); }
-    private IReadOnlyList<Boundary> _boundaries = Array.Empty<Boundary>();
+    public IReadOnlyList<Oltc> Oltcs { get; init; } = Array.Empty<Oltc>();
+    public IReadOnlyList<Boundary> Boundaries { get; init; } = Array.Empty<Boundary>();
 
     /// <summary>Two-terminal line-commutated HVDC links (PSS/E two-terminal DC records), solved with the AC power flow
     /// by <see cref="PowerFlow.LccDcLinks"/>. Empty by default: a model with none solves exactly as before.</summary>
-    public IReadOnlyList<LccDcLink> LccLinks { get => _lccLinks; init => _lccLinks = Own(value); }
-    private IReadOnlyList<LccDcLink> _lccLinks = Array.Empty<LccDcLink>();
+    public IReadOnlyList<LccDcLink> LccLinks { get; init; } = Array.Empty<LccDcLink>();
 
     /// <summary>Two-terminal VSC HVDC links (PSS/E VSC DC records), solved with the AC power flow by
     /// <see cref="PowerFlow.VscDcLinks"/>. Empty by default: a model with none solves exactly as before.</summary>
-    public IReadOnlyList<VscDcLink> VscLinks { get => _vscLinks; init => _vscLinks = Own(value); }
-    private IReadOnlyList<VscDcLink> _vscLinks = Array.Empty<VscDcLink>();
+    public IReadOnlyList<VscDcLink> VscLinks { get; init; } = Array.Empty<VscDcLink>();
 
     /// <summary>Multi-terminal line-commutated DC links (PSS/E multi-terminal DC records), solved with the AC power flow by
     /// <see cref="PowerFlow.MtdcLinks"/>. Empty by default: a model with none solves exactly as before.</summary>
-    public IReadOnlyList<MtdcLink> MtdcLinks { get => _mtdcLinks; init => _mtdcLinks = Own(value); }
-    private IReadOnlyList<MtdcLink> _mtdcLinks = Array.Empty<MtdcLink>();
+    public IReadOnlyList<MtdcLink> MtdcLinks { get; init; } = Array.Empty<MtdcLink>();
 
     /// <summary>FACTS devices (PSS/E FACTS device records, modes 1 to 3), solved with the AC power flow by
     /// <see cref="PowerFlow.FactsDevices"/>. Empty by default: a model with none solves exactly as before.</summary>
-    public IReadOnlyList<FactsDevice> FactsDevices { get => _factsDevices; init => _factsDevices = Own(value); }
-    private IReadOnlyList<FactsDevice> _factsDevices = Array.Empty<FactsDevice>();
+    public IReadOnlyList<FactsDevice> FactsDevices { get; init; } = Array.Empty<FactsDevice>();
 
     /// <summary>Static var compensators (PSS/E switched shunts with continuous voltage control, read with shunt control),
     /// solved with the AC power flow by <see cref="PowerFlow.FactsDevices"/>. Empty by default: a model with none solves
     /// exactly as before.</summary>
-    public IReadOnlyList<StaticVarCompensator> StaticVarCompensators { get => _staticVarCompensators; init => _staticVarCompensators = Own(value); }
-    private IReadOnlyList<StaticVarCompensator> _staticVarCompensators = Array.Empty<StaticVarCompensator>();
+    public IReadOnlyList<StaticVarCompensator> StaticVarCompensators { get; init; } = Array.Empty<StaticVarCompensator>();
 
     /// <summary>Induction machines (PSS/E induction machine records), solved with the AC power flow by
     /// <see cref="PowerFlow.InductionMachines"/>. Empty by default: a model with none solves exactly as before.</summary>
-    public IReadOnlyList<InductionMachine> InductionMachines { get => _inductionMachines; init => _inductionMachines = Own(value); }
-    private IReadOnlyList<InductionMachine> _inductionMachines = Array.Empty<InductionMachine>();
+    public IReadOnlyList<InductionMachine> InductionMachines { get; init; } = Array.Empty<InductionMachine>();
 
     /// <summary>Transformers regulating the reactive or active power through them (PSS/E COD 2 and 3), stepped by the
     /// steady-state solve's tap loop (<see cref="PowerFlow.SteadyStateSolver"/>) with the tap changers. Empty by default:
     /// a model with none solves exactly as before.</summary>
-    public IReadOnlyList<TransformerFlowControl> TransformerFlowControls { get => _transformerFlowControls; init => _transformerFlowControls = Own(value); }
-    private IReadOnlyList<TransformerFlowControl> _transformerFlowControls = Array.Empty<TransformerFlowControl>();
+    public IReadOnlyList<TransformerFlowControl> TransformerFlowControls { get; init; } = Array.Empty<TransformerFlowControl>();
 
     /// <summary>Zero-sequence mutual couplings between lines (PSS/E sequence data), used by the fault studies'
     /// zero-sequence network. Empty by default: a model with none builds exactly the network it always did.</summary>
-    public IReadOnlyList<ZeroSequenceMutual> ZeroSequenceMutuals { get => _zeroSequenceMutuals; init => _zeroSequenceMutuals = Own(value); }
-    private IReadOnlyList<ZeroSequenceMutual> _zeroSequenceMutuals = Array.Empty<ZeroSequenceMutual>();
+    public IReadOnlyList<ZeroSequenceMutual> ZeroSequenceMutuals { get; init; } = Array.Empty<ZeroSequenceMutual>();
 
     /// <summary>True when the model holds a device the Newton engines solve in an outer loop with the AC solve
     /// (<see cref="PowerFlow.HvdcCoupling"/>): an HVDC link, a FACTS device, a static var compensator or an induction
@@ -840,9 +796,6 @@ public sealed class GridModel
         int? droppedGeneratorRows = null,
         bool generatorsAreWholeFleet = false)
     {
-        // #824: the copy holds its own copy of a list given here, so the in-service list kept by reference below is never
-        // the caller's.
-        if (generators is not null) generators = Own(generators);
         // Which full fleet the copy holds, and (where it is known) which in-service list it must return by reference.
         IReadOnlyList<Generator> fleet;
         IReadOnlyList<Generator>? inServiceSame = null;
@@ -996,26 +949,6 @@ public sealed class GridModel
             + $"{Math.Ceiling(TapPositions(tapMin, tapMax, step)).ToString("R", inv)} positions, more than the {PowerFlow.LccDcLinks.MaxTapPositions.ToString(inv)} the tap search moves through; use a larger step.";
     }
 
-    /// <summary>D1 (#779): how far (relative) a ZIP coefficient triple may sum from exactly 1 before it is refused. The
-    /// sum is compared with 1 within this fraction of max(1, |A| + |B| + |C|): a few ulps of honest rounding (decimal input
-    /// such as 0.1 + 0.2 + 0.7, or a triple re-based from a PSS/E constant-current part, whose terms each carry half an ulp
-    /// of division error scaled by their size) pass, and any triple that changes the nominal demand by more than a
-    /// part in 10^12 is refused.</summary>
-    internal const double ZipSumRelativeTolerance = 1e-12;
-
-    /// <summary>D1 (#779): null when the finite triple (<paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>)
-    /// sums to 1 within <see cref="ZipSumRelativeTolerance"/>, else the problem (prefixed by <paramref name="what"/>).
-    /// A non-finite triple returns null: the finite-number check reports it.</summary>
-    internal static string? ZipSumProblem(double a, double b, double c, string what)
-    {
-        if (!double.IsFinite(a) || !double.IsFinite(b) || !double.IsFinite(c)) return null;
-        double sum = a + b + c;
-        double scale = Math.Max(1.0, Math.Abs(a) + Math.Abs(b) + Math.Abs(c));
-        if (Math.Abs(sum - 1.0) <= ZipSumRelativeTolerance * scale) return null;
-        return FormattableString.Invariant(
-            $"{what} sum to {sum:R}, not 1 (within {ZipSumRelativeTolerance:R} relative), so the load would not draw its stated demand at 1 pu.");
-    }
-
     public IReadOnlyList<GridDiagnostic> Validate()
     {
         var diags = new List<GridDiagnostic>();
@@ -1108,78 +1041,6 @@ public sealed class GridModel
                 else if (TapPositions(c.TapMin, c.TapMax, c.TapStep) > PowerFlow.LccDcLinks.MaxTapPositions)
                     diags.Add(new GridDiagnostic(ValidationSeverity.Error, TapRangeMessage($"Multi-terminal DC link {l.Name}: converter {c.Bus.ToString(inv)}", c.TapMin, c.TapMax, c.TapStep)));
 
-        // 3b3. #791: the HVDC control modes. The solvers branch on exact enum values: a two-terminal LCC link that is not
-        //      Blocked, Power or Current was solved as a current order; a multi-terminal link is solved as a current order
-        //      when its mode is Current and as a power order otherwise (a Blocked one too: the PSS/E reader leaves MDC 0
-        //      links out); a VSC link takes its first converter as the voltage converter only when it says DcVoltage, so
-        //      two voltage converters (or two power converters) gave a dispatch with no power order. Each is refused by name.
-        foreach (LccDcLink l in LccLinks)
-            if (!Enum.IsDefined(l.Mode))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    $"Two-terminal DC link {l.Name}: its mode {((int)l.Mode).ToString(inv)} is not Blocked, Power or Current."));
-        foreach (MtdcLink l in MtdcLinks)
-            if (l.Mode is not (LccMode.Power or LccMode.Current))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    $"Multi-terminal DC link {l.Name}: its mode {(Enum.IsDefined(l.Mode) ? l.Mode.ToString() : ((int)l.Mode).ToString(inv))} is not Power or Current (a blocked multi-terminal link is left out of the model, not solved)."));
-        foreach (VscDcLink l in VscLinks)
-        {
-            bool defined = true;
-            foreach ((string end, VscConverter c) in new[] { ("first", l.First), ("second", l.Second) })
-            {
-                if (!Enum.IsDefined(c.DcControl))
-                {
-                    defined = false;
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                        $"VSC DC link {l.Name}: the {end} converter's DC control {((int)c.DcControl).ToString(inv)} is not DcVoltage or Power."));
-                }
-                if (!Enum.IsDefined(c.AcControl))
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                        $"VSC DC link {l.Name}: the {end} converter's AC control {((int)c.AcControl).ToString(inv)} is not Voltage or PowerFactor."));
-            }
-            if (defined && l.First.DcControl == l.Second.DcControl)
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    $"VSC DC link {l.Name}: both converters have DC control {l.First.DcControl}; a link needs one DC voltage converter and one power converter."));
-        }
-
-        // 3b4. #807: static var compensators. The solve starts each one at BinitMvar and keeps it there while the bus is
-        //      inside the band, so a range out of order, or an initial susceptance outside it, gave a converged state the
-        //      device cannot reach. The PSS/E reader already refuses both; a model built in code is held to the same rule.
-        foreach (StaticVarCompensator s in StaticVarCompensators)
-        {
-            if (!(double.IsFinite(s.BminMvar) && double.IsFinite(s.BmaxMvar) && double.IsFinite(s.BinitMvar)))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Static var compensator '{s.Name}' at bus {s.Bus}: BminMvar {s.BminMvar}, BmaxMvar {s.BmaxMvar} and BinitMvar {s.BinitMvar} must all be finite.")));
-            else if (!(s.BminMvar <= s.BmaxMvar))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Static var compensator '{s.Name}' at bus {s.Bus}: BminMvar {s.BminMvar} is above its BmaxMvar {s.BmaxMvar}.")));
-            else if (s.BinitMvar < s.BminMvar || s.BinitMvar > s.BmaxMvar)
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Static var compensator '{s.Name}' at bus {s.Bus}: BinitMvar {s.BinitMvar} is outside its range {s.BminMvar}..{s.BmaxMvar} Mvar.")));
-            if (!(double.IsFinite(s.VloPu) && double.IsFinite(s.VhiPu) && s.VloPu > 0 && s.VhiPu >= s.VloPu))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Static var compensator '{s.Name}' at bus {s.Bus}: the voltage band {s.VloPu}..{s.VhiPu} pu must be finite, above 0 and in order.")));
-        }
-
-        // 3b5. #777: transformer flow controls. The tap loop compares the flow with FlowMin and FlowMax and steps between
-        //      Min and Max by Step: a NaN band made both comparisons false (the control "settled" on a band that means
-        //      nothing), and an undefined kind was driven as active power. The PSS/E reader builds only ordered, finite
-        //      bands and positive steps; a model built in code is held to the same rule.
-        foreach (TransformerFlowControl f in TransformerFlowControls)
-        {
-            if (!Enum.IsDefined(f.Kind))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    $"Flow control on transformer '{f.Transformer}': its kind {((int)f.Kind).ToString(inv)} is not ReactivePower or ActivePower."));
-            if (!(double.IsFinite(f.FlowMin) && double.IsFinite(f.FlowMax) && f.FlowMin <= f.FlowMax))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Flow control on transformer '{f.Transformer}' has flow band {f.FlowMin} to {f.FlowMax}; both must be finite and FlowMin at most FlowMax.")));
-            if (!(double.IsFinite(f.Min) && double.IsFinite(f.Max) && f.Min <= f.Max))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Flow control on transformer '{f.Transformer}' has range {f.Min} to {f.Max}; both must be finite and Min at most Max.")));
-            if (!(double.IsFinite(f.Step) && f.Step > 0))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    FormattableString.Invariant($"Flow control on transformer '{f.Transformer}' has step {f.Step}; it must be a finite number above 0.")));
-        }
-
         // 3c. D-DOC-082 (October 2026): every island needs its own reference bus. An island is a set of buses joined by
         //     IN-SERVICE branches (the solver's own view); an island with no slack has no angle reference and no bus to
         //     balance it, so its power flow is singular (or, with no injection at all, "converges" at the flat start to
@@ -1226,7 +1087,7 @@ public sealed class GridModel
             if (b.VmaxPu is double hi && !(double.IsFinite(hi) && hi > 0))
                 diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Bus {b.Id} VmaxPu {hi} is not a finite voltage above 0 pu.")));
             if (b.VminPu is double l2 && b.VmaxPu is double h2 && double.IsFinite(l2) && double.IsFinite(h2) && !(l2 <= h2))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Bus {b.Id} VminPu {l2} is above its VmaxPu {h2}.")));
+                diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Bus {b.Id} VminPu {l2} is above its VmaxPu {h2}."));
         }
 
         // 5. OLTCs. Warnings only, because the tap-changer loop (SteadyStateSolver) copes with each case without
@@ -1309,33 +1170,13 @@ public sealed class GridModel
             RequireFinite(b.Qd, $"Bus {b.Id} Qd");
             RequireFinite(b.Gs, $"Bus {b.Id} Gs");
             RequireFinite(b.Bs, $"Bus {b.Id} Bs");
-            // #1003: an infinite base kV turns the IEC / ANSI base current into 0 kA, so fault duties read zero.
-            RequireFinite(b.BaseKv, $"Bus {b.Id} BaseKv");
             // The stored state is a start point (warm start, the sweep's source): a non-finite one poisons the first
             // Jacobian. A non-positive magnitude is legal data but not a usable start, so it is a warning.
             RequireFinite(b.Vm, $"Bus {b.Id} Vm");
             RequireFinite(b.VaDeg, $"Bus {b.Id} VaDeg");
-            // corerest-017 (#169): a non-finite ZIP coefficient makes the load multiplier NaN and every voltage of the solve NaN.
-            if (b.Zip is ZipLoad z)
-            {
-                foreach ((double v, string what) in new[] { (z.Ap, "Ap"), (z.Bp, "Bp"), (z.Cp, "Cp"), (z.Aq, "Aq"), (z.Bq, "Bq"), (z.Cq, "Cq") })
-                    RequireFinite(v, $"Bus {b.Id} ZIP {what}");
-                // D1 (#779): the ZipLoad contract is that each triple sums to 1, so the bus draws exactly its Pd / Qd at 1 pu.
-                // A finite triple such as (0, 0, 0.5) passed here and the solve drew half the validated demand at nominal
-                // voltage. Checked only on a finite triple (a non-finite one is already an error above).
-                if (ZipSumProblem(z.Ap, z.Bp, z.Cp, "real-power coefficients Ap + Bp + Cp") is string pProblem)
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Bus {b.Id} ZIP {pProblem}"));
-                if (ZipSumProblem(z.Aq, z.Bq, z.Cq, "reactive-power coefficients Aq + Bq + Cq") is string qProblem)
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Bus {b.Id} ZIP {qProblem}"));
-            }
             if (double.IsFinite(b.Vm) && b.Vm <= 0)
                 diags.Add(new GridDiagnostic(ValidationSeverity.Warning,
-                    FormattableString.Invariant($"Bus {b.Id} stored Vm {b.Vm} is not above 0 pu; solve it with a flat start (a warm start from it cannot be used).")));
-            // #783: the Newton layout gives a Q equation only to an exact Pq bus and holds |V| only at an exact Pv / Slack
-            // bus, so an undefined type was solved as a PV bus with no voltage target and its reactive demand left out.
-            if (!Enum.IsDefined(b.Type))
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error,
-                    $"Bus {b.Id} type {((int)b.Type).ToString(inv)} is not Slack, Pv or Pq."));
+                    $"Bus {b.Id} stored Vm {b.Vm} is not above 0 pu; solve it with a flat start (a warm start from it cannot be used)."));
         }
         for (int i = 0; i < Branches.Count; i++)
         {
@@ -1346,17 +1187,6 @@ public sealed class GridModel
             RequireFinite(br.B, $"Branch {label} B");
             RequireFinite(br.TapRatio, $"Branch {label} TapRatio");
             RequireFinite(br.PhaseShiftDeg, $"Branch {label} PhaseShiftDeg");
-            // corerest-017 (#169): an in-service branch's negative tap ratio is no transformer (0 is a line); it failed in the solve's admittance
-            // stamp. A NaN rating makes every loading comparison false, so the branch was never reported overloaded.
-            if (br.InService && double.IsFinite(br.TapRatio) && br.TapRatio < 0)
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Branch {label} TapRatio {br.TapRatio} is negative (0 is a line, above 0 a transformer ratio).")));
-            foreach ((double v, string what) in new[] { (br.RateAMva, "RateA"), (br.RateBMva, "RateB"), (br.RateCMva, "RateC") })
-                if (double.IsNaN(v))
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Branch {label} {what} is NaN (use 0 for no rating)."));
-                // #534: 0 is the "no rating" sentinel; every thermal check takes a rating only when it is above 0, so a
-                // negative one was a second, silent "unlimited" (the DC-OPF security rows left the branch out).
-                else if (v < 0)
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Branch {label} {what} {v} MVA is negative (use 0 for no rating).")));
         }
         for (int i = 0; i < Generators.Count; i++)
         {
@@ -1375,25 +1205,7 @@ public sealed class GridModel
                 if (double.IsNaN(v))
                     diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Generator {label} {what} is NaN (use +/-Infinity for no limit)."));
             if (g.Qmin > g.Qmax)
-                diags.Add(new GridDiagnostic(ValidationSeverity.Error, FormattableString.Invariant($"Generator {label} Qmin {g.Qmin} is above its Qmax {g.Qmax}.")));
-            // #169: Pmin above Pmax is reported, as a warning: the power flow never reads the active limits, and every
-            // dispatch / OPF that does read them refuses the unit by name itself (code-built fixtures carry it on purpose).
-            if (g.Pmin > g.Pmax)
-                diags.Add(new GridDiagnostic(ValidationSeverity.Warning, FormattableString.Invariant($"Generator {label} Pmin {g.Pmin} is above its Pmax {g.Pmax}; a dispatch or OPF that reads the active limits refuses it.")));
-        }
-
-        // #1422: an out-of-service unit is kept in the model and written back out (AllGenerators), and switching it on
-        // hands its numbers to the solve, so it may not carry a non-finite set-point or a NaN limit either. Only the
-        // finiteness rules apply to it (its range rules are the in-service checks above).
-        foreach (Generator g in OutOfServiceGenerators)
-        {
-            string label = $"Out-of-service generator {(string.IsNullOrEmpty(g.Name) ? "(unnamed)" : $"'{g.Name}'")}";
-            RequireFinite(g.Pg, $"{label} Pg");
-            RequireFinite(g.Qg, $"{label} Qg");
-            RequireFinite(g.Vg, $"{label} Vg");
-            foreach ((double v, string what) in new[] { (g.Qmin, "Qmin"), (g.Qmax, "Qmax"), (g.Pmin, "Pmin"), (g.Pmax, "Pmax") })
-                if (double.IsNaN(v))
-                    diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"{label} {what} is NaN (use +/-Infinity for no limit)."));
+                diags.Add(new GridDiagnostic(ValidationSeverity.Error, $"Generator {label} Qmin {g.Qmin} is above its Qmax {g.Qmax}."));
         }
 
         return diags;

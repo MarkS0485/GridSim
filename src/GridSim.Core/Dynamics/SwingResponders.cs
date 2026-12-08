@@ -148,9 +148,7 @@ public sealed class SwingResponders
         _deviceDeadbandHz = cfg.FastResponseDeadbandHz;
         _deviceTimeConstantS = cfg.FastResponseTimeConstantS;
 
-        // #1294: a private copy, so the services validated here are the ones every step reads (a caller's list changed
-        // after construction used to change the response, or index past _serviceMw).
-        _services = cfg.SystemResponseServices.ToArray();
+        _services = cfg.SystemResponseServices;
         // GR-566: each delivery curve must be in order: deadband >= 0, full delivery beyond the deadband, a knee (when
         // given) between the two, and a knee fraction from 0 to 1. A misordered curve used to integrate as a step through
         // the 1e-9 denominator floor in FastResponseTarget, with no message.
@@ -172,8 +170,8 @@ public sealed class SwingResponders
                         && svc.KneeFraction >= 0 && svc.KneeFraction <= 1));
             if (!ok)
                 throw new ArgumentException(
-                    FormattableString.Invariant($"Response service {s}: the delivery curve is not in order (Mw {svc.Mw}, deadband {svc.DeadbandHz} Hz, knee ") +
-                    FormattableString.Invariant($"{svc.KneeDeviationHz} Hz at {svc.KneeFraction}, full at {svc.FullDeliveryDeviationHz} Hz); it needs ") +
+                    $"Response service {s}: the delivery curve is not in order (Mw {svc.Mw}, deadband {svc.DeadbandHz} Hz, knee " +
+                    $"{svc.KneeDeviationHz} Hz at {svc.KneeFraction}, full at {svc.FullDeliveryDeviationHz} Hz); it needs " +
                     "full > 0 and deadband <= full (a step when equal) without a knee, or 0 <= deadband <= knee <= full, " +
                     "deadband < full and a knee fraction from 0 to 1 with one.", nameof(cfg));
         }
@@ -209,18 +207,6 @@ public sealed class SwingResponders
             double dEquilibrium = Forming ? FormingDampingTotalMwPerHz : DampingMwPerHz;
             StandingMw = -(GovernorMw + ServicesMw - dEquilibrium * df0);
         }
-    }
-
-    /// <summary>D4 (#1293): the lag states (governor, device, each service, the services' total), for a caller that must
-    /// put a rejected step back (<see cref="RestoreState"/>).</summary>
-    internal (double Governor, double Device, double Services, double[] ServiceMw) CaptureState() =>
-        (GovernorMw, DeviceMw, ServicesMw, (double[])_serviceMw.Clone());
-
-    /// <summary>D4 (#1293): put a captured state back.</summary>
-    internal void RestoreState((double Governor, double Device, double Services, double[] ServiceMw) s)
-    {
-        GovernorMw = s.Governor; DeviceMw = s.Device; ServicesMw = s.Services;
-        Array.Copy(s.ServiceMw, _serviceMw, _serviceMw.Length);
     }
 
     /// <summary>

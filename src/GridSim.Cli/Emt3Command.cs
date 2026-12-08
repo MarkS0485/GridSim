@@ -34,13 +34,8 @@ internal static class Emt3Command
             if (e.ValueKind != JsonValueKind.Object) throw new InputException($"{where} must be an object.");
             _e = e; _where = where;
             foreach (JsonProperty p in e.EnumerateObject())
-            {
                 if (!allowed.Contains(p.Name, StringComparer.Ordinal))
                     throw new InputException($"{where}: unknown key '{p.Name}' (allowed: {string.Join(", ", allowed)}).");
-                // #282: a key given twice is refused (TryGetProperty would silently take one of the copies).
-                if (!_seen.Add(p.Name))
-                    throw new InputException($"{where}: key '{p.Name}' is given more than once.");
-            }
         }
 
         public bool Has(string key) => _e.TryGetProperty(key, out _);
@@ -175,10 +170,9 @@ internal static class Emt3Command
             if (o.Has("band_hz"))
             {
                 JsonElement b = o.Raw("band_hz");
-                // #282: TryGetDouble + finite, as Num does (GetDouble threw a FormatException for 1e400: an internal error).
-                if (b.ValueKind != JsonValueKind.Array || b.GetArrayLength() != 2 || b.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Number)
-                    || !b[0].TryGetDouble(out lo) || !b[1].TryGetDouble(out hi) || !double.IsFinite(lo) || !double.IsFinite(hi))
+                if (b.ValueKind != JsonValueKind.Array || b.GetArrayLength() != 2 || b.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Number))
                     throw new InputException($"{w}: band_hz must be [low, high] in Hz.");
+                lo = b[0].GetDouble(); hi = b[1].GetDouble();
             }
             var fit = new FdFitOptions
             {
@@ -195,10 +189,8 @@ internal static class Emt3Command
             if (o.Has("residual_flux_wb"))
             {
                 JsonElement r = o.Raw("residual_flux_wb");
-                // #282: finite numbers only (GetDouble threw a FormatException for 1e400: an internal error).
-                static bool Finite(JsonElement x) => x.ValueKind == JsonValueKind.Number && x.TryGetDouble(out double d) && double.IsFinite(d);
-                if (Finite(r)) res = [r.GetDouble()];
-                else if (r.ValueKind == JsonValueKind.Array && r.GetArrayLength() == 3 && r.EnumerateArray().All(Finite)) res = r.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                if (r.ValueKind == JsonValueKind.Number) res = [r.GetDouble()];
+                else if (r.ValueKind == JsonValueKind.Array && r.GetArrayLength() == 3 && r.EnumerateArray().All(x => x.ValueKind == JsonValueKind.Number)) res = r.EnumerateArray().Select(x => x.GetDouble()).ToArray();
                 else throw new InputException($"{w}: residual_flux_wb must be a number or three numbers (phases a, b, c).");
             }
             trs.Add(new Emt3SaturableTransformer(o.Str("name"), o.Str("primary_bus"), o.Str("secondary_bus"), o.Num("r1_ohm", 0), o.Num("ll1_h"),
@@ -513,12 +505,8 @@ internal static class Emt3Command
         try
         {
             if (!File.Exists(file)) { Console.Error.WriteLine($"error: study file not found: {file}"); return CliExit.InputError; }
-            var bytes = GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(file));
-            using JsonDocument doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowTrailingCommas = false });
-            // Every object read through Obj refuses a key given twice with its own message (#282), so it is parsed first.
+            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false });
             study = Parse(doc.RootElement);
-            // #746: a key given twice anywhere else in the study is refused too (it let one copy silently win).
-            using (JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowTrailingCommas = false, AllowDuplicateProperties = false })) { }
         }
         catch (Exception ex) when (ex is JsonException or InputException or LineConstantsCommand.InputException or IOException or UnauthorizedAccessException)
         {
@@ -528,10 +516,7 @@ internal static class Emt3Command
 
         Emt3Result res;
         try { res = Emt3Runner.Run(study); }
-        // dynamics2-018 (#311): a domain refusal the core raises as a marked InvalidOperationException (a rank-deficient fd
-        // line fit, a singular sequence reduction, a singular machine step matrix) escaped as an internal error; it is the
-        // study's input error, as on line-constants. An unmarked one (a programming fault) still fails loudly.
-        catch (Exception ex) when (ex is ArgumentException || (ex is InvalidOperationException && GridSim.Core.Diagnostics.DomainRefusal.IsMarked(ex)))
+        catch (ArgumentException ex)
         {
             Console.Error.WriteLine($"error: emt3: {CliExit.UserMessage(ex)}");
             return CliExit.InputError;

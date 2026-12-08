@@ -99,7 +99,7 @@ public sealed class UserModelFieldController : IRmsFieldController
     public void Initialize(double fieldVoltagePu)
     {
         if (!double.IsFinite(fieldVoltagePu))
-            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), FormattableString.Invariant($"Initial field {fieldVoltagePu} is not finite."));
+            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), $"Initial field {fieldVoltagePu} is not finite.");
         _m.Initialize(fieldVoltagePu);
     }
 

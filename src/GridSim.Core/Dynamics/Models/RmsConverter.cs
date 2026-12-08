@@ -44,15 +44,10 @@ public sealed record RmsConverterParameters(
     /// <summary>Default parameters for a unit whose fault-current multiple is <paramref name="k"/>: a
     /// current-limited VSC at <c>k &gt; 0</c>, a blocking line-commutated terminal at <c>k = 0</c>.</summary>
     public static RmsConverterParameters WithLimit(double k) =>
-        RequireLimit(k) > 0.0 ? new() { Imax = k } : new() { Imax = 0.0, BlockInDip = true };
+        k > 0.0 ? new() { Imax = k } : new() { Imax = 0.0, BlockInDip = true };
 
     /// <summary>Default grid-forming (virtual synchronous machine) parameters with current limit <paramref name="k"/>.</summary>
-    public static RmsConverterParameters GridFormingWithLimit(double k) => new() { GridForming = true, Imax = RequireLimit(k) > 0 ? k : global::GridSim.Core.Model.Generator.DefaultConverterFaultCurrentPu };
-
-    // #709: a NaN, negative or infinite multiple used to fall into the k = 0 case (a blocking LCC terminal, or the default
-    // grid-forming limit) silently. Only a finite k of 0 or above is a limit; 0 keeps its documented meaning.
-    private static double RequireLimit(double k) => k >= 0.0 && double.IsFinite(k)
-        ? k : throw new ArgumentOutOfRangeException(nameof(k), k, "The converter fault-current multiple k must be a finite number, 0 or above.");
+    public static RmsConverterParameters GridFormingWithLimit(double k) => new() { GridForming = true, Imax = k > 0 ? k : global::GridSim.Core.Model.Generator.DefaultConverterFaultCurrentPu };
 }
 
 /// <summary>A converter-interfaced unit as the RMS engine sees it: where it sits among the retained nodes, its
@@ -247,30 +242,6 @@ public sealed class RmsConverterState
             Complex e0 = unit.V0 + it0 / _y;                // E = V + I / y  (terminal current through Xv)
             _eMag = e0.Magnitude; _delta = DetMath.Phase(e0);
             _pRef0 = unit.P0; _vRef = unit.V0.Magnitude;
-            // #272: the DYN-04 / R252 start check for a grid-forming unit. Its terminal current is limited to Imax x rating
-            // from the first network solve and its EMF clamped to [GfmEmfMinPu, GfmEmfMaxPu] by the first voltage-loop
-            // update, so a solved point outside either would be left at t = 0 with nothing to say why. Refused here instead
-            // (both inclusive, the same relative tolerance as the grid-following check).
-            double gfmImax = gp.Imax * unit.RatingPu;
-            double i0 = it0.Magnitude;
-            if (!(i0 <= gfmImax * (1.0 + ImaxStartTolerance)))
-                throw new ArgumentOutOfRangeException(nameof(unit), i0,
-                    $"grid-forming converter {unit.Name} at bus {unit.Bus}: the solved operating point needs a current of {ControlBlocks.Num(i0)} pu "
-                    + $"(P {ControlBlocks.Num(unit.P0)}, Q {ControlBlocks.Num(unit.Q0)} at {ControlBlocks.Num(unit.V0.Magnitude)} pu), above its limit "
-                    + $"Imax x rating = {ControlBlocks.Num(gp.Imax)} x {ControlBlocks.Num(unit.RatingPu)} = {ControlBlocks.Num(gfmImax)} pu (system base). "
-                    + "Starting there would limit the current and the run would not begin at the solved point (R252); check the unit's MBase "
-                    + "(a missing MBase takes the system base) and its Imax.");
-            if (!(_eMag >= GfmEmfMinPu * (1.0 - ImaxStartTolerance) && _eMag <= GfmEmfMaxPu * (1.0 + ImaxStartTolerance)))
-                throw new ArgumentOutOfRangeException(nameof(unit), _eMag,
-                    $"grid-forming converter {unit.Name} at bus {unit.Bus}: the solved operating point needs an internal EMF of {ControlBlocks.Num(_eMag)} pu "
-                    + $"behind its virtual reactance, outside the voltage loop's range [{ControlBlocks.Num(GfmEmfMinPu)}, {ControlBlocks.Num(GfmEmfMaxPu)}] pu; "
-                    + "the first voltage-loop step would clamp it and the run would not begin at the solved point (R252). Check its reactive dispatch "
-                    + "and VirtualReactancePu.");
-            // #1039: the swing divides by 2 H (system base); a zero H gave 0 / 0 at equilibrium and a NaN speed and angle.
-            if (!(gp.VirtualInertiaH > 0.0) || !double.IsFinite(gp.VirtualInertiaH) || !(_hSys > 0.0) || !double.IsFinite(_hSys))
-                throw new ArgumentOutOfRangeException(nameof(unit), gp.VirtualInertiaH,
-                    $"grid-forming converter {unit.Name} at bus {unit.Bus}: the virtual inertia H must be a finite number above 0 s "
-                    + $"(and H x rating = {ControlBlocks.Num(_hSys)} s on the system base too).");
         }
         _v0Mag = Math.Max(unit.V0.Magnitude, MinVoltageMagnitudePu);
         _vf = new FirstOrderLag(1.0, Math.Max(unit.Parameters.Tr, MinMeasurementLagSeconds));

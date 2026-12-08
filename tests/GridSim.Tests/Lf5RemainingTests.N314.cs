@@ -277,8 +277,7 @@ public sealed partial class Lf5RemainingTests
     private static string DynFixture => RepoPath("tests", "GridSim.Tests", "fixtures", "dynamics", "wscc9-genrou.dynamics.json");
 
     /// <summary>The fixture rewritten so every value the classical model reads equals the built-in case9 data: X'd the
-    /// Anderson-Fouad map on each machine's rating (0.0608 / 0.1198 / 0.1813 x rating / 100), damping 0, H the case's own.
-    /// #350 (MBase = rating, 2026-12-01): machine-base copies of the published WSCC-9 data are H x 100 / rating and X'd x rating / 100, as IeeeCases.Case9 carries them. Subtransient reactances and the leakage
+    /// Anderson-Fouad map (0.0608, 0.1198, 0.1813), damping 0, H the case's own. Subtransient reactances and the leakage
     /// are lowered only to keep the GENROU ordering rules (X''d below X'd, Xl below X''d) the loader checks.</summary>
     private static string BuiltInEquivalentFixture(string dir)
     {
@@ -286,13 +285,12 @@ public sealed partial class Lf5RemainingTests
         (string Find, string Replace)[] edits =
         {
             ("\"xdPu\": 1.0, \"xdpPu\": 0.30, \"xdppPu\": 0.22, \"xqPu\": 0.65, \"xqpPu\": 0.40, \"xqppPu\": 0.22,",
-             "\"xdPu\": 1.0, \"xdpPu\": 0.15048, \"xdppPu\": 0.05, \"xqPu\": 0.65, \"xqpPu\": 0.40, \"xqppPu\": 0.05,"),
+             "\"xdPu\": 1.0, \"xdpPu\": 0.0608, \"xdppPu\": 0.05, \"xqPu\": 0.65, \"xqpPu\": 0.40, \"xqppPu\": 0.05,"),
             ("\"xlPu\": 0.15,", "\"xlPu\": 0.04,"),
-            ("\"inertiaH\": 6.4, \"damping\": 0.5,", "\"inertiaH\": 3.3333333333333335, \"damping\": 0.0,"),
-            ("\"inertiaH\": { \"v\": 3.01,", "\"inertiaH\": { \"v\": 2.3515625,"),
+            ("\"inertiaH\": 6.4, \"damping\": 0.5,", "\"inertiaH\": 6.4, \"damping\": 0.0,"),
             ("\"xdPu\": 1.8, \"xdpPu\": 0.30, \"xdppPu\": 0.25, \"xqPu\": 1.7, \"xqpPu\": 0.55, \"xqppPu\": 0.25,",
-             "\"xdPu\": 1.8, \"xdpPu\": 0.230016, \"xdppPu\": 0.1, \"xqPu\": 1.7, \"xqpPu\": 0.55, \"xqppPu\": 0.1,"),
-            ("\"xdpPu\": 0.18,", "\"xdpPu\": 0.232064,"),
+             "\"xdPu\": 1.8, \"xdpPu\": 0.1198, \"xdppPu\": 0.1, \"xqPu\": 1.7, \"xqpPu\": 0.55, \"xqppPu\": 0.1,"),
+            ("\"xdpPu\": 0.18,", "\"xdpPu\": 0.1813,"),
         };
         foreach ((string find, string replace) in edits)
         {

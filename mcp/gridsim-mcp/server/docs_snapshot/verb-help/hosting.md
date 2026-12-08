@@ -38,7 +38,7 @@ the capacity, the failing size and the limiting constraint with where and how fa
 
 Exit 0 when the study ran (a location limited within the range is a result). Exit 1 when the study is refused (every
 problem is listed) or the base case does not solve. Exit 2 for a usage error (`--method qsts` without `--study`, a bad
-flag value, a `--buses` id the case does not hold: `error: hosting --buses: candidate bus 999 is not in the case ...`).
+flag value).
 
 | Flag | Default | Meaning |
 |---|---|---|

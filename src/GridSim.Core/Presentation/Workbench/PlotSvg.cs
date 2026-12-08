@@ -22,9 +22,6 @@ public static class PlotSvg
     public static string Render(PlotSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        // #1391: a directly built spec with a zero, negative or non-finite size is refused, not written as a broken SVG.
-        if (!(double.IsFinite(spec.Width) && spec.Width > 0 && double.IsFinite(spec.Height) && spec.Height > 0))
-            throw new ArgumentException("A plot's width and height must be finite and positive.", nameof(spec));
         var sb = new StringBuilder();
         string W = F(spec.Width), H = F(spec.Height);
         sb.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ").Append(W).Append(' ').Append(H)

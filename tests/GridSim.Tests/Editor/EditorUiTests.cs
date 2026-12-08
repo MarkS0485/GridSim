@@ -286,22 +286,14 @@ public class EditorUiTests
         Assert.Equal(0, RunCli("--help").Code);
     }
 
-    /// <summary>
-    /// B183 (Mark, 2026-11-29: "we don't require one for a case editor"). This test used to be
-    /// A_case_the_licence_refuses_exits_2 (a 20-bus user case under a 10-bus licence exited 2 with the gate's message).
-    /// The owner's ruling changed the behaviour it pinned: the editor needs no licence, so the same case under the same
-    /// licence now opens and its check passes (exit 0), with nothing on standard error. The licence is still enforced
-    /// where GridSim runs a case; the editor's warning over 1,500 buses is in B183EditorLicenceWarningTests.
-    /// </summary>
     [Fact]
-    public void A_case_over_the_licence_is_still_checked_and_exits_0()
+    public void A_case_the_licence_refuses_exits_2()
     {
         using var copy = new TempCopy(CaseDir("uk"));
         using var o = new StringWriter();
         using var e = new StringWriter();
-        Assert.Equal(0, EntryPoint.Run(new[] { copy.Dir, "--check" }, _ => Limited(10), o, e));
-        Assert.StartsWith("CHECK PASSED", o.ToString(), StringComparison.Ordinal);
-        Assert.Equal("", e.ToString());
+        Assert.Equal(2, EntryPoint.Run(new[] { copy.Dir, "--check" }, _ => Limited(10), o, e));
+        Assert.Contains("20 buses", e.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

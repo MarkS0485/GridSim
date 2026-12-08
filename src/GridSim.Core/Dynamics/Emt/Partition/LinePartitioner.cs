@@ -18,28 +18,19 @@ public sealed class PartitionedModel
     private readonly Dictionary<string, NodalNetwork> _nets = new(StringComparer.Ordinal);
     private readonly List<NodalBergeronLine> _lines = new();
 
-    // #862: read-only views; a caller could cast the lists back and drop a cut line the exchange window depends on.
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<string> _namesView;
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<NodalBergeronLine> _linesView;
-
-    private PartitionedModel(bool single)
-    {
-        SinglePartition = single;
-        _namesView = _names.AsReadOnly();
-        _linesView = _lines.AsReadOnly();
-    }
+    private PartitionedModel(bool single) { SinglePartition = single; }
 
     /// <summary>True for the monolithic form (one network for every partition name).</summary>
     public bool SinglePartition { get; }
 
     /// <summary>Partition names in declaration order (the fixed partition order of every exchange and every merge).</summary>
-    public IReadOnlyList<string> PartitionNames => _namesView;
+    public IReadOnlyList<string> PartitionNames => _names;
 
     /// <summary>The distinct networks, in partition order (one network in the monolithic form).</summary>
     public IReadOnlyList<NodalNetwork> Networks => _names.Select(n => _nets[n]).Distinct().ToArray();
 
     /// <summary>The lines joining or inside partitions, in creation order.</summary>
-    public IReadOnlyList<NodalBergeronLine> Lines => _linesView;
+    public IReadOnlyList<NodalBergeronLine> Lines => _lines;
 
     /// <summary>Create a model with the named partitions.</summary>
     public static PartitionedModel Create(IReadOnlyList<string> partitionNames, bool singlePartition)
@@ -119,8 +110,7 @@ public static class LinePartitioner
             double q = l.TravelSeconds / dt;
             double rq = Math.Round(q);
             if (Math.Abs(q - rq) < 1e-9) q = rq;
-            // #621: the minimum is taken before the cast, so a ratio beyond int range cannot wrap (the window is at most MaxWindow).
-            window = (int)Math.Min(window, Math.Floor(q));
+            window = Math.Min(window, (int)Math.Floor(q));
             cut.Add(l.Name);
         }
         int parts = model.Networks.Count;

@@ -23,16 +23,13 @@ public static class PlanningStudyModes
     public const string InvalidCase = "INVALID CASE";
     public const string Failed = "FAILED";
 
-    // GPT #1265: a read-only wrapper over a private dictionary (same keys, same order), so a caller cannot cast the
-    // registry back to the dictionary and replace a mode.
     public static IReadOnlyDictionary<string, IPlanningStudyMode> Available { get; } =
-        new System.Collections.ObjectModel.ReadOnlyDictionary<string, IPlanningStudyMode>(
-            new Dictionary<string, IPlanningStudyMode>(StringComparer.Ordinal)
-            {
-                [TransmissionSecurityPlanningStudy.ModeName] = new TransmissionSecurityPlanningMode(),
-                [TransferPlanningStudy.ModeName] = new TransferPlanningMode(),
-                [CorrectiveN11PlanningStudy.ModeName] = new CorrectiveN11PlanningMode(),
-            });
+        new Dictionary<string, IPlanningStudyMode>(StringComparer.Ordinal)
+        {
+            [TransmissionSecurityPlanningStudy.ModeName] = new TransmissionSecurityPlanningMode(),
+            [TransferPlanningStudy.ModeName] = new TransferPlanningMode(),
+            [CorrectiveN11PlanningStudy.ModeName] = new CorrectiveN11PlanningMode(),
+        };
 
     /// <summary>Mode names reserved for studies not in this build: refused with a clear diagnostic.</summary>
     public static IReadOnlyList<string> Reserved { get; } = [];

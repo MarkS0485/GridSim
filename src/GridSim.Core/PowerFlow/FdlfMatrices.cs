@@ -42,8 +42,6 @@ public static class FdlfMatrices
     public static FdlfMatrixPair Build(GridModel model, FdlfVariant variant)
     {
         ArgumentNullException.ThrowIfNull(model);
-        // #957: an undefined variant used to build B' with BX's rule and B'' with XB's.
-        if (!Enum.IsDefined(variant)) throw new ArgumentOutOfRangeException(nameof(variant), variant, "FdlfVariant must be XB or BX.");
         int n = model.BusCount;
         var index = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) index[model.Buses[i].Id] = i;

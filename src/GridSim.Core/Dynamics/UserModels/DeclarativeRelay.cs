@@ -20,7 +20,7 @@ public sealed class DeclarativeRelay : IUserRelay
     public const string Role = "relay";
 
     /// <summary>The input ports a branch relay does not have (a branch has no machine).</summary>
-    public static readonly IReadOnlyList<string> MachinePorts = Array.AsReadOnly(new[] { "f", "dfdt", "speed" });
+    public static readonly IReadOnlyList<string> MachinePorts = new[] { "f", "dfdt", "speed" };
 
     private readonly ModelInstance _m;
     private readonly double[] _in = new double[7];

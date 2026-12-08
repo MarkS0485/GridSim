@@ -16,13 +16,9 @@ public static class IeeeCases
     /// Transient reactance X'd (pu on the machine base) of the three WSCC 9-bus machines, by generator bus, from
     /// Anderson and Fouad, "Power System Control and Stability" (the standard WSCC-9 dynamic data). The classical and
     /// RMS stability studies use it for <see cref="Case9"/>; R151 named it once (it was repeated five times in the CLI).
-    /// #350: the source publishes 0.0608 / 0.1198 / 0.1813 pu on the 100 MVA system base; <see cref="Case9"/>'s machine base
-    /// is each unit's rating (see <see cref="Wscc9MachineData"/>), so these are the published values converted onto it,
-    /// X'd x rating / 100. Read back on the system base (X'd x BaseMva / MBase, the order ClassicalInit and SubtransientInit
-    /// use) they are the published numbers exactly, bit for bit (checked for all three).
     /// </summary>
     public static IReadOnlyDictionary<int, double> Wscc9TransientReactancePu { get; } =
-        new Dictionary<int, double> { [1] = 0.0608 * 247.5 / 100, [2] = 0.1198 * 192.0 / 100, [3] = 0.1813 * 128.0 / 100 };
+        new Dictionary<int, double> { [1] = 0.0608, [2] = 0.1198, [3] = 0.1813 };
 
     /// <summary>
     /// Nominal frequency (Hz) of the WSCC 9-bus system: 60 Hz. N017 / R269 (D2 nominal frequency, October 2026; Ruling R1:
@@ -66,18 +62,16 @@ public static class IeeeCases
     /// now read from the very file (the embedded copy of <c>data/matpower/lib/case9.m</c>, the resource the other
     /// built-in IEEE cases already use), so the two cannot drift again.</para>
     ///
-    /// <para><b>The one deliberate addition: the dynamic data.</b> A MATPOWER file has no inertia column. The built-in case
-    /// keeps the published WSCC 3-machine dynamic set from Anderson and Fouad, "Power System Control and Stability" (the
-    /// classic WSCC 9-bus): the inertia constants H = 23.64 / 6.40 / 3.01 s and the transient reactances X'd = 0.0608 /
-    /// 0.1198 / 0.1813 pu, both published on the 100 MVA system base. Each unit keeps its rating 247.5 / 192 / 128 MVA as
-    /// MBase, the base on which machine and controller data are per-unit (governor and exciter limits, the IEC 60909
-    /// rated power S_rG), and the published values are converted onto it (#350): H x 100 / rating and X'd x rating / 100
-    /// (<see cref="Wscc9TransientReactancePu"/>). So the machines carry the published stored energies 2364 / 640 / 301
-    /// MW*s (E = H * MBase) and the published X'd on the system base. (Before #350 the 100 MVA values were read as if they
-    /// were on the ratings: 2.5 / 1.9 / 1.3 times the stored energy, X'd that much smaller.) These fields do NOT enter the
-    /// power-flow or OPF equations (the load flow and the dispatch are the file's, bit for bit); they drive the frequency,
-    /// RoCoF and stability screens. N199AlignedCase9Tests proves every other field equal to the file and the solves
-    /// bit-identical.</para>
+    /// <para><b>The one deliberate addition: the dynamic data.</b> A MATPOWER file has no inertia column, and its
+    /// <c>mBase</c> of 100 MVA is the file's placeholder, not a machine rating. The built-in case keeps the published
+    /// WSCC 3-machine dynamic set from Anderson and Fouad, "Power System Control and Stability" (the classic WSCC 9-bus):
+    /// each machine's own rating as MBase (247.5 / 192 / 128 MVA) and its inertia constant H on that base (23.64 / 6.40 /
+    /// 3.01 s), so the machines carry about 5851 / 1229 / 385 MW*s of stored energy (E = H * MBase). These fields do NOT
+    /// enter the power-flow or OPF equations (the load flow and the dispatch are the file's, bit for bit); they drive the
+    /// frequency, RoCoF and stability screens, and, through MBase, the per-unit base of the machine reactances that the
+    /// fault and harmonic studies synthesise. Those studies therefore still differ between <c>case9</c> and
+    /// <c>case9.m</c>, because the file carries no machine data (exactly as before N199). N199AlignedCase9Tests proves
+    /// every other field equal to the file and the solves bit-identical.</para>
     /// </summary>
     public static GridModel Case9()
     {
@@ -99,30 +93,16 @@ public static class IeeeCases
     }
 
     /// <summary>
-    /// The WSCC 9-bus machine data by generator bus: (MBase, the MVA base of the machine's dynamic data; H, the inertia
-    /// constant in seconds on that base), from Anderson and Fouad, "Power System Control and Stability".
-    /// <para>#350, the base: the source's generator table lists each machine's rating (247.5 / 192 / 128 MVA) beside its
-    /// data, but gives the reactances "on a 100-MVA base" and the stored energies at rated speed as 2364 / 640 / 301 MW*s;
-    /// H = 23.64 / 6.40 / 3.01 s is exactly those energies over 100 MVA (2364 / 100 = 23.64), not over the ratings (that
-    /// would be 9.55 / 3.33 / 2.35 s). Sauer and Pai (Example 7.1, "the base MVA is 100") use the same H and X'd. The
-    /// worked example of the source confirms it: with X'd = 0.0608 pu on 100 MVA, bus 1's solved output (0.7164 +
-    /// j0.2705 pu at 1.04 pu) gives E' = 1.0566 at 2.27 degrees, the internal voltage the book prints, while X'd on 247.5
-    /// MVA (0.0246 pu on the system base) would give 1.0465 at 0.93 degrees; buses 2 and 3 likewise give the book's
-    /// 1.0502 at 19.73 and 1.0170 at 13.17 degrees only with 0.1198 and 0.1813 pu on 100 MVA. So MBase is the 100 MVA
-    /// base of the data.</para>
-    /// <para>#350, how it is carried (Mark, 2026-12-01: industry norms apply). MBase stays each machine's rating, because
-    /// the dynamic models read their per-unit data on it: a governor's VMAX of 1.5 pu means 1.5 x the rating (a 100 MVA
-    /// MBase would cap the 163 MW unit at 150 MW, and its standard TGOV1 would refuse to start), and IEC 60909 takes the
-    /// generator's x''d on its rated power S_rG. The published H and X'd are converted onto the rating: H = E / rating
-    /// (stored energy over the rating) and X'd x rating / 100. On the system base (H x MBase / BaseMva) that is exactly
-    /// 23.64 / 6.40 / 3.01 s, bit for bit, the same machines as the published 100 MVA form.</para>
+    /// The WSCC 9-bus machine data by generator bus: (MBase, the machine's own rating in MVA; H, the inertia constant in
+    /// seconds on that base), from Anderson and Fouad, "Power System Control and Stability" (the values the hand-coded
+    /// case carried before N199, unchanged).
     /// </summary>
     private static readonly IReadOnlyDictionary<int, (double MBase, double H)> Wscc9MachineData =
         new Dictionary<int, (double MBase, double H)>
         {
-            [1] = (247.5, 2364.0 / 247.5),   // 9.5515 s on 247.5 MVA = the published 23.64 s on 100 MVA (2364 MW s)
-            [2] = (192.0, 640.0 / 192.0),    // 3.3333 s on 192 MVA   = 6.40 s on 100 MVA (640 MW s)
-            [3] = (128.0, 301.0 / 128.0),    // 2.3516 s on 128 MVA   = 3.01 s on 100 MVA (301 MW s)
+            [1] = (247.5, 23.64),
+            [2] = (192.0, 6.40),
+            [3] = (128.0, 3.01),
         };
 
     /// <summary>

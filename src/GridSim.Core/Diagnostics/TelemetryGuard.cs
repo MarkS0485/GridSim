@@ -6,7 +6,7 @@ namespace GridSim.Core.Diagnostics;
 
 /// <summary>
 /// The telemetry guard: the first thing every GridSim app runs at start-up: the desktop app (GridSim.App.Desktop), the
-/// command line tool (gridsim, GridSim.Cli), the web app (GridSim.Web), the case editor
+/// WPF dashboard (GridSim.Wpf), the command line tool (gridsim, GridSim.Cli), the web app (GridSim.Web), the case editor
 /// (GridSim.SchemaEditor) and the script console (gridsim-script, GridSim.Scripting.Console).
 /// Telemetry is switched off where it could come from (the build; see Directory.Build.targets), and neither Avalonia
 /// nor ASP.NET Core sends anything at run time by default. The guard enforces that this stays true: if

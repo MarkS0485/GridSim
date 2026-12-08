@@ -10,9 +10,8 @@ namespace GridSim.Core.Diagnostics.SupplyChain;
 /// from a running binary (<c>gridsim compliance verify</c> or the web endpoint). Whether a downloaded binary is the
 /// released one is checked outside it: the signed build-provenance attestation and SHA256SUMS of the Release.
 ///
-/// <para><b>The verdict.</b> <see cref="IsCompliant"/> needs BOTH (1) a release build (<see cref="IsExactRelease"/>:
-/// a well-formed SBOM hash was injected, the source tree was clean at build time and the commit is a full git object
-/// name, the same rule <see cref="BuildStatus"/> applies) and (2) every
+/// <para><b>The verdict.</b> <see cref="IsCompliant"/> needs BOTH (1) a release build (<see cref="IsReleaseBuild"/>:
+/// a well-formed SBOM hash was injected, the commit is known and the source tree was clean at build time) and (2) every
 /// in-scope control recorded as Achieved. Bug #196: a release build does NOT by itself prove that the full test matrix
 /// passed. release.yml injects the SBOM hash only after the matrix, but anyone can build with an SBOM hash outside it,
 /// as the 2.1.000 RC-1 release was; that is why supply-chain and secure-sdlc-attestation are recorded
@@ -27,9 +26,7 @@ namespace GridSim.Core.Diagnostics.SupplyChain;
 /// <param name="ManifestHash">The hash of the compliance manifest this build embeds.</param>
 /// <param name="InScopeControlCount">How many controls GridSim owns (are in scope).</param>
 /// <param name="AchievedControlCount">How many of those are Achieved.</param>
-/// <param name="IsReleaseBuild">True for a CI release build (<see cref="BuildProvenance.IsReleaseBuild"/>: a well-formed
-/// SBOM hash was injected, the commit is known and the tree was clean). The release rule adds the full-commit condition:
-/// see <see cref="IsExactRelease"/>, which the verdict and the report read.</param>
+/// <param name="IsReleaseBuild">True when an SBOM hash was injected (a release build).</param>
 public sealed record ComplianceAttestation(
     string Version,
     string Commit,
@@ -50,27 +47,9 @@ public sealed record ComplianceAttestation(
     /// <summary>The attestation of the currently running build.</summary>
     public static ComplianceAttestation Current { get; } = FromCurrent();
 
-    /// <summary>
-    /// #142: the one release rule, shared with <see cref="BuildStatus.Of"/>: a CI release build (<see cref="IsReleaseBuild"/>)
-    /// whose stamped commit is a full git object name (<see cref="BuildStatus.IsFullCommit"/>: 40 or 64 hexadecimal digits),
-    /// so the binary identifies the exact release checkout. A build stamped with a short or symbolic commit ("abc1234",
-    /// "main") used to read "release build yes" here, and could attest COMPLIANT, while every result header and journal
-    /// entry called it UNSUPPORTED BUILD.
-    /// </summary>
-    public bool IsExactRelease => ReleaseRefusalReason is null;
-
-    /// <summary>Why this build does not meet the release rule (<see cref="IsExactRelease"/>), in plain words, or null when
-    /// it does: <see cref="NotReleaseReason"/> (or the plain "SBOM hash not injected" wording) when it is not a CI release
-    /// build, else the short-commit reason.</summary>
-    public string? ReleaseRefusalReason =>
-        !IsReleaseBuild ? NotReleaseReason ?? "local/dev build; SBOM hash not injected"
-        : BuildStatus.IsFullCommit(Commit) ? null
-        : "the commit the build was made from is not a full git object name (40 or 64 hexadecimal digits), so it does not name one checkout";
-
-    /// <summary>True only for a release build (<see cref="IsExactRelease"/>) whose every in-scope control is recorded
-    /// Achieved (see the class summary). A local or development build, or one stamped with a short commit, is never
-    /// compliant.</summary>
-    public bool IsCompliant => IsExactRelease && InScopeControlCount == AchievedControlCount && InScopeControlCount > 0;
+    /// <summary>True only for a release build whose every in-scope control is recorded Achieved (see the class
+    /// summary). A local or development build is never compliant.</summary>
+    public bool IsCompliant => IsReleaseBuild && InScopeControlCount == AchievedControlCount && InScopeControlCount > 0;
 
     private static ComplianceAttestation FromCurrent()
     {
@@ -92,9 +71,9 @@ public sealed record ComplianceAttestation(
     {
         var ci = CultureInfo.InvariantCulture;
         string verdict = IsCompliant ? "COMPLIANT"
-                       : !IsExactRelease ? "NOT ATTESTED (not a release build: only a release build can attest compliance)"
+                       : !IsReleaseBuild ? "NOT ATTESTED (not a release build: only a release build can attest compliance)"
                        : "NOT COMPLIANT (in-scope controls not all Achieved)";
-        string release = IsExactRelease ? "yes" : "no (" + ReleaseRefusalReason + ")";
+        string release = IsReleaseBuild ? "yes" : "no (" + (NotReleaseReason ?? "local/dev build; SBOM hash not injected") + ")";
         return string.Join('\n',
             $"GridSim compliance attestation",
             $"  version        {Version}",

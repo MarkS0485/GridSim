@@ -53,8 +53,6 @@ public sealed class AgcModel
             sum += a;
         }
         if (!(sum > 0.0)) throw new ArgumentException("AGC: at least one participation factor must be above 0.", nameof(participation));
-        // #593: finite factors can overflow their sum (2 x 1e308), which made every share 0.
-        if (!double.IsFinite(sum)) throw new ArgumentException("AGC: the participation factors overflow their sum; scale them down.", nameof(participation));
         _share = new double[participation.Count];
         for (int k = 0; k < _share.Length; k++) _share[k] = participation[k] / sum;
         _ki = integralGainPerSecond;
@@ -86,9 +84,6 @@ public sealed class AgcModel
     /// bit for bit.</summary>
     public void Advance(double dfHz, double h, bool allAtUpper = false, bool allAtLower = false)
     {
-        // #717: checked before the state moves, so a bad call leaves the controller as it was.
-        if (!double.IsFinite(dfHz)) throw new ArgumentOutOfRangeException(nameof(dfHz), dfHz, "AGC: the frequency deviation must be finite.");
-        if (!(h > 0.0) || !double.IsFinite(h)) throw new ArgumentOutOfRangeException(nameof(h), h, "AGC: the step must be a finite number of seconds above 0.");
         double d = -_ki * AreaControlErrorMw(dfHz) * h;
         if (_rate is double r) d = Math.Clamp(d, -r * h, r * h);
         if ((d > 0.0 && allAtUpper) || (d < 0.0 && allAtLower)) return;

@@ -148,7 +148,7 @@ public sealed partial class B3GovernorsDynamicDataTests
         // Generator 1 (bus 2) carries 163 MW on its 192 MVA base, about 0.85 pu: a valve ceiling of 0.5 pu cannot hold it.
         List<SubtransientInit.MachineData> tooSmall = R061Data(model, k => k == 1
             ? new Tgov1Data(0.05, 0.5, 1.0, 5.0, ValveMaxPu: 0.5) : null);
-        var ex = Assert.Throws<RmsRefusedException>(() => RmsTransientStability.Study(model, pf, tooSmall, 7, 0.1, 0.08,
+        var ex = Assert.Throws<InvalidOperationException>(() => RmsTransientStability.Study(model, pf, tooSmall, 7, 0.1, 0.08,
             durationSeconds: 1.0));
         Assert.Contains("TGOV1", ex.Message);
 

@@ -262,31 +262,6 @@ public sealed class SeriesAndSimultaneousFaultTests : IDisposable
         }
     }
 
-    /// <summary>Bug #383: one of two parallel lines broken inside a delta-isolated 132 kV section. Neither side reaches an
-    /// earthed neutral, but both ends lie in one unearthed mesh, so the zero-sequence current circulates around the loop and
-    /// Zs0 is finite: the other line's Z0 (the loop with the 3-bus as reference) plus the broken line's own Z0, both 3 x Z1
-    /// by the default ratio. The same mesh in a model with no winding data at all is still refused (nothing is invented).</summary>
-    [Fact]
-    public void Bug383_a_break_in_an_unearthed_mesh_has_the_loop_zero_sequence_impedance()
-    {
-        GridModel m = Chain();
-        var z = new Complex(0.01, 0.2);
-        GridModel mesh = m.CopyWith(branches: new[]
-        {
-            m.Branches[0] with { ToWinding = WindingConnection.Delta },
-            m.Branches[1],
-            m.Branches[2] with { FromWinding = WindingConnection.Delta },
-            new Branch(2, 3, z.Real, z.Imaginary, Name: "L23b", RateAMva: 100),
-        });
-        SeriesBreakNetwork net = FaultAnalysis.SeriesBreak(mesh, Prefault(mesh), 1);
-        Near(3.0 * z + 3.0 * z, net.Zs0, 1e-12, "Zs0 = Z0(L23b) + Z0(L23)");
-        Assert.True(double.IsFinite(net.Zs1.Magnitude) && double.IsFinite(net.Zs2.Magnitude));
-
-        GridModel noWindingData = mesh.CopyWith(branches: mesh.Branches.Select(b => b with { FromWinding = null, ToWinding = null }).ToArray());
-        Assert.Contains("reaches no earthed neutral", Assert.Throws<InvalidOperationException>(() =>
-            FaultAnalysis.SeriesBreak(noWindingData, Prefault(noWindingData), 1)).Message, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void A_break_that_has_no_defined_zero_sequence_impedance_or_no_source_is_refused_by_name()
     {

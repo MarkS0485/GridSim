@@ -62,8 +62,7 @@ Exit 0 when every job completed with its study's passing status (`SECURE`; `VERI
 the run completed with any other verdict (`NOT SECURE`, `QUALIFIED`, `INCOMPLETE`, `UNVERIFIED`), an `INVALID CASE` or
 a `FAILED` job (the engine refused the request, with its message), or when jobs were left unattempted (`--max-jobs` or Ctrl+C: run state `CANCELLED`, with each completed job
 kept). Exit 1 for input it cannot accept (malformed manifest, digest mismatch, unresolvable target, conflict, an
-unusable output folder) or when a result could not be written. Exit 2 for an invalid invocation: the first line names the
-flag and the reason (`error: planning-study: --parallel was given twice.`), the second is the usage line.
+unusable output folder) or when a result could not be written. Exit 2 for an invalid invocation.
 
 | Flag | Default | Meaning |
 |---|---|---|

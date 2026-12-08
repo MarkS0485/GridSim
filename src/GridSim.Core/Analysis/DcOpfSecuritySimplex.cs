@@ -137,12 +137,6 @@ internal sealed class DcOpfSecuritySimplex
         LpStatus status = s.Run(p);
         var x = new double[s._n];
         Array.Copy(s._val, x, s._n);
-        // CBH-020 (bug hunt 2026-11-28): the dense reference checks an Optimal point against the problem it claims to solve
-        // (BoundedSimplex.VerifyOptimalPoint, after a drifted basis shipped a point outside its bounds) and throws when it
-        // fails; this class, which must return what the reference returns, had no such check, so a ratio test that skipped
-        // a sub-tolerance rate let a slack leave its bound by 3x and the point came back Optimal. The same check, the same
-        // tolerance and the same refusal. A passing point is not touched, so every valid Optimal is bit for bit as before.
-        if (status == LpStatus.Optimal) VerifyOptimalPoint(p, x);
         double[]? duals = null;
         if (status == LpStatus.Optimal && s._finalY is not null)
         {
@@ -152,37 +146,6 @@ internal sealed class DcOpfSecuritySimplex
             for (int i = 0; i < s._m; i++) duals[i] = s._sign[i] * s._finalY[i];
         }
         return new Detailed(status, x, new Diagnostics(s._iter1, s._iter2, s._refactors, s._maxDense, s._tieBreaks), duals);
-    }
-
-    /// <summary>CBH-020: <see cref="BoundedSimplex"/>'s post-solve check of an Optimal point on the structured rows (the
-    /// balance row, then thermal row r = PTDF row r times the dispatch plus slack r), each row within
-    /// <see cref="BoundedSimplex.OptimalPointRelativeTolerance"/> x max(1, |b_i| + sum |a_ij x_j|) and each column within
-    /// that x max(1, |x_j|) of its bounds. The dense loop also visits the zero entries, whose products only change the sign of
-    /// a zero, so the decisions are the dense reference's.</summary>
-    private static void VerifyOptimalPoint(Problem p, double[] x)
-    {
-        int g = p.Generators, lines = p.Lines, n = g + lines;
-        for (int i = 0; i <= lines; i++)
-        {
-            double ax = 0.0, scale = Math.Abs(p.B[i]);
-            for (int j = 0; j < g; j++)
-            {
-                double a = i == 0 ? 1.0 : p.Ptdf[(long)(i - 1) * p.DistinctColumns + p.GenColumn[j]];
-                double t = a * x[j]; ax += t; scale += Math.Abs(t);
-            }
-            if (i > 0) { double t = x[g + i - 1]; ax += t; scale += Math.Abs(t); }
-            double bound = BoundedSimplex.OptimalPointRelativeTolerance * Math.Max(1.0, scale);
-            if (!(Math.Abs(ax - p.B[i]) <= bound))
-                throw new InvalidOperationException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"DcOpfSecuritySimplex: the Optimal point breaks row {i} (|A x - b| = {Math.Abs(ax - p.B[i]):R}, allowed {bound:R}); the basis drifted."));
-        }
-        for (int j = 0; j < n; j++)
-        {
-            double slack = BoundedSimplex.OptimalPointRelativeTolerance * Math.Max(1.0, Math.Abs(x[j]));
-            if (!(x[j] >= p.Lo[j] - slack) || !(x[j] <= p.Hi[j] + slack))
-                throw new InvalidOperationException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"DcOpfSecuritySimplex: the Optimal point puts variable {j} at {x[j]:R}, outside [{p.Lo[j]:R}, {p.Hi[j]:R}]; the basis drifted."));
-        }
     }
 
     private static void Validate(Problem p)

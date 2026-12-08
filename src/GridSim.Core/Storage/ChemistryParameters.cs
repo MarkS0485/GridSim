@@ -19,27 +19,16 @@ public sealed class LookupTable
         if (x.Length != y.Length || x.Length < 2) throw new ArgumentException("A table needs at least two matching points.");
         for (int i = 1; i < x.Length; i++)
             if (!(x[i] > x[i - 1])) throw new ArgumentException("Table x must be strictly ascending.");
-        // #884: every knot and every value must be a finite number (a NaN or infinite OCV / resistance entry used to be
-        // accepted here and surfaced as a non-finite voltage, current or heat on the next step).
-        for (int i = 0; i < x.Length; i++)
-            if (!double.IsFinite(x[i]) || !double.IsFinite(y[i]))
-                throw new ArgumentException("Table points must be finite numbers.");
         _x = (double[])x.Clone(); _y = (double[])y.Clone();
-        // #766: read-only views, so a caller cannot cast X or Y back to double[] and change a validated table.
-        _xView = Array.AsReadOnly(_x); _yView = Array.AsReadOnly(_y);
     }
 
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<double> _xView, _yView;
-
-    public IReadOnlyList<double> X => _xView;
-    public IReadOnlyList<double> Y => _yView;
+    public IReadOnlyList<double> X => _x;
+    public IReadOnlyList<double> Y => _y;
 
     public double this[double x]
     {
         get
         {
-            // #393 final-006: NaN in, NaN out (BinarySearch put NaN before index 0, so ~i - 1 indexed -1 and threw).
-            if (double.IsNaN(x)) return double.NaN;
             if (x <= _x[0]) return _y[0];
             if (x >= _x[^1]) return _y[^1];
             int i = Array.BinarySearch(_x, x);

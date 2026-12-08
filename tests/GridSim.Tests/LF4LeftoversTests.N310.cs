@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N310 (LF4; follows N278, which removed the middle dots): every web and desktop UI source file (display text, tooltips, CSS
+/// N310 (LF4; follows N278, which removed the middle dots): every web and WPF source file (display text, tooltips, CSS
 /// content, comments) is plain ASCII. The symbols that were left became ASCII words or marks: degree sign -> " deg" /
 /// "degC", pound sign -> "GBP", arrows -> "->" / "&lt;-" / "&lt;->", ellipsis -> "...", multiplication sign -> "x",
 /// plus-minus -> "+/-", super / subscripts -> "^2" / "2", Greek letters -> their names, trend triangles -> "^" / "v" / "=",
@@ -13,11 +13,13 @@ namespace GridSim.Tests;
 public sealed partial class LF4LeftoversTests
 {
     [Fact]
-    public void N310_every_web_and_ui_source_file_is_plain_ascii()
+    public void N310_every_web_and_wpf_source_file_is_plain_ascii()
     {
         string root = PresentationConstantsAntiDriftTests.RepoRoot();
         var offenders = new List<string>();
-        foreach (string project in new[] { "GridSim.Web", "GridSim.Ui" })
+        // Test retargeted 2026-10-20 (UI programme 0.2): code moved from src/GridSim.Wpf to src/GridSim.Ui (the host, model
+        // catalogue, settings, geography and colour ramps); strengthened: GridSim.Ui is scanned too, so moved code stays covered.
+        foreach (string project in new[] { "GridSim.Web", "GridSim.Wpf", "GridSim.Ui" })
         {
             string dir = Path.Combine(root, "src", project);
             foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
@@ -41,11 +43,15 @@ public sealed partial class LF4LeftoversTests
     }
 
     [Fact]
-    public void N310_the_desktop_angle_text_is_formatted_once_and_never_parsed_back()
+    public void N310_the_wpf_angle_text_still_parses_after_the_degree_sign_became_deg()
     {
-        // The HUMAN SCALE model (src/GridSim.Ui/Tabs/HumanScale/HumanScaleModel.cs) formats its DegText ("+12.3 deg" since
-        // N310) and orders machines and corridors by the exact angles, never by parsing the text back; the order is
-        // also checked by behaviour (UiTabsThirdBatchParityTests orders the machine rows of real frames).
+        // HumanScaleVm orders machines and corridors by parsing its own DegText ("+12.3 deg" since N310). The parser must
+        // strip the new suffix; a source check keeps the two in step (the view model needs a WPF dispatcher to build).
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/HumanScaleVm.cs moved to
+        // src/GridSim.Ui/Tabs/HumanScale/HumanScaleModel.cs; assertions unchanged, and strengthened: the WPF view-model
+        // must derive from that model and may not format or parse an angle itself; and, since the model now builds without
+        // WPF, the parse is checked by behaviour too (UiTabsThirdBatchParityTests orders the machine rows of real frames
+        // exactly as the old view-model did).
         string src = File.ReadAllText(Path.Combine(PresentationConstantsAntiDriftTests.RepoRoot(), "src", "GridSim.Ui", "Tabs", "HumanScale", "HumanScaleModel.cs"));
         // Corrected 2026-11-01: since 2.1.010 the text is built with the invariant culture
         // (string.Create(inv, ...)), so it reads "+12.3 deg" on every machine; the format is unchanged, so the pin follows
@@ -55,5 +61,9 @@ public sealed partial class LF4LeftoversTests
         // Nothing is loosened.
         Assert.Contains("DegText = string.Create(inv, $\"{mean:+0.0;-0.0;0.0} deg\")", src, StringComparison.Ordinal);
         Assert.DoesNotContain("ParseDeg(", src, StringComparison.Ordinal);
+        string adapter = File.ReadAllText(Path.Combine(PresentationConstantsAntiDriftTests.RepoRoot(), "src", "GridSim.Wpf", "Views", "HumanScaleVm.cs"));
+        Assert.Contains("public sealed class HumanScaleVm : HumanScaleModel", adapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("DegText", adapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("ParseDeg", adapter, StringComparison.Ordinal);
     }
 }

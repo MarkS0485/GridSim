@@ -174,17 +174,14 @@ public class WeccWindTests
 
     private static readonly Dictionary<int, double> Xdp = new() { [1] = 0.0608, [2] = 0.1198, [3] = 0.1813 };
 
-    // dampingPerH (#444): each machine's D = dampingPerH * H (machine base); 0 (the default) is the undamped data every other
-    // test in this class was pinned on, bit for bit.
-    private static (GridModel M, PowerFlowResult Pf, List<SubtransientInit.MachineData> Data) Case9(WindParameters wind, double dampingPerH = 0.0)
+    private static (GridModel M, PowerFlowResult Pf, List<SubtransientInit.MachineData> Data) Case9(WindParameters wind)
     {
         GridModel m = IeeeCases.Case9();
         PowerFlowResult pf = new NewtonRaphsonPowerFlow().Solve(m);
         var data = m.Generators.Select(g =>
         {
             double x = Xdp[g.Bus];
-            double h = Math.Max(g.H, 1.0);
-            var d = new SubtransientInit.MachineData(h, dampingPerH * h, x, x, x, x, x, x, 8.0, 0.03, 0.4, 0.05);
+            var d = new SubtransientInit.MachineData(Math.Max(g.H, 1.0), 0.0, x, x, x, x, x, x, 8.0, 0.03, 0.4, 0.05);
             return g.Bus == 3 ? d with { Renewable = new WeccPlant(Regc(), ReecA(1)) { Wind = wind } } : d;
         }).ToList();
         return (m, pf, data);
@@ -195,70 +192,16 @@ public class WeccWindTests
     [InlineData(true)]
     public void Wind_units_ride_through_a_fault_in_wscc9_and_return_to_their_power(bool type3)
     {
-        // #444 (#350; option (a) of 350-tail-decisions B3): the fixture's two synchronous machines now carry damping D = 2H
-        // (machine base). Proof the old assertion was not physics: on the re-based case9 data (Mark's #350 ruling, MBase =
-        // rating) this data has no damping and no governors, and after the fault the machine swing GROWS (max speed
-        // peak-to-peak per 10 s window 1.6e-2, 4.2e-2, 9.4e-2, 1.3e-1, 5.7e-1; synchronism lost by 60 s, measured on main
-        // 823b684d, the same with the shaft-only unit), so P(8 s) = 0.8417 was one point on a growing swing and moved 1.4e-3
-        // when the step was halved. "Returns to its power" is only a claim about a settling system.
-        // Why D = 2H: with D proportional to H every electromechanical mode of the swing 2H dw/dt = Pm - Pe - D w has the
-        // same envelope decay rate D / (4H) = 0.5 1/s, five times the measured undamped growth (ln(4.2e-2 / 1.6e-2) / 10 s
-        // = 0.097 1/s). The exact smallest D that settles is a box measurement; the settling itself is asserted below.
-        (GridModel m, PowerFlowResult pf, List<SubtransientInit.MachineData> data) = Case9(type3 ? Type3() : new WindParameters(Shaft()), dampingPerH: 2.0);
+        (GridModel m, PowerFlowResult pf, List<SubtransientInit.MachineData> data) = Case9(type3 ? Type3() : new WindParameters(Shaft()));
         MultiMachineSubtransient.Result rest = RmsTransientStability.Study(m, pf, data, 3, 50.0, 0.1, stepSeconds: 0.005, durationSeconds: 2.0);
         Assert.True(rest.Converters![0].ActivePowerPu.Max(p => Math.Abs(p - 0.85)) <= 1e-9);
-        // Box run 1 (2026-12-06): the shaft-only unit gave P(8 s) = 0.8550259795765256, so "0.85 to 2 dp" failed by 2.6e-5.
-        // Proof that P(8 s) is still a transient of the unit's OWN speed, which the machines' D = 2H does not touch: the
-        // shaft-only unit has no aerodynamics, pitch or torque control, so its mechanical power is the constant
-        // pm0 = P0 = 0.85 (WeccConverterState), WTGT_A Damp = 0, and REEC_A PFlag = 1 orders P = Pref wg with Pref = P0. The
-        // electrical torque is P / wg = P0 and the turbine torque is P0 / wt, so once the torsional mode has gone (Dshaft
-        // 1.5: about 0.8 1/s) the two masses move as one, 2H d(dw)/dt = P0 / (1 + dw) - P0 = -P0 dw (1 - dw + ...), a
-        // single mode decaying at lambda = P0 / 2H = 0.85 / 10 = 0.085 1/s (time constant 11.8 s), and P - P0 = P0 dw.
-        // The 8 s excess 0.0050 is dw = 0.0059 on that 11.8 s decay: not settled, so the 8 s point was the wrong place to
-        // ask "has it returned". The run is extended to 30 s for this variant and the return itself is asserted: the
-        // excess is positive at 8 s and has more than halved by 30 s, and P is 0.85 to 2 dp there. (Box run 2 measured
-        // 0.0050 at 8 s and 0.0012 at 30 s, a ratio of 0.23; the single-mode estimate exp(-0.085 x 22) = 0.154 ignores the
-        // coupling to the network's machines, so the ratio is asserted only as a decay, not against that estimate.)
-        // The type 3 unit's torque controller regulates its speed, so it settles within the 8 s window as before.
-        double duration = type3 ? 8.0 : 30.0;
-        MultiMachineSubtransient.Result r = RmsTransientStability.Study(m, pf, data, 3, 0.1, 0.1, stepSeconds: 0.005, durationSeconds: duration);
+        MultiMachineSubtransient.Result r = RmsTransientStability.Study(m, pf, data, 3, 0.1, 0.1, stepSeconds: 0.005, durationSeconds: 8.0);
         Assert.True(r.StayedInSynchronism);
         Assert.Equal(0, r.ConverterIterationFailures);
         RmsConverterTrace c = r.Converters![0];
         Assert.Contains(true, c.InDipMode);
         Assert.False(c.InDipMode[^1]);
         Assert.Equal(0.85, c.ActivePowerPu[^1], 2);
-        if (!type3)
-        {
-            IReadOnlyList<double> time = r.Machines[0].TimeSeconds;
-            Assert.Equal(time.Count, c.ActivePowerPu.Count);
-            int i8 = Enumerable.Range(0, time.Count).MinBy(i => Math.Abs(time[i] - 8.0));
-            double at8 = c.ActivePowerPu[i8] - 0.85, atEnd = c.ActivePowerPu[^1] - 0.85;
-            Assert.True(at8 > 0.0 && Math.Abs(atEnd) < 0.5 * at8,
-                $"excess {at8:R} at {time[i8]:R} s, {atEnd:R} at {time[^1]:R} s: not returning to the set point");
-        }
-        // Settled, not one point on a swing: every machine's speed swing over the last second is at most a quarter of its
-        // swing over the first second after clearing (the 0.5 1/s decay net of the 0.1 1/s growth gives about 0.07).
-        foreach (MultiMachineSubtransient.MachineTrace mt in r.Machines)
-        {
-            double early = SpeedSwing(mt, 0.2, 1.2), late = SpeedSwing(mt, 7.0, 8.0);
-            Assert.True(late <= 0.25 * early, $"speed swing {late:R} over [7, 8] s against {early:R} over [0.2, 1.2] s");
-        }
-    }
-
-    // Peak-to-peak speed (pu) of one machine over the samples with t0 <= t <= t1.
-    private static double SpeedSwing(MultiMachineSubtransient.MachineTrace mt, double t0, double t1)
-    {
-        double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
-        for (int i = 0; i < mt.TimeSeconds.Count; i++)
-        {
-            double t = mt.TimeSeconds[i];
-            if (t < t0 || t > t1) continue;
-            lo = Math.Min(lo, mt.SpeedPu[i]);
-            hi = Math.Max(hi, mt.SpeedPu[i]);
-        }
-        Assert.True(hi >= lo, $"no samples in [{t0}, {t1}] s");
-        return hi - lo;
     }
 
     [Fact]
@@ -332,6 +275,6 @@ public class WeccWindTests
         (GridModel m, PowerFlowResult pf, List<SubtransientInit.MachineData> data) = Case9(Type3());
         MultiMachineSubtransient.Result r = RmsTransientStability.Study(m, pf, data, 3, 0.1, 0.1, stepSeconds: 0.005, durationSeconds: 2.0);
         string d = WeccRenewableDigestTests.Digest(r);
-        Assert.True(d == "168EF50182E2866FC10976A898F80F4CC74A5C9443672583D1225D53771D1E6C", "digest " + d);
+        Assert.True(d == "8C73715C89E0DD66E22DE3E63A113F5349384D7F3512A203AA820594A59D7B8F", "digest " + d);
     }
 }

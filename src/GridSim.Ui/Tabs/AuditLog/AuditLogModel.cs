@@ -145,16 +145,7 @@ public sealed class AuditLogModel : ObservableModel
     {
         ArgumentNullException.ThrowIfNull(chooseFile);
         if (!TryBeginOpen(out AuditAnchor? anchor)) return;
-        string? file;
-        // #935: a picker that cannot hand back a local file (a cloud or content-provider document) refuses with an
-        // InvalidOperationException; that is a verdict to show, not an exception to let escape the async click handler,
-        // where the app's UI-thread handler would end the process.
-        try { file = await chooseFile().ConfigureAwait(true); }   // back on the caller's (UI) thread to show the result
-        catch (InvalidOperationException ex)
-        {
-            ShowVerdict($"NOT CHECKED: {ex.Message}", ok: false);
-            return;
-        }
+        string? file = await chooseFile().ConfigureAwait(true);   // back on the caller's (UI) thread to show the result
         if (file is null) return;
         ShowFile(file, anchor);
     }

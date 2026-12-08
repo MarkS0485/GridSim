@@ -126,11 +126,6 @@ public sealed class BandedArnoldiOperator : IArnoldiOperator
     public BandedArnoldiOperator(int n, int lower, int upper, Func<int, int, double> entry)
     {
         if (n < 1 || lower < 0 || upper < 0) throw new ArgumentOutOfRangeException(nameof(n));
-        // #882: a band wider than the matrix has no entries beyond n - 1; it is clamped there, so no row allocates for it and
-        // the widths below cannot overflow. Every loop is already bounded by 0 and n - 1, so the arithmetic is unchanged.
-        lower = Math.Min(lower, n - 1);
-        upper = Math.Min(upper, n - 1);
-        if (2L * lower + upper + 1 > Array.MaxLength) throw new ArgumentOutOfRangeException(nameof(lower), "The band is too wide.");
         _n = n; _kl = lower; _ku = upper;
         _rows = new double[n][];
         var colSum = new double[n];
@@ -467,8 +462,6 @@ public static class ArnoldiEigen
         int nev = Math.Min(options.Count, n);
         if (nev < 1) throw new ArgumentOutOfRangeException(nameof(options), "Count must be at least 1.");
         if (!(options.RelativeTolerance > 0)) throw new ArgumentOutOfRangeException(nameof(options), "RelativeTolerance must be above 0.");
-        // #544: an infinite tolerance would call every finite residual converged.
-        if (!double.IsFinite(options.RelativeTolerance)) throw new ArgumentOutOfRangeException(nameof(options), "RelativeTolerance must be finite.");
         int ncv = options.Ncv > 0 ? options.Ncv : Math.Max(3 * nev + 10, 40);
         ncv = Math.Min(ncv, n);
         if (ncv <= nev && nev < n) ncv = Math.Min(n, nev + 2);

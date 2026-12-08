@@ -3,7 +3,7 @@ using System.Globalization;
 namespace GridSim.Core.Presentation;
 
 /// <summary>
-/// The desktop app's (GridSim.App.Desktop) launch arguments, read and checked in one place so the rules can be unit-tested
+/// The desktop app's (GridSim.Wpf) launch arguments, read and checked in one place so the rules can be unit-tested
 /// without a window (D-DOC-074 and D-DOC-142, docs-session findings, October 2026).
 /// <para>
 /// The two defects this replaces, both in <c>MainWindow.OnLoaded</c>:
@@ -36,8 +36,7 @@ public sealed record DesktopLaunchArgs(
     IReadOnlyList<string> Errors)
 {
     /// <summary>The flags that take a value (the next word on the command line). Matched exactly, case-sensitively.</summary>
-    /// <remarks>#1453: a read-only view, so a caller cannot cast it back to an array and change what every later parse accepts.</remarks>
-    public static readonly IReadOnlyList<string> ValueFlags = Array.AsReadOnly(new[] { "--zone", "--back", "--bridge-source", "--tab" });
+    public static readonly IReadOnlyList<string> ValueFlags = new[] { "--zone", "--back", "--bridge-source", "--tab" };
 
     /// <summary>True when nothing on the command line was refused.</summary>
     public bool Ok => Errors.Count == 0;

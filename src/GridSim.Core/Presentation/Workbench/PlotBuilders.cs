@@ -339,12 +339,6 @@ public static class PlotBuilders
         return new PlotPanel(left, top, w, h, sx.Axis, sy.Axis, items(sx, sy).ToList());
     }
 
-    /// <summary>#601: the most ticks a linear axis may list; NiceStep gives at most about 2.5 x target + 2.</summary>
-    internal const int MaxLinearTicks = 1000;
-
-    /// <summary>#603: the decade range a log axis may use (Pow10 is finite and non-zero there).</summary>
-    private const int LogKMin = -307, LogKMax = 308;
-
     internal static Scale BuildScale(string label, bool log, IEnumerable<double> values, double p0, double p1, bool includeZero, int targetTicks)
     {
         double dmin = double.PositiveInfinity, dmax = double.NegativeInfinity;
@@ -358,13 +352,11 @@ public static class PlotBuilders
         if (log)
         {
             if (!any) { dmin = 1; dmax = 10; }
-            // #603: the decades are held to [1e-307, 1e308], where Pow10 is finite and non-zero. Subnormal data used to walk
-            // Pow10 down to 0 and data above 1e308 up to infinity; values outside the held decades map off the panel.
             int kmin = 0;
-            while (kmin > LogKMin && Pow10(kmin) > dmin) kmin--;
-            while (kmin < LogKMax - 1 && Pow10(kmin + 1) <= dmin) kmin++;
+            while (Pow10(kmin) > dmin) kmin--;
+            while (Pow10(kmin + 1) <= dmin) kmin++;
             int kmax = kmin;
-            while (kmax < LogKMax && Pow10(kmax) < dmax) kmax++;
+            while (Pow10(kmax) < dmax) kmax++;
             if (kmax == kmin) kmax++;
             var ticks = new List<PlotTick>();
             for (int k = kmin; k <= kmax; k++)
@@ -383,10 +375,6 @@ public static class PlotBuilders
         long ia = (long)Math.Floor(dmin / step + 1e-9);
         long ib = (long)Math.Ceiling(dmax / step - 1e-9);
         if (ib == ia) ib = ia + 1;
-        // #601: finite data whose span overflows a double (or lies beyond NiceStep's 1e300 step) would list millions of
-        // ticks. Such an axis cannot be drawn; refuse it before allocating. Every plotted span gives a handful of ticks.
-        if (!double.IsFinite(dmax - dmin) || (double)ib - ia > MaxLinearTicks)
-            throw new ArgumentException($"Axis '{label}': the plotted values span more than an axis can show.");
         double amin = Tick(ia, step, decimals), amax = Tick(ib, step, decimals);
         var lin = new List<PlotTick>();
         for (long i = ia; i <= ib; i++)
@@ -412,11 +400,8 @@ public static class PlotBuilders
     {
         double raw = span / target;
         int e = 0;
-        // #239 corerest-031: the exponent is held to [-300, 300]. A span that overflowed to infinity (finite data near
-        // +/-1.8e308) looped for ever (Pow10 overflows to infinity, which is <= infinity), and a span below about 1e-308
-        // walked Pow10 down to 0 and gave a zero step. Every span plots use lies well inside the bound, so no step changes.
-        while (e < 300 && Pow10(e + 1) <= raw) e++;
-        while (e > -300 && Pow10(e) > raw) e--;
+        while (Pow10(e + 1) <= raw) e++;
+        while (Pow10(e) > raw) e--;
         double frac = raw / Pow10(e);
         double m = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10;
         return (m * Pow10(e), Math.Max(0, -e));

@@ -92,12 +92,6 @@ internal sealed class ServiceRestoration
             steps = null; note = "";
             if (acNotRun) return true;
             if (trivialStart) return TryDirect(baseModel, actions, out steps, out note);
-            // #1429: the enumerator verifies at most RestorationStudy.MaxActions actions. A longer cumulative sequence used to be
-            // refused there and read as an AC failure of the tie (the section then waited for repair in a COMPLETE result);
-            // it is beyond what the study can verify, so the study is out of scope instead.
-            if (actions.Count > RestorationStudy.MaxActions)
-                throw new NetworkScopeException(FormattableString.Invariant(
-                    $"Restoring after the failure of branch {k} needs {actions.Count} cumulative switching actions; the AC verifier enumerates at most {RestorationStudy.MaxActions}. Disable AC verification or study fewer ties."));
             RestorationStudyResult result;
             Dictionary<int, int> back;
             try

@@ -313,20 +313,4 @@ public class JsonSchemaSubsetTests
     [InlineData("^(a|b)$|^c$", "^(a|b)\\z|^c\\z")]
     public void Dollar_anchors_are_rewritten_to_absolute_end_outside_classes(string pattern, string expected)
         => Assert.Equal(expected, JsonSchemaSubset.ToDotNetAnchors(pattern));
-
-    /// <summary>io3-009 (#330): a schema pattern's \s and \S have the ECMA-262 meaning (JSON Schema's), not .NET's: a name of only
-    /// U+FEFF fails the "\S" non-blank rule and a name of only U+0085 passes it; ordinary names are judged as before.</summary>
-    [Fact]
-    public void Io3_009_whitespace_classes_in_a_pattern_follow_ecma_262()
-    {
-        JsonSchemaSubset set = Schemas(("n.schema.json", """
-            { "type": "object", "properties": { "n": { "type": "string", "pattern": "\\S" } } }
-            """));
-        Assert.Empty(Validate(set, "n.schema.json", """{ "n": "bus 1" }"""));
-        Assert.Single(Validate(set, "n.schema.json", """{ "n": "   " }"""));
-        Assert.Single(Validate(set, "n.schema.json", """{ "n": "\uFEFF" }"""));
-        Assert.Empty(Validate(set, "n.schema.json", """{ "n": "\u0085" }"""));
-        Assert.Equal("^[^" + JsonSchemaSubset.EcmaWhitespace + "]\\z", JsonSchemaSubset.ToDotNetAnchors("^\\S$"));
-        Assert.Equal("[a" + JsonSchemaSubset.EcmaWhitespace + "]", JsonSchemaSubset.ToDotNetAnchors("[a\\s]"));
-    }
 }

@@ -10,21 +10,13 @@ namespace GridSim.Core.Analysis.Probabilistic;
 /// any thread and give the same bits.
 ///
 /// <para>Monte Carlo: draw <c>sample</c> of the <see cref="CounterStream"/> keyed (seed, domain + ":u", index = dim).
-/// Quasi-Monte Carlo: coordinate <c>dim</c> of Sobol point <c>sample + 1</c> (unscrambled: the origin, point 0, is never
-/// used), or of Sobol point <c>sample</c> with the digital shift keyed (seed, domain + ":rep" + replicate) so each replicate
-/// is an independent randomisation.</para>
-///
-/// <para>Why the unscrambled set skips the origin (bug hunt 2026-11-28, CBH-023): point 0 is (0, 0, ...), and every inverse
-/// CDF maps u = 0 to the bottom of its law, so the first sample put every input at its lowest value at once (in adequacy,
-/// every unit on outage, even a unit that is always available), with weight 1/N. Loss-of-load indices of reliable systems
-/// came out as exactly 1/N, orders of magnitude above the true value. The shifted set moves the origin to a random corner
-/// and is unchanged.</para>
+/// Quasi-Monte Carlo: coordinate <c>dim</c> of Sobol point <c>sample</c>; unscrambled, or with the digital shift keyed
+/// (seed, domain + ":rep" + replicate) so each replicate is an independent randomisation.</para>
 /// </summary>
 public sealed class UniformSource
 {
     private readonly CounterStream[]? _streams;
     private readonly SobolSequence? _sobol;
-    private readonly ulong _pointOffset;   // 1 for unscrambled quasi-Monte Carlo (skip the origin), else 0
 
     /// <summary>The method.</summary>
     public ProbabilisticMethod Method { get; }
@@ -48,7 +40,6 @@ public sealed class UniformSource
                 break;
             case ProbabilisticMethod.QuasiMonteCarlo:
                 _sobol = new SobolSequence(dimension);
-                _pointOffset = 1;
                 break;
             default:
                 _sobol = new SobolSequence(dimension, seed, domain + ":rep" + replicate.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -58,7 +49,7 @@ public sealed class UniformSource
 
     /// <summary>Coordinate <paramref name="dim"/> of sample <paramref name="sample"/>, in [0, 1).</summary>
     public double U(long sample, int dim) =>
-        _streams is not null ? _streams[dim].Uniform((ulong)sample) : _sobol!.Coordinate((ulong)sample + _pointOffset, dim);
+        _streams is not null ? _streams[dim].Uniform((ulong)sample) : _sobol!.Coordinate((ulong)sample, dim);
 }
 
 /// <summary>The shape of a sampled run: samples per replicate and replicates (1 except for shifted quasi-Monte Carlo).</summary>

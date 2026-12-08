@@ -38,9 +38,7 @@ public sealed record ConnectionRuleSet(string Id, string Title, RuleProvenance P
     {
         var problems = new List<string>();
         JsonDocument doc;
-        // #653: a key given twice (two "limit"s in one rule) let one silently win, so a rule could carry conflicting limits
-        // and still report compliant. Refused at the parse, anywhere in the document.
-        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false }); }
+        try { doc = JsonDocument.Parse(json); }
         catch (JsonException ex) { throw new FormatException("rule file is not valid JSON: " + ex.Message); }
         using (doc)
         {
@@ -85,10 +83,6 @@ public sealed record ConnectionRuleSet(string Id, string Title, RuleProvenance P
                     if (lim.HasValue && clause.Length == 0) problems.Add($"{w}: a limit needs the clause it was read from");
                     if (Str(e, "quantity").Length == 0) problems.Add($"{w}: quantity is required");
                     var when = new List<RuleCondition>();
-                    // #537: a "when" that is present but not an array ({} or "x") was read as no condition at all, so a
-                    // conditional rule became unconditional; it is a problem in the file.
-                    if (e.TryGetProperty("when", out JsonElement wk) && wk.ValueKind != JsonValueKind.Array)
-                        problems.Add($"{w}: when must be an array of conditions");
                     if (e.TryGetProperty("when", out JsonElement we) && we.ValueKind == JsonValueKind.Array)
                     {
                         int j = 0;
@@ -197,15 +191,13 @@ public static class RuleSetEngine
             string? skipped = null; bool unmet = false;
             foreach (RuleCondition c in r.When)
             {
-                // Sweep protection-023: a quantity that is not a finite number (the NaN of an INCOMPLETE Stage 2C) is missing evidence,
-                // not a value: it used to make a condition false (NOT APPLICABLE) or a comparison fail (NON-COMPLIANT). It is not supplied.
-                if (!quantities.TryGetValue(c.Quantity, out double cv) || !double.IsFinite(cv)) { skipped = $"condition quantity '{c.Quantity}' not supplied"; break; }
+                if (!quantities.TryGetValue(c.Quantity, out double cv)) { skipped = $"condition quantity '{c.Quantity}' not supplied"; break; }
                 if (!Holds(c, cv)) { unmet = true; break; }
             }
             if (skipped is not null) { results.Add(Make(RuleOutcome.NotEvaluated, null, null, skipped)); continue; }
             if (unmet) { results.Add(Make(RuleOutcome.NotApplicable, null, null, "a condition of the rule is not met")); continue; }
             if (r.Limit is null) { results.Add(Make(RuleOutcome.OutOfScope, null, null, "limit value AWAITING STANDARD TEXT")); continue; }
-            if (!quantities.TryGetValue(r.Quantity, out double v) || !double.IsFinite(v)) { results.Add(Make(RuleOutcome.NotEvaluated, null, null, $"quantity '{r.Quantity}' not supplied")); continue; }
+            if (!quantities.TryGetValue(r.Quantity, out double v)) { results.Add(Make(RuleOutcome.NotEvaluated, null, null, $"quantity '{r.Quantity}' not supplied")); continue; }
             (bool ok, double margin) = r.Comparison switch
             {
                 "<=" => (v <= r.Limit.Value, r.Limit.Value - v),
@@ -229,12 +221,10 @@ public static class Quantities
     public static IReadOnlyDictionary<string, double> FromAssessment(ConnectionAssessmentResult r)
     {
         var d = new SortedDictionary<string, double>(StringComparer.Ordinal) { ["harmonic.thd_planning_level_pct"] = r.ThdPlanningLevelPct };
-        // Sweep protection-023: an INCOMPLETE Stage 2C carries NaN for the THD it could not predict; that is no quantity at all,
-        // so it is left out (the rule engine then reports the rule NOT EVALUATED and the verdict INCOMPLETE).
         if (r.Stage2C is G55Stage2CResult s)
         {
-            if (double.IsFinite(s.ThdPredictedPct)) d["harmonic.thd_predicted_pct"] = s.ThdPredictedPct;
-            if (double.IsFinite(s.ThdIncrementalPct)) d["harmonic.thd_incremental_pct"] = s.ThdIncrementalPct;
+            d["harmonic.thd_predicted_pct"] = s.ThdPredictedPct;
+            d["harmonic.thd_incremental_pct"] = s.ThdIncrementalPct;
         }
         return d;
     }

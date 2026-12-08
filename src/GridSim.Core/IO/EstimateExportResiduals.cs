@@ -38,8 +38,7 @@ public static class EstimateExportResiduals
         ArgumentNullException.ThrowIfNull(path);
         string text = GridSim.Core.IO.InputFileLimits.ReadAllText(path);   // IOException / FileNotFoundException propagate as input errors
         JsonDocument doc;
-        // io-021 (#235): a key given twice ('converged', a row's 'sigma') is refused, not read as one of its values.
-        try { doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false }); }
+        try { doc = JsonDocument.Parse(text); }
         catch (JsonException ex) { throw new InvalidDataException($"'{path}' is not valid JSON: {ex.Message}", ex); }
 
         using (doc)

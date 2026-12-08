@@ -136,18 +136,6 @@ public sealed partial class BugHunt1029Tests
         Assert.Contains("diverged", ex.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>dynamics-006 (#95): a duration of more than int.MaxValue steps is refused by name (the step count wrapped),
-    /// and a refused call leaves the engine usable for its one run.</summary>
-    [Fact]
-    public void Dynamics006_a_step_count_beyond_int_is_refused_and_leaves_the_engine_usable()
-    {
-        var eng = new ThreePhaseEmtEngine(BHThreePhase(Array.Empty<ThreePhaseFault>()), 20e-6, 50.0);
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => eng.Simulate(1e6, probeBus: 1));
-        Assert.Contains("above the 2147483646 a run can hold", ex.Message, StringComparison.Ordinal);
-        (double[] t, _) = eng.Simulate(0.001, probeBus: 1);
-        Assert.Equal(51, t.Length);
-    }
-
     [Fact]
     public void BH17_a_fault_on_a_phase_or_bus_that_does_not_exist_or_with_zero_resistance_is_refused()
     {

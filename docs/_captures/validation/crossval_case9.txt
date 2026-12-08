@@ -1,7 +1,5 @@
 $ gridsim crossval case9
-[crossval] solved 'case9' (converged, 5 iters) -> results\crossval-case9\solve-export.json
-[crossval] solve tolerance 1E-14 pu (the tightest of 1e-8 ... 1e-15 that converged; final mismatch 3.668E-015 pu)
-[crossval] Python: D:\Python312\python.exe (from GRIDSIM_PYTHON)
-[crossval] sidecar unavailable (D:\Python312\python.exe): crossval: SKIPPED (exit 77): the Python package 'numpy' is not installed in D:\Python312\python.exe (No module named 'numpy'). Nothing was validated. Install it (pip install numpy) or run this script with an interpreter that has it.
-           install pandapower into that interpreter (pip install pandapower), or point GRIDSIM_PYTHON at one that has it (or activate its virtual environment). The export is at results\crossval-case9\solve-export.json.
+[crossval] solved 'case9' (converged, 4 iters) -> src\GridSim.Cli\bin\Release\net10.0\results\crossval-case9\solve-export.json
+[crossval] sidecar unavailable (python): crossval: pandapower not installed (pip install pandapower)
+           install pandapower to run the diff (pip install pandapower). The export is at src\GridSim.Cli\bin\Release\net10.0\results\crossval-case9\solve-export.json.
 [exit 77]

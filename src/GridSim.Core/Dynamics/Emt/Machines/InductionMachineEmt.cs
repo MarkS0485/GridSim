@@ -55,10 +55,6 @@ public sealed class InductionMachineEmt : FluxMachineElement
         if (!(m.MBase > 0) || !(m.RatedKv > 0)) throw R("The induction machine needs a positive MBASE and RATEKV.");
         if (!(m.RaPu >= 0) || !(m.XaPu >= 0) || !(m.XmPu > 0) || !(m.R1Pu > 0) || !(m.X1Pu >= 0)) throw R("The induction machine circuit needs RA, XA, X1 not negative, XM and R1 positive.");
         if (!(d.InertiaSeconds > 0) || !double.IsFinite(d.InertiaSeconds)) throw R("The inertia constant must be finite and positive.");
-        // #865: the sign checks above let +Infinity through into the inductance and resistance matrices.
-        if (!double.IsFinite(m.MBase) || !double.IsFinite(m.RatedKv) || !double.IsFinite(m.RaPu) || !double.IsFinite(m.XaPu) || !double.IsFinite(m.XmPu)
-            || !double.IsFinite(m.R1Pu) || !double.IsFinite(m.X1Pu))
-            throw R("The induction machine's MBASE, RATEKV and circuit values must be finite.");
         return d;
     }
 

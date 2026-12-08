@@ -62,11 +62,11 @@ public static class PhysicsFeasibility
             double vm = result.Vm[i];
             // A non-finite voltage is outside every band (both comparisons below are false for NaN).
             if (!double.IsFinite(vm))
-                violations.Add(new("VmBand", result.BusIds[i], -1, vm, lo, FormattableString.Invariant($"Vm {vm} is not a finite number")));
+                violations.Add(new("VmBand", result.BusIds[i], -1, vm, lo, $"Vm {vm} is not a finite number"));
             else if (vm < lo - VmBandTolPu)
-                violations.Add(new("VmBand", result.BusIds[i], -1, vm, lo, FormattableString.Invariant($"Vm {vm:F4} below {lo:F3} pu")));
+                violations.Add(new("VmBand", result.BusIds[i], -1, vm, lo, $"Vm {vm:F4} below {lo:F3} pu"));
             else if (vm > hi + VmBandTolPu)
-                violations.Add(new("VmBand", result.BusIds[i], -1, vm, hi, FormattableString.Invariant($"Vm {vm:F4} above {hi:F3} pu")));
+                violations.Add(new("VmBand", result.BusIds[i], -1, vm, hi, $"Vm {vm:F4} above {hi:F3} pu"));
         }
 
         // Generator reactive capability, aggregated per bus (co-located machines share the bus injection).
@@ -90,7 +90,7 @@ public static class PhysicsFeasibility
                 // so the unit was never checked. It is refused by name instead.
                 if (double.IsNaN(g.Qmin) || double.IsPositiveInfinity(g.Qmin) || double.IsNaN(g.Qmax) || double.IsNegativeInfinity(g.Qmax))
                     throw new ArgumentException(
-                        FormattableString.Invariant($"PhysicsFeasibility: the generator at bus {g.Bus} has reactive limits [{g.Qmin}, {g.Qmax}] MVAr; a limit must be a number, Qmin may be -Infinity and Qmax +Infinity."),
+                        $"PhysicsFeasibility: the generator at bus {g.Bus} has reactive limits [{g.Qmin}, {g.Qmax}] MVAr; a limit must be a number, Qmin may be -Infinity and Qmax +Infinity.",
                         nameof(model));
                 qMin[g.Bus] = qMin.GetValueOrDefault(g.Bus, 0.0) + g.Qmin;
                 qMax[g.Bus] = qMax.GetValueOrDefault(g.Bus, 0.0) + g.Qmax;
@@ -112,9 +112,9 @@ public static class PhysicsFeasibility
                 double qg = result.QInjMvar[i] + qLoad;
                 double tol = GenQTolMvar;
                 if (!double.IsInfinity(lo) && qg < lo - tol)
-                    violations.Add(new("GenQ", busId, -1, qg, lo, FormattableString.Invariant($"Qg {qg:F2} below Qmin {lo:F2} MVAr")));
+                    violations.Add(new("GenQ", busId, -1, qg, lo, $"Qg {qg:F2} below Qmin {lo:F2} MVAr"));
                 else if (!double.IsInfinity(hi) && qg > hi + tol)
-                    violations.Add(new("GenQ", busId, -1, qg, hi, FormattableString.Invariant($"Qg {qg:F2} above Qmax {hi:F2} MVAr")));
+                    violations.Add(new("GenQ", busId, -1, qg, hi, $"Qg {qg:F2} above Qmax {hi:F2} MVAr"));
             }
         }
 
@@ -127,7 +127,7 @@ public static class PhysicsFeasibility
             {
                 double s = lf.LoadingPercent / 100.0 * lf.RatingMva;
                 violations.Add(new("Rating", lf.From, lf.To, s, lf.RatingMva,
-                    FormattableString.Invariant($"branch {lf.From}->{lf.To} at {lf.LoadingPercent:F1}% of {lf.RatingMva:F0} MVA")));
+                    $"branch {lf.From}->{lf.To} at {lf.LoadingPercent:F1}% of {lf.RatingMva:F0} MVA"));
             }
 
         return violations;

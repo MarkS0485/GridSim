@@ -66,8 +66,6 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
     {
         ArgumentNullException.ThrowIfNull(engine);
         if (maxPasses < 1) throw new ArgumentOutOfRangeException(nameof(maxPasses), maxPasses, "at least one pass is needed");
-        // #910: an undefined rule used to fall to the switch's last arm and share equally.
-        if (!Enum.IsDefined(rule)) throw new ArgumentOutOfRangeException(nameof(rule), rule, "ParticipationRule must be Pmax, Pg or Equal.");
         _engine = engine; _rule = rule; _maxPasses = maxPasses;
     }
 
@@ -103,9 +101,6 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
 
     /// <summary>Solve <paramref name="model"/> with the slack distributed.</summary>
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
-        => SolveUnstamped(model, options).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
-
-    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options)
     {
         ArgumentNullException.ThrowIfNull(model);
         LastNote = null;
@@ -169,7 +164,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
                 // still wants more in the same direction, so a larger K places nothing more: the next pass would solve
                 // the same dispatch and find the same excess. The loop used to run all its passes, grow K by the
                 // shortfall each time and end with the generic note; it now stops here and says why.
-                LastNote = FormattableString.Invariant($"every participating unit is at a limit; {unplaced + e:R} MW of the imbalance could not be shared");
+                LastNote = $"every participating unit is at a limit; {unplaced + e:R} MW of the imbalance could not be shared";
                 return NotConverged(r);
             }
             k += e;
@@ -301,7 +296,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
                 foreach (int s in islands)
                     if (Math.Abs(unplaced[s]) > ToleranceMw)
                     {
-                        LastNote = FormattableString.Invariant($"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s]:R} MW of its imbalance could not be shared");
+                        LastNote = $"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s]:R} MW of its imbalance could not be shared";
                         return NotConverged(r);
                     }
                 return r;
@@ -310,7 +305,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
                 if (AtLimitAndShortInSameDirection(unplaced[s], excess[s]))
                 {
                     // GR-052: this island can never settle (see the single-reference path), so neither can the loop.
-                    LastNote = FormattableString.Invariant($"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s] + excess[s]:R} MW of its imbalance could not be shared");
+                    LastNote = $"every participating unit in the island of reference bus {s} is at a limit; {unplaced[s] + excess[s]:R} MW of its imbalance could not be shared";
                     return NotConverged(r);
                 }
             foreach (int s in islands) k[s] += excess[s];
@@ -346,7 +341,7 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
             {
                 double f = _factors[i];
                 if (!double.IsFinite(f) || f < 0.0)
-                    throw new ArgumentException(FormattableString.Invariant($"Distributed slack: participation factor {i} is {f}; each must be finite and 0 or more."));
+                    throw new ArgumentException($"Distributed slack: participation factor {i} is {f}; each must be finite and 0 or more.");
                 a[i] = model.Generators[i].PowerFlowOnly ? 0.0 : f;
             }
         }
@@ -387,18 +382,12 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
         var pg = (double[])pg0.Clone();
         var fixedAt = new bool[g];
         for (int i = 0; i < g; i++) if (alpha[i] == 0.0) fixedAt[i] = true;
-        // #474: with nothing to share the loop used to stop before any bound check, so a participating unit scheduled
-        // outside [lo, hi] was returned unchanged (and the solve reported settled). Such a unit now goes through the
-        // rounds below, which fix it at its bound and share what that moved among the rest. When every participating unit
-        // is within its range this flag is false and the early stop is taken exactly as before.
-        bool outsideRange = false;
-        for (int i = 0; i < g; i++) if (!fixedAt[i] && (pg0[i] > hi[i] || pg0[i] < lo[i])) outsideRange = true;
         double remaining = k;
         for (int round = 0; round <= g; round++)
         {
             double sum = 0.0;
             for (int i = 0; i < g; i++) if (!fixedAt[i]) sum += alpha[i];
-            if (!(sum > 0.0) || (remaining == 0.0 && !outsideRange)) break;
+            if (!(sum > 0.0) || remaining == 0.0) break;
             bool clamped = false;
             for (int i = 0; i < g; i++)
             {
@@ -442,21 +431,5 @@ public sealed class DistributedSlackPowerFlow : IPowerFlowSolver
         TotalLossMvar = r.TotalLossMvar,
         LineFlows = r.LineFlows,
         SolvedBusTypes = r.SolvedBusTypes,
-        // numerics-002 (#79): every other field of the engine's result describes the same reported state, so it is kept (the
-        // device results and notes, the sweep step and the Newton retry were dropped); only Converged and Status change.
-        SweepVoltageStepPu = r.SweepVoltageStepPu,
-        NewtonRetry = r.NewtonRetry,
-        NewtonRetryNote = r.NewtonRetryNote,
-        LccLinks = r.LccLinks,
-        LccNote = r.LccNote,
-        VscLinks = r.VscLinks,
-        VscNote = r.VscNote,
-        MtdcLinks = r.MtdcLinks,
-        MtdcNote = r.MtdcNote,
-        FactsDevices = r.FactsDevices,
-        StaticVarCompensators = r.StaticVarCompensators,
-        FactsNote = r.FactsNote,
-        InductionMachines = r.InductionMachines,
-        InductionNote = r.InductionNote,
     };
 }

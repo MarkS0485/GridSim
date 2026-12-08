@@ -110,12 +110,6 @@ public static class GeoLocator
     public static (GridModel model, int matched, int total) Apply(
         GridModel model, IReadOnlyDictionary<string, (double Lon, double Lat)> substations, bool spreadUnmatched = true)
     {
-        // #1368: a caller's map is checked as the file reader's is: a NaN coordinate projected to a NaN position (the clamp
-        // passes NaN through) and was written into the model as a placed bus. A non-finite coordinate is refused.
-        ArgumentNullException.ThrowIfNull(substations);
-        foreach (KeyValuePair<string, (double Lon, double Lat)> kv in substations)
-            if (!double.IsFinite(kv.Value.Lon) || !double.IsFinite(kv.Value.Lat))
-                throw new ArgumentException($"Substation '{kv.Key}' has a non-finite longitude or latitude.", nameof(substations));
         int n = model.Buses.Count;
         var x = new double[n];
         var y = new double[n];

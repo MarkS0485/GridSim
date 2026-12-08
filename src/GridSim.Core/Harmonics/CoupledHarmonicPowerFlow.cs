@@ -81,12 +81,6 @@ public static class CoupledHarmonicPowerFlow
         double tol = 1e-10,
         int maxIter = 50)
     {
-        // protection-024 (#246): a NaN tolerance never ended the loop and a non-positive one never converged; maxIter < 1 reported
-        // not converged without one iteration. Refused as the other iterative solvers refuse them.
-        if (!(double.IsFinite(tol) && tol > 0.0))
-            throw new ArgumentOutOfRangeException(nameof(tol), tol, "Coupled harmonic power flow: the tolerance must be a finite number above 0.");
-        if (maxIter < 1)
-            throw new ArgumentOutOfRangeException(nameof(maxIter), maxIter, "Coupled harmonic power flow: the iteration limit must be at least 1.");
         HarmonicModelOptions opt = options ?? new HarmonicModelOptions();
         HarmonicPenetration.RefuseTriplensIfBalanced(sources, opt);   // R029: same contract as penetration
         HarmonicPenetration.RefuseUnknownSourceBuses(model, sources, "Coupled harmonic power flow");
@@ -97,13 +91,10 @@ public static class CoupledHarmonicPowerFlow
         var busIds = new int[n];
         for (int i = 0; i < n; i++) { index[model.Buses[i].Id] = i; busIds[i] = model.Buses[i].Id; }
 
-        // The bus indices that carry a source (where the coupling admittance/injection apply), and how many converters sit on
-        // each. protection-024 (#246): every converter is its own Norton branch - n sources on one bus add n x Yc(h) and each
-        // source's injection is evaluated on its own base current (the bus set added ONE Yc and one injection per bus).
-        var sourcesAt = new Dictionary<int, int>();
+        // The bus indices that carry a source (where the coupling admittance/injection apply).
+        var sourceBusIdx = new HashSet<int>();
         foreach (HarmonicSource src in sources)
-            if (index.TryGetValue(src.Bus, out int bi))
-                sourcesAt[bi] = sourcesAt.TryGetValue(bi, out int c) ? c + 1 : 1;
+            if (index.TryGetValue(src.Bus, out int bi)) sourceBusIdx.Add(bi);
 
         IReadOnlyList<int> orders = opt.Orders;
         var voltage = new Complex[orders.Count][];
@@ -116,15 +107,13 @@ public static class CoupledHarmonicPowerFlow
             var v = new Complex[n];
             if (h != 1)
             {
-                // each source's own base injection at this order, in source order
-                var perSource = new List<(int Bus, Complex Base)>();
+                var baseInj = new Complex[n];
                 bool any = false;
                 foreach (HarmonicSource src in sources)
                     if (index.TryGetValue(src.Bus, out int bi))
                     {
                         Complex ih = src.InjectionAt(h);
-                        perSource.Add((bi, ih));
-                        if (ih != Complex.Zero) any = true;
+                        if (ih != Complex.Zero) { baseInj[bi] += ih; any = true; }
                     }
 
                 if (any)
@@ -134,7 +123,7 @@ public static class CoupledHarmonicPowerFlow
 
                     // Fold the converter Norton admittance into Y at each source bus (damps + stabilises).
                     Complex ysh = coupling.ShuntAdmittance(h);
-                    ComplexCsr yc = ysh == Complex.Zero ? y : WithDiagonalShunts(y, sourcesAt, ysh);
+                    ComplexCsr yc = ysh == Complex.Zero ? y : WithDiagonalShunts(y, sourceBusIdx, ysh);
 
                     // yc is fixed for this order; the fixed-point loop solves it against a fresh injection
                     // vector each iteration - so factor it ONCE and back-substitute per iteration instead of
@@ -145,14 +134,14 @@ public static class CoupledHarmonicPowerFlow
                         ?? throw new SingularHarmonicNetworkException("Coupled harmonic power flow", h);
 
                     var inj = new Complex[n];
-                    foreach ((int bi, Complex ib) in perSource) inj[bi] += coupling.Injection(h, Complex.Zero, ib);
+                    foreach (int bi in sourceBusIdx) inj[bi] = coupling.Injection(h, Complex.Zero, baseInj[bi]);
                     v = fac.Solve(inj) ?? throw new SingularHarmonicNetworkException("Coupled harmonic power flow", h);
 
                     int iter = 0;
                     for (; iter < maxIter; iter++)
                     {
                         var newInj = new Complex[n];
-                        foreach ((int bi, Complex ib) in perSource) newInj[bi] += coupling.Injection(h, v[bi], ib);
+                        foreach (int bi in sourceBusIdx) newInj[bi] = coupling.Injection(h, v[bi], baseInj[bi]);
                         Complex[] vNew = fac.Solve(newInj)
                             ?? throw new SingularHarmonicNetworkException("Coupled harmonic power flow", h);
                         double maxDelta = 0;
@@ -184,15 +173,14 @@ public static class CoupledHarmonicPowerFlow
         return new CoupledHarmonicResult(result, worstIters, allConverged, coupling.Provenance);
     }
 
-    /// <summary>A copy of <paramref name="y"/> with <paramref name="shunt"/> added to each given bus's diagonal once per converter
-    /// on it.</summary>
-    private static ComplexCsr WithDiagonalShunts(ComplexCsr y, Dictionary<int, int> convertersAt, Complex shunt)
+    /// <summary>A copy of <paramref name="y"/> with an extra shunt admittance added to the given buses' diagonals.</summary>
+    private static ComplexCsr WithDiagonalShunts(ComplexCsr y, HashSet<int> busIdx, Complex shunt)
     {
         var b = new ComplexCsr.Builder(y.N);
         for (int i = 0; i < y.N; i++)
             for (int k = y.RowPtr[i]; k < y.RowPtr[i + 1]; k++)
                 b.Add(i, y.ColIdx[k], y.G[k], y.B[k]);
-        foreach ((int i, int count) in convertersAt) b.Add(i, i, count * shunt.Real, count * shunt.Imaginary);
+        foreach (int i in busIdx) b.Add(i, i, shunt.Real, shunt.Imaginary);
         return b.Build();
     }
 }

@@ -59,7 +59,7 @@ intervals); 2 usage.
 | Flag | Default | Meaning |
 |---|---|---|
 | `--devices` | required | The `gridsim-devices/1` file. |
-| `--curves` | the installed `data/protection-curves` | A directory of curve data files to use instead. Without it the verbs read only the `data/protection-curves` folder beside the program (never one found in a folder above it); when that folder is missing, stderr says so (`warning: protection curves: the shipped curve folder '...' is missing ...`) and only the built-in equation families remain, so a device naming a tabulated curve is refused when it is bound. |
+| `--curves` | the installed `data/protection-curves` | A directory of curve data files to use instead. |
 
 Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file.csv>` write the result to a file
 ([Result files](#result-files)).

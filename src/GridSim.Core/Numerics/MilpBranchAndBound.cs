@@ -313,21 +313,6 @@ public static class MilpBranchAndBound
                         return (null, double.NaN, FormattableString.Invariant($"the rounded integer point breaks row {i} by {axRounded[i] - lp.B[i]:R}"), true);
             }
         }
-        double[] solved = anyContinuous ? (double[])result.Clone() : result;
-        SnapContinuous(lp, integer, flo, fhi, result, solved, o);
-        double obj = 0;
-        for (int j = 0; j < n; j++) obj += lp.C[j] * result[j];
-        return (result, obj, null, false);
-    }
-
-    /// <summary>Puts the integers on their fixed values and each continuous column within the tolerance of a finite bound
-    /// on it, keeping the snap only when no row breaks (CBH-010, numerics-003). <paramref name="result"/> is updated in place;
-    /// <paramref name="solved"/> is the integers-fixed LP's own point. (Moved out of Polish unchanged, as a test seam.)</summary>
-    internal static void SnapContinuous(SparseLpProblem lp, bool[] integer, double[] flo, double[] fhi, double[] result,
-        double[] solved, MilpOptions o)
-    {
-        int n = lp.Columns;
-        bool snapped = false;
         for (int j = 0; j < n; j++)
         {
             if (integer[j]) result[j] = flo[j];
@@ -338,39 +323,12 @@ public static class MilpBranchAndBound
                 double v = Math.Min(Math.Max(result[j], flo[j]), fhi[j]);
                 if (double.IsFinite(flo[j]) && v - flo[j] <= o.LpTolerance * (1 + Math.Abs(flo[j]))) v = flo[j];
                 if (double.IsFinite(fhi[j]) && fhi[j] - v <= o.LpTolerance * (1 + Math.Abs(fhi[j]))) v = fhi[j];
-                if (v != result[j]) snapped = true;
                 result[j] = v;
             }
         }
-        // CBH-010 (bug hunt 2026-11-28): the snap moves a column by up to the tolerance, and a row with a large coefficient
-        // turns that into a large residual (1e6 x 5e-10 broke an equality by 5e-4 and the broken point was reported Optimal
-        // with a better objective). The snapped point is kept only if no row's residual grows by more than the tolerance
-        // over the integers-fixed LP's own (the NUM-22 rule of the all-integer branch); otherwise the continuous columns
-        // keep the LP's values (clamped to their bounds). A snap that keeps every row is made exactly as before.
-        if (snapped && BreaksARow(lp, result, solved, o) is not null)
-        {
-            for (int j = 0; j < n; j++)
-                if (!integer[j]) result[j] = Math.Min(Math.Max(solved[j], flo[j]), fhi[j]);
-            // Sweep numerics-003: the clamp alone moves a column that the LP left just outside its bound (within the
-            // simplex's own post-solve tolerance), and a large coefficient can turn that into a broken row too; then
-            // the continuous columns keep the LP's own point, which the simplex verified against every row and bound.
-            if (BreaksARow(lp, result, solved, o) is not null)
-                for (int j = 0; j < n; j++)
-                    if (!integer[j]) result[j] = solved[j];
-        }
-    }
-
-    /// <summary>The first row whose residual at <paramref name="candidate"/> exceeds its residual at <paramref name="reference"/>
-    /// by more than the tolerance (scaled by 1 + |b_i|), or null when none does.</summary>
-    private static int? BreaksARow(SparseLpProblem lp, double[] candidate, double[] reference, MilpOptions o)
-    {
-        var axC = new double[lp.Rows];
-        var axR = new double[lp.Rows];
-        foreach ((int row, int col, double val) in lp.A) { axC[row] += val * candidate[col]; axR[row] += val * reference[col]; }
-        for (int i = 0; i < lp.Rows; i++)
-            if (!(Math.Abs(axC[i] - lp.B[i]) <= Math.Abs(axR[i] - lp.B[i]) + o.LpTolerance * (1 + Math.Abs(lp.B[i]))))
-                return i;
-        return null;
+        double obj = 0;
+        for (int j = 0; j < n; j++) obj += lp.C[j] * result[j];
+        return (result, obj, null, false);
     }
 
     private static void BoundsOf(int id, List<Node> nodes, double[] rootLo, double[] rootHi, double[] lo, double[] hi)

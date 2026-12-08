@@ -326,7 +326,7 @@ eight comment lines naming the build and machine, then one row per timestamp:
 |---|---|
 | `index` | Step number from 0. |
 | `time_utc` | The series timestamp. |
-| `load_factor` | The multiplier applied to the case. Every bus's real and reactive demand is scaled by it, every generator not on a slack bus is scaled by it, and each island's slack bus re-balances its own island. |
+| `load_factor` | The multiplier applied to the case. Every bus's real and reactive demand is scaled by it, every generator not on the first slack bus is scaled by it, and the slack bus re-balances. |
 | `converged`, `iterations`, `max_mismatch` | The solve's outcome; the mismatch is per unit. |
 | `total_loss_mw` | Network loss at that step. |
 | `vmin_pu`, `vmax_pu` | Lowest and highest bus voltage. |

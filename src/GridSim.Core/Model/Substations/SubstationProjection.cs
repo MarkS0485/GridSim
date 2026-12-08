@@ -125,11 +125,6 @@ public static class SubstationProjection
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(states);
         options ??= new SubstationProjectionOptions();
-        // #1052: an undefined option value used to fall through to Compact numbering / refusing unstated switches.
-        if (!Enum.IsDefined(options.Unspecified))
-            throw new ArgumentException($"Projection option Unspecified {(int)options.Unspecified} is not Refuse or UseNormalState.", nameof(options));
-        if (!Enum.IsDefined(options.Numbering))
-            throw new ArgumentException($"Projection option Numbering {(int)options.Numbering} is not NodeRank or Compact.", nameof(options));
         model.Validate();
 
         // ---- resolve every switch state ----
@@ -284,14 +279,8 @@ public static class SubstationProjection
         var starBuses = new List<Bus>();
         var starPoints = new SortedDictionary<string, int>(StringComparer.Ordinal);
         int starBase = options.Numbering == BusNumbering.NodeRank ? nodes.Length : busRoots.Count;
-        // corerest-019 (#171): under NodeRank a star bus id is fixed by the unit's ordinal rank among ALL three-winding units
-        // (starBase + rank + 1), so a unit that drops out of one switching state no longer renumbers the star buses after
-        // it. Compact keeps the projected count (contiguous ids, which shift by design). With every unit projected the two
-        // agree, so a state in which no unit drops out is numbered exactly as before.
-        int starRank = -1;
         foreach (NbTransformer3W x in model.Transformers3W.OrderBy(x => x.Id, StringComparer.Ordinal))
         {
-            starRank++;
             string[] ends = { "hv", "mv", "lv" };
             int[] wb = { BusOfNode(x.NodeHv), BusOfNode(x.NodeMv), BusOfNode(x.NodeLv) };
             int live = wb.Count(b => b >= 0);
@@ -303,7 +292,7 @@ public static class SubstationProjection
                     $"terminal '{x.Id}.{ends[dead]}': {why}; fewer than two windings are on buses, so the unit is left out.", 0, 0));
                 continue;
             }
-            int star = starBase + (options.Numbering == BusNumbering.NodeRank ? starRank : starBuses.Count) + 1;
+            int star = starBase + starBuses.Count + 1;
             double kvHv = model.NominalKvOf(x.NodeHv) ?? 0;
             starBuses.Add(new Bus(star, BusType.Pq, 0, 0, 0, x.B * model.BaseMva, kvHv, 1.0, Name: x.Id + " star point"));
             starPoints[x.Id] = star;
@@ -373,28 +362,11 @@ public static class SubstationProjection
         {
             genBus.TryGetValue(pb.BusId, out List<NbGenerator>? gl);
             BusType type = gl is null ? BusType.Pq : gl.Any(g => g.Slack) ? BusType.Slack : BusType.Pv;
-            // #735: a slack bus holds its slack unit's voltage target (the first slack unit by id), not that of whichever
-            // unit sorts first; a bus without a slack unit keeps the first unit's target, as before. Units on one bus that
-            // ask for different targets are named in a warning (only one target can be held).
-            double vm = gl is null ? 1.0 : (type == BusType.Slack ? gl.First(g => g.Slack) : gl[0]).Vg;
-            if (gl is not null && gl.Any(g => g.Vg != vm))
-                warnings.Add($"bus {pb.BusId}: its generators ask for different voltage targets ({string.Join(", ", gl.Select(g => $"'{g.Id}' {g.Vg.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} pu"))}); the bus holds {vm.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} pu.");
+            double vm = gl is null ? 1.0 : gl[0].Vg;
             gridBuses.Add(new Bus(pb.BusId, type, pd.GetValueOrDefault(pb.BusId), qd.GetValueOrDefault(pb.BusId),
                 gs.GetValueOrDefault(pb.BusId), bs.GetValueOrDefault(pb.BusId), pb.NominalKv, vm, Name: pb.RepresentativeNode));
         }
         gridBuses.AddRange(starBuses);
-
-        // #1437 / #1439: every input is finite (SubstationModel.Validate), but a sum of them (a bus's loads or shunts, the
-        // demand and generation totals) or a star bus's B x BaseMva can still overflow. Such a projection is refused by
-        // name rather than returned with an infinite bus value or a NaN not-served total.
-        var overflow = new List<string>();
-        foreach (Bus b in gridBuses)
-            foreach ((double v, string what) in new[] { (b.Pd, "load MW"), (b.Qd, "load MVAr"), (b.Gs, "shunt MW"), (b.Bs, "shunt MVAr") })
-                if (!double.IsFinite(v)) overflow.Add($"bus {b.Id} ('{b.Name}'): its {what} is not a finite number once its equipment is added up.");
-        foreach ((double v, string what) in new[] { (demandTotal, "the demand total"), (demandServed, "the served demand"),
-                     (genTotal, "the generation total"), (genConnected, "the connected generation"), (demandTotal - demandServed, "the demand not served") })
-            if (!double.IsFinite(v)) overflow.Add($"{what} is not a finite number once the equipment is added up.");
-        if (overflow.Count > 0) throw new SubstationTopologyException(overflow);
         if (gridBuses.Count > 0 && gridBuses.All(b => b.Type != BusType.Slack))
             warnings.Add("no bus holds a slack generator in this switching state; a solver needs a reference.");
 

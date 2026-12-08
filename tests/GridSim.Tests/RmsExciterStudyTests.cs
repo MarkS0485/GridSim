@@ -291,7 +291,7 @@ public class RmsExciterStudyTests
     {
         // A field ceiling of 0.5 pu cannot hold any WSCC-9 machine's initial field, so no equilibrium exists.
         (GridModel model, PowerFlowResult pf, IReadOnlyList<SubtransientInit.MachineData> data) = Case();
-        Assert.Throws<RmsRefusedException>(() => RmsTransientStability.Study(
+        Assert.Throws<InvalidOperationException>(() => RmsTransientStability.Study(
             model, pf, data, faultBusId: FaultBus, onsetSeconds: 0.1, clearingSeconds: 0.05,
             f0: F0, stepSeconds: Step, durationSeconds: 0.5,
             exciters: Each(model, () => RmsExciter.FromSexs(0.1, 1.0, 100.0, 0.05, fieldMinPu: 0.0, fieldMaxPu: 0.5))));

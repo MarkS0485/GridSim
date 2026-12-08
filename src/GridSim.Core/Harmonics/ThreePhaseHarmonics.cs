@@ -22,27 +22,12 @@ public sealed class ThreePhaseHarmonicSource
     public ThreePhaseHarmonicSource(int bus, string sourceType, IReadOnlyDictionary<int, Complex[]> byOrder,
         ProvenanceTag provenance = ProvenanceTag.CuratedPlaceholder)
     {
-        ArgumentNullException.ThrowIfNull(byOrder);
-        // #1308: the map and every vector are copied (in the given order), and each vector must hold exactly three finite
-        // phase currents: a short one threw inside the penetration solve, a longer one had its extra phases ignored, and
-        // the caller's arrays, edited later, changed the source.
-        var copy = new Dictionary<int, Complex[]>(byOrder.Count);
-        foreach ((int order, Complex[] phases) in byOrder)
-        {
-            if (phases is null || phases.Length != 3)
-                throw new ArgumentException($"Three-phase harmonic source at bus {bus}: order {order} must give exactly three phase currents (A, B, C).", nameof(byOrder));
-            foreach (Complex c in phases)
-                if (!double.IsFinite(c.Real) || !double.IsFinite(c.Imaginary))
-                    throw new ArgumentException($"Three-phase harmonic source at bus {bus}: order {order} has a phase current that is not finite.", nameof(byOrder));
-            copy.Add(order, (Complex[])phases.Clone());
-        }
-        Bus = bus; SourceType = sourceType; Provenance = provenance; _byOrder = copy;
+        Bus = bus; SourceType = sourceType; Provenance = provenance; _byOrder = byOrder;
     }
 
-    /// <summary>The per-phase (length 3) injection current at <paramref name="order"/>, or zeros. #1308: a copy, so
-    /// editing it does not change the source.</summary>
+    /// <summary>The per-phase (length 3) injection current at <paramref name="order"/>, or zeros.</summary>
     public Complex[] InjectionAt(int order) =>
-        _byOrder.TryGetValue(order, out Complex[]? v) ? (Complex[])v.Clone() : new Complex[3];
+        _byOrder.TryGetValue(order, out Complex[]? v) ? v : new Complex[3];
 
     public IEnumerable<int> Orders => _byOrder.Keys;
 
@@ -182,19 +167,6 @@ public static class ThreePhaseHarmonicPenetration
         // (unknown index, R and X on the feeder base). Null when none were given, so nothing below runs.
         List<(int Unknown, double R, double X)>? afe = ActiveFrontEndUnknowns(model, activeFrontEnds, reduced, sourceId, busIds);
 
-        // protection-021 (#243): AtOrder scales every series reactance by h, which is right for an inductive
-        // element only; a capacitive phase (a series capacitor written as a line with negative X) scales as X / h (ANA-07),
-        // so its harmonic impedance was wrong by h^2. A 3x3 element-by-element sign rule has no meaning for a mixed matrix,
-        // so a branch with a negative self reactance is refused by name.
-        foreach (PhaseBranch br in model.Branches)
-        {
-            if (MultiPhaseModel.IsZeroImpedance(br.Z)) continue;
-            for (int p = 0; p < 3; p++)
-                if (br.Z[p, p].Imaginary < 0)
-                    throw new ArgumentException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                        $"Three-phase harmonic study: the branch from bus {br.From} to bus {br.To} has a capacitive self reactance on phase {"abc"[p]} ({br.Z[p, p].Imaginary} pu); the study scales series reactance by the order, which holds for inductive branches only."), nameof(model));
-        }
-
         var voltage = new Complex[orders.Count][][];
 
         for (int oi = 0; oi < orders.Count; oi++)
@@ -321,7 +293,7 @@ public static class ThreePhaseHarmonicPenetration
                     nameof(activeFrontEnds));
             if (!double.IsFinite(a.RatingMva) || !(a.RatingMva > 0.0))
                 throw new ArgumentException($"three-phase harmonic penetration: the active-front-end converter at bus {a.Bus} has rating "
-                    + FormattableString.Invariant($"{a.RatingMva:R} MVA; its impedance is on its rating, so the rating must be finite and above 0."), nameof(activeFrontEnds));
+                    + $"{a.RatingMva:R} MVA; its impedance is on its rating, so the rating must be finite and above 0.", nameof(activeFrontEnds));
             FrequencyDependentYBus.ValidateActiveFrontEndImpedance(a.ResistancePu, a.ReactancePu);
             double scale = model.BaseMva / a.RatingMva;
             list.Add((u, a.ResistancePu * scale, a.ReactancePu * scale));

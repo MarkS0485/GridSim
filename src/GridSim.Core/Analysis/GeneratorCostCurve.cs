@@ -46,8 +46,7 @@ public sealed class GeneratorCostCurve
 
     private GeneratorCostCurve(double a, double b, double c, double[] xs, double[] ys)
     {
-        // GPT #641: read-only wrappers, so a caller cannot cast the lists back to the arrays and change a validated curve.
-        Quadratic = a; Linear = b; Constant = c; PointsMw = Array.AsReadOnly(xs); PointsCost = Array.AsReadOnly(ys);
+        Quadratic = a; Linear = b; Constant = c; PointsMw = xs; PointsCost = ys;
     }
 
     /// <summary>
@@ -99,10 +98,6 @@ public sealed class GeneratorCostCurve
         for (int i = 1; i < pts; i++)
         {
             double s = (ys[i] - ys[i - 1]) / (xs[i] - xs[i - 1]);
-            // GPT #1307: finite points can still give an overflowed (infinite) slope; refuse it rather than optimise it.
-            if (!double.IsFinite(s))
-                throw new InvalidDataException(
-                    $"{who}: the piecewise-linear cost's segment {i} has a slope that is not a finite number (the points overflow).");
             if (s < prevSlope)
                 throw new InvalidDataException(
                     $"{who}: the piecewise-linear cost is not convex: segment {i} has slope {s.ToString("R", CultureInfo.InvariantCulture)}, below the previous segment's {prevSlope.ToString("R", CultureInfo.InvariantCulture)}.");

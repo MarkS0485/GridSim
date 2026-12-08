@@ -41,14 +41,8 @@ public sealed record AcOpfExtendedOptions
 /// ratios (tau, on the from side); a shunt's are MVAr at 1 pu (capacitive positive); a phase shifter's ("pst") are
 /// degrees. <see cref="MuMin"/> and
 /// <see cref="MuMax"/> are the shadow prices of the two limits in objective units per hour per unit of the variable
-/// (0 when slack). #998: a control held at a given value (a discrete re-solve's FixedControlValues) is not at a limit:
-/// its MuMin and MuMax are 0 and the multiplier of the hold is <see cref="FixingMultiplier"/>.</summary>
-public sealed record OpfControlValue(string Kind, string Element, double Value, double CaseValue, double Min, double Max, double MuMin, double MuMax)
-{
-    /// <summary>#998: the multiplier of the equality that holds the control at a fixed value (an algorithmic constraint of
-    /// the solve, not a limit shadow price), in the units of <see cref="MuMin"/>; 0 when the control is free.</summary>
-    public double FixingMultiplier { get; init; }
-}
+/// (0 when slack).</summary>
+public sealed record OpfControlValue(string Kind, string Element, double Value, double CaseValue, double Min, double Max, double MuMin, double MuMax);
 
 /// <summary>One post-outage network block of an AC-SCOPF: the outage and the state of that block. With
 /// <see cref="AcScopfOptions.Contingencies"/> <see cref="Outage"/> is the outaged branch; with
@@ -130,12 +124,6 @@ public static class AcOpfExtended
 
     // MATLAB's eps (2^-52): MIPS's test for equal bounds and for a barrier parameter out of range.
     private const double MachineEpsilon = 2.220446049250313e-16;
-
-    /// <summary>GPT #999: how far outside a control's own range (as a fraction of the range) a
-    /// <see cref="AcOpfExtendedOptions.FixedControlValues"/> entry may lie and still be accepted: it covers the last-digit
-    /// round-off of a value carried back from the continuous optimum (1 / x of a tap at its bound) and the tie band of a
-    /// rounded grid point (<see cref="OpfRounding.TieBand"/> of a step). A value further out is refused.</summary>
-    public const double FixedRangeTolerance = 1e-6;
 
     /// <summary>The stopping tolerance of the losses and reactive power objectives (feasibility, gradient,
     /// complementarity and cost change).</summary>
@@ -286,10 +274,6 @@ public static class AcOpfExtended
         public readonly double[] XMin, XMax;
         public readonly BoundRow[] Bounds;      // MIPS order: upper-only, lower-only, then both (all uppers, then all lowers)
         public readonly (int Var, double Value)[] Fixed;   // variables with equal bounds: linear equality rows
-        // #998: variables the solve fixes for its own reasons (reactive-power optimisation holds non-slack P, an outage holds
-        // its units at 0, a discrete re-solve holds its controls), not because their limits meet: their equality multipliers
-        // are reported as fixing multipliers, never as limit shadow prices.
-        public readonly bool[] AlgorithmicFix;
         public readonly LinRow[] LinEq, LinIq;
         public readonly int RefBus;             // the first slack bus (its angle starts every angle)
 
@@ -515,7 +499,6 @@ public static class AcOpfExtended
             // Variable bounds (pu, radians), block by block, then the controls.
             XMin = new double[Nx];
             XMax = new double[Nx];
-            AlgorithmicFix = new bool[Nx];
             for (int bk = 0; bk < K; bk++)
             {
                 for (int i = 0; i < Nb; i++)
@@ -538,7 +521,6 @@ public static class AcOpfExtended
                     if (Objective == AcOpfObjective.ReactivePower && !GenAtSlack[g])
                     {
                         XMin[Pg(bk, g)] = gen.Pg / Base; XMax[Pg(bk, g)] = gen.Pg / Base;
-                        AlgorithmicFix[Pg(bk, g)] = gen.Pmin != gen.Pmax;   // #998: held by the objective, not by its limits
                     }
                     else
                     {
@@ -550,7 +532,6 @@ public static class AcOpfExtended
                         // A unit the block's outage removes: its variables stay (the layout is unchanged) and are held at 0.
                         XMin[Pg(bk, g)] = 0; XMax[Pg(bk, g)] = 0;
                         XMin[Qg(bk, g)] = 0; XMax[Qg(bk, g)] = 0;
-                        AlgorithmicFix[Pg(bk, g)] = true; AlgorithmicFix[Qg(bk, g)] = true;   // #998
                     }
                 }
             }
@@ -561,12 +542,7 @@ public static class AcOpfExtended
                 {
                     double tau = fv[j];
                     if (!(tau > 0) || !double.IsFinite(tau)) throw new ArgumentException($"AC-OPF: fixed tap {Fmt(tau)} is not a ratio above 0.", nameof(opt));
-                    // GPT #999: a fixed value must lie within the control's own range (to FixedRangeTolerance of it).
-                    double tolT = FixedRangeTolerance * (Taps[j].MaxTap - Taps[j].MinTap);
-                    if (tau < Taps[j].MinTap - tolT || tau > Taps[j].MaxTap + tolT)
-                        throw new ArgumentException($"AC-OPF: fixed tap {Fmt(tau)} on {Taps[j].Name} is outside its range {Fmt(Taps[j].MinTap)} .. {Fmt(Taps[j].MaxTap)}.", nameof(opt));
                     XMin[v] = 1.0 / tau; XMax[v] = 1.0 / tau;
-                    AlgorithmicFix[v] = true;   // #998
                 }
                 else { XMin[v] = 1.0 / Taps[j].MaxTap; XMax[v] = 1.0 / Taps[j].MinTap; }
             }
@@ -577,11 +553,7 @@ public static class AcOpfExtended
                 {
                     double bm = fv[Taps.Length + j];
                     if (!double.IsFinite(bm)) throw new ArgumentException("AC-OPF: a fixed shunt value is not a finite number.", nameof(opt));
-                    double tolS = FixedRangeTolerance * (Shunts[j].BMaxMvar - Shunts[j].BMinMvar);   // GPT #999
-                    if (bm < Shunts[j].BMinMvar - tolS || bm > Shunts[j].BMaxMvar + tolS)
-                        throw new ArgumentException($"AC-OPF: fixed shunt {Fmt(bm)} MVAr at bus {Shunts[j].BusId} is outside its range {Fmt(Shunts[j].BMinMvar)} .. {Fmt(Shunts[j].BMaxMvar)} MVAr.", nameof(opt));
                     XMin[v] = bm / Base; XMax[v] = bm / Base;
-                    AlgorithmicFix[v] = true;   // #998
                 }
                 else { XMin[v] = Shunts[j].BMinMvar / Base; XMax[v] = Shunts[j].BMaxMvar / Base; }
             }
@@ -592,11 +564,7 @@ public static class AcOpfExtended
                 {
                     double deg = fv[Taps.Length + Shunts.Length + j];
                     if (!double.IsFinite(deg)) throw new ArgumentException("AC-OPF: a fixed phase-shifter angle is not a finite number.", nameof(opt));
-                    double tolP = FixedRangeTolerance * (Psts[j].MaxDeg - Psts[j].MinDeg);   // GPT #999
-                    if (deg < Psts[j].MinDeg - tolP || deg > Psts[j].MaxDeg + tolP)
-                        throw new ArgumentException($"AC-OPF: fixed phase-shifter angle {Fmt(deg)} degrees on {Psts[j].Name} is outside its range {Fmt(Psts[j].MinDeg)} .. {Fmt(Psts[j].MaxDeg)} degrees.", nameof(opt));
                     XMin[v] = deg * Math.PI / 180.0; XMax[v] = deg * Math.PI / 180.0;
-                    AlgorithmicFix[v] = true;   // #998
                 }
                 else { XMin[v] = Psts[j].MinDeg * Math.PI / 180.0; XMax[v] = Psts[j].MaxDeg * Math.PI / 180.0; }
             }
@@ -1786,20 +1754,6 @@ public static class AcOpfExtended
             double v = mu[2 * nFlow + r] / scale;
             if (br.Sign > 0) muHi[br.Var] = v; else muLo[br.Var] = v;
         }
-        // analysis-006 (#120): the multipliers of fixed variables (equal bounds: equality rows after the balance rows), as
-        // mips.m maps them: lambda > 0 is the upper bound's, lambda < 0 (sign flipped) the lower bound's.
-        // #998: a variable the solve itself fixes (AlgorithmicFix) keeps its multiplier apart, as a fixing multiplier (signed:
-        // the price of moving the hold up), and its limit multipliers stay 0: an interior unit held by the reactive-power
-        // objective is not at Pmin or Pmax.
-        int fixedRow0 = 2 * p.Nb * p.K;
-        var eqMu = new double[p.Nx];
-        for (int r = 0; r < p.Fixed.Length; r++)
-        {
-            double l = lam[fixedRow0 + r] / scale;
-            int v = p.Fixed[r].Var;
-            if (p.AlgorithmicFix[v]) { eqMu[v] = l; continue; }
-            if (l > 0) muHi[v] = l; else if (l < 0) muLo[v] = -l;
-        }
         double totalLoad = 0;
         foreach (Bus b in m.Buses) totalLoad += b.Pd;
 
@@ -1808,7 +1762,7 @@ public static class AcOpfExtended
         for (int bk = 0; bk < p.K; bk++)
         {
             (AcOpfBusResult[] buses, AcOpfGenResult[] gens, List<AcOpfBranchResult> branches, List<AcOpfBinding> binding, double totalGen)
-                = BuildBlock(p, bk, x, lam, mu, muLo, muHi, eqMu, scale, status);
+                = BuildBlock(p, bk, x, lam, mu, muLo, muHi, scale, status);
             if (bk == 0) baseResult = new AcOpfIpmResult(status, iterations, objective, totalGen, totalLoad, buses, gens, branches, binding, log, message);
             else blocks.Add(new AcOpfBlockResult(p.Nets[bk].Outage, totalGen, buses, gens, branches, binding) { OutageLabel = p.Nets[bk].Label });
         }
@@ -1819,16 +1773,15 @@ public static class AcOpfExtended
             double u = x[t.Var];
             // u <= 1/MinTap is tau >= MinTap; u >= 1/MaxTap is tau <= MaxTap. The multipliers are on the bounds of u = 1/tau;
             // d(1/tau)/dtau = -1/tau^2, so the price per unit of tau is mu_u u^2.
-            controls.Add(new OpfControlValue("tap", t.Name, 1.0 / u, t.CaseTap, t.MinTap, t.MaxTap, muHi[t.Var] * u * u, muLo[t.Var] * u * u)
-                { FixingMultiplier = -eqMu[t.Var] * u * u });   // #998: d(1/tau)/dtau = -1/tau^2
+            controls.Add(new OpfControlValue("tap", t.Name, 1.0 / u, t.CaseTap, t.MinTap, t.MaxTap, muHi[t.Var] * u * u, muLo[t.Var] * u * u));
         }
         foreach (ShuntCtl s in p.Shunts)
             controls.Add(new OpfControlValue("shunt", $"bus {s.BusId}", x[s.Var] * p.Base, s.InitialMvar, s.BMinMvar, s.BMaxMvar,
-                muLo[s.Var] / p.Base, muHi[s.Var] / p.Base) { FixingMultiplier = eqMu[s.Var] / p.Base });   // #998
+                muLo[s.Var] / p.Base, muHi[s.Var] / p.Base));
         // Angles: the variable is in radians, so a price per radian times pi/180 is the price per degree.
         foreach (PstCtl t in p.Psts)
             controls.Add(new OpfControlValue("pst", t.Name, x[t.Var] * 180.0 / Math.PI, t.CaseDeg, t.MinDeg, t.MaxDeg,
-                muLo[t.Var] * Math.PI / 180.0, muHi[t.Var] * Math.PI / 180.0) { FixingMultiplier = eqMu[t.Var] * Math.PI / 180.0 });   // #998
+                muLo[t.Var] * Math.PI / 180.0, muHi[t.Var] * Math.PI / 180.0));
 
         var coupling = new List<AcOpfBinding>();
         if (status == AcOpfIpmStatus.Converged)
@@ -1850,7 +1803,7 @@ public static class AcOpfExtended
     }
 
     private static (AcOpfBusResult[], AcOpfGenResult[], List<AcOpfBranchResult>, List<AcOpfBinding>, double) BuildBlock(
-        Problem p, int bk, double[] x, double[] lam, double[] mu, double[] muLo, double[] muHi, double[] eqMu, double scale, AcOpfIpmStatus status)
+        Problem p, int bk, double[] x, double[] lam, double[] mu, double[] muLo, double[] muHi, double scale, AcOpfIpmStatus status)
     {
         GridModel m = p.Model;
         int nb = p.Nb, nFlow = p.Flows.Length;
@@ -1936,10 +1889,6 @@ public static class AcOpfExtended
                 if (g.MuPmax > 0) binding.Add(new AcOpfBinding("Pmax", who, g.MuPmax));
                 if (g.MuQmin > 0) binding.Add(new AcOpfBinding("Qmin", who, g.MuQmin));
                 if (g.MuQmax > 0) binding.Add(new AcOpfBinding("Qmax", who, g.MuQmax));
-                // #998: a hold the solve imposes (reactive-power optimisation's fixed P, an outage's units at 0) is listed as
-                // a fixing constraint with its signed multiplier, not as a limit.
-                if (eqMu[p.Pg(bk, g.Index)] != 0) binding.Add(new AcOpfBinding("Pfix", who, eqMu[p.Pg(bk, g.Index)] / bse));
-                if (eqMu[p.Qg(bk, g.Index)] != 0) binding.Add(new AcOpfBinding("Qfix", who, eqMu[p.Qg(bk, g.Index)] / bse));
             }
             foreach (AcOpfBranchResult br in branches)
             {

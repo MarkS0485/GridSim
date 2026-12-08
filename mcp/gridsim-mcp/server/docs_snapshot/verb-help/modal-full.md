@@ -47,9 +47,7 @@ result INCOMPLETE and the reasons are printed. PowerFactory modal analysis compa
 | `--dense-limit` | 200 | Largest state order handled by the dense solver in `auto`. |
 | `--residual-gate` | 1e-9 | Relative residual every returned eigenpair must meet. |
 
-Exit 0 COMPLETE with no right-half-plane eigenvalue listed; 1 the case, the bindings or a model cannot be loaded or are invalid
-(any refusal of `machines.json` or a model document it names, and an argument the analysis refuses, is reported naming the file
-or the analysis); 2 usage; 3 the base solve did not converge, the eigen solve could not be completed (`the modal analysis could not
-be completed: ...`), INCOMPLETE, or at least one right-half-plane eigenvalue listed. Result files: `--json <file.json>`,
+Exit 0 COMPLETE with no right-half-plane eigenvalue listed; 1 the case, the bindings or a model cannot be loaded or are invalid, or the
+base solve did not converge; 2 usage; 3 INCOMPLETE or at least one right-half-plane eigenvalue listed. Result files: `--json <file.json>`,
 `--csv <file.csv>` or `--out <file.json|file.csv>` write the result (tables `modes`, `participation`, `models`, `not_linearised`;
 [Result files](#result-files)).

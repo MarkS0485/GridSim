@@ -32,8 +32,6 @@ public sealed record MmcParameters(int SubmodulesPerArm, double SubmoduleCapF, d
         if (!(ArmResistanceOhm >= 0) || !double.IsFinite(ArmResistanceOhm)) throw new ArgumentException($"{name}: the arm resistance must be finite and not negative.");
         if (!(ArmInductanceH > 0) || !double.IsFinite(ArmInductanceH)) throw new ArgumentException($"{name}: the arm inductance must be finite and positive.");
         if (!(NominalDcVolts > 0) || !double.IsFinite(NominalDcVolts)) throw new ArgumentException($"{name}: the nominal DC voltage must be finite and positive.");
-        // #995: a subnormal C_sm can divide to C_arm = 0, and the arm-average bank divides by C_arm.
-        if (!(ArmCapacitanceF > 0) || !double.IsFinite(ArmCapacitanceF)) throw new ArgumentException($"{name}: the arm capacitance C_sm / N must be finite and positive.");
     }
 }
 
@@ -116,7 +114,6 @@ public sealed class MmcArm : NodalElement
     /// <summary>The insertion index used at the last accepted step.</summary>
     public double Insertion => _n;
 
-    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _a, _b);
     internal override void Configure(double dt, IntegrationRule rule) { _comp = EmtCompanionStamp.SeriesRl(_r, _l, dt, rule); _dt = dt; }
     internal override void Reset() { _vPrev = 0.0; _iPrev = 0.0; _hist = 0.0; _e = 0.0; _n = 0.0; _stack.Reset(); }
     internal override void StampMatrix(NodalStamper s) => s.AddConductance(_a, _b, _comp.Geq);
@@ -203,7 +200,6 @@ public sealed class MmcConverter : IConverterModel
         ArgumentNullException.ThrowIfNull(p);
         ArgumentNullException.ThrowIfNull(modulation);
         p.Validate(name);
-        CheckSize(name, p, kind);
         if (ac is null || ac.Length != 3 || ac.Any(a => a < 0)) throw new ArgumentException($"{name}: three non-ground AC nodes are needed.");
         var c = new MmcConverter(name, p, kind);
         var arms = new List<MmcArm>();
@@ -219,16 +215,7 @@ public sealed class MmcConverter : IConverterModel
             arms.Add(net.Add(new MmcArm($"{name}.l{k}", ac[k], dcNegative, p.ArmResistanceOhm, p.ArmInductanceH, Stack(),
                 t => 0.5 + 0.5 * modulation(t, leg) + c._z[leg])));
         }
-        c.Arms = arms.AsReadOnly();      // #849: a read-only view (the list could be cast back and reordered)
+        c.Arms = arms;
         return c;
-    }
-
-    /// <summary>#846 #847: the stack kind must be defined, and a sub-module-level converter allocates per sub-module, so its
-    /// count per arm is capped at <see cref="DetailedArmBank.MaxSubmodules"/>.</summary>
-    internal static void CheckSize(string name, MmcParameters p, MmcStackKind kind)
-    {
-        if (!Enum.IsDefined(kind)) throw new ArgumentException($"{name}: the MMC stack kind must be a defined value.");
-        if (kind == MmcStackKind.Detailed && p.SubmodulesPerArm > DetailedArmBank.MaxSubmodules)
-            throw new ArgumentException(FormattableString.Invariant($"{name}: a sub-module-level MMC holds at most {DetailedArmBank.MaxSubmodules} sub-modules per arm; got {p.SubmodulesPerArm}."));
     }
 }

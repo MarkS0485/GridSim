@@ -836,16 +836,19 @@ public sealed class MapTests
     // ---------------------------------------------------------------- the coastline copy
 
     [Fact]
-    public void The_apps_coastline_table_is_projected_into_world_coordinates()
+    public void The_apps_coastline_is_the_WPF_coastline_point_for_point()
     {
-        // The app's lon/lat table is read from its source and checked against the world points the map draws.
+        // The WPF table is read from its source (this app cannot reference the WPF project): the same lon/lat pairs
+        // and the same bounding box, so the backdrop lines up exactly where the WPF one does.
+        string wpf = File.ReadAllText(Path.Combine(RepoRoot(), "src", "GridSim.Wpf", "Visuals", "CoastlineGb.cs"));
         string app = File.ReadAllText(Path.Combine(RepoRoot(), "src", "GridSim.App", "Map", "CoastlineGb.cs"));
         static string Table(string src) => Regex.Match(src, @"LonLat\s*=\s*\{(?<t>.*?)\};", RegexOptions.Singleline).Groups["t"].Value;
         static string Box(string src) => Regex.Match(src, @"const double (?<b>LonMin = [^;]*);").Groups["b"].Value;
         static List<double> Numbers(string t) => Regex.Matches(t, @"-?\d+\.\d+").Select(m => double.Parse(m.Value, Inv)).ToList();
-        List<double> a = Numbers(Table(app));
-        Assert.True(a.Count > 100, $"coastline table not found ({a.Count} numbers)");
-        Assert.NotEmpty(Box(app));
+        List<double> a = Numbers(Table(wpf)), b = Numbers(Table(app));
+        Assert.True(a.Count > 100, $"WPF coastline table not found ({a.Count} numbers)");
+        Assert.Equal(a, b);
+        Assert.Equal(Box(wpf), Box(app));
         Assert.Equal(a.Count / 2, CoastlineGb.World.Count);
         // The projection: x = (lon - LonMin) / (LonMax - LonMin), y = 1 - (lat - LatMin) / (LatMax - LatMin).
         Assert.Equal((a[0] - -8.2) / (1.9 - -8.2), CoastlineGb.World[0].X);

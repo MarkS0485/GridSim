@@ -1,9 +1,8 @@
 # 4. Licensing and activation
 
 GridSim is source-available, not open source, and requires a licence (`LICENSE.md`, which governs). Under the licence
-terms, GridSim is free for everyone (personal, academic and commercial use) on network models of up to 1,500 buses,
-with results attributed to GridSim, and the commercial and
-Network Operator tiers have no bus limit. At present licences are issued gratis: no payment is required for any tier, and anyone who asks
+terms, personal and academic use covers network models of up to 1,500 buses, and the commercial and Network Operator
+tiers have no bus limit. At present licences are issued gratis: no payment is required for any tier, and anyone who asks
 today receives a Network Operator (DNO) licence, which has no restrictions (see "Tiers and bus limits"). The only thing
 GridSim counts is buses, and it counts them per network model. This chapter explains what is checked and when, how to install a licence file, how
 GridSim finds it, and what each program does when it refuses a network. Everything happens offline: a licence key is
@@ -102,7 +101,7 @@ build, which separated the fields with a middle dot (shown as `*`); the fields a
 |---|---|
 | `tier` | `Personal`, `Academic`, `Commercial Code`, `Commercial Deployment` or `Network Operator`. |
 | `holder` | The organisation the key names; the holder's email address when the key names no organisation; `unregistered` for the free default. |
-| `limit` | The bus cap that applies, with a thousands separator: the cap written into the key (`5,000 buses`), or `unlimited buses` when the key encodes 0; for a key that is expired, not yet valid or for another major version, `1,500 buses (the free tier applies)`. The CLI, the web host, the desktop app and the case editor format numbers with the invariant culture, so the separator is a comma on every machine. |
+| `limit` | The bus cap that applies, with a thousands separator: the cap written into the key (`5,000 buses`), or `unlimited buses` when the key encodes 0; for a key that is expired, not yet valid or for another major version, `1,500 buses (the free tier applies)`. The CLI, the web host and the case editor format numbers with the invariant culture, so the separator is a comma. The desktop app uses the machine's culture, so on a machine whose culture writes a comma as the decimal mark its log and About tab print `1.500 buses`. |
 | `expiry` | `no expiry`, `expires 2027-10-03`, `EXPIRED 2025-12-31`, or `NOT YET VALID (starts 2027-01-01)` for a key dated in the future. The expiry day and the issue day themselves are valid. |
 | `for GridSim N.x` | The major version the key was issued for (see "A licence covers one major version"). Absent for the free default. |
 | `id` | The key's short licence id, for support. Absent for the free default. |
@@ -129,17 +128,13 @@ its own, never cumulatively across models. Nothing else is counted: no generator
 
 | Tier | Terms | Bus limit |
 |---|---|---|
-| Free, shown as Personal (the default with no key) | Personal, academic and commercial use, including embedding GridSim.Core in your own applications and services and hosting them; results attributed to GridSim | 1,500 |
+| Personal (the default with no key) | Non-commercial | 1,500 |
 | Academic | Attribution in publications | 1,500, larger on request |
 | Commercial Code | Per major version, on application | None |
 | Commercial Deployment | By signed agreement, on application | None |
 | Network Operator (TSO, ESO, DNO) | Site-wide, on application | None |
 
-The tiers are those of `LICENSE.md`, which governs. No licence is needed to embed GridSim.Core in your own application or
-service: the free default permits it, commercial and hosted use included, within its limits (1,500 buses per network
-model; nothing else is limited, nothing expires, and nothing asks you to register). Its one condition is attribution:
-results, reports and other outputs produced with it must be attributed to GridSim. A licence file matters when you load
-your own network of more than 1,500 buses, or when you want the other tiers' terms. The limit GridSim enforces is the number inside the key: a key for
+The tiers are those of `LICENSE.md`, which governs. The limit GridSim enforces is the number inside the key: a key for
 the Academic tier with a larger allowance carries that allowance, and a key that encodes 0 is unlimited. The free
 default is fixed at 1,500. A model is refused when its bus count is greater than the limit, so a model of exactly
 1,500 buses loads at the free tier and one of 1,501 does not.
@@ -316,17 +311,10 @@ EXPIRED 2025-12-31 | for GridSim 1.x | id doc002`. The decisions and the message
 A lapsed licence holder is never worse off than an unlicensed user, and nothing is deleted or locked. Installing a renewed
 key replaces the lapsed one. Expiry is judged against the computer's UTC date, so a wrong system clock changes it.
 
-**Known limit: the clock.** GridSim runs offline and never asks a server for the time, so the start and expiry dates
-are checked against dates on this computer. "Today" is the latest of three: the system clock's UTC date, the date of the
-source commit this build was made from, and the latest date this installation has seen while a key was in use. That
-last date is kept in `licence-seen.txt`, a one-line file beside the licence file (`gridsim licence path` names the
-folder); it is written only while a key is installed, never moves backward, and a folder that cannot be written (a
-read-only licence mount) is simply left alone. So setting the clock back no longer makes an expired key apply again
-while the file is kept; the refusal then says the clock is behind and names the date used. What it does not stop:
-deleting or editing `licence-seen.txt`, or running an older build with the clock set back. And a clock set forward by
-mistake moves that date forward too: a valid key then reads as expired even after the clock is put right, until
-`licence-seen.txt` is deleted. Licences are free at present and the source is available, so a key records terms
-rather than enforcing them against the machine's owner; this guard makes a lapsed key visible, not unbreakable.
+**Known limit: the clock.** GridSim runs offline and checks the start and expiry dates against the system clock alone. A
+clock set back makes an expired key apply again, and a clock set forward makes a valid key read as expired. This is a known
+limit, not resisted: licences are free at present and the source is available, so a key records terms rather than enforcing them
+against the machine's owner.
 
 ## A licence covers one major version
 
@@ -352,25 +340,22 @@ All four programs ask the same question of the same code and receive the same me
 | CLI (`gridsim`) | At every user model load, before anything is solved. | `error: <message>` on standard error and exit 2. The whole process ends, including a batch verb working through a list of cases. |
 | Desktop app | When a model is selected, after it loads. The title bar names the tier, and the start-up line in the log shows the status line. | The message is written to the log pane and the model is not loaded. The previous model stays. |
 | Web host | When a case is loaded for a session or a REST call. The footer badge shows the tier, limit and expiry; its tooltip is the status line. | `/api/solve` and `/api/topology` return HTTP 403 with `{"error": "<message>"}`. The dashboard shows the message on its load-error panel and the WebSocket stream sends an error frame. |
-| Case editor (`GridSim.SchemaEditor`) | Never refuses: the editor needs no licence. At every check and save it counts the buses, because Add and Duplicate can raise the count. | Over 1,500 buses (a user case), the report carries the note `WARNING: This case has N buses. GridSim needs a licence to run cases over 1,500 buses (the case editor does not).` The case still opens and saves, and the exit code is unchanged. |
+| Case editor (`GridSim.SchemaEditor`) | When a case opens, and again at every save, because Add and Duplicate can raise the bus count. | At open: `Licence refused the case at open (N buses): <message>`, exit 2. At save: the save gate reports `licence: <message>` and the file is not written. |
 
 The refusing message for a bus limit is always `This network has N buses; your <Tier> licence allows L. A larger or
-commercial licence removes the limit: <contact>`. The case editor's `--check` form, which never writes, passes a user
-copy of the shipped GB case with no licence and warns that GridSim needs one to run it:
+commercial licence removes the limit: <contact>`. In the case editor's `--check` form, which never writes, a user copy of the shipped GB case gives:
 
 ```
 $ GridSim.SchemaEditor results/licence-tmp/mygb --check
-CHECK PASSED: the case loads and validates (3539 buses).
-  note: WARNING: This case has 3,539 buses. GridSim needs a licence to run cases over 1,500 buses (the case editor does not).
-  not part of the case (never written): README.md
-[exit 0]
+Licence refused the case at open (3539 buses): This network has 3,539 buses; your Personal licence allows 1,500. A larger licence removes the limit. Licences are free at present: ask mark@gridsimdigitaltwin.co.uk
+[exit 2]
 ```
 
-The shipped case itself is a Bundled Network, so it gets no warning:
+The shipped case itself passes at the same tier:
 
 ```
 $ GridSim.SchemaEditor data/gb-full --check
-CHECK PASSED: the case loads and validates (3539 buses).
+CHECK PASSED: the case loads, validates and is within the licence (3539 buses).
   not part of the case (never written): README.md
 [exit 0]
 ```
@@ -383,7 +368,7 @@ The case editor is described in [chapter 33](<0033 The case editor.md>) and the 
 | Code | Meaning in licensing |
 |---|---|
 | 0 | `licence status`, `licence path` and a successful import, including a status line that reports a rejected key. Help (`gridsim --help`, `gridsim help licence`) needs no licence and exits 0. |
-| 2 | A network refused by the bus limit; a rejected or unreadable key at import; a missing import file name; an unknown `licence` sub-command. (The case editor never refuses a case for the licence.) |
+| 2 | A network refused by the bus limit; a rejected or unreadable key at import; a missing import file name; an unknown `licence` sub-command; the case editor refusing a case. |
 | 1 | A case file that does not exist or cannot be read, which is an input error and is reported before any licence check. |
 
 ## Pitfalls
@@ -414,23 +399,11 @@ The case editor is described in [chapter 33](<0033 The case editor.md>) and the 
 - **A key for another major version is refused, not downgraded.** A 2.x build never falls back to a 1.x key, and the
   reason names both versions.
 
-## If this project stops
-
-GridSim's source is public, so what exists today stays readable and buildable. Release builds are made by a published
-workflow and carry a signed provenance record (the earliest release candidate, RC-1, predates this), and the Linux
-command-line build is rebuilt independently on every release and must match byte for byte, so you can check that a
-binary is the one the source produces. A commercial licence covers every release of its major version and your right to
-those releases is perpetual. Releases published under the GPL before version 1.3.0 stay under it and cannot be
-withdrawn. Licences are free at present; that is not a promise they always will be, and a change would apply to new
-licences and new major versions, not to a commercial licence already granted for the releases it covers. GridSim is
-maintained by one person. A licence covers the software, not support or custom work, which need a separate agreement.
-
 ## Limits
 
 - A key is not bound to a machine or a person and cannot be revoked; the only way to retire a key early is to rotate the
   signing key, which invalidates every issued key.
-- Expiry is judged against dates the user controls: the system clock, held back only by the build's source date and
-  `licence-seen.txt` (see "Known limit: the clock"); deleting that file undoes the hold.
+- Expiry is judged against the system clock, which the user controls.
 - The bus count is checked when a model loads. A model edited after load is rechecked only by the case editor at save.
 - The desktop app checks only when a model is selected, not while a loaded model runs.
 - The macOS licence file location is whatever .NET returns for `LocalApplicationData`; no test run on macOS has confirmed it.

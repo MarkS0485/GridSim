@@ -82,12 +82,11 @@ internal static class RateLimitedLag
 ///   fsr   = clamp(min(fsrn, fsrt, fsra), Vmin, Vmax)
 ///   valve = lag_{Tact}(fsr), rate in [Rclose, Ropen], position in [Vmin, Vmax]
 ///   wf    = valve (1 + dw) (Flag 1) | valve (Flag 0)
-///   Pmech = leadlag_{Tc/Tb}(Kturb (wf - Wfnl)) - Dm dw              (dw the speed DEVIATION, as the PSS/E / PSLF diagram)
+///   Pmech = leadlag_{Tc/Tb}(Kturb (wf - Wfnl)) - Dm (1 + dw)
 ///   TEXM  = lag_{Tfload}(leadlag_{Tsa/Tsb}(wf))
 /// </code>
-/// <para>At rest (dw = 0, Pelec = Pmech0) every state sits at the equilibrium of Pmech0: the damping term Dm dw is 0, so the
-/// turbine holds Pmech0 and the valve and fsr sit at fsr0 = Pmech0/Kturb + Wfnl (inside [Vmin, Vmax], else refused; the
-/// derivation is at <see cref="Initialize"/>), xI = fsr0, Pref = R fb0 and
+/// <para>At rest (dw = 0, Pelec = Pmech0) every state sits at the equilibrium of Pmech0: the turbine holds Pmech0 + Dm, the
+/// valve and fsr sit at fsr0 = (Pmech0 + Dm)/Kturb + Wfnl (inside [Vmin, Vmax], else refused), xI = fsr0, Pref = R fb0 and
 /// Pmwset = Pelec0. Pref, Pmwset and the electrical-power lag are set on the first step from the measured power (as WP3a's
 /// stabilisers set their washouts), so a machine at equilibrium starts with err = 0 exactly. The load limiter starts with
 /// xL = fsr0 and must not bind there (Ldref/Kturb + Wfnl at or above fsr0, else refused); the acceleration limiter starts
@@ -174,10 +173,6 @@ public sealed class Ggov1 : IRmsElectricalPowerGovernor
         _pelecLag = new FirstOrderLag(1.0, tpelec);
         _derivative = kdgov > 0.0 ? new Washout(tdgov) : null;
         _derivativeGain = kdgov > 0.0 ? kdgov / tdgov : 0.0;
-        // #803: Kdgov / Tdgov can overflow for finite data (Tdgov near double.Epsilon); an infinite gain times the zero
-        // washout output at equilibrium is NaN.
-        if (!double.IsFinite(_derivativeGain))
-            throw new ArgumentOutOfRangeException(nameof(tdgov), tdgov, "GGOV1: Kdgov / Tdgov must be a finite gain; Tdgov is too small for this Kdgov.");
         _turbine = LibraryChecks.Stage(who, tc, "Tc", tb, "Tb");
         _temperature = LibraryChecks.Stage(who, tsa, "Tsa", tsb, "Tsb");
         _texm = new FirstOrderLag(1.0, tfload);
@@ -196,18 +191,14 @@ public sealed class Ggov1 : IRmsElectricalPowerGovernor
     public double GovernorOutput => _fsr;
 
     /// <summary>The fuel stroke that holds <paramref name="mechanicalPowerPu"/> (machine base) at rated speed.</summary>
-    public double EquilibriumStroke(double mechanicalPowerPu) => mechanicalPowerPu * _toTurbine / _kturb + _wfnl;
+    public double EquilibriumStroke(double mechanicalPowerPu) => (mechanicalPowerPu * _toTurbine + _dm) / _kturb + _wfnl;
 
     /// <inheritdoc/>
     public void Initialize(double mechanicalPowerPu)
     {
-        // #248: the initial fuel stroke from the PSS/E / PSLF GGOV1 diagram. At rest dw = 0 and every block is at its
-        // equilibrium: a lead-lag (Tc/Tb, Tsa/Tsb) and a lag pass their input with gain 1, the valve lag holds valve = fsr,
-        // and with dw = 0 both Flag forms give wf = valve (Flag 1: valve (1 + 0) = valve). So
-        //   Pmech0 = Kturb (wf0 - Wfnl) - Dm * 0 = Kturb (fsr0 - Wfnl)   =>   fsr0 = Pmech0 / Kturb + Wfnl,
-        // whatever Dm: the damping term acts on the speed deviation only and carries no power at rated speed.
         double pm = mechanicalPowerPu * _toTurbine;
-        double fsr0 = pm / _kturb + _wfnl;
+        double turb = pm + _dm;
+        double fsr0 = turb / _kturb + _wfnl;
         ControlBlocks.RequireEquilibriumWithinLimits("GGOV1", "fuel stroke fsr = valve", fsr0, _vMin, _vMax, nameof(mechanicalPowerPu));
         if (_loadLimiter)
         {
@@ -215,12 +206,6 @@ public sealed class Ggov1 : IRmsElectricalPowerGovernor
             if (!(margin >= 0.0))
                 throw new ArgumentOutOfRangeException(nameof(mechanicalPowerPu), mechanicalPowerPu,
                     $"GGOV1: the load limiter binds at the operating point (Ldref/Kturb + Wfnl = {ControlBlocks.Num(_ldref / _kturb + _wfnl)} is below the fuel stroke {ControlBlocks.Num(fsr0)}), so the start is not an equilibrium; raise Ldref.");
-            // dynamics2-002 (#247): the load limiter's output and its integrator are capped at 1 pu fuel (the PSS/E per-unit
-            // ceiling), so a stroke above 1 (possible with Vmax above 1) is cut to 1 from the first step and the run leaves the
-            // equilibrium undisturbed; refused as the other limits that bind at the start are (R252).
-            if (!(fsr0 <= 1.0))
-                throw new ArgumentOutOfRangeException(nameof(mechanicalPowerPu), mechanicalPowerPu,
-                    $"GGOV1: the load limiter binds at the operating point (its output is capped at 1 pu fuel, below the fuel stroke {ControlBlocks.Num(fsr0)}), so the start is not an equilibrium; lower the dispatch or turn the load limiter off (Kpload = Kiload = 0).");
         }
         _xI = fsr0;
         _xMw = 0.0;
@@ -301,8 +286,7 @@ public sealed class Ggov1 : IRmsElectricalPowerGovernor
         double turb = _turbine is null ? drive : _turbine.Step(drive, dt);
         double temp = _temperature is null ? wf : _temperature.Step(wf, dt);
         _texm.Step(temp, dt);
-        // #248: the speed damping is subtracted as Dm times the speed deviation (PSS/E / PSLF GGOV1), not the per-unit speed.
-        double pmech = turb - _dm * dw;
+        double pmech = turb - _dm * (1.0 + dw);
         return pmech / _toTurbine;
     }
 }

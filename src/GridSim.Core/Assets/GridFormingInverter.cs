@@ -91,18 +91,6 @@ public sealed class GridFormingInverter : IActiveAssetDynamics
 
     public void Reset() { _p = 0; _rocofConfirm.Clear(); _tripped = false; _dc?.Reset(); }
 
-    /// <summary>D4 (#1293): every field <see cref="Update"/> or <see cref="SetDispatch"/> moves (see
-    /// <see cref="RestoreState"/>).</summary>
-    internal object CaptureState() => (_pgMw, _p, _rocofConfirm, _tripped, DcSources.CaptureState(_dc));
-
-    /// <summary>D4 (#1293): put a state captured by <see cref="CaptureState"/> back.</summary>
-    internal void RestoreState(object state)
-    {
-        (double pg, double p, ConfirmTimer rocof, bool tripped, object? dc) = ((double, double, ConfirmTimer, bool, object?))state;
-        _pgMw = pg; _p = p; _rocofConfirm = rocof; _tripped = tripped;
-        DcSources.RestoreState(_dc, dc);
-    }
-
     public AssetActuation Update(in AssetStepContext ctx)
     {
         if (_tripped) return default;

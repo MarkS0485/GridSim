@@ -59,19 +59,7 @@ public static class AssetEnvelope
         // sweep, so every NaN corner was simulated first).
         foreach (AssetSweepParam p in sweep)
             if (double.IsNaN(p.Low) || double.IsNaN(p.High))
-                throw new ArgumentException(FormattableString.Invariant($"Swept parameter {Key(p)} has a NaN end ({p.Low} .. {p.High}); give both ends as numbers."), nameof(sweep));
-        // #893: every swept class must be a class of the model's library, spelled exactly as the library spells it (the
-        // override matches the name exactly), and every swept parameter one a class of that kind is simulated with. A
-        // miss used to run every corner on the unchanged class while each sample still reported the override.
-        AssetClassLibrary library = model.AssetDynamics.Library;
-        foreach (AssetSweepParam p in sweep)
-        {
-            if (!library.Contains(p.ClassName) || !string.Equals(library.Get(p.ClassName).Name, p.ClassName, StringComparison.Ordinal))
-                throw new ArgumentException(FormattableString.Invariant($"Swept parameter {Key(p)}: '{p.ClassName}' is not an asset class of this model, spelled as the library spells it."), nameof(sweep));
-            AssetKind kind = library.Get(p.ClassName).Kind;
-            if (!AssetClassSupport.AcceptedKeys(kind).Contains(p.ParamName))
-                throw new ArgumentException(FormattableString.Invariant($"Swept parameter {Key(p)}: '{p.ParamName}' is not a parameter a {kind} class is simulated with."), nameof(sweep));
-        }
+                throw new ArgumentException($"Swept parameter {Key(p)} has a NaN end ({p.Low} .. {p.High}); give both ends as numbers.", nameof(sweep));
 
         var samples = new List<AssetSweepSample>(1 << k);
         int corners = k == 0 ? 1 : 1 << k;

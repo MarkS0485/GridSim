@@ -4,7 +4,7 @@ Solution `GridSim.slnx`.
 
 - `GridSim.Core` (the engine) and `GridSim.Cli` (the `gridsim` command line tool) hold all capability.
 - `GridSim.Gda` (the GDA data-lake bridge) and `GridSim.Gpu` (the GPU backends) plug into the engine.
-- `GridSim.Web`, `GridSim.App`, `GridSim.App.Desktop`, `GridSim.Ui` and `GridSim.SchemaEditor` are
+- `GridSim.Web`, `GridSim.Wpf`, `GridSim.App`, `GridSim.App.Desktop`, `GridSim.Ui` and `GridSim.SchemaEditor` are
   presentation only.
 - Tests live in `tests/GridSim.Tests` and `tests/GridSim.App.Tests`.
 
@@ -37,7 +37,7 @@ repository runs it. The CI workflows also set `AVALONIA_TELEMETRY_OPTOUT=1`, Ava
 shell as well if you build Avalonia projects outside this repository. Do not remove either.
 
 The same file stamps every assembly with the marker `TelemetryOff=true`. At start-up every app (the Avalonia desktop
-app, the `gridsim` CLI, the web app, the case editor and `gridsim-script`) runs
+app, the WPF dashboard, the `gridsim` CLI, the web app, the case editor and `gridsim-script`) runs
 `GridSim.Core.Diagnostics.TelemetryGuard` before
 anything else; it exits with code 78, writing one line that names the reason to the error stream and the trace log,
 when an app assembly lacks the marker, a telemetry library or injected agent (Application Insights, an OpenTelemetry

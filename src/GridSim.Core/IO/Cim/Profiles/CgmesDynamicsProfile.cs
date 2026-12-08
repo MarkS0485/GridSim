@@ -67,7 +67,7 @@ public static class CgmesDynamicsProfile
     {
         ["GENROU"] = "SynchronousMachineTimeConstantReactance", ["GENSAL"] = "SynchronousMachineTimeConstantReactance",
         ["GENCLS"] = "SynchronousMachineSimplified", ["SEXS"] = "ExcSEXS", ["SCRX"] = "ExcSCRX", ["TGOV1"] = "GovSteam0",
-    }.AsReadOnly();
+    };
 
     private static readonly string[] GenrouAttrs = { "tpdo", "tppdo", "tpqo", "tppqo", "inertia", "damping", "xDirectSync", "xQuadSync", "xDirectTrans", "xQuadTrans", "xDirectSubtrans", "statorLeakageReactance", "saturationFactor", "saturationFactor120" };
     private static readonly string[] GensalAttrs = { "tpdo", "tppdo", "tppqo", "inertia", "damping", "xDirectSync", "xQuadSync", "xDirectTrans", "xDirectSubtrans", "statorLeakageReactance", "saturationFactor", "saturationFactor120" };
@@ -319,8 +319,7 @@ public static class CgmesDynamicsProfile
         foreach (CgmesObject smd in set.Objects.Where(o => o.Defined && o.Has("SynchronousMachineDynamics.SynchronousMachine")))
         {
             if (!mappedClasses.Contains(smd.Class ?? "")) continue;
-            // #967: a link given as a literal rather than a reference names no machine; it is refused below as unlinked.
-            if (smd.Ref("SynchronousMachineDynamics.SynchronousMachine") is not string sm) continue;
+            string sm = smd.Ref("SynchronousMachineDynamics.SynchronousMachine")!;
             if (!machines.TryGetValue(sm, out CgmesMachineKey? key)) { refused.Add($"{smd.Class} '{smd.Mrid}': its SynchronousMachine '{sm}' is not a machine of the case."); continue; }
             int before = refused.Count;
             string model;
@@ -398,18 +397,6 @@ public static class CgmesDynamicsProfile
                 var gv = Tgov1Attrs.Select(a => Need(gov, "GovSteam0." + a)).ToList();
                 if (refused.Count == b0) Emit(key, "TGOV1", gv);
             }
-        }
-        // #967: a mapped block that no machine reaches (a machine model with no SynchronousMachine, an exciter or governor
-        // whose SynchronousMachineDynamics is missing or not in the data) was left out of the records without a word.
-        var machineDynamics = new HashSet<string>(set.Objects.Where(o => o.Defined && o.Has("SynchronousMachineDynamics.SynchronousMachine")).Select(o => o.Mrid), StringComparer.Ordinal);
-        foreach (CgmesObject o in set.Objects.Where(o => o.Defined && mappedClasses.Contains(o.Class ?? "")))
-        {
-            if (o.Text("DynamicsFunctionBlock.enabled") == "false") continue;   // refused above
-            bool machineBlock = o.Class is "SynchronousMachineTimeConstantReactance" or "SynchronousMachineSimplified";
-            string? parent = machineBlock ? o.Ref("SynchronousMachineDynamics.SynchronousMachine")
-                : o.Ref("ExcitationSystemDynamics.SynchronousMachineDynamics") ?? o.Ref("TurbineGovernorDynamics.SynchronousMachineDynamics");
-            if (machineBlock ? parent is null : parent is null || !machineDynamics.Contains(parent))
-                refused.Add($"{o.Class} '{o.Mrid}': it is linked to no {(machineBlock ? "SynchronousMachine" : "machine dynamics model of the DY data")}, so it would be left out.");
         }
         if (refused.Count > 0)
             throw new InvalidDataException($"The CGMES DY data cannot be read: {refused.Count} item(s) GridSim does not map:" + Environment.NewLine + "  - "

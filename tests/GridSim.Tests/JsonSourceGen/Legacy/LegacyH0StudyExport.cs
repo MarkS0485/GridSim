@@ -20,7 +20,7 @@ internal static class LegacyH0StudyExport
 
     private static readonly JsonSerializerOptions Opts = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         // No WhenWritingNull: the NaN->null sentinel fields must be PRESENT-as-null, not dropped.
         Converters = { new JsonStringEnumConverter() },

@@ -69,13 +69,11 @@ public sealed partial class Cf1OpenCodeFindingsTests
             + "stability, the range in which the classical constant-E' model holds); an undamped system can lose synchronism on a "
             + "later swing, so a longer window can give a shorter CCT.";
 
-        // #447 (#350 re-base; proof: Mark's ruling made the old case9 machine data wrong). Before: bus 7 at 60 Hz was 275
-        // steps (550 ms), first loss 276, a pocket at 279 (558 ms). Measured on main 823b684d: bus 7 is 322 ms with no
-        // pocket, so the pocket example moves to bus 1: CCT 336 ms (168 steps), holds again at 350 ms (175 steps).
-        CliProcess.Result one = CliProcess.RunBuilt("stability", "case9", "--fault-bus", "1");
+        CliProcess.Result one = CliProcess.RunBuilt("stability", "case9", "--fault-bus", "7");
         Assert.True(one.ExitCode == 0, one.ToString());
-        Assert.Contains("Critical clearing time for a 3-phase fault at bus 1:  336 ms", one.StdOut, StringComparison.Ordinal);
-        Assert.Contains("NON-MONOTONE: clearing at 350 ms holds synchronism again", one.StdOut, StringComparison.Ordinal);
+        // FB1's pins stand: bus 7 at 60 Hz is 275 steps (550 ms), first loss 276, a pocket at 279 (558 ms).
+        Assert.Contains("Critical clearing time for a 3-phase fault at bus 7:  550 ms", one.StdOut, StringComparison.Ordinal);
+        Assert.Contains("NON-MONOTONE: clearing at 558 ms holds synchronism again", one.StdOut, StringComparison.Ordinal);
         Assert.Contains("It is the first loss from below", one.StdOut, StringComparison.Ordinal);
         Assert.Contains(window, one.StdOut, StringComparison.Ordinal);
 

@@ -30,11 +30,9 @@ public sealed class OfflineOperationTests
     /// </summary>
     private static readonly string[] Allowlist =
     [
-        "src/GridSim.Cli/ComputeCommand.cs",              // compute: the CLI verbs, to the compute server the user names (loopback)
         "src/GridSim.Cli/InterposeTransport.cs",          // interpose: the RTU interposer's TCP listener
         "src/GridSim.Cli/RpcCommand.cs",                  // rpc: the local RPC listener
         "src/GridSim.Core/Net/GridBridgeClient.cs",       // bridge sessions (desktop and web), to a configured endpoint
-        "src/GridSim.Compute.Client/Program.cs",          // the compute client program, to the compute server the user names (loopback)
         "src/GridSim.Core/Synchrophasor/C37118LiveTransport.cs", // pmu-ingest live capture (TCP or UDP)
         "src/GridSim.Web/Sessions/SimSession.cs",         // a bridge session's /meta request, to the same endpoint
     ];

@@ -314,7 +314,7 @@ public static class BridgeProtocol
     private static WindingConnection? ParseWinding(string? value, BranchDto e, string field)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        if (EnumNames.TryParse(value, ignoreCase: true, out WindingConnection w)) return w;   // a name only: not "1" or "Delta, WyeGrounded" (#163)
+        if (Enum.TryParse(value, ignoreCase: true, out WindingConnection w) && Enum.IsDefined(w)) return w;
         throw new InvalidDataException(
             $"Branch {e.Name ?? $"{e.From}->{e.To}"}: {field} '{value}' is not a winding connection " +
             $"(expected one of {string.Join(", ", Enum.GetNames<WindingConnection>())}).");
@@ -443,14 +443,9 @@ public static class BridgeProtocol
             // before, so every live frame the shipped server streams is unchanged.
             bool vouchable = rb.Count > 0 && rb.All(x => x.Vm > 0.0 && double.IsFinite(x.Vm) && double.IsFinite(x.VaDeg)
                 && double.IsFinite(x.PInjMw) && double.IsFinite(x.QInjMvar));
-            // #1474: a state is a solution of the cached topology only when it gives every one of its buses exactly once.
-            // A block that omits a model bus (or repeats one, or names a bus the topology does not have) is a partial
-            // state, not a solved one: it reads as not converged whatever its flag says, so no consumer that needs a
-            // converged result (boundary analysis, the dashboards) runs on it. A complete block reads exactly as before.
-            bool complete = CoversTopology(rb, cachedTopology);
             return new PowerFlowResult
             {
-                Converged = complete && (r.Converged ?? vouchable),
+                Converged = r.Converged ?? vouchable,
                 Iterations = r.Iterations ?? 0,
                 MaxMismatch = r.MaxMismatch ?? 0,
                 BusIds = rb.Select(x => x.Id).ToArray(),
@@ -486,19 +481,6 @@ public static class BridgeProtocol
                 // hard-coded 50 Hz. The model block's frequencyHz sets the topology's nominal (BuildModel; 50 Hz
                 // when the block omits it), so this is the feed's own nominal frequency.
                 s.FreqHz ?? cachedTopology.FrequencyHz, gen, demand, s.RocofHzPerS ?? 0.0);
-        }
-
-        /// <summary>#1474: true when <paramref name="rows"/> name every bus of <paramref name="topo"/> exactly once and no
-        /// other bus.</summary>
-        private static bool CoversTopology(List<ResBusDto> rows, GridModel topo)
-        {
-            if (rows.Count != topo.Buses.Count) return false;
-            var ids = new HashSet<int>(rows.Count);
-            foreach (ResBusDto row in rows)
-                if (!ids.Add(row.Id)) return false;
-            foreach (Bus b in topo.Buses)
-                if (!ids.Contains(b.Id)) return false;
-            return true;
         }
 
         /// <summary>

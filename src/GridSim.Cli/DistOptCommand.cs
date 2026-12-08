@@ -65,7 +65,7 @@ internal static class DistOptCommand
                 if (flags.TryGetValue("--params", out string? pp))
                 {
                     if (!File.Exists(pp)) { Console.Error.WriteLine($"error: dist-opt: params file not found: {pp}"); return CliExit.InputError; }
-                    doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(pp)), new JsonDocumentOptions { AllowTrailingCommas = false });
+                    doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(pp)), new JsonDocumentOptions { AllowTrailingCommas = false });
                     TransmissionSecurityCommand.CheckDuplicates(doc.RootElement);
                     (section, common) = Sections(doc.RootElement, mode);
                 }
@@ -207,7 +207,7 @@ internal static class DistOptCommand
     {
         if (path is null) return;
         string text = Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase) ? OptimisationReport.Json("dist-opt", rows) : OptimisationReport.Csv(rows);
-        File.WriteAllText(CliFiles.Output(path, "dist-opt result table"), CliFiles.Lf(text), new System.Text.UTF8Encoding(false));   // #154
+        File.WriteAllText(CliFiles.Output(path, "dist-opt result table"), text, new System.Text.UTF8Encoding(false));
         Console.WriteLine($"  result written to {path}");
     }
 
@@ -346,17 +346,11 @@ internal static class DistOptCommand
         }
         if (!File.Exists(casePath)) throw new InvalidDataException($"case file not found: {casePath} (phase-balance reads a dist3ph-mesh case file).");
         Dist3phMeshCommand.ParsedCase parsed;
-        // cli-c-029: the mesh case is held to the licence's bus limit exactly as dist3ph-mesh holds it (CLI-08): one bus per
-        // node ("nodes", or the two nodes of a "swer" case), bundled only by the content rule checked across the read.
-        byte[] caseBytes = GridSim.Core.Licensing.BundledNetworks.ReadOnceBundled(casePath, out bool meshBundled);   // #65: the bytes judged are the bytes parsed
-        int meshBuses;
-        using (JsonDocument cd = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(caseBytes), new JsonDocumentOptions { AllowTrailingCommas = false }))
+        using (JsonDocument cd = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(casePath)), new JsonDocumentOptions { AllowTrailingCommas = false }))
         {
             TransmissionSecurityCommand.CheckDuplicates(cd.RootElement);
             parsed = Dist3phMeshCommand.Parse(cd.RootElement);
-            meshBuses = cd.RootElement.TryGetProperty("nodes", out JsonElement nodeList) && nodeList.ValueKind == JsonValueKind.Array ? nodeList.GetArrayLength() : 2;
         }
-        Gated.AdmitCount(meshBuses, meshBundled);
         RegulatedFrame frame = parsed.Frame;
         PhaseFrameModel model = frame.Build(frame.InitialTaps());
         PhaseBalanceResult r = PhaseBalancing.Run(model, opt);

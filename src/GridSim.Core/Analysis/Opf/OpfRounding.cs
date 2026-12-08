@@ -1,4 +1,3 @@
-using System.Globalization;
 using GridSim.Core.Model;
 
 namespace GridSim.Core.Analysis.Opf;
@@ -101,22 +100,6 @@ public static class OpfRounding
         return (p.MinDeg, p.MaxDeg, p.StepDeg);
     }
 
-    /// <summary>GPT #1001: the rounding numbers grid points min + n step with an int n, so a finite range whose step count
-    /// cannot be held in an int (a tiny step) is refused before any solve. Non-finite or unordered ranges and steps are
-    /// left to <c>AcOpfExtended.Solve</c>, which refuses them with its own messages.</summary>
-    private static void CheckGrids(OpfControlSet set)
-    {
-        for (int j = 0; j < set.Count; j++)
-        {
-            (double min, double max, double step) = Grid(set, j);
-            if (!double.IsFinite(min) || !double.IsFinite(max) || !(max > min) || !(step > 0) || !double.IsFinite(step)) continue;
-            double intervals = (max - min) / step + TieBand;
-            if (!(intervals < int.MaxValue - 1))
-                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
-                    $"OPF rounding: control {j} has a range {min:R} .. {max:R} with step {step:R}, which is {intervals:R} steps; the rounding numbers its grid points with an int, so at most {int.MaxValue - 2} steps are allowed. Use a larger step."));
-        }
-    }
-
     /// <summary>The number of discrete controls (every tap and shunt, and every phase shifter with a step above 0).</summary>
     public static int DiscreteCount(OpfControlSet set)
     {
@@ -135,7 +118,6 @@ public static class OpfRounding
         if (mode == OpfRoundingMode.Flip) return Solve(model, options);
         if (mode != OpfRoundingMode.Neighbours) throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown rounding mode.");
         OpfControlSet set = options.Controls ?? OpfControlSet.None;
-        CheckGrids(set);   // GPT #1001
         int discrete = DiscreteCount(set);
         if (discrete > MaxNeighbourControls)
             throw new InvalidDataException(
@@ -218,7 +200,6 @@ public static class OpfRounding
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
-        CheckGrids(options.Controls ?? OpfControlSet.None);   // GPT #1001
         AcOpfExtendedResult cont = AcOpfExtended.Solve(model, options with { FixedControlValues = null });
         OpfControlSet set = options.Controls ?? OpfControlSet.None;
         if (set.Count == 0)

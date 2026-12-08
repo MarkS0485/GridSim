@@ -83,6 +83,7 @@ public sealed class GpuSparseLinearSolver : ISparseLinearSolver
         if (badRow >= 0)
             throw new ArgumentException(NumericTolerances.NonFiniteRightHandSide("GPU sparse solve", b[badRow], badRow), nameof(b));
 
+        var acc = GpuContext.AcceleratorFor(_accel)!;
         int maxIter = NumericTolerances.DefaultKrylovMaxIterations(n);
 
         // Jacobi preconditioner: invDiag[i] = 1 / A[i,i]. Bail to CPU if a diagonal is missing/zero.
@@ -97,10 +98,6 @@ public sealed class GpuSparseLinearSolver : ISparseLinearSolver
 
         lock (GpuContext.Lock)
         {
-            // #1023: the accelerator is read under the device lock, so a GpuContext.Shutdown cannot dispose it between the
-            // availability check above and its use here; one shut down since that check is a CPU solve, as with no device.
-            Accelerator? acc = GpuContext.AcceleratorUnderLock(_accel);
-            if (acc is null) return HostSolve(a, b);
             using var dRowPtr = acc.Allocate1D<int>(a.RowPtr.Length);
             using var dColIdx = acc.Allocate1D<int>(a.ColIdx.Length);
             using var dVal = acc.Allocate1D<double>(a.Val.Length);

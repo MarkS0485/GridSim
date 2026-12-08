@@ -43,25 +43,9 @@ public sealed record SyntheticMeasurementOptions
 /// </summary>
 public static class SyntheticMeasurements
 {
-    /// <summary>#1463: the options must describe a set the estimator accepts: every sigma a finite number above 0, the
-    /// noise scale a finite number, 0 or more, and every coverage a fraction from 0 to 1 (the CLI's own rules). A bad
-    /// sigma was copied into every row, and a coverage outside [0, 1] silently selected another fraction.</summary>
-    private static void RequireValid(SyntheticMeasurementOptions options)
-    {
-        foreach ((string name, double sigma) in new[] { (nameof(options.VmSigmaPu), options.VmSigmaPu), (nameof(options.InjSigmaMw), options.InjSigmaMw), (nameof(options.FlowSigmaMw), options.FlowSigmaMw) })
-            if (!(sigma > 0) || !double.IsFinite(sigma))
-                throw new ArgumentOutOfRangeException(nameof(options), sigma, $"SyntheticMeasurementOptions.{name} must be a finite number above 0.");
-        if (!(options.NoiseScale >= 0) || !double.IsFinite(options.NoiseScale))
-            throw new ArgumentOutOfRangeException(nameof(options), options.NoiseScale, "SyntheticMeasurementOptions.NoiseScale must be a finite number, 0 or more.");
-        foreach ((string name, double coverage) in new[] { (nameof(options.VmCoverage), options.VmCoverage), (nameof(options.InjCoverage), options.InjCoverage), (nameof(options.FlowCoverage), options.FlowCoverage) })
-            if (!(coverage >= 0 && coverage <= 1))
-                throw new ArgumentOutOfRangeException(nameof(options), coverage, $"SyntheticMeasurementOptions.{name} must be a fraction from 0 to 1.");
-    }
-
     public static MeasurementSet Sample(GridModel model, PowerFlowResult truth, SyntheticMeasurementOptions? options = null)
     {
         var opt = options ?? new SyntheticMeasurementOptions();
-        RequireValid(opt);
         var rng = new Random(opt.Seed);
         var ms = new List<Measurement>();
 

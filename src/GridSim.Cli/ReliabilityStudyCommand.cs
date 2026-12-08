@@ -27,7 +27,7 @@ internal static class ReliabilityStudyCommand
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
     };
@@ -55,7 +55,7 @@ internal static class ReliabilityStudyCommand
             string? output = arguments.Count == 4 ? System.IO.Path.GetFullPath(arguments[3]) : null;
             if (output is not null && (File.Exists(output) || Directory.Exists(output)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
+            byte[] bytes = File.ReadAllBytes(input);
             using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes))) CheckDuplicates(document.RootElement);
             Request request = JsonSerializer.Deserialize<Request>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, Json)
                 ?? throw new InvalidDataException("Study is null.");

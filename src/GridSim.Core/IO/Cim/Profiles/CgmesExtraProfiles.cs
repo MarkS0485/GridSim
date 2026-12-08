@@ -207,17 +207,12 @@ internal sealed class ExtraDocument
     /// <summary>The rdf:ID of a new object of this profile with the key <paramref name="key"/>.</summary>
     public string NewId(string key) => "_" + CgmesVocabulary.Uuid(_kind + ":" + key);
 
-    /// <summary>A new object: rdf:ID="_uuid" (2.4.15), or rdf:about="urn:uuid:uuid" (3.0, as CgmesBusBranch30Writer names its
-    /// objects; io3-020 #353: the 3.0 documents used the 2.4.15 rdf:ID form, which C06 of CgmesConformance refuses). Properties
-    /// are (name, text), (name, Ref(..)) or (name, EnumOf(..)).</summary>
+    /// <summary>A new object (rdf:ID). Properties are (name, text), (name, Ref(..)) or (name, EnumOf(..)).</summary>
     public void New(string cls, string rdfId, params (string Prop, string Value)[] props)
     {
-        string bare = rdfId.StartsWith('_') ? rdfId[1..] : rdfId;
-        var e = _version == CgmesVersion.V3_0
-            ? new XElement(_cim + cls, new XAttribute(RdfNs + "about", "urn:uuid:" + bare))
-            : new XElement(_cim + cls, new XAttribute(RdfNs + "ID", rdfId));
+        var e = new XElement(_cim + cls, new XAttribute(RdfNs + "ID", rdfId));
         if (_version == CgmesVersion.V3_0 && !NotIdentified.Contains(cls))
-            e.Add(new XElement(_cim + "IdentifiedObject.mRID", bare));
+            e.Add(new XElement(_cim + "IdentifiedObject.mRID", rdfId.StartsWith('_') ? rdfId[1..] : rdfId));
         Add(e, props);
     }
 
@@ -225,8 +220,7 @@ internal sealed class ExtraDocument
     /// urn:uuid: identifier (3.0).</summary>
     public void About(string cls, string mrid, params (string Prop, string Value)[] props) => Add(new XElement(_cim + cls, new XAttribute(RdfNs + "about", ObjectIri(mrid))), props);
 
-    /// <summary>A reference value to <paramref name="rdfId"/> (an object <see cref="New"/> made in this document, with its leading
-    /// underscore): "#_uuid" in 2.4.15, written as "urn:uuid:uuid" in a 3.0 document.</summary>
+    /// <summary>A reference value to <paramref name="rdfId"/> (an rdf:ID of this document, with its leading underscore).</summary>
     public static string Ref(string rdfId) => "\u0001#" + rdfId;
 
     /// <summary>A reference value to the object <paramref name="mrid"/> of the bus-branch documents (CgmesWriter's mRID).</summary>
@@ -242,20 +236,16 @@ internal sealed class ExtraDocument
     {
         foreach ((string p, string v) in props)
             e.Add(v.Length > 0 && v[0] == '\u0001'
-                ? new XElement(_cim + p, new XAttribute(RdfNs + "resource", Resource(v[1..])))
+                ? new XElement(_cim + p, new XAttribute(RdfNs + "resource", v[1..]))
                 : new XElement(_cim + p, v));
         _root.Add(e);
     }
-
-    // io3-020 (#353): in 3.0 a reference to an object of this document (Ref: "#_uuid") names it by its urn:uuid: identifier.
-    private string Resource(string target) =>
-        _version == CgmesVersion.V3_0 && target.StartsWith("#_", StringComparison.Ordinal) ? "urn:uuid:" + target[2..] : target;
 
     public string Serialise()
     {
         var sb = new StringBuilder();
         var s = new XmlWriterSettings { Indent = true, IndentChars = "  ", NewLineChars = "\n", NewLineHandling = NewLineHandling.Replace, OmitXmlDeclaration = true };
-        using (var xw = XmlWriter.Create(sb, s)) CimExporter.WriteChecked(_root, xw);   // io-007 (#146)
+        using (var xw = XmlWriter.Create(sb, s)) _root.WriteTo(xw);
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + sb + "\n";
     }
 }
@@ -338,10 +328,7 @@ internal sealed class CgmesObjectSet
                     set._byMrid[mrid] = o;
                     set._order.Add(o);
                 }
-                // io3-020 (#353): a CGMES 3.0 rdf:about="urn:uuid:..." element defines its object as an rdf:ID does (the 3.0 writers
-                // name every object so); the first such element wins.
-                bool defining = id is not null || about!.TrimStart().StartsWith("urn:uuid:", StringComparison.OrdinalIgnoreCase);
-                if (defining && !o.Defined) { o.Class = e.Name.LocalName; o.Defined = true; }
+                if (id is not null && !o.Defined) { o.Class = e.Name.LocalName; o.Defined = true; }
                 else o.Class ??= e.Name.LocalName;
                 foreach (XElement p in e.Elements())
                 {

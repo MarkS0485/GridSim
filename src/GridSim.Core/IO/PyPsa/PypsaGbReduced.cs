@@ -276,8 +276,6 @@ public static class PypsaGbReduced
         PropertyNameCaseInsensitive = true,
         // An unknown key is an error, the same rule as every GridSim case file (R268).
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
-        // io-014 (#205): a key given twice is refused, not read last-one-wins.
-        AllowDuplicateProperties = false,
     });
 
     /// <summary>
@@ -305,14 +303,10 @@ public static class PypsaGbReduced
                 throw new InvalidDataException($"{file}: boundary '{b.Name}' needs a finite, non-negative limitMw (0 = no limit set).");
             if (b.Branches is null || b.Branches.Count == 0) throw new InvalidDataException($"{file}: boundary '{b.Name}' lists no branches.");
             var cut = new List<BoundaryBranch>(b.Branches.Count);
-            var inCut = new HashSet<string>(StringComparer.Ordinal);
             foreach (BoundaryBranchFile x in b.Branches)
             {
                 if (string.IsNullOrEmpty(x.Branch) || !known.Contains(x.Branch))
                     throw new InvalidDataException($"{file}: boundary '{b.Name}' names branch '{x.Branch}', which this network does not have.");
-                // #1337: a branch (or link) named twice in one cut was counted twice (its capacity doubled).
-                if (!inCut.Add(x.Branch))
-                    throw new InvalidDataException($"{file}: boundary '{b.Name}' names branch '{x.Branch}' more than once.");
                 int dir = x.Direction ?? 0;   // absent counts as invalid: a cut must say which way is positive
                 if (dir is not (1 or -1))
                     throw new InvalidDataException($"{file}: boundary '{b.Name}' gives branch '{x.Branch}' direction {(x.Direction is null ? "(none)" : dir.ToString(CultureInfo.InvariantCulture))}; it must be 1 or -1.");

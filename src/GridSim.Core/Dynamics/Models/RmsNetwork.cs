@@ -55,23 +55,6 @@ internal static class RmsNetworkBuffers
         if (converterVoltages.Length != converters)
             throw new ArgumentException(
                 $"converterVoltages holds {converterVoltages.Length} entries; the network has {converters} converters.", nameof(converterVoltages));
-        // #926: one array for both outputs (possible when the counts match) lost the machine currents under the converter
-        // voltages written after them.
-        if (machines > 0 && ReferenceEquals(machineCurrents, converterVoltages))
-            throw new ArgumentException("machineCurrents and converterVoltages must be different arrays.", nameof(converterVoltages));
-    }
-
-    /// <summary>#929: the inputs a solve reads must hold exactly one entry per machine and per converter (a longer array
-    /// was silently truncated, a shorter one failed part way through with an index error).</summary>
-    public static void CheckInputs(int machines, int converters, Complex[] emf, Complex[] converterCurrents)
-    {
-        ArgumentNullException.ThrowIfNull(emf);
-        ArgumentNullException.ThrowIfNull(converterCurrents);
-        if (emf.Length != machines)
-            throw new ArgumentException($"emf holds {emf.Length} entries; the network has {machines} machines.", nameof(emf));
-        if (converterCurrents.Length != converters)
-            throw new ArgumentException(
-                $"converterCurrents holds {converterCurrents.Length} entries; the network has {converters} converters.", nameof(converterCurrents));
     }
 }
 
@@ -194,17 +177,10 @@ public sealed class SparseRmsNetwork : IRmsNetwork
     {
         ArgumentNullException.ThrowIfNull(triplets);
         _n = busCount;
-        // #681: copies, so a caller changing its arrays afterwards cannot move an injection away from the factorised
-        // network (the values are the caller's, bit for bit).
-        _terminal = (int[])(machineTerminal ?? throw new ArgumentNullException(nameof(machineTerminal))).Clone();
-        _yGen = (Complex[])(machineAdmittance ?? throw new ArgumentNullException(nameof(machineAdmittance))).Clone();
-        _convBus = (int[])(converterBus ?? throw new ArgumentNullException(nameof(converterBus))).Clone();
+        _terminal = machineTerminal ?? throw new ArgumentNullException(nameof(machineTerminal));
+        _yGen = machineAdmittance ?? throw new ArgumentNullException(nameof(machineAdmittance));
+        _convBus = converterBus ?? throw new ArgumentNullException(nameof(converterBus));
         if (_terminal.Length != _yGen.Length) throw new ArgumentException("One admittance per machine terminal.");
-        // #681: every bus index the solves read must be a bus of the network.
-        foreach (int t in _terminal)
-            if (t < 0 || t >= busCount) throw new ArgumentOutOfRangeException(nameof(machineTerminal), t, $"A machine terminal index must lie in [0, {busCount}).");
-        foreach (int c in _convBus)
-            if (c < 0 || c >= busCount) throw new ArgumentOutOfRangeException(nameof(converterBus), c, $"A converter bus index must lie in [0, {busCount}).");
         // N233 (October 2026): FaultNetworkSystem is the sparse engine at every size; this network always forced the sparse
         // path (its old forceSparse argument defaulted to true and no caller passed false), so nothing here moves.
         _lu = FaultNetworkSystem.FromTriplets(busCount, triplets);
@@ -215,7 +191,6 @@ public sealed class SparseRmsNetwork : IRmsNetwork
 
     public (Complex[] MachineCurrents, Complex[] ConverterVoltages) Solve(Complex[] emf, Complex[] converterCurrents)
     {
-        RmsNetworkBuffers.CheckInputs(_terminal.Length, _convBus.Length, emf, converterCurrents);   // #929
         var rhs = new Complex[_n];
         for (int i = 0; i < _terminal.Length; i++) rhs[_terminal[i]] += emf[i] * _yGen[i];
         for (int c = 0; c < _convBus.Length; c++) rhs[_convBus[c]] += converterCurrents[c];
@@ -239,7 +214,6 @@ public sealed class SparseRmsNetwork : IRmsNetwork
         ArgumentNullException.ThrowIfNull(machineCurrents);
         ArgumentNullException.ThrowIfNull(converterVoltages);
         RmsNetworkBuffers.Check(_terminal.Length, _convBus.Length, machineCurrents, converterVoltages);
-        RmsNetworkBuffers.CheckInputs(_terminal.Length, _convBus.Length, emf, converterCurrents);   // #929
         if (ReferenceEquals(emf, machineCurrents))
             throw new ArgumentException("machineCurrents must not be the emf array.", nameof(machineCurrents));
 

@@ -76,8 +76,8 @@ public static class LossContingency
         // of the network with no reference bus and a real-power balance that part can never meet cannot converge on
         // GridSim's own Newton engines (proof on ContingencyAnalysis.ProvablyUnsolvablePart), so its row is the
         // not-converged row below without spending the solve (the BiCGSTAB fallback ran to its iteration cap, about 6 s
-        // per such outage on SyntheticGb). Bit-identity: a solve that does not converge, or that throws a numerical
-        // failure (which the catch below turns into this same row; a cancelled token is rethrown there), gives exactly
+        // per such outage on SyntheticGb). Bit-identity: a solve that does not converge, or that throws (a cancelled
+        // token included, which the catch below has always turned into this same row), gives exactly
         // (label, false, baseLoss, 0, 0, 0); nothing of the failed result is read. Every other outage takes the unchanged
         // path (the check only reads the model). A caller's own solver is always called, as in the contingency screens.
         // The tolerance is the one the engine applies: the caller's options, or the defaults when none are given.

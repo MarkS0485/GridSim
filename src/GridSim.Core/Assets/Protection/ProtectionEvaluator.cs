@@ -41,14 +41,6 @@ public sealed class ProtectionEvaluator
         if (stage.MaxRecloseShots < 0)
             throw new ArgumentOutOfRangeException(nameof(stage), stage.MaxRecloseShots,
                 "MaxRecloseShots must be 0 or more (0 = trip and lock out, never reclose).");
-        // #1297: a quantity, sense or action outside its enum read 0, compared as "below" or acted on nothing, so the
-        // stage could latch operated and do nothing. Refused here, before the stage can enter a controller.
-        if (!Enum.IsDefined(stage.Quantity))
-            throw new ArgumentOutOfRangeException(nameof(stage), stage.Quantity, "The stage's monitored quantity is not a MonitoredQuantity value.");
-        if (!Enum.IsDefined(stage.Sense))
-            throw new ArgumentOutOfRangeException(nameof(stage), stage.Sense, "The stage's threshold sense is not Above or Below.");
-        if (!Enum.IsDefined(stage.Action))
-            throw new ArgumentOutOfRangeException(nameof(stage), stage.Action, "The stage's action is not a ProtectionAction value.");
         _stage = stage;
     }
 
@@ -64,19 +56,6 @@ public sealed class ProtectionEvaluator
         && !double.IsPositiveInfinity(_stage.AutoRestoreDelayS);
 
     public void Reset() { ClearDwell(); _operated = false; _restoreAtS = double.PositiveInfinity; _recloses = 0; }
-
-    /// <summary>D4 (#1293): the evaluator's moving state.</summary>
-    internal readonly record struct State(long DwellSteps, double DwellStepS, double DwellCarryS, bool Operated, double RestoreAtS, int Recloses);
-
-    /// <summary>D4 (#1293): capture the moving state.</summary>
-    internal State CaptureState() => new(_dwellSteps, _dwellStepS, _dwellCarryS, _operated, _restoreAtS, _recloses);
-
-    /// <summary>D4 (#1293): put a captured state back.</summary>
-    internal void RestoreState(State s)
-    {
-        _dwellSteps = s.DwellSteps; _dwellStepS = s.DwellStepS; _dwellCarryS = s.DwellCarryS;
-        _operated = s.Operated; _restoreAtS = s.RestoreAtS; _recloses = s.Recloses;
-    }
 
     private void ClearDwell() { _dwellSteps = 0; _dwellStepS = 0.0; _dwellCarryS = 0.0; }
 
@@ -101,10 +80,6 @@ public sealed class ProtectionEvaluator
     public ProtectionEdge Step(in AssetStepContext ctx, double measuredValue)
     {
         double dt = ctx.DtSeconds;
-        // #901: a NaN, infinite or negative substep was counted into the dwell (a NaN one poisoned the banked time for
-        // good). Refused before any state moves; a zero substep is counted as before.
-        if (!(dt >= 0.0) || !double.IsFinite(dt))
-            throw new ArgumentOutOfRangeException(nameof(ctx), dt, "The step length (DtSeconds) must be a finite number of seconds, 0 or more.");
 
         if (_operated)
         {

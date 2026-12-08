@@ -20,14 +20,7 @@ public readonly record struct LocatedEvent(double LowSeconds, double HighSeconds
 public static class EventLocator
 {
     /// <summary>Bisect <c>[t0, t1]</c> (the condition is false at <paramref name="t0"/> and true at <paramref name="t1"/>)
-    /// until the bracket is no wider than <paramref name="toleranceSeconds"/>.
-    /// <para>#647 (deferred decision D2, 2026-12-06): the bisection used to stop after 200 halvings and return whatever
-    /// bracket it had, so a tolerance finer than 2^-200 of the bracket came back unmet and was published as located. There
-    /// is no count cap now: it halves until the bracket meets the tolerance (each halving shrinks the bracket, so it ends
-    /// within about 2,100 halvings of any finite double bracket). A tolerance finer than the spacing of doubles at the event
-    /// time cannot be met; when the bracket can no longer be halved and is still too wide, the call throws
-    /// <see cref="ArgumentOutOfRangeException"/> naming the tolerance, rather than return a wider bracket than asked.
-    /// Every bracket that met its tolerance within 200 halvings is located exactly as before.</para></summary>
+    /// until the bracket is no wider than <paramref name="toleranceSeconds"/>.</summary>
     public static LocatedEvent Locate(double t0, double t1, double toleranceSeconds, Func<double, bool> holdsAt)
     {
         ArgumentNullException.ThrowIfNull(holdsAt);
@@ -37,12 +30,10 @@ public static class EventLocator
             throw new ArgumentException("The bracket must be finite with t1 > t0.");
         double lo = t0, hi = t1;
         int n = 0;
-        while (hi - lo > toleranceSeconds)
+        while (hi - lo > toleranceSeconds && n < 200)
         {
             double mid = lo + 0.5 * (hi - lo);
-            if (!(mid > lo) || !(mid < hi))   // the bracket cannot be halved in double precision
-                throw new ArgumentOutOfRangeException(nameof(toleranceSeconds), toleranceSeconds,
-                    FormattableString.Invariant($"The event time tolerance {toleranceSeconds:R} s is finer than double precision can resolve at t = {lo:R} s (the bracket [{lo:R}, {hi:R}] cannot be halved); give a tolerance of at least {hi - lo:R} s."));
+            if (!(mid > lo) || !(mid < hi)) break;   // the bracket cannot be halved in double precision
             if (holdsAt(mid)) hi = mid; else lo = mid;
             n++;
         }

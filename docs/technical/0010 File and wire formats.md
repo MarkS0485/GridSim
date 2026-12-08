@@ -181,7 +181,7 @@ state and a physical-law audit. Recording is observational; attaching the record
 
 ```
 $ gridsim case9 --once --enableExport=results/exports-docs/solve-export.json
-[export] dense-newton: converged=True iters=4 maxMis=1.64E-014  ->  results\exports-docs\solve-export.json
+[export] dense-newton: converged=True iters=4 maxMis=1.65E-014  ->  results\exports-docs\solve-export.json
 [exit 0]
 ```
 
@@ -2153,7 +2153,7 @@ non-finite `double` as `null`.
 | `GET /api/cases` | `[{id, label, kind, replay}]` from `CaseCatalog` |
 | `GET /api/topology?case=<id>` | `TopologyDto`; 400 when no case is named, 404 for an unknown case, 403 on a licence refusal. A replay run's topology is built once and kept until the run's files change |
 | `POST /api/solve` with `{case}` | `{converged, status, iterations, maxMismatch, topology, state}`: one solve with the shared dense or sparse rule and 25 OLTC passes, projected to a `FrameEnvelope`. 200 only when it converged; a solve that did not converge answers 422 with `converged: false`, `status` (`MaxIterations` or `NonFinite`), an `error` text and the unconverged `topology` and `state` for inspection. 400 when no case is named or for a replay case, 404 for an unknown case, 403 on a licence refusal |
-| `GET /api/realtime` | `{summary, latest, skippedFiles}` of the resident estimator, where `latest` is `{sequence, stateTimeUtc, status, converged, objectiveJ, chiSquare}` or `null`; 404 when `Realtime:Enabled` is off |
+| `GET /api/realtime` | `{summary, latest, skippedFiles}` of the resident real-time estimator, where `latest` is `{sequence, stateTimeUtc, status, converged, objectiveJ, chiSquare}` or `null`; 404 when `Realtime:Enabled` is off |
 | `GET /api/openapi.json` | A hand-written OpenAPI 3.0.3 description of the surface, carrying the release version |
 | `/ws/sim` | Control frames in; `topology`, `state` and `error` frames out |
 

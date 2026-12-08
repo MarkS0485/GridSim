@@ -21,11 +21,9 @@ public static class RocofUpsampler
         if (!e.MoveNext()) yield break;
 
         FrequencySample prev = e.Current;
-        RequireFinite(prev);
         while (e.MoveNext())
         {
             FrequencySample cur = e.Current;
-            RequireFinite(cur);
             double dt = (cur.Time - prev.Time).TotalSeconds;
             RequireNotBackwards(prev.Time, cur.Time);
             if (dt <= 0) { prev = cur; continue; }   // a repeated time stamp: no interval to fill
@@ -49,11 +47,9 @@ public static class RocofUpsampler
         using IEnumerator<FrequencySample> e = samples.GetEnumerator();
         if (!e.MoveNext()) yield break;
         FrequencySample prev = e.Current;
-        RequireFinite(prev);
         while (e.MoveNext())
         {
             FrequencySample cur = e.Current;
-            RequireFinite(cur);
             double dt = (cur.Time - prev.Time).TotalSeconds;
             RequireNotBackwards(prev.Time, cur.Time);
             if (dt > 0) yield return (cur.Time, (cur.Hz - prev.Hz) / dt);
@@ -78,20 +74,6 @@ public static class RocofUpsampler
                 "a trace must be in time order (sort it, or split it at the clock reset).");
     }
 
-    /// <summary>
-    /// #720: a sample's frequency must be a finite number. A NaN was interpolated into the points and rates, and Summarize
-    /// skipped it in its extremes (every comparison with NaN is false), reporting statistics of the rest; an infinity gave
-    /// infinite rates and means. The CSV reader already refuses such a line; a trace built in code is now refused too.
-    /// </summary>
-    /// <exception cref="InvalidDataException">The sample's frequency is NaN or an infinity.</exception>
-    public static void RequireFinite(FrequencySample sample)
-    {
-        if (!double.IsFinite(sample.Hz))
-            throw new InvalidDataException(
-                $"frequency trace: the sample at {sample.Time.ToString("O", System.Globalization.CultureInfo.InvariantCulture)} " +
-                $"has a frequency of {sample.Hz.ToString(System.Globalization.CultureInfo.InvariantCulture)} Hz, which is not a finite number.");
-    }
-
     public static FrequencyStats Summarize(IEnumerable<FrequencySample> samples)
     {
         int count = 0;
@@ -103,7 +85,6 @@ public static class RocofUpsampler
 
         foreach (FrequencySample s in samples)
         {
-            RequireFinite(s);
             count++;
             sum += s.Hz;
             if (s.Hz < min) min = s.Hz;

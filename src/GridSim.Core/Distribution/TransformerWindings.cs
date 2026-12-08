@@ -193,22 +193,6 @@ public static class TransformerWindings
     {
         ArgumentNullException.ThrowIfNull(lineCurrents);
         if (lineCurrents.Length != 3) throw new ArgumentException($"three line currents are needed (got {lineCurrents.Length}).", nameof(lineCurrents));
-        // #958: the methods' documented precondition (a three-wire set: finite currents summing to zero) is now checked; a set
-        // with a zero-sequence part has no three-wire winding solution, and its "winding currents" were returned as if valid.
-        double scale = 0.0;
-        foreach (Complex c in lineCurrents)
-        {
-            if (!double.IsFinite(c.Real) || !double.IsFinite(c.Imaginary))
-                throw new ArgumentException($"line current {c} is not finite.", nameof(lineCurrents));
-            scale += Math.Abs(c.Real) + Math.Abs(c.Imaginary);
-        }
-        Complex sum = lineCurrents[0] + lineCurrents[1] + lineCurrents[2];
-        if (Math.Abs(sum.Real) + Math.Abs(sum.Imaginary) > ThreeWireSumTolerance * scale)
-            throw new ArgumentException($"the three line currents sum to {sum}, not zero; a three-wire winding cannot carry a zero-sequence current.", nameof(lineCurrents));
         return lineCurrents;
     }
-
-    /// <summary>#958: the largest |sum of the three line currents| (as |re| + |im|) accepted as zero, relative to the sum of
-    /// the currents' own |re| + |im|: rounding in currents computed to sum to zero is many orders below this.</summary>
-    private const double ThreeWireSumTolerance = 1e-9;
 }

@@ -43,7 +43,7 @@ public static class SynchronismFromTrajectory
         int n = run.Machines.Count;
         if (n == 0) throw new ArgumentException("the run has no machines; there is no synchronism to score.", nameof(run));
         if (h.Count != n) throw new ArgumentException($"{h.Count} inertia value(s) for a run of {n} machine(s).", nameof(h));
-        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException(FormattableString.Invariant($"nominal frequency {nominalHz} Hz is not positive and finite."), nameof(nominalHz));
+        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException($"nominal frequency {nominalHz} Hz is not positive and finite.", nameof(nominalHz));
         return Score(
             run.Machines.Select(m => m.DeltaRad).ToArray(),
             run.Machines.Select(m => m.SpeedPu).ToArray(),
@@ -70,7 +70,7 @@ public static class SynchronismFromTrajectory
         if (h.Count != traces) throw new ArgumentException($"{h.Count} inertia value(s) for a run of {traces} machine(s).", nameof(h));
         if (synchronismMachines < 1 || synchronismMachines > traces)
             throw new ArgumentException($"synchronism set of {synchronismMachines} machine(s) for a run of {traces}; it must be 1..{traces}.", nameof(synchronismMachines));
-        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException(FormattableString.Invariant($"nominal frequency {nominalHz} Hz is not positive and finite."), nameof(nominalHz));
+        if (!(nominalHz > 0) || !double.IsFinite(nominalHz)) throw new ArgumentException($"nominal frequency {nominalHz} Hz is not positive and finite.", nameof(nominalHz));
         return Score(
             run.Machines.Select(m => m.DeltaRad).ToArray(),
             run.Machines.Select(m => m.SpeedPu).ToArray(),
@@ -90,16 +90,10 @@ public static class SynchronismFromTrajectory
             if (delta[i].Count != samples || speed[i].Count != samples)
                 throw new ArgumentException($"machine {i}'s trace has a different number of samples from machine 0's.", runParam);
 
-        // #562: a non-finite inertia made the centre of inertia NaN, every deviation comparison false, and the run scored a
-        // zero-degree spread (synchronised). Refused by machine; finite inertias are scored exactly as before.
-        for (int i = 0; i < n; i++)
-            if (!double.IsFinite(h[i]))
-                throw new ArgumentException(FormattableString.Invariant($"machine {i}'s inertia is {h[i]}; it must be a finite number."), nameof(h));
         // The same COI sum as the integrator: in machine order, H_i then H_i * delta_i.
         double hSum = 0.0;
         for (int i = 0; i < n; i++) hSum += h[i];
-        if (!(hSum > 0)) throw new ArgumentException(FormattableString.Invariant($"the inertia sum is {hSum}; the centre of inertia needs a positive total."), nameof(h));
-        if (!double.IsFinite(hSum)) throw new ArgumentException(FormattableString.Invariant($"the inertia sum overflows ({hSum}); the centre of inertia cannot be formed."), nameof(h));
+        if (!(hSum > 0)) throw new ArgumentException($"the inertia sum is {hSum}; the centre of inertia needs a positive total.", nameof(h));
 
         double maxDev = 0.0, maxSpeed = 0.0;
         bool finite = true;
@@ -108,9 +102,6 @@ public static class SynchronismFromTrajectory
             double hDelta = 0.0;
             for (int i = 0; i < n; i++) hDelta += h[i] * delta[i][k];
             double coi = hDelta / hSum;
-            // #562: a centre of inertia that is not finite (H x delta overflowing) cannot be measured against: the sample
-            // reads as not finite (an infinite spread), never as no spread. A finite one is used exactly as before.
-            if (!double.IsFinite(coi)) { finite = false; continue; }
             for (int i = 0; i < n; i++)
             {
                 double d = delta[i][k], w = speed[i][k];

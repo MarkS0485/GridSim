@@ -93,11 +93,7 @@ public static class ElementKeys
     {
         ArgumentNullException.ThrowIfNull(model);
         IReadOnlyList<Branch> br = model.Branches;
-        // #940: the native keys are bound by position, so each must name its own branch: a two-terminal key's buses are the
-        // branch's ends (either way round), and a three-winding key's winding bus is one of the winding branch's ends. Keys
-        // from another case of the same size (or a re-read file) were taken on the count alone and could publish a key
-        // that edits a different element. A list that does not match is not used, as a list of the wrong length never was.
-        if (keys is not null && keys.Count == br.Count && Enumerable.Range(0, br.Count).All(i => Names(keys[i], br[i])))
+        if (keys is not null && keys.Count == br.Count)
             return Unique(keys.Select(k => k.Third == 0
                 ? $"{k.From.ToString(Inv)}-{k.To.ToString(Inv)}:{k.Circuit.Trim()}"
                 : $"{k.From.ToString(Inv)}-{k.To.ToString(Inv)}-{k.Third.ToString(Inv)}:{k.Circuit.Trim()}:{k.Winding.ToString(Inv)}"));
@@ -105,15 +101,6 @@ public static class ElementKeys
     }
 
     private static string? Present(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
-
-    /// <summary>#940: true when PSS/E branch identity <paramref name="k"/> can be the model branch <paramref name="b"/>.</summary>
-    private static bool Names(BranchId k, Branch b)
-    {
-        if (k.Third == 0)
-            return (b.From == k.From && b.To == k.To) || (b.From == k.To && b.To == k.From);
-        int windingBus = k.Winding switch { 1 => k.From, 2 => k.To, 3 => k.Third, _ => int.MinValue };
-        return b.From == windingBus || b.To == windingBus;
-    }
 
     /// <summary>The keys with the n-th occurrence of a base numbered <c>#n</c> (n from 2), in order, as the scripting
     /// naming rule does. Two keys that still collide (a written name equal to a numbered one) are refused, naming it.</summary>

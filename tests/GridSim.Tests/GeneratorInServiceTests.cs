@@ -92,22 +92,13 @@ mpc.branch = [
     }
 
     [Fact]
-    public void An_all_in_service_fleet_is_the_models_own_copy_and_one_list()
+    public void An_all_in_service_fleet_is_returned_by_reference()
     {
-        // #824 (D7): this test was An_all_in_service_fleet_is_returned_by_reference and asserted Assert.Same(gens, ...).
-        // Proof that was wrong: with the caller's List held by reference, adding an out-of-service unit to it after the
-        // build put that unit in Generators, the list every engine solves, which F16 forbids (the online/offline split is
-        // made once, when the fleet is set). The model now holds its own copy: same units, same order, and the in-service
-        // list is still the very same list as AllGenerators.
         var gens = new List<Generator> { new(1, 10), new(2, 20) };
         var m = new GridModel { BaseMva = 100, Buses = new[] { new Bus(1, BusType.Slack), new Bus(2, BusType.Pv) }, Generators = gens, Branches = Array.Empty<Branch>() };
-        Assert.Equal(gens, m.Generators);
-        Assert.NotSame(gens, m.Generators);
-        Assert.Same(m.AllGenerators, m.Generators);
+        Assert.Same(gens, m.Generators);
+        Assert.Same(gens, m.AllGenerators);
         Assert.Empty(m.OutOfServiceGenerators);
-        gens.Add(new Generator(2, 5) { InService = false });
-        Assert.Equal(2, m.Generators.Count);
-        Assert.Equal(2, m.AllGenerators.Count);
     }
 
     [Theory]
@@ -149,8 +140,7 @@ mpc.branch = [
         // A redispatch built from the in-service list keeps the out-of-service units (appended after it).
         var redispatched = m.Generators.Select(g => g with { Pg = g.Pg + 1 }).ToList();
         GridModel copy = m.CopyWith(generators: redispatched);
-        Assert.Equal(redispatched, copy.Generators);   // #824 (D7): the model's own copy of the list given
-        Assert.NotSame(redispatched, copy.Generators);
+        Assert.Same(redispatched, copy.Generators);
         Assert.Equal(4, copy.AllGenerators.Count);
         Assert.Equal(m.OutOfServiceGenerators, copy.OutOfServiceGenerators);
 

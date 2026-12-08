@@ -24,7 +24,7 @@ internal static class DynamicsStudyCommand
         var o = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true, NewLine = "\n",
+            WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
         o.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
@@ -64,8 +64,7 @@ internal static class DynamicsStudyCommand
         }
         if (!valid)
         {
-            // cli-c-018 (#281): the usage line names every option the verb takes.
-            Console.Error.WriteLine("usage: gridsim dynamics-study <study.json> [--out <result.json>] [--unit-protection <file>] [--model-assignments <file> [--model-plugins <file>]]");
+            Console.Error.WriteLine("usage: gridsim dynamics-study <study.json> [--out <result.json>]");
             return CliExit.Usage;
         }
         if (pluginsArgument is not null && assignmentsArgument is null)
@@ -83,7 +82,7 @@ internal static class DynamicsStudyCommand
             if (output is not null) CliFiles.ReplayGuard(output, "dynamics-study result");
             if (output is not null && (File.Exists(output) || Directory.Exists(output)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] studyBytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
+            byte[] studyBytes = File.ReadAllBytes(input);
             using JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(studyBytes));
             JsonElement rootEl = document.RootElement;
             CheckDuplicates(rootEl);
@@ -170,7 +169,7 @@ internal static class DynamicsStudyCommand
             if (raw.Model.AllGenerators.Count != loaded.AllGenerators.Count || raw.Model.Buses.Count != loaded.Buses.Count
                 || raw.Model.Branches.Count != loaded.Branches.Count)
                 throw new InvalidDataException("The RAW case read for its native identities is not the case the loader gave.");
-            if (Hash(GridSim.Core.IO.InputFile.ReadAllBytes(rawPath)) != Hash(rawBytes) || Hash(GridSim.Core.IO.InputFile.ReadAllBytes(dyrPath)) != Hash(dyrBytes))
+            if (Hash(File.ReadAllBytes(rawPath)) != Hash(rawBytes) || Hash(File.ReadAllBytes(dyrPath)) != Hash(dyrBytes))
                 throw new IOException("Case inputs changed during loading.");
             string schemas = Gated.FindV2Schemas(root) ?? throw new InvalidDataException("dynamics-study needs the v2 schemas (schemas/v2 beside the program or above it), and none was found.");
             GridSim.Core.Protection.UnitProtectionSet? unitSet = null;
@@ -192,7 +191,7 @@ internal static class DynamicsStudyCommand
             {
                 string assignmentsPath = Path.GetFullPath(assignmentsArgument);
                 if (!File.Exists(assignmentsPath)) throw new InvalidDataException($"--model-assignments: file '{assignmentsArgument}' does not exist.");
-                assignmentBytes = GridSim.Core.IO.InputFile.ReadAllBytes(assignmentsPath);
+                assignmentBytes = File.ReadAllBytes(assignmentsPath);
                 if (pluginsArgument is not null) pluginSet = GridSim.Core.Dynamics.Plugins.PluginLoader.Load(pluginsArgument);
                 (userModels, pluginModels) = ModelAssignmentsFile.Parse(assignmentBytes, assignmentsPath, pluginSet, step);
                 (deviceModels, relayModels) = ModelAssignmentsFile.ParseModels(assignmentBytes, assignmentsPath, pluginSet, step);

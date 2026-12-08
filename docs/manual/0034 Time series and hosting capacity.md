@@ -135,14 +135,8 @@ note: case33bw.m: raw engineering units detected (branch impedance in ohms, dema
 | `voltages`, `loadings` | `step, bus_id, vm_pu` / `step, branch, loading_pct` | the full state at every step (omitted with `"recordStates": false`) |
 | `summary` | `key, value` | the totals of the report and the run's `digest` |
 
-The `digest` is `qsts-v2:` followed by a SHA-256 over the run's identity (control mode, step length, bus ids, device
-names, operation counts) and every number of the run in a fixed order, each list with its length. Two runs with the same
-digest describe the same study and devices and agree to the last bit; the tests pin it and require it to be identical on
-every CPU instruction set. A digest recorded before this format (64 hex digits, no prefix) is version 1, which hashed the
-numbers only, so two different studies with the same numbers shared it; it still verifies as version 1.
-
-A study whose per-step records would take more memory than `"maxResultMegabytes"` (default 8192 MiB) is refused before
-it runs, naming the cap; `"recordStates": false`, a shorter study or a larger cap gets past it.
+The `digest` is a SHA-256 over every number of the run in a fixed order. Two runs with the same digest agree to the
+last bit; the tests pin it and require it to be identical on every CPU instruction set.
 
 ## Hosting capacity
 
@@ -280,9 +274,7 @@ Other common forms (each flag is described in the [`hosting` section of the CLI 
 - `--threads N` studies N candidates at once; the answers are the same as with one thread.
 - `--allowed-violation-s 1800` lets a limit be broken for up to half an hour before it counts.
 - `--tap-increase-pct 20` adds the tap-wear criterion: at most 20 % more tap operations than the base run.
-- `--criteria overvoltage,thermal` judges only the listed constraints. Whatever the criteria, a size whose run has more
-  unsettled steps than the base run is not certified: it fails as `unsettled` (the controlled state its limits would be
-  judged on was never established).
+- `--criteria overvoltage,thermal` judges only the listed constraints.
 - `"mode": "steady"` in a study file makes every control settle instantly at each step (the case-solve tap loop), for
   comparison with the timed controls.
 

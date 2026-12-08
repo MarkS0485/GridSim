@@ -44,7 +44,6 @@ public sealed class EnsembleKalmanStateEstimator
     private int _stateSize;
     private double[][] _members = Array.Empty<double[]>();
     private bool _initialized;
-    private DateTime? _committedTakenUtc;   // #1396: the stamp of the last committed window (null: none dated yet)
 
     public EnsembleKalmanStateEstimator(
         GridModel model, IProcessModel? process = null, int ensembleSize = 80,
@@ -90,7 +89,6 @@ public sealed class EnsembleKalmanStateEstimator
     public DseEstimate Step(MeasurementSet window, double dtSeconds = 1.0)
     {
         window.Validate(_model);
-        DseWindowOrder.RequireNotEarlier(_committedTakenUtc, window.TakenUtc);   // #1396
         // GR-070: the filter's own per-window cap (the streaming engine checks the same first, so serve's message is
         // unchanged): the innovation covariance is m x m and inverted densely every window, so a Core caller passing a
         // 20,000-row window directly used to form and invert a multi-gigabyte matrix.
@@ -210,7 +208,6 @@ public sealed class EnsembleKalmanStateEstimator
         _stateSize = s;
         _process = process;
         _initialized = true;
-        _committedTakenUtc = DseWindowOrder.After(_committedTakenUtc, window.TakenUtc);
         _committedWindows++;   // N264: the next window takes the next derived stream
 
         return BuildEstimate(mm, window.TakenUtc);

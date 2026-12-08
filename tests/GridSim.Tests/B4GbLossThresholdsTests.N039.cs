@@ -88,17 +88,34 @@ public sealed partial class B4GbLossThresholdsTests
     }
 
     [Fact]
-    public void N039_both_shells_and_the_dashboard_read_the_one_presenter()
+    public void N039_both_shells_and_the_wpf_dashboard_read_the_one_presenter()
     {
-        // The web FuelBreakdown, the RP1 / OPERATOR models and (since N039) the headline "secure minimum inertia"
-        // all take the credible loss from FrequencyRiskPresenter.LargestSecuredUnit.
+        // The web FuelBreakdown, the WPF RP1 / OPERATOR view-models and (since N039) the WPF headline "secure minimum
+        // inertia" all take the credible loss from FrequencyRiskPresenter.LargestSecuredUnit.
         Assert.Contains("FrequencyRiskPresenter.LargestSecuredUnit(model.Generators)", Src("src", "GridSim.Web", "Projection", "FuelBreakdown.cs"));
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/NesoRp1Vm.cs moved to
+        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs; assertion unchanged, and strengthened: the WPF view-model must
+        // derive from that model and may not take the credible loss itself, nor scan for the largest Pg.
         Assert.Contains("FrequencyRiskPresenter.LargestSecuredUnit(f.Model.Generators)", Src("src", "GridSim.Ui", "Tabs", "NesoRp1", "NesoRp1Model.cs"));
+        string rp1Adapter = Src("src", "GridSim.Wpf", "Views", "NesoRp1Vm.cs");
+        Assert.Contains("public sealed class NesoRp1Vm : NesoRp1Model", rp1Adapter);
+        Assert.DoesNotContain("LargestSecuredUnit(", rp1Adapter);
+        Assert.DoesNotContain(".Select(g => g.Pg).DefaultIfEmpty(0).Max()", rp1Adapter);
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/OperatorVm.cs moved to
+        // src/GridSim.Ui/Tabs/Operator/OperatorModel.cs; assertion unchanged, and strengthened: the WPF view-model must
+        // derive from that model and may not set the credible loss itself, nor scan for the largest Pg.
         Assert.Contains("FrequencyRiskPresenter.LargestSecuredUnit(m.Generators)", Src("src", "GridSim.Ui", "Tabs", "Operator", "OperatorModel.cs"));
-        // The dashboard's headline framing is in src/GridSim.Ui/Dashboard/DashboardModel.cs.
+        string operatorAdapter = Src("src", "GridSim.Wpf", "Views", "OperatorVm.cs");
+        Assert.Contains("public sealed class OperatorVm : OperatorModel", operatorAdapter);
+        Assert.DoesNotContain("LargestLoss =", operatorAdapter);
+        Assert.DoesNotContain(".Select(g => g.Pg).DefaultIfEmpty(0).Max()", operatorAdapter);
+        // Test retargeted 2026-10-20 (UI programme 0.2): the dashboard's headline framing moved to
+        // src/GridSim.Ui/Dashboard/DashboardModel.cs; assertions unchanged, and strengthened: the old largest-Pg scan is
+        // refused in the WPF view-model too.
         string dash = Src("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs");
         Assert.Contains("FrequencyRiskPresenter.LargestSecuredUnit(model.Generators).Mw", dash);
         Assert.DoesNotContain(".Select(g => g.Pg).DefaultIfEmpty(0).Max()", dash);
+        Assert.DoesNotContain(".Select(g => g.Pg).DefaultIfEmpty(0).Max()", Src("src", "GridSim.Wpf", "DashboardViewModel.cs"));
     }
 
     [Fact]

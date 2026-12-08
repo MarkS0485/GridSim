@@ -9,9 +9,7 @@ namespace GridSim.Core.Dynamics.Impedance;
 /// number of unstable closed-loop modes.</param>
 /// <param name="UnstableModeCount">The RHP closed-loop mode count implied by the encirclements
 /// (<c>|Encirclements|</c> under the P = 0 assumption).</param>
-/// <param name="Stable">No net encirclement of (-1,0), and (GR-502) the contour never passes through it: a return
-/// difference of exactly zero at a sample is a closed-loop pole on the imaginary axis (marginal, not stable), where the
-/// winding number is undefined, so the verdict is not stable; <see cref="MinDistToMinusOne"/> is then 0.</param>
+/// <param name="Stable">No net encirclement of (-1,0).</param>
 /// <param name="GainMarginDb">Gain margin (dB) at the phase-crossover (arg L = -180); +inf if none.</param>
 /// <param name="PhaseMarginDeg">Phase margin (deg) at the gain-crossover (|L| = 1); +inf if none.</param>
 /// <param name="CriticalFreqHz">The phase-crossover frequency (Hz); NaN if none.</param>
@@ -93,7 +91,7 @@ public static class MinorLoopNyquist
         }
         (int enc, double maxStep) = WindingCount(diff);
         (double gmDb, double pmDeg, double fcrit) = Margins(fHz, lpp);
-        return new NyquistVerdict(enc, Math.Abs(enc), enc == 0 && minDist > 0, gmDb, pmDeg, fcrit, minDist) { MaxPhaseStepRad = maxStep };
+        return new NyquistVerdict(enc, Math.Abs(enc), enc == 0, gmDb, pmDeg, fcrit, minDist) { MaxPhaseStepRad = maxStep };
     }
 
     /// <summary>MIMO generalised Nyquist: return ratio <c>T = Y_conv * Z_grid</c> (2x2); winds
@@ -136,8 +134,7 @@ public static class MinorLoopNyquist
         double gmDb = double.PositiveInfinity, pmDeg = double.PositiveInfinity, fcrit = double.NaN;
         if (offsetToMinusOne) (gmDb, pmDeg, fcrit) = Margins(fHz, scalar);
 
-        // GR-502: a sample ON the critical point (minDist 0) has no winding number; it is never a stable verdict.
-        return new NyquistVerdict(enc, unstable, enc == 0 && minDist > 0, gmDb, pmDeg, fcrit, minDist) { MaxPhaseStepRad = maxStep };
+        return new NyquistVerdict(enc, unstable, enc == 0, gmDb, pmDeg, fcrit, minDist) { MaxPhaseStepRad = maxStep };
     }
 
     // Net encirclements of the origin by the return difference over the FULL contour, using the conjugate

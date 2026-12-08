@@ -9,10 +9,8 @@ namespace GridSim.Core.Analysis;
 public sealed record PvPoint(double Lambda, double[] Vm);
 
 /// <summary>The PV curves of a continuation (F18): the largest converged multiplier and every converged point.</summary>
-/// <param name="MaxLambda">Exactly <see cref="ContinuationPowerFlow.MaxLoadability(GridModel, double, double, int)"/> for the same arguments: the
-/// last multiplier that converged, 0 only when no multiplier the walk tried converged. #172 analysis-007: when the base case
-/// (lambda = 1) does not converge the bisecting walk backs off BELOW 1 and refines, so a value under 1 (in (1 - step, 1))
-/// means the base case itself did not solve and the largest lighter load that did is reported; it is not 0.</param>
+/// <param name="MaxLambda">Exactly <see cref="ContinuationPowerFlow.MaxLoadability(GridModel, double, double, int)"/> for the same arguments (0 when even
+/// the base case did not converge).</param>
 /// <param name="BusIds">Bus ids, in the order of each point's <see cref="PvPoint.Vm"/>.</param>
 /// <param name="Points">The converged points, in the order solved (strictly rising multipliers).</param>
 public sealed record PvCurve(double MaxLambda, IReadOnlyList<int> BusIds, IReadOnlyList<PvPoint> Points)
@@ -159,12 +157,6 @@ public static class ContinuationPowerFlow
     private static double Run(GridModel model, double step, double minStep, int maxSteps, Action<double, PowerFlowResult>? onConverged,
         out LoadabilityWalkEnd end, IPowerFlowSolver? solver = null, PowerFlowOptions? options = null)
     {
-        // GPT #578 / #959: a step the walk cannot take (0, negative, NaN, infinite, a minimum above it, no solve allowed)
-        // used to end the walk before any solve and return 0 and an empty curve as if computed. The same rule as the cpf
-        // verb's flags and PvPerContingency: 0 < minStep <= step, both finite, maxSteps >= 1.
-        if (!(step > 0) || !double.IsFinite(step) || !(minStep > 0) || minStep > step || maxSteps < 1)
-            throw new ArgumentException(FormattableString.Invariant(
-                $"Continuation power flow: the walk needs finite 0 < minStep <= step and maxSteps >= 1 (got step {step}, minStep {minStep}, maxSteps {maxSteps})."));
         var walk = new BisectingWalk(step, minStep, maxSteps);
         double max;
         if (solver is null)

@@ -264,10 +264,7 @@ public class ExperimentalModel : ObservableModel
                     if (_parked is not null && _active) StartNext();
                     return;
                 }
-                // #979: a newer frame (or a new case) arrived while this one computed: its result is superseded, so it is
-                // not shown; the newer frame is computed next and shown instead.
-                bool superseded = _parked is not null && _active;
-                if (!superseded) Apply(t.Result);
+                Apply(t.Result);
                 if (_parked is not null && _active) StartNext();
             }), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
@@ -309,11 +306,8 @@ public class ExperimentalModel : ObservableModel
                 StatusColour = l.Status == LawStatus.Holds ? Holds : l.Status == LawStatus.Violated ? Breaks : Muted,
             }));
 
-        // #905: an iterate the power flow did not converge to is not an operating state, so it gets no admissibility verdict.
-        bool solved = report.Converged;
-        bool admissible = solved && report.Gate(PhysicsCheckRegistry.HardGateLaws);
-        Gate = !solved ? "NO VERDICT - the power flow did not converge on this frame"
-             : admissible ? "ADMISSIBLE - all hard laws hold" : "REJECTED - a hard law is violated";
+        bool admissible = report.Gate(PhysicsCheckRegistry.HardGateLaws);
+        Gate = admissible ? "ADMISSIBLE - all hard laws hold" : "REJECTED - a hard law is violated";
         GateColour = admissible ? Holds : Breaks;
 
         LawResult recip = c.Reciprocity;
@@ -359,9 +353,7 @@ public class ExperimentalModel : ObservableModel
             Carbon = $"{c.CarbonGramsPerKwh:N0} gCO2/kWh";
         }
 
-        Status = !solved
-            ? "The power flow did not converge: the rows are residuals of an unsolved iterate, not a solved operating state."
-            : admissible
+        Status = admissible
             ? "State is physically admissible; experimental attributions below."
             : "State breaches a hard physical law - see the flagged rows.";
     }

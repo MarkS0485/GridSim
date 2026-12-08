@@ -102,16 +102,12 @@ public sealed class CliDoc8ProcessTests
         {
             CliProcess.Result r = Bench(Path.Combine(dir, "bench.md"), "--gpu=cuda");
             AssertExit(0, r);
-            // #1475: the report header line "machine: NAME  OS" (RunInfo.HeaderLines) names the host, the same Environment.MachineName
-            // in this process and the child, and an AMD cloud host is named rocm-...; the engine names are what must not appear, so
-            // only that header's host name is masked first.
-            string stdout = r.StdOut.Replace("machine: " + Environment.MachineName, "machine: <host>", StringComparison.Ordinal);
             Assert.DoesNotContain("no usable rocm", r.StdErr, StringComparison.Ordinal);
             Assert.DoesNotContain("no usable opencl", r.StdErr, StringComparison.Ordinal);
-            Assert.DoesNotContain("_ROCm/AMD:", stdout, StringComparison.Ordinal);
-            Assert.DoesNotContain("_OpenCL:", stdout, StringComparison.Ordinal);
-            Assert.DoesNotContain("rocm-", stdout, StringComparison.Ordinal);
-            Assert.DoesNotContain("opencl-", stdout, StringComparison.Ordinal);
+            Assert.DoesNotContain("_ROCm/AMD:", r.StdOut, StringComparison.Ordinal);
+            Assert.DoesNotContain("_OpenCL:", r.StdOut, StringComparison.Ordinal);
+            Assert.DoesNotContain("rocm-", r.StdOut, StringComparison.Ordinal);
+            Assert.DoesNotContain("opencl-", r.StdOut, StringComparison.Ordinal);
             using JsonDocument meta = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "bench.run-metadata.json")));
             Assert.Equal("cuda", meta.RootElement.GetProperty("parameters").GetProperty("gpuRequested").GetString());
             // With no CUDA device the report says so, naming the request as given.

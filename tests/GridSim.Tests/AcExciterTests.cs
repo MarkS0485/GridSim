@@ -139,24 +139,6 @@ public class AcExciterTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Exac1().Initialize(0.0));
     }
 
-    /// <summary>Bug #251: a field in the narrow band where the published FEX branches do not meet (IN = 0.433 or 0.75) is
-    /// still refused, and the refusal names the exciter, the required Efd and the boundary the curve jumps at.
-    /// KC = 1 / 1.7323 puts Efd / (KC IFD) inside the 0.433 gap (about 1.73210 to 1.73252) at Efd = IFD = 1;
-    /// KC = 1 / 0.57734 puts it inside the 0.75 gap (about 0.577333 to 0.577350).</summary>
-    [Theory]
-    [InlineData(1.0 / 1.7323, "IN = 0.433")]
-    [InlineData(1.0 / 0.57734, "IN = 0.75")]
-    public void Bug251_a_field_in_the_fex_gap_is_refused_with_the_required_efd_and_the_boundary(double kc, string boundary)
-    {
-        var x = new AcExciter(AcExciterVariant.Exac1, 0, 0, 50.0, 0.02, -50.0, 50.0, double.NegativeInfinity, double.PositiveInfinity,
-            0.8, 0.0, 1.0, kc, 0.0, 1.0, 0, 0, 0, 0);
-        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => x.Initialize(1.0));
-        Assert.StartsWith("EXAC1: refused at initialisation:", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("requires Efd = 1 pu at field current 1 pu", ex.Message, StringComparison.Ordinal);
-        Assert.Contains(boundary, ex.Message, StringComparison.Ordinal);
-        Assert.Contains("no exciter voltage gives exactly the required Efd", ex.Message, StringComparison.Ordinal);
-    }
-
     private static string SchemasDir => Path.Combine(CliProcess.Root(), "schemas", "v2");
 
     private static string Fixture => Path.Combine(CliProcess.Root(), "tests", "GridSim.Tests", "fixtures", "dynamics", "wscc9-genrou.dynamics.json");

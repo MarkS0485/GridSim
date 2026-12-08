@@ -13,9 +13,9 @@ namespace GridSim.Tests;
 public class Case9InertiaTests
 {
     // Published dynamic data: H (s) on the machine's own MBase (MVA).
-    private const double H1 = 9.55151515151515, MBase1 = 247.5; // gen 1
-    private const double H2 = 3.3333333333333335,  MBase2 = 192.0; // gen 2
-    private const double H3 = 2.3515625,  MBase3 = 128.0; // gen 3
+    private const double H1 = 23.64, MBase1 = 247.5; // gen 1
+    private const double H2 = 6.40,  MBase2 = 192.0; // gen 2
+    private const double H3 = 3.01,  MBase3 = 128.0; // gen 3
 
     // Stored energy E = H*MBase (MW*s), and system total in GVA*s.
     private const double E1 = H1 * MBase1;               // ~5850.9

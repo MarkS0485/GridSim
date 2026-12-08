@@ -157,18 +157,13 @@ public sealed class PhaseFrameModel
         IReadOnlyList<FrameTransformerUnit>? transformers = null)
     {
         Name = name;
-        // #765: the model keeps its own copies of the element lists, so a list the caller changes after validation cannot
-        // add, drop or reorder elements of an accepted model (the element records themselves are the caller's, as before).
-        ArgumentNullException.ThrowIfNull(nodes);
-        ArgumentNullException.ThrowIfNull(sources);
-        ArgumentNullException.ThrowIfNull(branches);
-        Nodes = Array.AsReadOnly(nodes.ToArray());
-        Sources = Array.AsReadOnly(sources.ToArray());
-        Branches = Array.AsReadOnly(branches.ToArray());
-        Loads = loads is null ? Array.Empty<FrameLoad>() : Array.AsReadOnly(loads.ToArray());
-        Earthing = earthing is null ? Array.Empty<EarthingElement>() : Array.AsReadOnly(earthing.ToArray());
-        Grids = grids is null ? Array.Empty<EarthGrid>() : Array.AsReadOnly(grids.ToArray());
-        Transformers = transformers is null ? Array.Empty<FrameTransformerUnit>() : Array.AsReadOnly(transformers.ToArray());
+        Nodes = nodes;
+        Sources = sources;
+        Branches = branches;
+        Loads = loads ?? Array.Empty<FrameLoad>();
+        Earthing = earthing ?? Array.Empty<EarthingElement>();
+        Grids = grids ?? Array.Empty<EarthGrid>();
+        Transformers = transformers ?? Array.Empty<FrameTransformerUnit>();
         Validate();
     }
 
@@ -245,9 +240,6 @@ public sealed class PhaseFrameModel
         {
             if (!loadNames.Add(l.Name)) throw new ArgumentException($"load name '{l.Name}' is used twice.");
             NodeOf(l.Node, $"load '{l.Name}'");
-            // #1311: an undefined connection was assembled as an earthed return on every leg without a To wire.
-            if (!Enum.IsDefined(l.Connection))
-                throw new ArgumentException($"load '{l.Name}': connection {(int)l.Connection} is not a load connection.");
             if (l.Legs.Count == 0) throw new ArgumentException($"load '{l.Name}' has no legs.");
             if (l.S.Count != l.Legs.Count)
                 throw new ArgumentException($"load '{l.Name}' needs one power per leg ({l.Legs.Count}) but has {l.S.Count}.");

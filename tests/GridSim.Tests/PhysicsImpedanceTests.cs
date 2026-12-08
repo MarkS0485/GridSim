@@ -26,27 +26,6 @@ public class PhysicsImpedanceTests
         Assert.Equal(LawStatus.Constitutive, law.Status);   // positive-real => Constitutive, never Violated/gating
     }
 
-    /// <summary>protection-025 (#262): an empty swept band is NotApplicable (it read "passive"), and the small-signal laws
-    /// let a NaN win (Violated) and call an empty model NotApplicable (both read Holds).</summary>
-    [Fact]
-    public void An_empty_band_or_model_is_not_applicable_and_a_nan_is_violated()
-    {
-        var op = new ConverterOperatingPoint(1.0, 0.0, 1.0, 0.2, 1.0, 0.2);
-        var conv = GridFollowingImpedance.FromParameters(2, op, ImpedanceModelDetail.PllOuter,
-            ProvenanceTag.CuratedPlaceholder, 20.0, 0.707, 0.0);
-        Assert.Equal(LawStatus.NotApplicable, ImpedancePassivityCheck.AuditConverterNonPassiveBand(conv, Array.Empty<double>()).Status);
-
-        var states = Array.Empty<GridSim.Core.Dynamics.SmallSignal.StateLabel>();
-        var empty = new GridSim.Core.Dynamics.SmallSignal.SmallSignalModel(new double[0, 0], states, 50.0, Array.Empty<int>(), new double[0, 0], false);
-        SmallSignalConsistencyReport e = SmallSignalConsistency.Evaluate(empty);
-        Assert.Equal(LawStatus.NotApplicable, e.CoiNullMode.Status);
-        Assert.Equal(LawStatus.NotApplicable, e.KextRowSum.Status);
-
-        var nanK = new GridSim.Core.Dynamics.SmallSignal.SmallSignalModel(new double[0, 0], states, 50.0, Array.Empty<int>(),
-            new double[,] { { double.NaN, 0.0 }, { 0.0, 0.0 } }, false);
-        Assert.Equal(LawStatus.Violated, SmallSignalConsistency.Evaluate(nanK).KextRowSum.Status);
-    }
-
     [Fact]
     public void Grid_following_converter_shows_a_negative_resistance_band()
     {

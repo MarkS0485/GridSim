@@ -3,10 +3,7 @@
 `gridsim experimental [<subcommand> <case> [flags]]`
 
 Opt-in experimental models, tagged unvalidated-at-scale and kept off the verified solve and estimate paths. With no
-subcommand it lists them. `<case>` accepts `<case|case.m|case-dir>` and may sit anywhere after the subcommand: it is
-the one free token (`--losses` takes no value; every other flag takes the token after it). A second free token, such as
-a second case, exits 2 naming the tokens (B219: the case was read only from the token right after the subcommand, so a
-flag there was loaded as the case name and a second case was ignored).
+subcommand it lists them. `<case>` must come straight after the subcommand and accepts `<case|case.m|case-dir>`.
 
 | Subcommand | Does |
 |---|---|
@@ -20,8 +17,7 @@ flag there was loaded as the case name and a second case was ignored).
 | `boundaries <case> [--top 6]` | Which generators supply each ETYS boundary's transfer. |
 
 Exit 2 on a missing case or an unknown subcommand; exit 1 on a load error or a flow graph with a loop (`trace`,
-`carbon`); exit 3 on a non-converged solve. `--top` and `--bus` are checked before the case is loaded, so a bad value
-is exit 2 naming the flag even when the case cannot be loaded (B222).
+`carbon`); exit 3 on a non-converged solve.
 
 Result files: `--json <file.json>`, `--csv <file.csv>` or `--out <file.json|file.csv>` write the result to a file
 ([Result files](#result-files)).

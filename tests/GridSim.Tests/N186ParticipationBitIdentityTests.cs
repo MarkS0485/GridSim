@@ -18,8 +18,8 @@ public sealed class N186ParticipationBitIdentityTests
 {
     public static TheoryData<string, string> Pinned => new()
     {
-        { "case9-undamped", "105C8134F290447EC51A689DE3A01D5B9B931C8CB13C47253B35FE8498CA41E1" },
-        { "case9-damped", "7F0DDBD87C7E8A589EBABF7ACF30F42657ED9DC019AEB2A3E1A96E20689E4A4D" },
+        { "case9-undamped", "FA2DB1C2E8CB990BAF401C8791B73EFFE7CA9BC7C23693DCCBCDD0B4E5FDC5EF" },
+        { "case9-damped", "30DF0E8A431E57D0A72A845172EF2A653CCA27B51139771A002C9ADE8ADD4F45" },
         // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the six case
         // digests below moved because the case state matrices are built from a power flow and machine angles that now use
         // GridSim's deterministic fdlibm sin / cos / atan2 instead of the Windows C runtime (the eigen-solver is unchanged: the

@@ -74,16 +74,6 @@ public sealed class SecurityEventMonitor : IAuditSink
                 recent.RemoveAll(t => t < cutoff);
                 if (recent.Count < threshold) _latched.Remove(kind);
                 recent.Add(raisedUtc);
-                // #1279: only the `threshold` latest stamps are kept. Pruning drops the earliest, so the kept ones stay the
-                // latest of the full window, and "fewer than threshold inside it" and "count >= threshold" read the same
-                // as with every stamp kept (the count at an escalation is the threshold either way); a sustained burst no
-                // longer grows the list without bound.
-                if (recent.Count > threshold)
-                {
-                    int earliest = 0;
-                    for (int i = 1; i < recent.Count; i++) if (recent[i] < recent[earliest]) earliest = i;
-                    recent.RemoveAt(earliest);
-                }
                 count = recent.Count;   // the burst size reported is the count inside the window
             }
             if (threshold > 0 && count >= threshold && _latched.Add(kind))

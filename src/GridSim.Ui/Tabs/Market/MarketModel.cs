@@ -42,7 +42,6 @@ public class MarketModel : ObservableModel
 
     // ---- carbon + demand ----
     private string _carbon = " - "; public string Carbon { get => _carbon; set => Set(ref _carbon, value); }
-    private bool _lakeCarbon;   // the lake has given this stream a carbon intensity (SetMarketData), until Reset
     /// <summary>The carbon read-out's colour (was the WPF <c>CarbonBrush</c>, default <c>Brushes.Gray</c>).</summary>
     private UiColour _carbonColour = DashboardColours.Gray; public UiColour CarbonColour { get => _carbonColour; set => Set(ref _carbonColour, value); }
     private string _demand = " - "; public string Demand { get => _demand; set => Set(ref _demand, value); }
@@ -82,9 +81,6 @@ public class MarketModel : ObservableModel
         RenewableFrac = total > 0 ? renew / total : 0;
         RenewableShare = total > 0 ? $"{renew / total * 100:F0}%" : " - ";
         if (total > 0) { Carbon = $"{co2 / total:F0} gCO2/kWh"; CarbonColour = CarbonColourOf(co2 / total); }
-        // #982: with no generation there is no fuel-mix intensity, so the last frame's is not kept (a value the lake gave for
-        // this stream still stands).
-        else if (!_lakeCarbon) { Carbon = " - "; CarbonColour = DashboardColours.Gray; }
     }
 
     /// <summary>Feed the market series streamed from the GDA lake (side-channel from the bridge state handler).
@@ -113,7 +109,7 @@ public class MarketModel : ObservableModel
             Niv = $"{niv:+0;-0;0} MWh";
             NivColour = niv < 0 ? Red : Green;   // system short (-) vs long (+)
         }
-        if (mk.CarbonIntensityGco2PerKwh is double c) { Carbon = $"{c:F0} gCO2/kWh"; CarbonColour = CarbonColourOf(c); _lakeCarbon = true; }
+        if (mk.CarbonIntensityGco2PerKwh is double c) { Carbon = $"{c:F0} gCO2/kWh"; CarbonColour = CarbonColourOf(c); }
         if (mk.DemandForecastMw is double df) DemandForecast = $"{df / 1000.0:F2} GW";
 
         Interconnectors.Clear();
@@ -160,7 +156,6 @@ public class MarketModel : ObservableModel
 
         // Frame-derived (Update) values, refilled by the next frame. Carbon is also written by the lake.
         Carbon = " - "; CarbonColour = DashboardColours.Gray;
-        _lakeCarbon = false;
         Demand = " - ";
         RenewableShare = " - ";
         RenewableFrac = 0;

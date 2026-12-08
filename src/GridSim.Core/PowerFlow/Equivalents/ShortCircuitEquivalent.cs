@@ -198,7 +198,6 @@ public static class ShortCircuitEquivalent
         SparseYBus y1 = YBus.BuildSparse(sub);
         var cells1 = new Dictionary<(int Row, int Col), Complex>(y1.Cells);
         int machines = 0;
-        var machineAt = new List<int>();
         foreach (Generator g in subGens)
         {
             if (g.PowerFlowOnly) continue;   // a power-flow device: no source in the fault studies
@@ -208,28 +207,13 @@ public static class ShortCircuitEquivalent
             Complex ys = Complex.One / new Complex(0.0, xSys);
             cells1[(i, i)] = cells1.TryGetValue((i, i), out Complex cur) ? cur + ys : Complex.Zero + ys;
             machines++;
-            machineAt.Add(i);
         }
         bool tapped = false;
-        var tappedAt = new List<int>();
         foreach (Branch br in subBranches)
-            if (br.InService && ((br.TapRatio != 0 && br.TapRatio != 1) || br.PhaseShiftDeg != 0)) { tapped = true; tappedAt.Add(y1.IndexOf(br.From)); }
+            if (br.InService && ((br.TapRatio != 0 && br.TapRatio != 1) || br.PhaseShiftDeg != 0)) { tapped = true; break; }
         Complex[,] y1Eq = SparseKronReduction.Reduce(m, cells1, keepLocal);
         RefuseNonReciprocal(y1Eq, boundaryIds, "positive");
         bool positiveRowSums = machines > 0 || tapped;
-        // #276: whether a boundary row sum is zero in exact arithmetic is a property of that bus's own part of the external
-        // network (a machine or an off-nominal tap in it), not of the whole external network: a machine-less pocket fed
-        // only from one boundary bus has a zero row sum there, which the elimination leaves as rounding noise.
-        var part1 = new int[m];
-        for (int a = 0; a < m; a++) part1[a] = a;
-        int Root(int x) { while (part1[x] != x) { part1[x] = part1[part1[x]]; x = part1[x]; } return x; }
-        foreach (Branch br in subBranches)
-            if (br.InService) { int ra = Root(y1.IndexOf(br.From)), rb = Root(y1.IndexOf(br.To)); if (ra != rb) part1[ra] = rb; }
-        var sourced1 = new bool[m];
-        foreach (int i in machineAt) sourced1[Root(i)] = true;
-        foreach (int i in tappedAt) sourced1[Root(i)] = true;
-        var rowSum1 = new bool[boundary.Count];
-        for (int a = 0; a < boundary.Count; a++) rowSum1[a] = positiveRowSums && sourced1[Root(keepLocal[a])];
 
         // ---- Zero sequence: the fault studies' zero-sequence network, on the part that reaches the boundary ----
         Iec60909.ZeroSequenceNetwork zs = Iec60909.BuildZeroSequenceNetwork(sub, subIndex, lineZeroSeqRatio);
@@ -253,22 +237,6 @@ public static class ShortCircuitEquivalent
         }
         bool earthed = false;
         for (int a = 0; a < m; a++) if (reach[a] && zs.HasGround[a]) { earthed = true; break; }
-        // #276: the same per boundary bus for the zero sequence: an earth path in the part of the zero-sequence network
-        // that bus reaches.
-        var rowSum0 = new bool[boundary.Count];
-        if (earthed)
-            for (int a = 0; a < boundary.Count; a++)
-            {
-                var seen = new bool[m];
-                var q0 = new Queue<int>();
-                seen[keepLocal[a]] = true; q0.Enqueue(keepLocal[a]);
-                while (q0.Count > 0 && !rowSum0[a])
-                {
-                    int u = q0.Dequeue();
-                    if (zs.HasGround[u]) rowSum0[a] = true;
-                    foreach (int w in zs.Adjacency[u]) if (!seen[w]) { seen[w] = true; q0.Enqueue(w); }
-                }
-            }
         Complex[,] y0Eq = SparseKronReduction.Reduce(mz, cells0, keepLocal.Select(k => zLocal[k]).ToList());
         RefuseNonReciprocal(y0Eq, boundaryIds, "zero");
         int unreached = 0;
@@ -308,8 +276,8 @@ public static class ShortCircuitEquivalent
 
         for (int a = 0; a < nb; a++)
         {
-            Complex s1 = rowSum1[a] ? WardMath.RowSum(y1Eq, a) : Complex.Zero;
-            Complex s0 = rowSum0[a] ? WardMath.RowSum(y0Eq, a) : Complex.Zero;
+            Complex s1 = positiveRowSums ? WardMath.RowSum(y1Eq, a) : Complex.Zero;
+            Complex s0 = earthed ? WardMath.RowSum(y0Eq, a) : Complex.Zero;
             if (s1 == Complex.Zero && s0 == Complex.Zero) continue;
             Bus bb = model.Buses[boundary[a]];
             string id = bb.Id.ToString(CultureInfo.InvariantCulture);
@@ -354,7 +322,7 @@ public static class ShortCircuitEquivalent
         var inf = new Complex(double.PositiveInfinity, double.PositiveInfinity);
         for (int a = 0; a < nb; a++)
         {
-            Complex z1 = rowSum1[a] && z1Diag is not null ? z1Diag[a] : inf, z0 = rowSum0[a] && z0Diag is not null ? z0Diag[a] : inf;
+            Complex z1 = z1Diag?[a] ?? inf, z0 = z0Diag?[a] ?? inf;
             thevenin.Add(new SequenceTheveninImpedance(boundaryIds[a], z1, z1, z0));
         }
 

@@ -37,7 +37,7 @@ public sealed class Pss2 : IRmsStabiliser
         string who = b ? "PSS2B" : "PSS2A";
         foreach ((int ics, string name) in new[] { (ics1, "ICS1"), (ics2, "ICS2") })
             if (ics is not (1 or 3)) throw new ArgumentOutOfRangeException(name, ics, $"{who}: GridSim measures rotor speed deviation (1) and electrical power (3) only; {name} is {ics}.");
-        if (m < 0 || n < 0 || (long)m * n > 8) throw new ArgumentOutOfRangeException(nameof(m), m, $"{who}: M and N must be 0 or above with M x N at most 8 (got M = {m}, N = {n}).");
+        if (m < 0 || n < 0 || m * n > 8) throw new ArgumentOutOfRangeException(nameof(m), m, $"{who}: M and N must be 0 or above with M x N at most 8 (got M = {m}, N = {n}).");
         LibraryChecks.Positive(who, "TW1", tw1);
         LibraryChecks.Positive(who, "TW3", tw3);
         LibraryChecks.NonNegative(who, "TW2", tw2);

@@ -17,8 +17,8 @@ internal static class CableSizeCommand
     {
         Request q = SpecialistStudyCli.Parse<Request>(inv.Bytes, r => r.SchemaVersion);
         if (string.IsNullOrWhiteSpace(q.Label)) throw new InvalidDataException("label must not be empty.");
-        string tablePath = GridSim.Core.Security.SideFile.Resolve(q.Tables, Path.GetDirectoryName(inv.InputPath) ?? ".", "tables");
-        byte[] tableBytes = GridSim.Core.Security.SideFile.ReadAllBytes(tablePath, GridSim.Core.Security.SideFile.DocumentMaxBytes, "tables");
+        string tablePath = Path.GetFullPath(q.Tables, Path.GetDirectoryName(inv.InputPath) ?? ".");
+        byte[] tableBytes = File.ReadAllBytes(tablePath);
         CableTables tables;
         try { tables = CableTables.Parse(System.Text.Encoding.UTF8.GetString(tableBytes).TrimStart('\uFEFF')); }
         catch (FormatException ex) { throw new InvalidDataException(ex.Message); }

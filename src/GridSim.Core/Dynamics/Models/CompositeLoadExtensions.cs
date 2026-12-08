@@ -453,8 +453,6 @@ internal static class CompositeLoadExtended
             Complex vlp = vh / n;
             Complex yt = Complex.One / new Complex(0.0, _s.Xt), yf = Complex.One / _s.Zf;
             Complex vf = vfGuess, vl = Complex.Zero;
-            bool converged = false;
-            double change = double.NaN;
             for (int it = 0; it < SolveIterations; it++)
             {
                 double vm = vf.Magnitude;
@@ -473,15 +471,12 @@ internal static class CompositeLoadExtended
                 Complex det = a11 * a22 - a12 * a12;
                 Complex b1 = yt * vlp, b2 = _dg is null ? source : source + _dg.TrialCurrent(vf);
                 Complex nl = (b1 * a22 - a12 * b2) / det, nf = (a11 * b2 - a12 * b1) / det;
-                change = (nf - vf).Magnitude;
+                double change = (nf - vf).Magnitude;
                 vl = nl; vf = nf;
-                if (change < SolveTolerance) { converged = true; break; }
+                if (change < SolveTolerance) break;
             }
             if (!double.IsFinite(vf.Real) || !double.IsFinite(vf.Imaginary))
                 throw new InvalidOperationException($"{_s.Who}: the internal network solution failed (non-finite far-end voltage).");
-            // #652 (P2): a solve that hit its cap unconverged is NOT CONVERGED; its iterate used to be returned as solved.
-            if (!converged)
-                throw new InvalidOperationException(CompositeLoadData.NotConverged(_s.Who, change));
             Complex ih = (vlp - vl) * yt / n;
             return (vl, vf, ih);
         }

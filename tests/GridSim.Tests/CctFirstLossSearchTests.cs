@@ -231,8 +231,8 @@ public class CctFirstLossSearchTests
         // R106 pinned 302 steps; the RMS model is monotone around it, so N048 changes nothing but the cost.
         (GridModel model, PowerFlowResult pf, IReadOnlyList<SubtransientInit.MachineData> data) = Case9Rms();
         CctBracket b = RmsTransientStability.CriticalClearingBracket(model, pf, data, 7);
-        Assert.Equal(175, b.StableSteps);
-        Assert.Equal(176, b.UnstableSteps);
+        Assert.Equal(302, b.StableSteps);
+        Assert.Equal(303, b.UnstableSteps);
         Assert.False(b.NonMonotone);
         Assert.Equal(CctSearch.DefaultScanSteps, b.ScanSteps);
         CctBracket old = RmsTransientStability.CriticalClearingBracket(model, pf, data, 7, scanSteps: 0);

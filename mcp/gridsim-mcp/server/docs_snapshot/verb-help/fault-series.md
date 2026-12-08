@@ -23,11 +23,8 @@ phase-shifting branch, a delta or ungrounded winding (its zero-sequence model is
 zero-sequence impedance), a break that leaves one side with no source, load or shunt, and a break whose zero-sequence
 network is not earthed on both sides. The last is a common case (a radial feeder behind a delta transformer): the
 zero-sequence impedance across the break is infinite, `SeriesFault.OpenConductors` takes a finite one, and no number is
-invented. A break in an unearthed mesh is not refused: when both ends lie in the same part of the zero-sequence network
-that reaches no earthed neutral (one of two parallel lines in a delta-isolated section), the zero-sequence current
-circulates around the loop through the break, and `Zs0` is the loop impedance of that part (taken with the to bus as
-its reference) plus the element's own. A MATPOWER or JSON v1 case carries no winding connection, so it has no earthed
-neutral and every break is refused for that reason; use a JSON v2 case that gives windings (see [fault](#fault)). Converter-interfaced units are open in all three
+invented. A MATPOWER or JSON v1 case carries no winding connection, so it has no earthed neutral and every break is refused
+for that reason; use a JSON v2 case that gives windings (see [fault](#fault)). Converter-interfaced units are open in all three
 sequence networks. The prefault solve must converge: otherwise `fault-series: the pre-fault power flow did not converge (...)`
 and exit 3. The output gives the prefault current through the element, `Zs1`, `Zs2` and `Zs0`, the three phase currents
 (pu, and kA when the bus has a base kV) and the three phase voltages across the break.
@@ -37,9 +34,7 @@ and exit 3. The output gives the prefault current through the element, `Zs1`, `Z
 | `--branch` | - | The index of the branch whose series element is broken (required). |
 | `--open` | - | The number of conductors open: `1` (phase a) or `2` (phases b and c) (required). |
 
-Exit 0 done; 1 the case cannot be loaded or the break is refused (the reason is named: `error: fault-series: missing
-earthing data: --branch N --open K: ...` when the model carries no winding connection at all, `error: fault-series:
-break refused: --branch N --open K: ...` for any other refused break); 2 usage, including a `--branch` that
+Exit 0 done; 1 the case cannot be loaded or the break is refused (the reason is named); 2 usage, including a `--branch` that
 is not in the case; 3 the prefault power flow did not converge. Result files: `--json <file.json>`, `--csv <file.csv>` or
 `--out <file.json|file.csv>` write the result to a file ([Result files](#result-files)): the summary (case, branch, buses,
 open conductors, the prefault current, `zs1`, `zs2` and `zs0` real and imaginary parts, the sequence current magnitudes) and a `phases`

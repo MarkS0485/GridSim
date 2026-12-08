@@ -70,8 +70,8 @@ public static class ReciprocityCheck
                           : holds ? LawStatus.Holds
                           : LawStatus.Violated;
         string detail = shifters > 0
-            ? FormattableString.Invariant($"reciprocal part symmetric to {maxAsym:E2} pu; {shifters} phase-shifter(s) non-reciprocal by design (excluded)")
-            : FormattableString.Invariant($"admittance symmetric (Y = Y^T) to {maxAsym:E2} pu");
+            ? $"reciprocal part symmetric to {maxAsym:E2} pu; {shifters} phase-shifter(s) non-reciprocal by design (excluded)"
+            : $"admittance symmetric (Y = Y^T) to {maxAsym:E2} pu";
 
         return new LawResult(PhysicsCheckRegistry.ReciprocityLaw, PhysicsCheckRegistry.ExperimentalLaws[PhysicsCheckRegistry.ReciprocityLaw],
             "passive network is reciprocal: Y = Y^T (phase-shifters excepted)",

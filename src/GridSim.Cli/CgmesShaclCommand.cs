@@ -53,10 +53,6 @@ internal static class CgmesShaclCommand
             return Usage("usage: gridsim cgmes-shacl <bundle.zip|folder> --shapes <folder|file> [--shapes ...] [--rdfs <folder|file>] [--profile-filter eq,tp,ssh,...] [--report <file.csv|file.json>]");
         if (report is not null && !(report.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) || report.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
             return Usage("--report expected a .csv or .json file name");
-        // #837: the shared --json / --csv result is written last and replaces its file, so a --report naming the same file
-        // was overwritten by the generic result document. Refused before anything is read or written.
-        if (report is not null && CliOutput.SharedTargetAt(report) is string sharedClash)
-            return Usage($"--report '{report}' names the same file as the result file '{sharedClash}'; name another file.");
         HashSet<CgmesProfileKind>? kinds = null;
         if (filter is not null)
         {
@@ -209,7 +205,7 @@ internal static class CgmesShaclCommand
             else if (File.Exists(arg)) paths.Add(Path.GetFullPath(arg).Replace('\\', '/'));
             else throw new IOException($"'{arg}' does not exist.");
         }
-        return paths.Select(p => (p, GridSim.Core.IO.InputFile.ReadAllText(p))).ToList();
+        return paths.Select(p => (p, File.ReadAllText(p))).ToList();
     }
 
     private static void ReadInto(RdfGraph g, string path, string text)

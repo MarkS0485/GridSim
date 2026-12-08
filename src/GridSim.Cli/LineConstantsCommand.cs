@@ -194,8 +194,7 @@ internal static class LineConstantsCommand
         try
         {
             if (!File.Exists(file)) { Console.Error.WriteLine($"error: geometry file not found: {file}"); return CliExit.InputError; }
-            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false });
-            RefuseDuplicateKeys(doc.RootElement, "document");   // #378 studies-010
+            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false });
             g = Parse(doc.RootElement);
         }
         catch (Exception ex) when (ex is JsonException or InputException or IOException or UnauthorizedAccessException)
@@ -206,8 +205,7 @@ internal static class LineConstantsCommand
 
         LineConstantsResult r;
         try { r = LineConstantsSolver.Solve(g); }
-        // #378 studies-010: a marked domain refusal is an input error here too, as on the cable path.
-        catch (Exception ex) when (ex is ArgumentException || (ex is InvalidOperationException && DomainRefusal.IsMarked(ex)))
+        catch (ArgumentException ex)
         {
             Console.Error.WriteLine($"error: line-constants: {CliExit.UserMessage(ex)}");
             return CliExit.InputError;
@@ -383,8 +381,7 @@ internal static class LineConstantsCommand
         try
         {
             if (!File.Exists(file)) { Console.Error.WriteLine($"error: cable file not found: {file}"); return CliExit.InputError; }
-            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false });
-            RefuseDuplicateKeys(doc.RootElement, "document");   // #378 studies-010
+            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false });
             g = ParseCable(doc.RootElement);
         }
         catch (Exception ex) when (ex is JsonException or InputException or IOException or UnauthorizedAccessException)
@@ -450,24 +447,5 @@ internal static class LineConstantsCommand
     {
         Console.Error.WriteLine(message.StartsWith("usage:", StringComparison.Ordinal) ? message : "error: line-constants: " + message);
         return CliExit.Usage;
-    }
-
-    // #378 studies-010: a key given twice in one object was accepted silently (one copy won).
-    private static void RefuseDuplicateKeys(JsonElement e, string where)
-    {
-        if (e.ValueKind == JsonValueKind.Object)
-        {
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (JsonProperty p in e.EnumerateObject())
-            {
-                if (!names.Add(p.Name)) throw new InputException($"{where}: key '{p.Name}' is given more than once.");
-                RefuseDuplicateKeys(p.Value, where + "." + p.Name);
-            }
-        }
-        else if (e.ValueKind == JsonValueKind.Array)
-        {
-            int i = 0;
-            foreach (JsonElement x in e.EnumerateArray()) RefuseDuplicateKeys(x, $"{where}[{i++}]");
-        }
     }
 }

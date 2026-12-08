@@ -68,10 +68,6 @@ public sealed class Ieeest : IRmsStabiliser
         _stage2 = LibraryChecks.Stage("IEEEST", t3, "T3", t4, "T4");
         _washout = new Washout(t6);
         _gain = ks * (t5 / t6);
-        // #803: KS * T5 / T6 can overflow for finite data (T6 near double.Epsilon); an infinite gain times the zero
-        // washout output at equilibrium is NaN.
-        if (!double.IsFinite(_gain))
-            throw new ArgumentOutOfRangeException(nameof(t6), t6, "IEEEST: KS * T5 / T6 must be a finite gain; T6 is too small for this KS and T5.");
         _min = lsMin; _max = lsMax; _vcu = vcu; _vcl = vcl;
     }
 

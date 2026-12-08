@@ -545,18 +545,11 @@ public static class V2CaseLoader
         /// <summary>The asset-class name: NAME for a local gridsim.local.NAME@1 (the v1 projection's rule), else id@rev.</summary>
         public string ClassName => Local && Rev == 1 && Id.StartsWith(LocalIdPrefix, StringComparison.Ordinal) ? Id[LocalIdPrefix.Length..] : Ref;
 
-        /// <summary>io3-010 (#332): the schema's templateRev has no maximum, and a revision above 2^31 - 1 saturated in the int
-        /// cast, so distinct revisions collided and a pinned id@rev no longer resolved; it is refused, naming the template.</summary>
-        private static int RevOf(double rev, string where)
-            => rev >= int.MinValue && rev <= int.MaxValue ? (int)rev
-             : throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
-                 $"{where}: template revision {rev:R} is above the largest revision GridSim holds ({int.MaxValue})."));
-
         public static Template From(JsonElement t, string where, bool local) => new()
         {
             Id = t.GetProperty("id").GetString()!,
             // The schema's integer type also admits a written 1.0; the revision is its whole-number value.
-            Rev = RevOf(t.GetProperty("rev").GetDouble(), where),
+            Rev = (int)t.GetProperty("rev").GetDouble(),
             Kind = t.GetProperty("kind").GetString()!,
             Placeholder = t.GetProperty("status").GetString() == "placeholder",
             Local = local,
@@ -856,9 +849,6 @@ public static class V2CaseLoader
         string tag = p.GetProperty("tag").GetString()!;
         if (!Enum.TryParse(tag, ignoreCase: false, out Diagnostics.ProvenanceTag t) || !Enum.IsDefined(t))
             throw new InvalidDataException($"provenance tag '{tag}' is not a provenance tag.");
-        // #1440: an output tag labels a result; it is never a model input (the save gate's rule, now also the loader's).
-        if (Diagnostics.ProvenanceTrust.IsOutputOnly(t))
-            throw new InvalidDataException($"provenance tag '{tag}' is an output tag: it labels a result and cannot be a case input.");
         return new AssetClassProvenance(t, p.GetProperty("note").GetString()!);
     }
 
@@ -1695,14 +1685,8 @@ public static class V2CaseLoader
     /// <summary>True when <paramref name="full"/> lies inside the folder <paramref name="dir"/> (both full paths). GR-655:
     /// compared by the operating system's rule (case-insensitive on Windows, exact elsewhere), as the case editor's
     /// IsInside does; a case-insensitive test on Linux treated two different folders as one. A link below the folder is read
-    /// one hop (IO-17) and must stay inside it; #895: so must every link that target passes through, to the end of the
-    /// chain (at most <see cref="MaxLinkHops"/> links, so a cycle ends as "not inside").</summary>
-    internal static bool IsInside(string dir, string full) => IsInside(dir, full, 0);
-
-    /// <summary>#895: the most links one path check follows through a chain of links before it answers "not inside".</summary>
-    private const int MaxLinkHops = 40;
-
-    private static bool IsInside(string dir, string full, int hops)
+    /// one hop (IO-17) and must stay inside it.</summary>
+    internal static bool IsInside(string dir, string full)
     {
         string d = Path.TrimEndingDirectorySeparator(dir) + Path.DirectorySeparatorChar;
         StringComparison cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -1723,9 +1707,6 @@ public static class V2CaseLoader
             try { resolved = Path.GetFullPath(target, Path.GetDirectoryName(at)!); }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
             if (GridSim.Core.Security.SideFile.IsNetworkOrDevice(resolved) || !resolved.StartsWith(d, cmp)) return false;
-            // #895: the target may itself be, or pass through, another link (one inside the folder to one leading out);
-            // the target is checked the same way, so the whole chain must stay inside.
-            if (hops >= MaxLinkHops || !IsInside(dir, resolved, hops + 1)) return false;
         }
         return true;
     }

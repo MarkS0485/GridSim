@@ -171,9 +171,7 @@ public sealed class Parser
                 Token n = Next();
                 if (n.Kind != TokenKind.Number || n.Text.Contains('.', StringComparison.Ordinal))
                     throw Err(n, "expected the grammar version number, as in GRAMMAR 1");
-                // #525: a version too long for an int is a syntax refusal at the token, not an OverflowException.
-                if (!int.TryParse(n.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int ver))
-                    throw Err(n, $"this build implements grammar {Grammar.Version}, the script asks for grammar {n.Text}");
+                int ver = int.Parse(n.Text, CultureInfo.InvariantCulture);
                 if (ver != Grammar.Version)
                     throw Err(n, $"this build implements grammar {Grammar.Version}, the script asks for grammar {ver}");
                 if (Peek.Is("WITH"))

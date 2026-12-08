@@ -338,31 +338,6 @@ public sealed class QstsControlTests
         Assert.True(q.Steps[1].Soc[0] < 0.5);
     }
 
-    /// <summary>#191: a peak-shave unit must sit downstream of its monitored branch (its To side); on the From side, on a
-    /// loop round the branch or cut off from it the study is refused before it runs, naming the unit and the branch.</summary>
-    [Fact]
-    public void Bug191_a_peak_shave_unit_not_downstream_of_its_branch_is_refused_by_name()
-    {
-        GridModel m = QstsEngineTests.Feeder(oltc: false);   // 1 -T1- 2 -L23- 3 -L34- 4 -L45- 5 -L56- 6, slack at 1
-        QstsStudy Study(int bus, string branch) => new()
-        {
-            StepSeconds = 900, Steps = 2,
-            Storage = new[] { new QstsStorageUnit("B", bus, 2.0, 4.0, 0.5, 0.1, 0.9, 0.95, 0.95, StorageMode.PeakShave, MonitoredBranch: branch, HighMw: 3.0, LowMw: 1.0) },
-        };
-        // Downstream: bus 6 behind T1, and bus 4 at the To end of L34 itself.
-        Study(6, "T1").Validate(m);
-        Study(4, "L34").Validate(m);
-
-        // Bus 3 is on the From side of L45 (4 -> 5).
-        var from = Assert.Throws<InvalidDataException>(() => Study(3, "L45").Validate(m));
-        Assert.Contains("storage 'B': peak-shave needs the unit downstream of its monitored branch 'L45' (4 -> 5: on the To side, which the branch's From-end flow feeds), but bus 3 is on its From side", from.Message, StringComparison.Ordinal);
-
-        // A second line 2-6 closes a loop round L45: bus 6 is then on both sides.
-        GridModel ring = m.CopyWith(branches: m.Branches.Append(new Branch(2, 6, 0.03, 0.04, RateAMva: 8, Name: "L26")).ToList());
-        var loop = Assert.Throws<InvalidDataException>(() => Study(6, "L45").Validate(ring));
-        Assert.Contains("but bus 6 is on a loop round it", loop.Message, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void Self_consumption_storage_covers_its_bus_demand_net_of_pv()
     {

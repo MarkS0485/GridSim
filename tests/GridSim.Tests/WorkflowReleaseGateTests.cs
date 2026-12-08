@@ -91,8 +91,8 @@ public class WorkflowReleaseGateTests
         // SBOM's hash instead of the CLI SBOM's (which also lists Gda and Gpu). This was "...outputs.cli_sha256 }}".
         Assert.Contains("sbom-sha256: ${{ needs.sbom.outputs.core_sha256 }}", rel, StringComparison.Ordinal);
         Assert.DoesNotContain("sbom-sha256: ${{ needs.sbom.outputs.cli_sha256 }}", rel, StringComparison.Ordinal);
-        // GA-5: the desktop app is built with its own SBOM's hash, validated as 64 hex digits first.
-        Assert.Contains("SBOM_SHA256: ${{ needs.sbom.outputs.app_desktop_sha256 }}", rel, StringComparison.Ordinal);
+        // GA-5: each desktop app is built with its own SBOM's hash, validated as 64 hex digits first.
+        Assert.Contains("SBOM_SHA256: ${{ matrix.sbom == 'wpf' && needs.sbom.outputs.wpf_sha256 || needs.sbom.outputs.app_desktop_sha256 }}", rel, StringComparison.Ordinal);
         Assert.Contains("[[ \"$SBOM_SHA256\" =~ ^[0-9a-f]{64}$ ]] || { echo \"::error::bad desktop SBOM hash '$SBOM_SHA256'\"; exit 1; }", rel, StringComparison.Ordinal);
         Assert.Contains("compliance verify", rel, StringComparison.Ordinal);
         Assert.Contains("^  release build  yes", rel, StringComparison.Ordinal);

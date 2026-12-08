@@ -67,14 +67,8 @@ public static class RdfXmlReader
         return new InvalidDataException($"{source} line {li.LineNumber}, column {li.LinePosition}: {what}");
     }
 
-    // GPT #679: an xml:base on a nested element sets the base of that element and its subtree (resolved against the base
-    // it inherits); only the root's was read. The root's own xml:base is the document base read above.
-    private static string Scoped(XElement e, string baseIri) =>
-        e.Parent is not null && (string?)e.Attribute(XNamespace.Xml + "base") is string xb ? RdfGraph.Resolve(baseIri, xb.Trim()) : baseIri;
-
     private static RdfTerm Node(RdfGraph g, XElement e, string baseIri, Dictionary<string, RdfTerm> blanks, string source)
     {
-        baseIri = Scoped(e, baseIri);
         string? about = (string?)e.Attribute(XName.Get("about", Rdf)), id = (string?)e.Attribute(XName.Get("ID", Rdf)),
             nodeId = (string?)e.Attribute(XName.Get("nodeID", Rdf));
         if ((about is not null ? 1 : 0) + (id is not null ? 1 : 0) + (nodeId is not null ? 1 : 0) > 1)
@@ -116,7 +110,6 @@ public static class RdfXmlReader
 
     private static void Property(RdfGraph g, RdfTerm subject, XElement p, string baseIri, Dictionary<string, RdfTerm> blanks, string source)
     {
-        baseIri = Scoped(p, baseIri);
         if (p.Name.NamespaceName == Rdf && p.Name.LocalName == "li") throw Error(p, source, "rdf:li is not read.");
         if (p.Name.NamespaceName.Length == 0) throw Error(p, source, $"the unqualified property element '{p.Name.LocalName}' is not RDF/XML.");
         if (p.Attribute(XName.Get("ID", Rdf)) is not null) throw Error(p, source, "reification (rdf:ID on a property element) is not read.");

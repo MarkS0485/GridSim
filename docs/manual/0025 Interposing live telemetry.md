@@ -11,15 +11,6 @@ station to GridSim, because it explains the one rule that cannot be bypassed: li
 and a window is written for the estimator only when it is at least 169 hours old. The same chapter covers recorded and
 live IEEE C37.118 synchrophasor streams (`pmu-ingest`).
 
-**Live feeds, and why GridSim still only looks back.** GridSim has two chapters about live-looking data. The GDA bridge
-streams network states reconstructed from stored history; the RTU/SCADA interposer reads the telemetry a real station
-publishes (IEC 104 or Modbus) and turns it into measurement files. Neither makes GridSim a live tool. Every dated input
-passes one guard, which refuses anything less than 169 hours (seven days and an hour) old, and that guard has no setting
-to turn it off. The interposer holds each window back until it is old enough, and a question about a newer time gets a
-refusal, not an answer. So you can rehearse a feed, test a crosswalk, or study a week-old state; you cannot get a result
-about now. The bridge also needs the author's GDA lake, which is not published, so it is documented but not something you
-can run.
-
 ## Before you start
 
 You need three things.

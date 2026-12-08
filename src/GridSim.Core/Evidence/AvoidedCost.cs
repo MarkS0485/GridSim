@@ -75,10 +75,6 @@ public static class AvoidedCost
         if (!double.IsFinite(lfddMwShedAvoided))
             throw new ArgumentOutOfRangeException(nameof(lfddMwShedAvoided), lfddMwShedAvoided, "The LFDD shed avoided must be a finite number of MW.");
         double cost = Math.Max(0, lfddMwShedAvoided) * inputs.VollPerMwh * inputs.LfddDurationHours;
-        // #1015: finite inputs can still overflow the product; an infinite cost only failed later, at serialisation.
-        if (!double.IsFinite(cost))
-            throw new ArgumentOutOfRangeException(nameof(lfddMwShedAvoided), lfddMwShedAvoided,
-                "The avoided cost (MW shed x VoLL x duration) overflows a finite number of GBP.");
         return new AvoidedCostResult(
             lfddMwShedAvoided, inputs.VollPerMwh, inputs.LfddDurationHours, cost,
             Weakest(inputs.VollProvenance, inputs.DurationProvenance),

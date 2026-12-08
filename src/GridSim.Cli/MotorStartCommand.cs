@@ -21,7 +21,7 @@ internal static class MotorStartCommand
         var o = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true, NewLine = "\n",
+            WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
         o.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
@@ -44,7 +44,7 @@ internal static class MotorStartCommand
             string? output = arguments.Count == 4 ? Path.GetFullPath(arguments[3]) : null;
             if (output is not null && (File.Exists(output) || Directory.Exists(output)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] studyBytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
+            byte[] studyBytes = File.ReadAllBytes(input);
             using JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(studyBytes));
             JsonElement r = document.RootElement;
             TransmissionSecurityCommand.CheckDuplicates(r);
@@ -58,7 +58,7 @@ internal static class MotorStartCommand
             string rel = Str(c.GetProperty("path"), "case.path");
             string sha = Str(c.GetProperty("sha256"), "case.sha256");
             if (string.IsNullOrWhiteSpace(rel) || string.IsNullOrWhiteSpace(sha)) throw new InvalidDataException("case needs a path and a sha256.");
-            string casePath = GridSim.Core.Security.SideFile.Resolve(rel, Path.GetDirectoryName(input)!, "case.path");
+            string casePath = Path.GetFullPath(rel, Path.GetDirectoryName(input)!);
             if (Directory.Exists(casePath))
                 throw new InvalidDataException("case.path names a folder: a native v1 case folder has no motor rows, so motor-start v1 takes a gridsim-case/2 manifest whose network files place the motor.");
             if (!casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))

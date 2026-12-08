@@ -61,10 +61,9 @@ public class CliLiteralsAndFlagsContractTests
     public void Wscc9_transient_reactances_are_defined_once_with_the_anderson_fouad_values()
     {
         // R151: the map was repeated five times in Program.cs; it now lives next to IeeeCases.Case9.
-        // #350 (MBase = rating, 2026-12-01): machine-base copies of the published WSCC-9 data are H x 100 / rating and X'd x rating / 100, as IeeeCases.Case9 carries them.
-        Assert.Equal(0.0608 * 247.5 / 100, IeeeCases.Wscc9TransientReactancePu[1]);
-        Assert.Equal(0.1198 * 192.0 / 100, IeeeCases.Wscc9TransientReactancePu[2]);
-        Assert.Equal(0.1813 * 128.0 / 100, IeeeCases.Wscc9TransientReactancePu[3]);
+        Assert.Equal(0.0608, IeeeCases.Wscc9TransientReactancePu[1]);
+        Assert.Equal(0.1198, IeeeCases.Wscc9TransientReactancePu[2]);
+        Assert.Equal(0.1813, IeeeCases.Wscc9TransientReactancePu[3]);
         Assert.Equal(3, IeeeCases.Wscc9TransientReactancePu.Count);
         string src = Cli("Program.cs");
         Assert.DoesNotContain("0.0608", src);

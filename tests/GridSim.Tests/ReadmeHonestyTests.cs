@@ -50,4 +50,14 @@ public class ReadmeHonestyTests
             Assert.True(int.Parse(m.Groups[1].Value.Replace(",", "", StringComparison.Ordinal), System.Globalization.CultureInfo.InvariantCulture) >= 3380,
                 $"README quotes {m.Value}");
     }
+
+    [Fact]
+    public void Desktop_harmonics_tab_says_which_engines_cannot_be_run()
+    {
+        string xaml = File.ReadAllText(Path.Combine(Root(), "src", "GridSim.Wpf", "MainWindow.xaml"));
+        Assert.Contains("coupled harmonic power flow and harmonic state estimation exist in GridSim.Core as experimental engines but cannot be run from this app or the CLI yet",
+            xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("three-phase harmonics, coupled harmonic power flow, and harmonic state estimation. The engine is grounded",
+            xaml, StringComparison.Ordinal);
+    }
 }

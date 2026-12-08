@@ -16,13 +16,6 @@ namespace GridSim.Gda.Npg;
 /// </summary>
 public static class NpgSource
 {
-    // #572: the positive-sequence R and X columns (each in the spellings the reader accepts). A missing one read as 0 on every
-    // row, so a renamed or dropped header built resistance-only (or reactance-only) circuits and transformers.
-    private static readonly string[] ImpedanceR =
-        ["Positive Sequence Impedance R % on (100 MVA Base)", "Positive Sequence Impedance R (% on 100 MVA Base)"];
-    private static readonly string[] ImpedanceX =
-        ["Positive Sequence Impedance X (% on 100 MVA Base)", "Positive Sequence Impedance X % on (100 MVA Base)"];
-
     // The per-vintage observed maximum load column, e.g. "2024/25 Net (Observed) Maximum Load (MVA)" (R300).
     private static readonly System.Text.RegularExpressions.Regex DemandColumn = new(
         @"^(\d{4})/(\d{2}) Net \(Observed\) Maximum Load \(MVA\)$",
@@ -66,20 +59,19 @@ public static class NpgSource
         DataSourceTable Open(string dataset) => OpenDataset(npg, dataset, preferParquet, parquetFallbacks);
 
         var nodes = new Dictionary<string, LtdsNode>(StringComparer.OrdinalIgnoreCase);
-        var keys = new NodeKeys();   // #1009: which exact voltage owns each rounded (name, voltage) key
         void AddNode(string code, string name, string gsp)
         { if (code.Length > 0 && !nodes.ContainsKey(code)) nodes[code] = new LtdsNode("NPG", code, name, "", gsp, "Energised"); }
 
         // ---- circuits (Appendix 3) ----
         var circuits = new List<LtdsCircuit>();
-        using (DataSourceTable t = Need(Open("LTDS_Appendix_3_Circuit_Data"), "NPg LTDS_Appendix_3_Circuit_Data", ["Operating Voltage (kV)"], ImpedanceR, ImpedanceX))
+        using (DataSourceTable t = Need(Open("LTDS_Appendix_3_Circuit_Data"), "NPg LTDS_Appendix_3_Circuit_Data", ["Operating Voltage (kV)"]))
             foreach (IRow r in t.Rows())
             {
                 string nm1 = r["S/S or Busbar Name Node 1"], nm2 = r["S/S or Busbar Name Node 2"];
                 if (nm1.Length == 0 || nm2.Length == 0) continue;
-                double kv = Dbl(r, "Operating Voltage (kV)");
+                double kv = r.Double("Operating Voltage (kV)");
                 string gsp = Group(r);   // N211
-                string c1 = keys.Claim(nm1, kv), c2 = keys.Claim(nm2, kv);   // #1009
+                string c1 = Key(nm1, kv), c2 = Key(nm2, kv);
                 AddNode(c1, nm1, gsp); AddNode(c2, nm2, gsp);
                 double rating = Num(r, "Rating Information (MVA)", "Rating (MVA)", "Rating Information");
                 circuits.Add(new LtdsCircuit(
@@ -87,7 +79,7 @@ public static class NpgSource
                     Num(r, "Positive Sequence Impedance R % on (100 MVA Base)", "Positive Sequence Impedance R (% on 100 MVA Base)"),
                     Num(r, "Positive Sequence Impedance X (% on 100 MVA Base)", "Positive Sequence Impedance X % on (100 MVA Base)"),
                     Num(r, "Susceptance B (% on 100 MVA Base)", "Susceptance B % on (100 MVA Base)"),
-                    0, 0, rating, rating, Dbl(r, "Circuit Length (km)"), "Circuit"));
+                    0, 0, rating, rating, r.Double("Circuit Length (km)"), "Circuit"));
             }
 
         // ---- transformers (Appendix 4) ----
@@ -97,34 +89,25 @@ public static class NpgSource
         Dictionary<string, List<(string Code, double Kv)>> busbarSites = SiteIndex(nodes.Values);
         var tx2 = new List<LtdsTransformer2>();
         int windingsJoinedBySite = 0;   // N202: windings placed on their site's busbar, reported in the build notes
-        using (DataSourceTable t = Need(Open("LTDS_Appendix_4_Transformer_Data"), "NPg LTDS_Appendix_4_Transformer_Data", ["Primary Voltage (kV)"], ["Secondary Voltage (kV)"], ImpedanceR, ImpedanceX))
+        using (DataSourceTable t = Need(Open("LTDS_Appendix_4_Transformer_Data"), "NPg LTDS_Appendix_4_Transformer_Data", ["Primary Voltage (kV)"], ["Secondary Voltage (kV)"]))
             foreach (IRow r in t.Rows())
             {
                 string nm = r["S/S or Busbar Name Node"];
                 if (nm.Length == 0) continue;
-                double pv = Dbl(r, "Primary Voltage (kV)"), sv = Dbl(r, "Secondary Voltage (kV)");
+                double pv = r.Double("Primary Voltage (kV)"), sv = r.Double("Secondary Voltage (kV)");
                 if (pv <= 0 || sv <= 0 || pv == sv) continue;
                 string gsp = Group(r);   // N211
                 // N202: each winding joins the busbar its key names, else its site's busbar (WindingNode).
-                (string h, bool hBySite) = WindingNode(nm, pv, nodes, busbarSites, keys);
-                (string l, bool lBySite) = WindingNode(nm, sv, nodes, busbarSites, keys);
-                // #1009: two voltages of one transformer on one node (11.45 and 11.4 kV both keyed "|11.4") made it a
-                // self-connection. The winding whose exact voltage does not own that key (the secondary when neither does)
-                // gets its own node. Every transformer whose windings land on two nodes is unchanged.
-                if (string.Equals(h, l, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (keys.OwnedBy(l, sv)) { h = NodeKeys.Separate(nm, pv); hBySite = false; }
-                    else { l = NodeKeys.Separate(nm, sv); lBySite = false; }
-                }
-                if (hBySite) windingsJoinedBySite++;   // the same count as comparing each to Key (a join by site name)
-                if (lBySite) windingsJoinedBySite++;
+                string h = WindingNode(nm, pv, nodes, busbarSites), l = WindingNode(nm, sv, nodes, busbarSites);
+                if (!string.Equals(h, Key(nm, pv), StringComparison.Ordinal)) windingsJoinedBySite++;
+                if (!string.Equals(l, Key(nm, sv), StringComparison.Ordinal)) windingsJoinedBySite++;
                 AddNode(h, nm, gsp); AddNode(l, nm, gsp);
                 tx2.Add(new LtdsTransformer2(
                     r["License"], gsp, h, pv, l, sv, "Energised", r["Vector Group"],
                     Num(r, "Positive Sequence Impedance R (% on 100 MVA Base)", "Positive Sequence Impedance R % on (100 MVA Base)"),
                     Num(r, "Positive Sequence Impedance X (% on 100 MVA Base)", "Positive Sequence Impedance X % on (100 MVA Base)"),
                     Num(r, "Zero Sequence Reactance X (% on 100 MVA Base)"),
-                    Dbl(r, "Minimum Tap %"), Dbl(r, "Maximum Tap %"),
+                    r.Double("Minimum Tap %"), r.Double("Maximum Tap %"),
                     Num(r, "Transformer Rating (MVA)", "Rating (MVA)"), 0));
             }
 
@@ -142,21 +125,19 @@ public static class NpgSource
                     .FirstOrDefault(c => t.Headers.Contains(c, StringComparer.OrdinalIgnoreCase))
                 ?? throw new InvalidDataException(
                     $"NPg LTDS_Appendix_5_Load_Information: no maximum-load (MVA) column (headers: {string.Join(", ", t.Headers)}).");
-            // #1012: the vintage pattern matches "(MVA)" in any case, so the suffix test does too (it was ordinal, and a
-            // lower-case "(mva)" header lost its same-vintage power-factor column).
-            string pfVintage = mvaCol.EndsWith("(MVA)", StringComparison.OrdinalIgnoreCase) ? mvaCol[..^"(MVA)".Length] + "(PF)" : "";
+            string pfVintage = mvaCol.EndsWith("(MVA)", StringComparison.Ordinal) ? mvaCol[..^"(MVA)".Length] + "(PF)" : "";
 
             foreach (IRow r in t.Rows())
             {
                 string nm = r["S/S or Busbar Name"];
                 if (nm.Length == 0) continue;
-                double kv = Dbl(r, "Voltage Level (kV)");
+                double kv = r.Double("Voltage Level (kV)");
                 double mva = Num(r, mvaCol);
                 if (mva <= 0) continue;
                 double pf = Num(r, pfVintage, "Maximum Load (PF)");
                 if (pf is <= 0 or > 1) pf = GdaBuildDefaults.DemandPowerFactor;
                 demand.Add(new LtdsDemand(
-                    Group(r), "", nm, DemandNode(nm, kv, nodes, sites, keys), kv,
+                    Group(r), "", nm, DemandNode(nm, kv, nodes, sites), kv,
                     mva * pf, pf, Num(r, "Firm Capacity (MVA)")));
             }
 
@@ -179,7 +160,7 @@ public static class NpgSource
                     gen.Add(new LtdsGeneration(
                         // N211: the same alias table as the S/S Group cells (not counted: a different column).
                         GdaModelBuilder.ApplyGroupWordAliases(r["Grid Supply Point"], GroupWordAliases), r["Bulk Supply Point"], sub,
-                        Dbl(r, "Connection Voltage (kV)"), cap, r["Fuel Type"], r["Connected/Accepted"]));
+                        r.Double("Connection Voltage (kV)"), cap, r["Fuel Type"], r["Connected/Accepted"]));
                 }
 
         // N202 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): NPg takes UKPN's infeed rule (N194),
@@ -223,66 +204,6 @@ public static class NpgSource
     {
         string norm = string.Join(' ', name.Trim().ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return $"{norm}|{kv.ToString("0.#", CultureInfo.InvariantCulture)}";
-    }
-
-    /// <summary>
-    /// #1009: the key of (name, kV) when <paramref name="rounded"/> (its <see cref="Key"/>) already belongs to a different
-    /// exact voltage: the name and the voltage written in full ("X|11.45"), so the two voltages are two nodes. The voltage
-    /// stays the last '|' field and parses to the exact value (SiteIndex reads it back); a voltage whose round-trip text is
-    /// the rounded text itself (11.4 after 11.44 took "X|11.4") gets a trailing zero ("X|11.40", or "X|11.0" for a whole
-    /// number), the same value spelled apart.
-    /// </summary>
-    private static string DisambiguatedKey(string rounded, double kv)
-    {
-        string head = rounded[..(rounded.LastIndexOf('|') + 1)];
-        string full = kv.ToString("R", CultureInfo.InvariantCulture);
-        if (string.Equals(head + full, rounded, StringComparison.OrdinalIgnoreCase))
-            full += full.Contains('.', StringComparison.Ordinal) ? "0" : ".0";
-        return head + full;
-    }
-
-    /// <summary>
-    /// #1009 (decided 2026-12-06: keys stay rounded; only real collisions are told apart). Node keys round the voltage to
-    /// 0.1 kV ("0.#"), so two distinct voltages at one busbar name (11.44 and 11.45 kV) gave one key, and AddNode's
-    /// first-wins dictionary collapsed them into one node: a transformer between them became a self-connection, and a
-    /// circuit at the second voltage attached to the first's bus. The first exact voltage read under a rounded key owns it,
-    /// exactly as before; a different exact voltage that creates a node under the same rounded key gets
-    /// <see cref="DisambiguatedKey"/> instead. A name with one voltage per rounded key (every join that was right) keeps
-    /// every key and every join it had.
-    /// </summary>
-    private sealed class NodeKeys
-    {
-        private readonly Dictionary<string, double> _owner = new(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>The key a node-creating row (a circuit end) uses: the rounded key, claimed by the first exact voltage;
-        /// a different exact voltage under a claimed key gets its own key.</summary>
-        public string Claim(string name, double kv)
-        {
-            string rounded = Key(name, kv);
-            if (_owner.TryGetValue(rounded, out double owner))
-                return owner.Equals(kv) ? rounded : DisambiguatedKey(rounded, kv);
-            _owner[rounded] = kv;
-            return rounded;
-        }
-
-        /// <summary>The key a row joins by: the exact voltage's own node where a collision gave it one, otherwise the rounded
-        /// key, as before. Claims nothing (a lookup).</summary>
-        public string Find(string name, double kv, Dictionary<string, LtdsNode> nodes)
-        {
-            string rounded = Key(name, kv);
-            if (_owner.TryGetValue(rounded, out double owner) && !owner.Equals(kv))
-            {
-                string own = DisambiguatedKey(rounded, kv);
-                if (nodes.ContainsKey(own)) return own;
-            }
-            return rounded;
-        }
-
-        /// <summary>True when node <paramref name="code"/> is a rounded key owned by exactly <paramref name="kv"/>.</summary>
-        public bool OwnedBy(string code, double kv) => _owner.TryGetValue(code, out double owner) && owner.Equals(kv);
-
-        /// <summary>A node key for (name, kV) of its own, apart from the rounded key: its disambiguated key.</summary>
-        public static string Separate(string name, double kv) => DisambiguatedKey(Key(name, kv), kv);
     }
 
     // N184: a voltage token with its "kV" ("66/20kV", "66kV", "11 kV"), and a trailing transformer number (" T2").
@@ -335,9 +256,9 @@ public static class NpgSource
     /// which names no node, so the builder reports it as outside the network exactly as before.
     /// </summary>
     private static string DemandNode(string name, double kv, Dictionary<string, LtdsNode> nodes,
-        Dictionary<string, List<(string Code, double Kv)>> sites, NodeKeys keys)
+        Dictionary<string, List<(string Code, double Kv)>> sites)
     {
-        string own = keys.Find(name, kv, nodes);   // #1009: Key(name, kv) unless a collision gave this voltage its own node
+        string own = Key(name, kv);
         if (nodes.ContainsKey(own)) return own;
         string site = TrailingTransformerNumber.Replace(SiteName(name), "");
         if (kv <= 0 || !sites.TryGetValue(site, out List<(string Code, double Kv)>? candidates)) return own;
@@ -369,13 +290,12 @@ public static class NpgSource
     /// <see cref="SiteJoinVoltageTolerance"/> (NPg writes 11.5 kV secondaries onto 11 kV busbars), is taken when it is the
     /// only one at that distance. No such busbar, or two at the same distance: the winding keeps its own key, as before.</para>
     /// </summary>
-    private static (string Code, bool BySite) WindingNode(string name, double kv, Dictionary<string, LtdsNode> nodes,
-        Dictionary<string, List<(string Code, double Kv)>> busbarSites, NodeKeys keys)
+    private static string WindingNode(string name, double kv, Dictionary<string, LtdsNode> nodes,
+        Dictionary<string, List<(string Code, double Kv)>> busbarSites)
     {
-        // #1009: Key(name, kv) as before, unless a circuit collision gave this exact voltage its own busbar node.
-        string own = keys.Find(name, kv, nodes);
-        if (nodes.ContainsKey(own)) return (own, false);
-        if (kv <= 0 || !busbarSites.TryGetValue(SiteName(name), out List<(string Code, double Kv)>? candidates)) return (keys.Claim(name, kv), false);
+        string own = Key(name, kv);
+        if (nodes.ContainsKey(own)) return own;
+        if (kv <= 0 || !busbarSites.TryGetValue(SiteName(name), out List<(string Code, double Kv)>? candidates)) return own;
         string? best = null;
         double bestGap = double.PositiveInfinity;
         bool tied = false;
@@ -386,9 +306,7 @@ public static class NpgSource
             if (gap < bestGap) { best = code; bestGap = gap; tied = false; }
             else if (gap == bestGap && !string.Equals(code, best, StringComparison.OrdinalIgnoreCase)) tied = true;
         }
-        // The winding's own node, when it joins nothing, is its key claimed for this voltage (#1009): the rounded key, as
-        // before (a rounded key another voltage owns names an existing node, which the first test above joins).
-        return best is not null && !tied ? (best, true) : (keys.Claim(name, kv), false);
+        return best is not null && !tied ? best : own;
     }
 
     // APP-27: the table, after its required columns (one spelling of each group) are checked.
@@ -401,19 +319,8 @@ public static class NpgSource
 
     private static double Num(IRow r, params string[] names)
     {
-        foreach (string n in names) if (r.Has(n)) return Dbl(r, n);
+        foreach (string n in names) if (r.Has(n)) return r.Double(n);
         return 0;
-    }
-
-    // #531: a cell as a number, refused when it is NaN or an infinity. The CSV row already refuses such a cell
-    // (CsvRow.Double); a Parquet row returned a native double or a parsed "NaN" unchecked, so the source format decided
-    // between a refusal and a build of a non-finite network. Every finite value (and the blank-cell 0) is as before.
-    private static double Dbl(IRow r, string column)
-    {
-        double v = r.Double(column);
-        if (!double.IsFinite(v))
-            throw new InvalidDataException($"NPg column '{column}': cell '{r[column]}' is not a finite number.");
-        return v;
     }
 
     private static DataSourceTable OpenDataset(string dnoRoot, string dataset, bool preferParquet, List<string> fallbackNotes) =>

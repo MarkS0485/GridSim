@@ -68,13 +68,6 @@ public sealed class PhaseImpedance
         m[0, 0] = cof00 / det; m[0, 1] = cof10 / det; m[0, 2] = cof20 / det;
         m[1, 0] = cof01 / det; m[1, 1] = cof11 / det; m[1, 2] = cof21 / det;
         m[2, 0] = cof02 / det; m[2, 1] = cof12 / det; m[2, 2] = cof22 / det;
-        // #714: the cofactors and determinant of a finite matrix can overflow (Z = 1e200 I) or the determinant underflow,
-        // and the "inverse" then held NaN or infinity, which poisoned the estimator. Refused by name; every finite inverse
-        // is returned exactly as before.
-        for (int r = 0; r < 3; r++)
-            for (int k = 0; k < 3; k++)
-                if (!double.IsFinite(m[r, k].Real) || !double.IsFinite(m[r, k].Imaginary))
-                    throw new InvalidOperationException("phase impedance matrix inverse is not finite (the matrix is too large, too small or too near singular to invert in double precision).");
         return new PhaseImpedance(m);
     }
 
@@ -477,15 +470,10 @@ public sealed class MultiPhaseModel
         IReadOnlyList<PhaseBus> buses, IReadOnlyList<PhaseBranch> branches, IReadOnlyList<PhaseLoad> loads,
         double baseMva = 100.0, IReadOnlyList<PhaseCapacitor>? capacitors = null)
     {
-        // #713: the model keeps its own copies of the element lists, so a caller cannot add, remove or reorder elements
-        // after validation (the records themselves are the caller's, as before).
-        buses = Array.AsReadOnly(buses.ToArray());
-        branches = Array.AsReadOnly(branches.ToArray());
-        loads = Array.AsReadOnly(loads.ToArray());
         Buses = buses;
         Branches = branches;
         Loads = loads;
-        Capacitors = capacitors is null ? Array.Empty<PhaseCapacitor>() : Array.AsReadOnly(capacitors.ToArray());
+        Capacitors = capacitors ?? Array.Empty<PhaseCapacitor>();
         BaseMva = baseMva;
         if (buses.Count(b => b.IsSource) != 1)
             throw new ArgumentException("a MultiPhaseModel needs exactly one source bus.");
@@ -494,15 +482,6 @@ public sealed class MultiPhaseModel
         // to be skipped by the sweep without a word, so the feeder solved "Converged" under-loaded with voltages
         // too high. Same rule as the JSON case loader: an orphan load is an error, never silently discarded.
         var ids = new HashSet<int>(buses.Select(b => b.Id));
-        // #1313: bus ids must be unique; the solvers map id -> index by assignment, so a repeated id sent every element of
-        // that id to the last such bus and left the others disconnected.
-        if (ids.Count != buses.Count)
-        {
-            var seen = new HashSet<int>();
-            foreach (PhaseBus b in buses)
-                if (!seen.Add(b.Id))
-                    throw new ArgumentException($"MultiPhaseModel bus id {b.Id} is used by more than one bus.");
-        }
         for (int k = 0; k < loads.Count; k++)
         {
             if (!ids.Contains(loads[k].Bus))
@@ -511,9 +490,6 @@ public sealed class MultiPhaseModel
             // GR-107: three finite per-phase powers (a short array threw IndexOutOfRangeException deep in the sweep).
             if (loads[k].SPerPhase is not { Length: 3 } s || s.Any(x => !IsFinite(x)))
                 throw new ArgumentException($"MultiPhaseModel load #{k} on bus {loads[k].Bus} must give three finite per-phase powers.");
-            // #920: an undefined load model or connection (a cast integer) was read as constant power or as delta.
-            if (!Enum.IsDefined(loads[k].Model) || !Enum.IsDefined(loads[k].Connection))
-                throw new ArgumentException($"MultiPhaseModel load #{k} on bus {loads[k].Bus} has an undefined load model or connection.");
         }
         // GR-107: a given source voltage is three finite phasors.
         foreach (PhaseBus b in buses)

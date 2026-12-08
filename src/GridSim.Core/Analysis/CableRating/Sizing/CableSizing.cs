@@ -67,20 +67,18 @@ public static class CableSizing
         var bad = new List<string>();
         if (!(c.DesignCurrentA > 0.0) || !double.IsFinite(c.DesignCurrentA)) bad.Add("design current must be finite and above 0 A");
         if (c.DeviceRatingA is double d && (!(d > 0.0) || !double.IsFinite(d))) bad.Add("device rating must be finite and above 0 A");
-        else if (c.DeviceRatingA is double d2 && d2 < c.DesignCurrentA) bad.Add(FormattableString.Invariant($"device rating {d2} A is below the design current {c.DesignCurrentA} A (Ib <= In is required)"));
+        else if (c.DeviceRatingA is double d2 && d2 < c.DesignCurrentA) bad.Add($"device rating {d2} A is below the design current {c.DesignCurrentA} A (Ib <= In is required)");
         if (!(c.SystemVoltageV > 0.0)) bad.Add("system voltage must be above 0 V");
-        else if (!double.IsFinite(c.SystemVoltageV)) bad.Add("system voltage must be a finite number");   // GPT #584: infinity made every drop 0 %
         if (c.Phases is not (1 or 3)) bad.Add("phases must be 1 or 3");
         if (!(c.LengthM > 0.0)) bad.Add("length must be above 0 m");
         if (!(c.PowerFactor > 0.0 && c.PowerFactor <= 1.0)) bad.Add("power factor must be above 0 and at most 1");
         if (c.LoadedConductors < 2) bad.Add("loaded conductors must be 2 or more");
         if (c.GroupCount is int g && g < 1) bad.Add("group count must be 1 or more");
         if (c.VoltDropLimitPercent is double v && !(v > 0.0)) bad.Add("voltage-drop limit must be above 0 percent");
-        else if (c.VoltDropLimitPercent is double vf && !double.IsFinite(vf)) bad.Add("voltage-drop limit must be a finite number");   // GPT #584
         if ((c.FaultCurrentA is null) != (c.FaultDurationS is null)) bad.Add("fault current and fault duration are given together or not at all");
         if (c.FaultCurrentA is double fi && !(fi > 0.0)) bad.Add("fault current must be above 0 A");
         if (c.FaultDurationS is double ft && !(ft > 0.0)) bad.Add("fault duration must be above 0 s");
-        if (c.ExtraFactors is not null) foreach (NamedFactor f in c.ExtraFactors) if (!(f.Value > 0.0) || !double.IsFinite(f.Value) || string.IsNullOrWhiteSpace(f.Source)) bad.Add($"factor '{f.Name}' needs a finite value above 0 and a source");   // #175: an infinite factor made the required current 0 A
+        if (c.ExtraFactors is not null) foreach (NamedFactor f in c.ExtraFactors) if (!(f.Value > 0.0) || string.IsNullOrWhiteSpace(f.Source)) bad.Add($"factor '{f.Name}' needs a value above 0 and a source");
         if (string.IsNullOrWhiteSpace(c.Conductor) || string.IsNullOrWhiteSpace(c.Insulation) || string.IsNullOrWhiteSpace(c.InstallationMethod)) bad.Add("conductor, insulation and installation method are required labels");
         return bad;
     }
@@ -109,7 +107,7 @@ public static class CableSizing
             FactorTable? ft = tables.Factors.FirstOrDefault(f => f.Kind == "ambient" && f.Insulation == c.Insulation && (f.Method.Length == 0 || f.Method == c.InstallationMethod));
             double? ca = ft is null ? null : Lookup(ft.Keys, ft.Factors, amb);
             if (ft is null) { oos.Add($"ambient correction: no ambient table for insulation '{c.Insulation}' in table file '{tables.Id}'"); factorsOk = false; }
-            else if (ca is null) { oos.Add(FormattableString.Invariant($"ambient correction: {amb} C is not a tabulated temperature (tabulated: {string.Join(", ", ft.Keys.Select(x => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))}); no interpolation is done")); factorsOk = false; }
+            else if (ca is null) { oos.Add($"ambient correction: {amb} C is not a tabulated temperature (tabulated: {string.Join(", ", ft.Keys)}); no interpolation is done"); factorsOk = false; }
             else { cf *= ca.Value; factors.Add(FormattableString.Invariant($"Ca = {ca.Value:R} (ambient {amb:R} C, table)")); }
         }
         else if (c.Iec60287 is not null && c.AmbientC is not null) factors.Add("ambient: not applied; the IEC 60287 calculation carries the soil temperature");
@@ -119,7 +117,7 @@ public static class CableSizing
             FactorTable? gt = tables.Factors.FirstOrDefault(f => f.Kind == "grouping" && (f.Method.Length == 0 || f.Method == c.InstallationMethod));
             double? cg = gt is null ? null : Lookup(gt.Keys, gt.Factors, n);
             if (gt is null) { oos.Add($"grouping correction: no grouping table for method '{c.InstallationMethod}' in table file '{tables.Id}'"); factorsOk = false; }
-            else if (cg is null) { oos.Add(FormattableString.Invariant($"grouping correction: {n} circuits is not tabulated (tabulated: {string.Join(", ", gt.Keys.Select(x => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))})")); factorsOk = false; }
+            else if (cg is null) { oos.Add($"grouping correction: {n} circuits is not tabulated (tabulated: {string.Join(", ", gt.Keys)})"); factorsOk = false; }
             else { cf *= cg.Value; factors.Add(FormattableString.Invariant($"Cg = {cg.Value:R} ({n} circuits, table)")); }
         }
         else factors.Add("Cg: no grouping correction requested");

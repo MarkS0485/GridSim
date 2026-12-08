@@ -33,10 +33,6 @@ public sealed class NationalFleet
 
     public NationalFleet(IReadOnlyList<FleetUnit> units)
     {
-        // #1321: the fleet keeps its own read-only snapshot of the units (and of the categories below); it used to keep the
-        // caller's list, so a later change to that list changed Units under totals computed once. Same units, same order.
-        ArgumentNullException.ThrowIfNull(units);
-        units = Array.AsReadOnly(units.ToArray());
         Units = units;
         TotalCapacityMw = units.Sum(u => u.CapacityMw);
         SynchronousCapacityMw = units.Where(u => u.Synchronous).Sum(u => u.CapacityMw);
@@ -50,7 +46,7 @@ public sealed class NationalFleet
                 g.Key, g.Count(), g.Sum(u => u.CapacityMw),
                 g.Sum(u => u.CapacityMw * FuelMap.CapacityFactor(u.Type)),
                 g.Sum(u => u.H * u.CapacityMw) / 1000.0))
-            .OrderByDescending(c => c.CapacityMw).ToList().AsReadOnly();
+            .OrderByDescending(c => c.CapacityMw).ToList();
 
         DispatchMw = Categories.Sum(c => c.DispatchMw);
     }

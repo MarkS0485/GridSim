@@ -157,13 +157,6 @@ public static class MatpowerUnitNormalizer
                 $"MATPOWER case '{m.Name}' looks like a raw-unit feeder (ohms and kW) but has {m.AllGenerators.Count} generators; " +
                 "only a single slack generator can be left unconverted. Convert the case to per-unit and MW (or load it with " +
                 "MatpowerUnitHandling.AsWritten and convert it yourself).");
-        // GPT #576: the single unit is left unconverted only because the load flow computes a slack unit's output; a lone
-        // unit on a bus that is not the slack (a PV unit) would keep its kW figures as MW, so it is refused too.
-        if (m.AllGenerators.Count == 1 && !m.Buses.Any(b => b.Id == m.AllGenerators[0].Bus && b.Type == BusType.Slack))
-            throw new InvalidDataException(
-                $"MATPOWER case '{m.Name}' looks like a raw-unit feeder (ohms and kW) but its one generator (bus {m.AllGenerators[0].Bus}) " +
-                "is not on a slack bus, so its kW figures cannot be left unconverted. Convert the case to per-unit and MW (or load it " +
-                "with MatpowerUnitHandling.AsWritten and convert it yourself).");
 
         Dictionary<int, double> kvById = BuildBaseKvLookup(m);
 

@@ -48,12 +48,6 @@ public static class HypothesisTestingBadData
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(estimate);
-        // #1326: a NaN or infinite threshold made every comparison false (nothing identified, silently), and a negative
-        // one flagged every row. Checked here, as HtiBadDataEstimation.Run checks its own test threshold.
-        if (!(suspectThreshold >= 0) || !double.IsFinite(suspectThreshold))
-            throw new ArgumentOutOfRangeException(nameof(suspectThreshold), suspectThreshold, "the HTI suspect threshold must be a finite number >= 0.");
-        if (!(testThreshold >= 0) || !double.IsFinite(testThreshold))
-            throw new ArgumentOutOfRangeException(nameof(testThreshold), testThreshold, "the HTI test threshold must be a finite number >= 0.");
         if (!estimate.Converged)
             throw new ArgumentException($"HTI: the estimate did not converge ({estimate.Status}); there is no state to test against.", nameof(estimate));
         if (estimate.BusIds.Count != model.BusCount || estimate.Vm.Length != model.BusCount || estimate.VaDeg.Length != model.BusCount)
@@ -100,10 +94,6 @@ public static class HypothesisTestingBadData
                 throw new InvalidOperationException(
                     "HTI: every measurement is a virtual-zero-injection constraint, so there is no telemetry to test.");
             double constraintWeight = NumericTolerances.HardConstraintWeightScale * maxFree;
-            // #1473: refused when the scaled weight overflows (a free sigma of about 1e-154 or less), as constrained WLS does.
-            if (!double.IsFinite(constraintWeight))
-                throw new InvalidOperationException(
-                    FormattableString.Invariant($"HTI: the strongest free measurement weight ({maxFree}) is too large to scale into a constraint pseudo-weight; a sigma that small is not a measurement accuracy."));
             for (int r = 0; r < m; r++)
                 if (isConstraint[r]) { w[r] = constraintWeight; sigma2[r] = 1.0 / constraintWeight; }
         }

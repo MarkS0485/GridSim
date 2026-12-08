@@ -288,9 +288,23 @@ public sealed class BugHunt1125SecurityTests : IDisposable
 
     // ---- CLI-01: rpc edits and the bus limit ----------------------------------------------------------------------------
 
-    private ProcessStartInfo Rpc(params string[] flags) => RpcListenSupport.Rpc(_dir, flags);
+    private ProcessStartInfo Rpc(params string[] flags)
+    {
+        var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } h ? h : "dotnet")
+        {
+            WorkingDirectory = _dir, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            UseShellExecute = false, CreateNoWindow = true, StandardOutputEncoding = new UTF8Encoding(false),
+        };
+        psi.ArgumentList.Add(CliProcess.BuiltCliDll());
+        psi.ArgumentList.Add("rpc");
+        foreach (string f in flags) psi.ArgumentList.Add(f);
+        psi.Environment["GRIDSIM_CRASH_DIR"] = P("crash");
+        psi.Environment.Remove("GRIDSIM_LICENCE");
+        psi.Environment["GRIDSIM_LICENCE_FILE"] = P(CliProcess.IsolatedLicenceFileName);
+        return psi;
+    }
 
-    internal static JsonElement J(string line)
+    private static JsonElement J(string line)
     {
         using JsonDocument d = JsonDocument.Parse(line);
         return d.RootElement.Clone();
@@ -563,29 +577,60 @@ public sealed class BugHunt1125SecurityTests : IDisposable
         Assert.Null(GridSim.Cli.RpcTokenFiles.Pid("rpc-1234.token", "node-07"));
         Assert.Null(GridSim.Cli.RpcTokenFiles.Pid(name, "node"));   // another machine whose name begins the same
     }
+
+    /// <summary>R2-03: without the token nothing earns an answer that keeps the connection (a bad id is refused as
+    /// unauthorised), and a peer that trickles bytes is closed at the first-request deadline.</summary>
+    [Fact]
+    public async Task R2_03_an_unauthenticated_peer_cannot_hold_the_endpoint()
+    {
+        using Process p = Process.Start(Rpc("--listen", "127.0.0.1:0", "--idle-seconds", "2"))!;
+        string? tokenFile = null;
+        try
+        {
+            _ = p.StandardError.ReadToEndAsync();
+            JsonElement banner = J(p.StandardOutput.ReadLine()!);
+            tokenFile = banner.GetProperty("token_file").GetString();
+            int port = RpcListenSupport.Port(banner);
+            using (var c1 = new TcpClient("127.0.0.1", port))
+            {
+                var (r1, w1) = RpcListenSupport.Streams(c1);
+                w1.WriteLine("{\"id\":[],\"op\":\"hello\"}");
+                Assert.Equal("unauthorised", J((await r1.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)))!).GetProperty("error").GetProperty("kind").GetString());
+                string? after = null;
+                try { after = await r1.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)); } catch (IOException) { }
+                Assert.Null(after);
+            }
+            using (var c2 = new TcpClient("127.0.0.1", port))
+            {
+                NetworkStream s = c2.GetStream();
+                var sw = Stopwatch.StartNew();
+                bool closed = false;
+                for (int k = 0; k < 20 && !closed; k++)
+                {
+                    try { s.WriteByte((byte)'{'); s.Flush(); await Task.Delay(500); }
+                    catch (IOException) { closed = true; }
+                    if (c2.Client.Poll(0, SelectMode.SelectRead) && c2.Client.Available == 0) closed = true;
+                }
+                Assert.True(closed, "a trickling peer was not closed");
+                Assert.True(sw.Elapsed < TimeSpan.FromSeconds(9), $"closed only after {sw.Elapsed}");
+            }
+            using var client = new TcpClient("127.0.0.1", port);
+            var (reader, writer) = RpcListenSupport.Streams(client);
+            writer.WriteLine(RpcListenSupport.With("{\"id\":99,\"op\":\"shutdown\"}", RpcListenSupport.Token(banner)));
+            reader.ReadLine();
+            Assert.True(p.WaitForExit(60_000));
+        }
+        finally
+        {
+            if (!p.HasExited) p.Kill(entireProcessTree: true);
+            if (tokenFile is not null) try { File.Delete(tokenFile); } catch (IOException) { }
+        }
+    }
 }
 
 /// <summary>CLI-03: the client side of <c>rpc --listen</c>'s token, for the tests that talk to a listening host.</summary>
 internal static class RpcListenSupport
 {
-    /// <summary>A <c>gridsim rpc</c> process on the built CLI, working in <paramref name="dir"/>, with its crash folder there
-    /// and the isolated licence file (no licence from the environment).</summary>
-    internal static ProcessStartInfo Rpc(string dir, params string[] flags)
-    {
-        var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } h ? h : "dotnet")
-        {
-            WorkingDirectory = dir, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            UseShellExecute = false, CreateNoWindow = true, StandardOutputEncoding = new UTF8Encoding(false),
-        };
-        psi.ArgumentList.Add(CliProcess.BuiltCliDll());
-        psi.ArgumentList.Add("rpc");
-        foreach (string f in flags) psi.ArgumentList.Add(f);
-        psi.Environment["GRIDSIM_CRASH_DIR"] = Path.Combine(dir, "crash");
-        psi.Environment.Remove("GRIDSIM_LICENCE");
-        psi.Environment["GRIDSIM_LICENCE_FILE"] = Path.Combine(dir, CliProcess.IsolatedLicenceFileName);
-        return psi;
-    }
-
     /// <summary>The host's token, read from the file its first output line names.</summary>
     internal static string Token(JsonElement banner) => File.ReadAllText(banner.GetProperty("token_file").GetString()!).Trim();
 

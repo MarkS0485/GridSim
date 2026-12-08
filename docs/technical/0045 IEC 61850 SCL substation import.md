@@ -1,4 +1,4 @@
-# 45. IEC 61850 SCL substation import
+# IEC 61850 SCL substation import
 
 GridSim reads the substation section of an IEC 61850 SCL file (System Configuration description Language: SSD, SCD, ICD
 and the other SCL file kinds) into its node-breaker model. The code is in `src/GridSim.Core/IO/Scl/` (`SclReader`,

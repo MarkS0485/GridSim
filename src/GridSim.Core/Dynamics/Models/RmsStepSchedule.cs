@@ -54,23 +54,21 @@ public sealed class RmsStepSchedule
     {
         ArgumentNullException.ThrowIfNull(windows);
         if (windows.Count == 0) throw new ArgumentException("A step schedule needs at least one window.", nameof(windows));
-        // #692: validate a private copy and publish only a read-only view of it. The array itself used to be published, so a
-        // caller could cast Windows back to an array and replace a window after these checks.
-        var copy = new RmsStepWindow[windows.Count];
-        for (int w = 0; w < copy.Length; w++) copy[w] = windows[w];
-        for (int w = 0; w < copy.Length; w++)
+        for (int w = 0; w < windows.Count; w++)
         {
-            RmsStepWindow? x = copy[w] ?? throw new ArgumentException($"Step schedule window {w} is null.", nameof(windows));
+            RmsStepWindow? x = windows[w] ?? throw new ArgumentException($"Step schedule window {w} is null.", nameof(windows));
             if (!(x.StepSeconds > 0.0) || !double.IsFinite(x.StepSeconds))
                 throw new ArgumentOutOfRangeException(nameof(windows), x.StepSeconds, $"Step schedule window {w}: the step must be a finite number of seconds above 0.");
             if (!double.IsFinite(x.FromSeconds))
                 throw new ArgumentOutOfRangeException(nameof(windows), x.FromSeconds, $"Step schedule window {w}: the start must be finite.");
             if (w == 0 && x.FromSeconds != 0.0)
                 throw new ArgumentException($"Step schedule window 0 starts at {Num(x.FromSeconds)} s; the first window must start at 0.", nameof(windows));
-            if (w > 0 && !(x.FromSeconds > copy[w - 1].FromSeconds))
-                throw new ArgumentException($"Step schedule window {w} starts at {Num(x.FromSeconds)} s, not after window {w - 1} ({Num(copy[w - 1].FromSeconds)} s).", nameof(windows));
+            if (w > 0 && !(x.FromSeconds > windows[w - 1].FromSeconds))
+                throw new ArgumentException($"Step schedule window {w} starts at {Num(x.FromSeconds)} s, not after window {w - 1} ({Num(windows[w - 1].FromSeconds)} s).", nameof(windows));
         }
-        Windows = Array.AsReadOnly(copy);
+        var copy = new RmsStepWindow[windows.Count];
+        for (int w = 0; w < copy.Length; w++) copy[w] = windows[w];
+        Windows = copy;
     }
 
     /// <summary>The smallest step of the schedule (s).</summary>

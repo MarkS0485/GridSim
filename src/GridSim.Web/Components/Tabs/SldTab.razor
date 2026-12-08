@@ -5,7 +5,6 @@
 @using GridSim.Web.Site
 @inject LicenceGate Licence
 @inject WebLimits Limits
-@inject AccessControl Access
 @implements IDisposable
 
 @* RC4 R4-18: the single-line diagram and its editor on the web client. The geometry, the colours, the SVG and every edit are the
@@ -74,7 +73,6 @@
     [Parameter, EditorRequired] public GridModel Model { get; set; } = default!;
     /// <summary>The folder of a JSON case (editable on a working copy), or null for a source with no case files (read-only).</summary>
     [Parameter] public string? CaseFolder { get; set; }
-    [CascadingParameter] public Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthState { get; set; }
 
     private const double Scale = 1;
     private GridModel? _openedFor;
@@ -86,9 +84,6 @@
     private SldDiagramDto? _dto;
     private SldColourMode _mode = SldColourMode.VoltageLevel;
     private bool _caseLayout, _busy;
-    // #701 #706: advanced whenever the diagram's model changes (a new case, an edit), so a power flow started for the old
-    // model cannot colour the new one; its late result is dropped.
-    private int _generation;
     private string? _selected, _error;
     private string _status = "";
     private Point2? _grab;
@@ -109,9 +104,6 @@
         _doc = null;
         _readOnly = null;
         _error = null;
-        // #706: a result computed for the previous case is not this case's (its arrays are sized for the old model).
-        _input = null;
-        _generation++;
         if (CaseFolder is not null)
         {
             try
@@ -152,7 +144,6 @@
     {
         _status = r.Message + (r.Problems.Count > 0 ? " " + string.Join(" ", r.Problems.Take(3)) : "");
         _input = null;
-        _generation++;
         Rebuild();
     }
 
@@ -215,22 +206,11 @@
     private async Task ColourByResult()
     {
         if (Current is not { } m || _busy) return;
-        // #700: colouring by result runs a power flow on demand, a workbench study: the same Analyst band (AccessControl.SolveRole)
-        // as the workbench RUN and POST /api/solve, checked before a solve slot is taken, and audited the same way.
-        System.Security.Claims.ClaimsPrincipal? who = AuthState is { IsCompletedSuccessfully: true } done ? done.Result.User : null;
-        if (Access.RefusalFor(Access.IdentityFor(who, null), AccessControl.SolveRole, AccessControl.WorkbenchStudyOperation) is { } why)
-        {
-            _status = why;
-            return;
-        }
         _busy = true;
-        int generation = _generation;
-        SldColourInput? seed = _input;
         StateHasChanged();
         try
         {
-            SolveRun<SldColourInput> run = await Limits.RunSolveAsync(() => SldResults.PowerFlow(m, seed));
-            if (generation != _generation) return;   // #701: the case (or the diagram) changed while it ran; the result is not this one's
+            SolveRun<SldColourInput> run = await Limits.RunSolveAsync(() => SldResults.PowerFlow(m, _input));
             if (run.Status == SolveRunStatus.Completed) { _input = run.Value; _mode = SldColourMode.Loading; Rebuild(); _status = "Coloured by the power-flow result."; }
             else _status = run.Status == SolveRunStatus.Busy ? "Every solve slot on this host is in use; try again shortly." : "The power flow did not finish inside the host's solve timeout.";
         }

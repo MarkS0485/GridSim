@@ -15,8 +15,8 @@ namespace GridSim.Tests;
 /// <summary>
 /// R199-R213 (October 2026 review, WS13): bare literals in the presentation layer and the GDA build were named. These
 /// tests (1) pin every new constant to the literal it replaced, so the naming provably changed no value, and (2) keep
-/// the desktop twin's copies equal to the web ones. The test project does not reference the desktop projects, so that
-/// side is read from source: <c>const double Name = value;</c>. (The WPF twin went with the WPF app, 2026-11-30.)
+/// the WPF twin's copies equal to the web ones. The test project does not reference GridSim.Wpf, so the WPF side is
+/// read from source: <c>const double Name = value;</c>.
 /// </summary>
 public class PresentationConstantsAntiDriftTests
 {
@@ -38,7 +38,7 @@ public class PresentationConstantsAntiDriftTests
     /// <summary>The value of <c>const double|int Name = literal;</c> in a source file (fails if absent or not a literal),
     /// or of <c>const double|int Name = GridSim.Core.Presentation.Type.Member;</c>, resolved to that Core constant's
     /// value.</summary>
-    private static double AppConst(string file, string name) => ProjectConst("GridSim.App", file, name);
+    private static double WpfConst(string file, string name) => ProjectConst("GridSim.Wpf", file, name);
 
     /// <summary>UI programme 0.2: the same read, in src/GridSim.Ui (the platform-neutral half of the desktop app that
     /// the WPF code is moving into). The rule (a literal, or a reference to a Core presentation constant) is
@@ -131,6 +131,43 @@ public class PresentationConstantsAntiDriftTests
         Assert.Equal("10%", TabProjections.DominanceThresholdText());
     }
 
+    [Fact]
+    // Test retargeted 2026-10-20 (UI programme 0.2): the three DashboardViewModel.cs rows (TwoPoleSyncRpm,
+    // LowInertiaSyncFraction, FrequencyEventBandHz) moved to src/GridSim.Ui/Dashboard/DashboardModel.cs with the
+    // dashboard, and the Visuals/FastSchematic.cs row (UnratedBranchNominalMw) to src/GridSim.Ui/Schematic/SchematicView.cs
+    // with the map state; they are the next theory, with the same web values; strengthened: the WPF file each left may
+    // not declare its own copy.
+    // Test retargeted 2026-10-20 (UI programme 1.6): the six Views/MachineVm.cs rows moved to
+    // src/GridSim.Ui/Tabs/Machine/MachineModel.cs and the Views/MachineEngineerVm.cs row (RampDeadbandMwPerMin) to
+    // src/GridSim.Ui/Tabs/MachineEngineer/MachineEngineerModel.cs with the tabs' logic; they are the next theory, with the
+    // same web values; strengthened: the WPF file each left may not declare its own copy.
+    // Test changed 2026-10-20 (UI programme 1.6, merging the second and third tab batches): every row of this theory
+    // moved with its tab (MACHINE and MECHANICAL in one batch; EXPERIMENTAL, HUMAN SCALE and NESO RP1 in the other) to
+    // the GridSim.Ui theories, which pin the same values and that the WPF file each left holds no copy. With no row left
+    // the theory would fail for want of data, so it is now one fact that is stronger: no file anywhere under
+    // src/GridSim.Wpf may declare any of these constants again.
+    public void Wpf_holds_no_twin_of_a_web_presentation_constant()
+    {
+        string[] moved =
+        {
+            "HeavyModelBusLimit", "ModeShapeSplitAmplitude", "TwoPoleSyncRpm", "LpBladeTipRadiusM", "SpeedOfSoundMs",
+            "RegenDeadbandHzPerS", "PurchasedTimeGreenS", "PurchasedTimeAmberS", "TorqueNarrativeBandMw",
+            "VoltageWeightEpsilonMw", "DefaultOltcDeadbandPu", "TapAtLimitStepFraction", "BessInitialSocPct",
+            "RampDeadbandMwPerMin", "LowInertiaSyncFraction", "FrequencyEventBandHz", "UnratedBranchNominalMw",
+        };
+        string wpf = Path.Combine(RepoRoot(), "src", "GridSim.Wpf");
+        Assert.True(Directory.Exists(wpf), wpf);
+        foreach (string file in Directory.EnumerateFiles(wpf, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
+            string src = File.ReadAllText(file);
+            foreach (string name in moved)
+                Assert.False(Regex.IsMatch(src, @"const\s+(?:double|int)\s+" + Regex.Escape(name) + @"\s*="),
+                    $"{file} declares {name} again; it lives in GridSim.Ui (see the GridSim.Ui theories)");
+        }
+    }
+
     [Theory]
     // GridSim.Ui file, name, web value
     [InlineData("Dashboard/DashboardModel.cs", "TwoPoleSyncRpm", PresentationLimits.TwoPoleSyncRpm)]
@@ -147,74 +184,119 @@ public class PresentationConstantsAntiDriftTests
     public void Ui_dashboard_constants_equal_the_web_ones(string file, string name, double webValue)
     {
         Assert.Equal(webValue, UiConst(file, name));
+        Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + Regex.Escape(name) + @"\s*=", Source("src", "GridSim.Wpf", WpfFileLeft(file)));
     }
+
+    /// <summary>The WPF file a GridSim.Ui constant moved out of (UI programme 0.2 and 1.6): the map state from
+    /// Visuals/FastSchematic.cs, THE MACHINE and MECHANICAL tabs from their Views view-models, the dashboard from
+    /// DashboardViewModel.cs.</summary>
+    internal static string WpfFileLeft(string uiFile) =>
+        uiFile.StartsWith("Schematic/", StringComparison.Ordinal) ? "Visuals/FastSchematic.cs"
+        : uiFile.StartsWith("Tabs/Machine/", StringComparison.Ordinal) ? "Views/MachineVm.cs"
+        : uiFile.StartsWith("Tabs/MachineEngineer/", StringComparison.Ordinal) ? "Views/MachineEngineerVm.cs"
+        : "DashboardViewModel.cs";
 
     [Theory]
-    // GridSim.Ui file, name, web value
-    [InlineData("Tabs/Experimental/ExperimentalModel.cs", "HeavyModelBusLimit", (double)PresentationLimits.HeavyModelBusLimit)]
-    [InlineData("Tabs/Experimental/ExperimentalModel.cs", "ModeShapeSplitAmplitude", PresentationLimits.ModeShapeSplitAmplitude)]
-    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "TwoPoleSyncRpm", PresentationLimits.TwoPoleSyncRpm)]
-    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "LpBladeTipRadiusM", PresentationLimits.LpBladeTipRadiusM)]
-    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "SpeedOfSoundMs", PresentationLimits.SpeedOfSoundMs)]
-    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "RegenDeadbandHzPerS", PresentationLimits.RegenDeadbandHzPerS)]
-    [InlineData("Tabs/NesoRp1/NesoRp1Model.cs", "PurchasedTimeGreenS", PresentationLimits.PurchasedTimeGreenS)]
-    [InlineData("Tabs/NesoRp1/NesoRp1Model.cs", "PurchasedTimeAmberS", PresentationLimits.PurchasedTimeAmberS)]
-    public void Ui_tab_constants_equal_the_web_ones(string file, string name, double webValue)
+    // GridSim.Ui file, name, web value, the WPF file it left
+    // Test retargeted 2026-10-20 (UI programme 1.6): the Views/ExperimentalVm.cs, Views/HumanScaleVm.cs and
+    // Views/NesoRp1Vm.cs rows of Wpf_twin_constants_equal_the_web_ones moved here with the tab logic (to
+    // src/GridSim.Ui/Tabs/Experimental/ExperimentalModel.cs, Tabs/HumanScale/HumanScaleModel.cs and
+    // Tabs/NesoRp1/NesoRp1Model.cs); the same eight rows with the same web values; strengthened: the WPF file each left
+    // may not declare its own copy.
+    [InlineData("Tabs/Experimental/ExperimentalModel.cs", "HeavyModelBusLimit", (double)PresentationLimits.HeavyModelBusLimit, "Views/ExperimentalVm.cs")]
+    [InlineData("Tabs/Experimental/ExperimentalModel.cs", "ModeShapeSplitAmplitude", PresentationLimits.ModeShapeSplitAmplitude, "Views/ExperimentalVm.cs")]
+    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "TwoPoleSyncRpm", PresentationLimits.TwoPoleSyncRpm, "Views/HumanScaleVm.cs")]
+    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "LpBladeTipRadiusM", PresentationLimits.LpBladeTipRadiusM, "Views/HumanScaleVm.cs")]
+    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "SpeedOfSoundMs", PresentationLimits.SpeedOfSoundMs, "Views/HumanScaleVm.cs")]
+    [InlineData("Tabs/HumanScale/HumanScaleModel.cs", "RegenDeadbandHzPerS", PresentationLimits.RegenDeadbandHzPerS, "Views/HumanScaleVm.cs")]
+    [InlineData("Tabs/NesoRp1/NesoRp1Model.cs", "PurchasedTimeGreenS", PresentationLimits.PurchasedTimeGreenS, "Views/NesoRp1Vm.cs")]
+    [InlineData("Tabs/NesoRp1/NesoRp1Model.cs", "PurchasedTimeAmberS", PresentationLimits.PurchasedTimeAmberS, "Views/NesoRp1Vm.cs")]
+    public void Ui_tab_constants_equal_the_web_ones(string file, string name, double webValue, string left)
     {
         Assert.Equal(webValue, UiConst(file, name));
+        Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + Regex.Escape(name) + @"\s*=", Source("src", "GridSim.Wpf", left));
     }
 
     [Fact]
-    public void Desktop_stress_bands_are_the_web_percentages_as_fractions()
+    public void Wpf_stress_bands_are_the_web_percentages_as_fractions()
     {
+        // Test retargeted 2026-10-20 (UI programme 1.6): Views/MachineEngineerVm.cs moved to
+        // src/GridSim.Ui/Tabs/MachineEngineer/MachineEngineerModel.cs; assertions unchanged; strengthened: the WPF file may
+        // not declare its own copy of either band.
         Assert.Equal(PresentationLimits.StressLimitPct / 100.0, UiConst("Tabs/MachineEngineer/MachineEngineerModel.cs", "StressLimitFraction"));
         Assert.Equal(PresentationLimits.StressNearPct / 100.0, UiConst("Tabs/MachineEngineer/MachineEngineerModel.cs", "StressNearFraction"));
+        foreach (string moved in new[] { "StressLimitFraction", "StressNearFraction" })
+            Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + moved + @"\s*=", Source("src", "GridSim.Wpf", "Views", "MachineEngineerVm.cs"));
     }
 
     [Fact]
-    public void Desktop_constants_equal_the_literals_they_replaced()
+    public void Wpf_constants_equal_the_literals_they_replaced()
     {
-        // The dashboard constants are in src/GridSim.Ui/Dashboard/DashboardModel.cs.
+        // Test retargeted 2026-10-20 (UI programme 0.2): the dashboard constants moved from DashboardViewModel.cs to
+        // src/GridSim.Ui/Dashboard/DashboardModel.cs; the values asserted are unchanged; strengthened: the WPF view-model
+        // may not declare its own copy of any of them (nor IdleLinkMw).
+        string wpfDash = Source("src", "GridSim.Wpf", "DashboardViewModel.cs");
+        foreach (string moved in new[] { "FreqDialFullScaleHz", "FreqDialSweepDeg", "FreqNominalColourBandHz", "EventLogCapacity", "AlarmListCapacity" })
+            Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + moved + @"\s*=", wpfDash);
         Assert.Equal(0.5, UiConst("Dashboard/DashboardModel.cs", "FreqDialFullScaleHz"));
         Assert.Equal(120.0, UiConst("Dashboard/DashboardModel.cs", "FreqDialSweepDeg"));
         Assert.Equal(0.1, UiConst("Dashboard/DashboardModel.cs", "FreqNominalColourBandHz"));
-        // The idle-interconnector cut-off is ONE shared value, 0.5 MW (the web's), in Core
-        // StatusLampRules.IdleInterconnectorMw (Q10); the dashboard model declares no private copy.
+        // Moved 2026-10 (Q10, authorised by Mark's best-judgement ruling): was Assert.Equal(5.0, WpfConst(
+        // "DashboardViewModel.cs", "IdleLinkMw")). The idle-interconnector cut-off is now ONE shared value, 0.5 MW (the
+        // web's), in Core StatusLampRules.IdleInterconnectorMw, and the WPF private 5 MW constant is removed; so this
+        // pins the shared value and that the WPF file no longer declares its own.
         Assert.Equal(0.5, StatusLampRules.IdleInterconnectorMw);
+        Assert.DoesNotMatch(@"const\s+double\s+IdleLinkMw", Source("src", "GridSim.Wpf", "DashboardViewModel.cs"));
         Assert.DoesNotMatch(@"const\s+double\s+IdleLinkMw", Source("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs"));
         Assert.Equal(14, UiConst("Dashboard/DashboardModel.cs", "EventLogCapacity"));
         Assert.Equal(12, UiConst("Dashboard/DashboardModel.cs", "AlarmListCapacity"));
-        Assert.Equal(2, ProjectConst("GridSim.Ui", "Hosting/BridgeChoices.cs", "StreamFps"));
-        Assert.Equal(500.0, ProjectConst("GridSim.Ui", "Hosting/BridgeChoices.cs", "FeasibilityProbeMw"));
-        Assert.Equal(0.065, AppConst("MainWindow.axaml.cs", "AnimationMinIntervalS"));
-        Assert.Equal(0.2, AppConst("MainWindow.axaml.cs", "AnimationMaxDtS"));
+        Assert.Equal(2, WpfConst("MainWindow.xaml.cs", "BridgeStreamFps"));
+        Assert.Equal(500.0, WpfConst("MainWindow.xaml.cs", "FeasibilityProbeMw"));
+        Assert.Equal(0.065, WpfConst("MainWindow.xaml.cs", "AnimationMinIntervalS"));
+        Assert.Equal(0.2, WpfConst("MainWindow.xaml.cs", "AnimationMaxDtS"));
+        // Test retargeted 2026-10-20 (UI programme 1.6): Views/MachineEngineerVm.cs moved to
+        // src/GridSim.Ui/Tabs/MachineEngineer/MachineEngineerModel.cs; values unchanged; strengthened: the WPF file may not
+        // declare its own copy of any of the three.
         Assert.Equal(30.0, UiConst("Tabs/MachineEngineer/MachineEngineerModel.cs", "DefaultPeriodMin"));
         Assert.Equal(40.0, UiConst("Tabs/MachineEngineer/MachineEngineerModel.cs", "TorsionalPulseStepMw"));
         Assert.Equal(15.0, UiConst("Tabs/MachineEngineer/MachineEngineerModel.cs", "InertiaProjectionMinutes"));
+        foreach (string moved in new[] { "DefaultPeriodMin", "TorsionalPulseStepMw", "InertiaProjectionMinutes" })
+            Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + moved + @"\s*=", Source("src", "GridSim.Wpf", "Views", "MachineEngineerVm.cs"));
+        // Test retargeted 2026-10-20 (UI programme 1.6): the NESO RP1 constants moved from Views/NesoRp1Vm.cs to
+        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs; the values asserted are unchanged; strengthened: the WPF
+        // view-model may not declare its own copy of any of them.
         Assert.Equal(10.0, UiConst("Tabs/NesoRp1/NesoRp1Model.cs", "PurchasedTimeDisplayCapS"));
         Assert.Equal(0.05, UiConst("Tabs/NesoRp1/NesoRp1Model.cs", "TighteningDeltaS"));
         Assert.Equal(0.5, UiConst("Tabs/NesoRp1/NesoRp1Model.cs", "BoundaryTrendBandPct"));
         Assert.Equal(48, UiConst("Tabs/NesoRp1/NesoRp1Model.cs", "PriceTraceLen"));
-        // The map renderer's named constants (the desktop map, src/GridSim.App/Map/SchematicControl.cs).
-        Assert.Equal(220, AppConst("Map/SchematicControl.cs", "LabelBudget"));
-        Assert.Equal(200.0, AppConst("Map/SchematicControl.cs", "EhvDisplayKv"));
-        Assert.Equal(120.0, AppConst("Map/SchematicControl.cs", "DashMwPerUnit"));
-        Assert.Equal(0.4, AppConst("Map/SchematicControl.cs", "DashSpeedMin"));
-        Assert.Equal(8.0, AppConst("Map/SchematicControl.cs", "DashSpeedMax"));
-        Assert.Equal(9.0, AppConst("Map/SchematicControl.cs", "DashPxScale"));
-        Assert.Equal(0.016, AppConst("Map/SchematicControl.cs", "AnimDefaultDtS"));
-        Assert.Equal(0.25, AppConst("Map/SchematicControl.cs", "AnimMaxDtS"));
-        // The two pick tolerances are in src/GridSim.Ui/Schematic/SchematicView.cs.
+        foreach (string moved in new[] { "PurchasedTimeDisplayCapS", "TighteningDeltaS", "BoundaryTrendBandPct", "PriceTraceLen" })
+            Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + moved + @"\s*=", Source("src", "GridSim.Wpf", "Views", "NesoRp1Vm.cs"));
+        Assert.Equal(220, WpfConst("Visuals/FastSchematic.cs", "LabelBudget"));
+        Assert.Equal(200.0, WpfConst("Visuals/FastSchematic.cs", "EhvDisplayKv"));
+        Assert.Equal(120.0, WpfConst("Visuals/FastSchematic.cs", "DashMwPerUnit"));
+        Assert.Equal(0.4, WpfConst("Visuals/FastSchematic.cs", "DashSpeedMin"));
+        Assert.Equal(8.0, WpfConst("Visuals/FastSchematic.cs", "DashSpeedMax"));
+        Assert.Equal(9.0, WpfConst("Visuals/FastSchematic.cs", "DashPxScale"));
+        Assert.Equal(0.016, WpfConst("Visuals/FastSchematic.cs", "AnimDefaultDtS"));
+        Assert.Equal(0.25, WpfConst("Visuals/FastSchematic.cs", "AnimMaxDtS"));
+        // Test retargeted 2026-10-20 (UI programme 0.2): the two pick tolerances moved with the hit tests from
+        // Visuals/FastSchematic.cs to src/GridSim.Ui/Schematic/SchematicView.cs; values unchanged; strengthened:
+        // FastSchematic may not declare its own copy.
         Assert.Equal(14.0, UiConst("Schematic/SchematicView.cs", "NodePickRadiusPx"));
         Assert.Equal(8.0, UiConst("Schematic/SchematicView.cs", "BranchPickTolerancePx"));
-        // HeavyModelBusLimit is in src/GridSim.Ui/Tabs/Experimental/ExperimentalModel.cs.
+        foreach (string moved in new[] { "NodePickRadiusPx", "BranchPickTolerancePx" })
+            Assert.DoesNotMatch(@"const\s+(?:double|int)\s+" + moved + @"\s*=", Source("src", "GridSim.Wpf", "Visuals", "FastSchematic.cs"));
+        // Test retargeted 2026-10-20 (UI programme 1.6): HeavyModelBusLimit moved from Views/ExperimentalVm.cs to
+        // src/GridSim.Ui/Tabs/Experimental/ExperimentalModel.cs; the value asserted is unchanged; strengthened: the WPF
+        // view-model may not declare its own copy.
         Assert.Equal(1500, UiConst("Tabs/Experimental/ExperimentalModel.cs", "HeavyModelBusLimit"));
+        Assert.DoesNotMatch(@"const\s+(?:double|int)\s+HeavyModelBusLimit\s*=", Source("src", "GridSim.Wpf", "Views", "ExperimentalVm.cs"));
     }
 
     [Fact]
-    public void Map_js_mirrors_the_desktop_renderer_constants()
+    public void Map_js_mirrors_the_wpf_renderer_constants()
     {
-        // map-interop.js carries the same label budget, EHV cut and pick tolerances as the desktop map renderer (R213).
+        // map-interop.js carries the same label budget, EHV cut and pick tolerances as FastSchematic (R213).
         string js = Source("src", "GridSim.Web", "wwwroot", "js", "map-interop.js");
         double Js(string name)
         {
@@ -222,12 +304,13 @@ public class PresentationConstantsAntiDriftTests
             Assert.True(m.Success, $"map-interop.js: no constant {name}");
             return double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
         }
-        Assert.Equal(AppConst("Map/SchematicControl.cs", "LabelBudget"), Js("LABEL_BUDGET"));
-        Assert.Equal(AppConst("Map/SchematicControl.cs", "EhvDisplayKv"), Js("EHV_DISPLAY_KV"));
-        // The desktop pick tolerances are in src/GridSim.Ui/Schematic/SchematicView.cs.
+        Assert.Equal(WpfConst("Visuals/FastSchematic.cs", "LabelBudget"), Js("LABEL_BUDGET"));
+        Assert.Equal(WpfConst("Visuals/FastSchematic.cs", "EhvDisplayKv"), Js("EHV_DISPLAY_KV"));
+        // Test retargeted 2026-10-20 (UI programme 0.2): the desktop pick tolerances moved to
+        // src/GridSim.Ui/Schematic/SchematicView.cs; the web mirrors are compared with them there, unchanged.
         Assert.Equal(UiConst("Schematic/SchematicView.cs", "NodePickRadiusPx"), Js("NODE_PICK_RADIUS_PX"));
         Assert.Equal(UiConst("Schematic/SchematicView.cs", "BranchPickTolerancePx"), Js("BRANCH_PICK_TOL_PX"));
-        Assert.Equal(AppConst("MainWindow.axaml.cs", "AnimationMinIntervalS") * 1000.0, Js("ANIM_MIN_INTERVAL_MS"), 9);
+        Assert.Equal(WpfConst("MainWindow.xaml.cs", "AnimationMinIntervalS") * 1000.0, Js("ANIM_MIN_INTERVAL_MS"), 9);
     }
 
     [Fact]

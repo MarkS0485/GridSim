@@ -344,42 +344,6 @@ public sealed record QstsStudy
     /// <summary>Keep every step's bus voltages and branch loadings in the result (default true). Off for very long runs.</summary>
     public bool RecordStates { get; init; } = true;
 
-    /// <summary>D4 (#1433, rule 6): the default cap on the memory the result's step records may take, 8 GiB
-    /// (<see cref="MaxResultBytes"/>).</summary>
-    public const long DefaultMaxResultBytes = 8L * 1024 * 1024 * 1024;
-
-    /// <summary>
-    /// D4 (#1433, rule 6): the cap on the memory the result's per-step records may take (bytes; default
-    /// <see cref="DefaultMaxResultBytes"/>, the study file's <c>"maxResultMegabytes"</c> sets it in MiB). The engine keeps one
-    /// record per step for the whole run; <see cref="MaxSteps"/> alone let a valid study at 100 million steps keep 100 million
-    /// records (tens of gigabytes even on a tiny network, more with <see cref="RecordStates"/>) and exhaust the process. A
-    /// study whose estimate (<see cref="EstimatedResultBytes"/>) is above the cap is refused by name, before any step runs,
-    /// with the ways out: <c>"recordStates": false</c>, a shorter study, or a larger cap. Every bundled and test study is
-    /// far below the default (the largest, a 96-step day, is under a megabyte).
-    /// </summary>
-    public long MaxResultBytes { get; init; } = DefaultMaxResultBytes;
-
-    /// <summary>D4 (#1433): an upper estimate (bytes) of what one step record of this study on <paramref name="model"/>
-    /// holds: the record object and its arrays (taps, bank steps, PV P and Q, storage P and SoC, monitored flows, and with
-    /// <see cref="RecordStates"/> a voltage per bus and a loading per branch), plus its list slot.</summary>
-    public long EstimatedStepRecordBytes(GridModel model)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        const long RecordObjectBytes = 256, ArrayHeaderBytes = 24, ArraysPerRecord = 10, ListSlotBytes = 16;
-        long doubles = (long)model.Oltcs.Count + 2L * Pv.Count + 2L * Storage.Count + MonitorBranches.Count
-            + (RecordStates ? (long)model.Buses.Count + model.Branches.Count : 0L);
-        return RecordObjectBytes + ArraysPerRecord * ArrayHeaderBytes + ListSlotBytes + 8L * doubles + 4L * Capacitors.Count;
-    }
-
-    /// <summary>D4 (#1433): the estimate of the whole result's step records: <see cref="Steps"/> x
-    /// <see cref="EstimatedStepRecordBytes"/> (saturating at <see cref="long.MaxValue"/>).</summary>
-    public long EstimatedResultBytes(GridModel model)
-    {
-        long per = EstimatedStepRecordBytes(model);
-        long steps = Math.Max(0, Steps);
-        return steps != 0 && per > long.MaxValue / steps ? long.MaxValue : steps * per;
-    }
-
     /// <summary>The profile named <paramref name="name"/> (null when none is).</summary>
     public QstsProfile? Profile(string? name)
     {
@@ -396,52 +360,6 @@ public sealed record QstsStudy
     /// steps).</summary>
     public const int MaxSteps = 100_000_000;
 
-    /// <summary>
-    /// #191: the peak-shave controller takes the flow its monitored branch would carry without the unit as the branch's
-    /// From-end flow (From to To positive) plus the unit's output. That holds only when the unit is downstream of the
-    /// branch: on its To side, reached from the To bus without the branch and not from the From bus. On the From side a
-    /// discharge raises the From-end flow (the controller would feed its own error), and on a loop round the branch the
-    /// unit's effect has no fixed sign; both are refused, as is a unit that reaches neither end. Only in-service branches
-    /// connect. Null when the unit is downstream.
-    /// </summary>
-    private static string? PeakShaveSideProblem(GridModel model, string branchName, int unitBus)
-    {
-        int k = -1;
-        for (int i = 0; i < model.Branches.Count; i++) if (model.Branches[i].Name == branchName) { k = i; break; }
-        if (k < 0) return null;   // the name check reports it
-        Branch mb = model.Branches[k];
-        var next = new Dictionary<int, List<int>>();
-        for (int i = 0; i < model.Branches.Count; i++)
-        {
-            Branch b = model.Branches[i];
-            if (i == k || !b.InService) continue;
-            if (!next.TryGetValue(b.From, out List<int>? a)) next[b.From] = a = new List<int>();
-            a.Add(b.To);
-            if (!next.TryGetValue(b.To, out List<int>? c)) next[b.To] = c = new List<int>();
-            c.Add(b.From);
-        }
-        bool Reaches(int start)
-        {
-            var seen = new HashSet<int> { start };
-            var queue = new Queue<int>();
-            queue.Enqueue(start);
-            while (queue.Count > 0)
-            {
-                int bus = queue.Dequeue();
-                if (bus == unitBus) return true;
-                if (next.TryGetValue(bus, out List<int>? around))
-                    foreach (int n in around) if (seen.Add(n)) queue.Enqueue(n);
-            }
-            return false;
-        }
-        bool toSide = Reaches(mb.To), fromSide = Reaches(mb.From);
-        if (toSide && !fromSide) return null;
-        string head = $"peak-shave needs the unit downstream of its monitored branch '{branchName}' ({mb.From} -> {mb.To}: on the To side, which the branch's From-end flow feeds)";
-        if (toSide) return $"{head}, but bus {unitBus} is on a loop round it (buses {mb.From} and {mb.To} are also joined another way), so a discharge has no fixed effect on that flow; monitor a branch the unit is fed through radially.";
-        if (fromSide) return $"{head}, but bus {unitBus} is on its From side, where a discharge raises the monitored flow; monitor a branch the unit sits behind (the branch's To side).";
-        return $"{head}, but bus {unitBus} reaches neither end of it through in-service branches.";
-    }
-
     /// <summary>Check the study against <paramref name="model"/>. Throws one <see cref="InvalidDataException"/> that lists
     /// every problem; returns normally only when the study can run as written.</summary>
     public void Validate(GridModel model)
@@ -453,21 +371,10 @@ public sealed record QstsStudy
         // NUM-17: a stated cap (about three years at one-second steps); a study file could ask for 2^31 - 1 steps, each
         // recording a voltage per bus and a loading per branch.
         else if (Steps > MaxSteps) p.Add($"steps must be at most {MaxSteps} (got {Steps}); split the study into shorter runs.");
-        // D4 (#1433, rule 6): the memory the step records will take, against the documented cap (a separate check, so the
-        // NUM-17 message above is untouched).
-        if (!(MaxResultBytes > 0)) p.Add($"maxResultMegabytes must be above 0 (got {MaxResultBytes} bytes).");
-        else if (Steps >= 1 && Steps <= MaxSteps && EstimatedResultBytes(model) > MaxResultBytes)
-            p.Add($"the result would keep about {EstimatedResultBytes(model) / (1024 * 1024)} MiB of step records ({Steps} steps), above the QSTS result memory cap "
-                + $"maxResultMegabytes = {MaxResultBytes / (1024 * 1024)} MiB (default {DefaultMaxResultBytes / (1024 * 1024)}); set \"recordStates\": false, split the study into shorter runs, "
-                + $"or raise maxResultMegabytes if the machine has the memory.");
         if (StartSecondOfDay < 0 || StartSecondOfDay >= 86400) p.Add($"startSecondOfDay must be in [0, 86400) (got {StartSecondOfDay}).");
         if (MaxControlIterations < 0) p.Add("maxControlIterations must be 0 or more.");
         if (MaxContinuousIterations < 1) p.Add("maxContinuousIterations must be at least 1.");
         if (!(ContinuousTolerance > 0) || !double.IsFinite(ContinuousTolerance)) p.Add("continuousTolerance must be a finite number above 0.");
-        // #819 / #1048: the engine branches on exact enum values and sends every other value down a fallback path (timed
-        // mode, linear reading, time-of-day banks, continuous OLTC sequencing ...); an undefined value is refused here.
-        if (!Enum.IsDefined(Mode)) p.Add($"mode {(int)Mode} is not a defined control mode (steady or timed).");
-        if (!Enum.IsDefined(OltcCoordination)) p.Add($"oltcCoordination {(int)OltcCoordination} is not a defined coordination (independent or sequential).");
         long lastT = (long)Math.Max(0, Steps - 1) * Math.Max(1, StepSeconds);
 
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -476,7 +383,6 @@ public sealed record QstsStudy
             if (string.IsNullOrWhiteSpace(pr.Name)) p.Add("a profile has no name.");
             else if (!names.Add(pr.Name)) p.Add($"profile '{pr.Name}' is defined twice.");
             if (pr.StepSeconds < 1) p.Add($"profile '{pr.Name}': stepSeconds must be at least 1.");
-            if (!Enum.IsDefined(pr.Interpolation)) p.Add($"profile '{pr.Name}': interpolation {(int)pr.Interpolation} is not defined (hold or linear).");
             if (pr.Values.Count == 0) p.Add($"profile '{pr.Name}' has no values.");
             for (int i = 0; i < pr.Values.Count; i++)
                 if (!double.IsFinite(pr.Values[i])) { p.Add($"profile '{pr.Name}': value {i} is not a finite number."); break; }
@@ -500,15 +406,6 @@ public sealed record QstsStudy
         string? BranchNameProblem(string? name, string absent)
             => name is null || !branchNames.TryGetValue(name, out int cnt) ? absent
              : cnt > 1 ? $"{cnt} branches are named '{name}'; a monitored branch name must match exactly one." : null;
-        // #1347: a flow-based control (peak-shave storage, a var-controlled bank) on an out-of-service branch would act on
-        // the zero flow the solver reports for it. Called once the name matches exactly one branch.
-        string? OutOfServiceProblem(string name)
-        {
-            foreach (Branch br in model.Branches)
-                if (br.Name == name && !br.InService)
-                    return $"monitored branch '{name}' is out of service; a flow-based control needs a branch in service.";
-            return null;
-        }
 
         var boundBuses = new HashSet<int>();
         bool allBound = false;
@@ -526,8 +423,6 @@ public sealed record QstsStudy
             else
             {
                 if (allBound) p.Add($"{who}: overlaps the \"all\" load binding (each bus takes one load profile).");
-                // #1436: the file reader refuses "buses": [] (it binds the profile to nothing); a direct Core caller too.
-                if (lb.Buses.Count == 0) p.Add($"{who}: an empty bus list binds the profile to nothing (use null for every bus, or name at least one).");
                 foreach (int b in lb.Buses)
                 {
                     if (!busIds.Contains(b)) p.Add($"{who}: bus {b} is not in the case.");
@@ -579,8 +474,6 @@ public sealed record QstsStudy
             if (double.IsFinite(pv.RatedMw) && double.IsFinite(pv.RatedMva) && pv.RatedMva < pv.RatedMw) p.Add($"{who}: ratedMva ({pv.RatedMva}) must be at least ratedMw ({pv.RatedMw}).");
             NeedProfile(pv.Profile, who, false);
             InverterSettings s = pv.Inverter;
-            if (!Enum.IsDefined(s.Function)) p.Add($"{who}: inverter function {(int)s.Function} is not defined.");
-            if (!Enum.IsDefined(s.Priority)) p.Add($"{who}: inverter priority {(int)s.Priority} is not defined (var or watt).");
             if (s.Function == InverterFunction.FixedPowerFactor && !(s.PowerFactor > 0 && s.PowerFactor <= 1)) p.Add($"{who}: powerFactor must be in (0, 1].");
             if (!(s.ResponseSeconds >= 0) || !double.IsFinite(s.ResponseSeconds)) p.Add($"{who}: responseSeconds must be 0 or more.");
             if (s.VoltageBus is int vb && !busIds.Contains(vb)) p.Add($"{who}: voltage bus {vb} is not in the case.");
@@ -614,14 +507,11 @@ public sealed record QstsStudy
             if (!(st.InitialSoc >= st.SocMin && st.InitialSoc <= st.SocMax)) p.Add($"{who}: initialSoc must be within [socMin, socMax].");
             if (!(st.ChargeEfficiency > 0 && st.ChargeEfficiency <= 1)) p.Add($"{who}: chargeEfficiency must be in (0, 1].");
             if (!(st.DischargeEfficiency > 0 && st.DischargeEfficiency <= 1)) p.Add($"{who}: dischargeEfficiency must be in (0, 1].");
-            if (!Enum.IsDefined(st.Mode)) p.Add($"{who}: storage mode {(int)st.Mode} is not defined.");
             switch (st.Mode)
             {
                 case StorageMode.Schedule: NeedProfile(st.ScheduleProfile, who, true); break;
                 case StorageMode.PeakShave:
                     if (BranchNameProblem(st.MonitoredBranch, $"peak-shave needs a monitored branch name that is in the case (got '{st.MonitoredBranch}').") is { } bp) p.Add($"{who}: {bp}");
-                    else if (OutOfServiceProblem(st.MonitoredBranch!) is { } oos) p.Add($"{who}: {oos}");
-                    else if (busIds.Contains(st.Bus) && PeakShaveSideProblem(model, st.MonitoredBranch!, st.Bus) is { } side) p.Add($"{who}: {side}");
                     if (!(st.HighMw > st.LowMw) || !double.IsFinite(st.HighMw) || !double.IsFinite(st.LowMw)) p.Add($"{who}: peak-shave needs highMw above lowMw.");
                     if (Mode == QstsControlMode.Steady) p.Add($"{who}: peak-shave needs the timed control mode.");
                     break;
@@ -640,7 +530,6 @@ public sealed record QstsStudy
             Pos(c.OffDelaySeconds, "offDelaySeconds", who, allowZero: true);
             Pos(c.DeadTimeSeconds, "deadTimeSeconds", who, allowZero: true);
             if (c.ControlsBus is int cb && !busIds.Contains(cb)) p.Add($"{who}: controlled bus {cb} is not in the case.");
-            if (!Enum.IsDefined(c.Control)) p.Add($"{who}: control {(int)c.Control} is not defined (voltage, var or time).");
             switch (c.Control)
             {
                 case CapacitorControl.Voltage:
@@ -648,7 +537,6 @@ public sealed record QstsStudy
                     break;
                 case CapacitorControl.Var:
                     if (BranchNameProblem(c.MonitoredBranch, "var control needs a monitored branch name that is in the case.") is { } bp) p.Add($"{who}: {bp}");
-                    else if (OutOfServiceProblem(c.MonitoredBranch!) is { } oos) p.Add($"{who}: {oos}");
                     if (!(c.OnValue > c.OffValue) || !double.IsFinite(c.OnValue) || !double.IsFinite(c.OffValue)) p.Add($"{who}: var control needs onMvar above offMvar.");
                     break;
                 case CapacitorControl.Time:
@@ -666,8 +554,6 @@ public sealed record QstsStudy
             Pos(t.MinDelaySeconds, "minDelaySeconds", who, allowZero: true);
             if (!double.IsFinite(t.LdcRPu) || !double.IsFinite(t.LdcXPu)) p.Add($"{who}: the LDC impedance must be finite.");
             if (t.Characteristic == OltcCharacteristic.Inverse && !(t.DelaySeconds > 0)) p.Add($"{who}: inverse time needs delaySeconds above 0.");
-            if (!Enum.IsDefined(t.Sequence)) p.Add($"{who}: sequence {(int)t.Sequence} is not defined (continuous or sequential).");
-            if (!Enum.IsDefined(t.Characteristic)) p.Add($"{who}: characteristic {(int)t.Characteristic} is not defined (definite or inverse).");
         }
         CheckTiming(OltcDefault, "oltc default");
         foreach (KeyValuePair<string, OltcTiming> kv in OltcSettings)
@@ -681,8 +567,6 @@ public sealed record QstsStudy
         {
             foreach (KeyValuePair<string, OltcTiming> kv in OltcSettings)
                 if (kv.Value.LdcRPu != 0 || kv.Value.LdcXPu != 0) p.Add($"oltc setting '{kv.Key}': line drop compensation needs the timed mode.");
-            // protection-014 (#190): the default timing's compensation was not checked, and the steady solve applies none.
-            if (OltcDefault.LdcRPu != 0 || OltcDefault.LdcXPu != 0) p.Add("oltc default: line drop compensation needs the timed mode.");
             foreach (QstsCapacitor c in Capacitors)
                 if (c.Control != CapacitorControl.Voltage) p.Add($"capacitor '{c.Name}': {c.Control} control needs the timed mode (steady mode runs the existing voltage-band shunt loop).");
         }

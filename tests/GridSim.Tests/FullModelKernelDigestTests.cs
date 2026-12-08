@@ -21,8 +21,8 @@ namespace GridSim.Tests;
 /// </summary>
 public sealed class FullModelKernelDigestTests(ITestOutputHelper output)
 {
-    private const string HeldFieldDigest = "A463B4AF12D7F4DF68274FB9DAB3354DE563B1728F6CA662DB5D668454979D0A";
-    private const string ExcitedGovernedDigest = "E1FBD795D19B30A1DD61B772203BBE9053C5E09025509DBAF86F047FB6151B0D";
+    private const string HeldFieldDigest = "F9DCB7B3F7372EAEEEDC756542B42BD7EFC481C5EE18C14FA157573753023382";
+    private const string ExcitedGovernedDigest = "C85C068D2CAC172EBC8C0D26B5552A694474E73048803F890C38758BF130F62D";
     private const string DynamicsStudyDigest = "3371237C7599B199E0E258ADB476258467CFC3A9722B1305D5AF6971C823D026";
 
     private const double Step = 0.005;

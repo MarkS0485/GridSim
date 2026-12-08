@@ -21,13 +21,6 @@ called a server, and it advertises three things:
 The AI tool starts the server on your machine and talks to it through the server's standard input and output. There
 is no network connection between them, and the server has no network connection to anything else.
 
-**How MCP, the rpc pipe and the web socket fit together.** The MCP server talks to your AI client over standard input
-and output (stdio). It talks to GridSim by starting `gridsim rpc --protocol 2` and exchanging one JSON object per line
-over that process's pipe, so there is no network anywhere in the chain. The web host's `/ws/sim` WebSocket is a different
-interface: it only streams simulations (a topology frame, then a state frame per tick), and it carries neither MCP nor
-studies. MCP over a WebSocket, to reach a GridSim on another machine, is planned only and is not in this build
-([integration guide ch. 16](<../integration/0016 Out of process - the two socket interfaces.md>), [ch. 21](<../integration/0021 How the MCP server uses GridSim.md>)).
-
 ## Before you start
 
 - **GridSim**, installed. The MCP server does not contain GridSim; it runs the `gridsim` program you point it at.
@@ -80,10 +73,6 @@ and set the options below as environment variables of that server. The server ta
 | `enable_caselab` | `GRIDSIM_MCP_ENABLE_CASELAB` | Turns on the case lab tools (below). Needs `enable_compare` and `harness_path` as well. Off by default. |
 | `enable_rebuild` | `GRIDSIM_MCP_ENABLE_REBUILD` | Turns on `rebuild_on_demand` ([Tuning](#tuning)). Off by default. |
 | `rebuild_dir` | `GRIDSIM_MCP_REBUILD_DIR` | The folder for rebuild copies, outside any GridSim checkout. Empty: `.gridsim-mcp/rebuild/` in the workspace. |
-
-The environment-variable column is for a server run directly, as above. As a Claude Code plugin, the plugin options set
-those variables, so an option left empty replaces a `GRIDSIM_MCP_*` variable of the same name set in your own
-environment (the server then sees it empty): set the plugin option, or use `GRIDSIM_CLI`, which the plugin does not set.
 
 Claude Code asks for the plugin options when the plugin is enabled. The licence file is passed to GridSim as `GRIDSIM_LICENCE_FILE`; the server never opens it, prints it or records it,
 and the study record says only whether a licence was configured.

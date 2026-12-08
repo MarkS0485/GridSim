@@ -18,7 +18,7 @@ internal static class LegacyEstimateExport
 {
     private static readonly JsonSerializerOptions Opts = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // Normalized residuals are NaN for critical measurements and the chi-square threshold is
         // NaN without redundancy - the export must carry them, same doctrine as SolveExport.

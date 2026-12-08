@@ -121,12 +121,12 @@ from a solved power flow by the standard preparation: loads -> constant-impedanc
 internal nodes behind `X'd`, Kron reduction, `E' = V_t + jX'd*I_t`, and `Pm = Pe(delta0)` so an undisturbed
 case is a fixed point.
 
-It is verified against **exact, published, self-contained references** - no fabrication, no reliance on
+It is validated against **exact, published, self-contained references** - no fabrication, no reliance on
 a reference that doesn't exist: the single-machine-infinite-bus small-signal mode frequency
 `omega_n = sqrt(omega_s*P_s/2H)` (to <1%), the **equal-area critical clearing time** (stable just below it, unstable
 just above), undamped RK4 energy/amplitude boundedness over ~28 cycles, two-machine COI conservation, and
 a WSCC-9 (Anderson-Fouad `X'd`) end-to-end check that the solved pre-fault point is a fixed point and a
-rotor-angle bump oscillates while holding synchronism. It is additionally **cross-checked against an
+rotor-angle bump oscillates while holding synchronism. It is additionally **cross-validated against an
 independent integrator**: `gridsim stability case9 --export <json>` writes the reduced system and its RK4
 trajectory, and `tools/crossval/crossval_classical.py` re-integrates the identical ODE with scipy's RK45
 - the two full 3-machine coupled trajectories agree to **~3.7x10^-^8 rad** (machine epsilon), validating
@@ -175,7 +175,7 @@ The propagation overlay is **unvalidatable at scale**: there is no GB-wide PMU/D
 absolute electromechanical wave speed against, so the model asserts only the band, never a
 scale-accurate figure, and the overlay is off by default. Domain assignment from `type -> poles` is
 many-to-one and inverters have no real pole - a conservative, documented default, provenance-tagged.
-The per-machine classical multimachine model **and its RK4 integrator are now built and verified**
+The per-machine classical multimachine model **and its RK4 integrator are now built and validated**
 (sec. 6a) for the canonical cases. Still **deferred, not faked**: pinning the full published IEEE-39 / A&F
 first-swing rotor-angle *curves* (needs the exact exciter/governor/clearing sequence), a scipy
 multimachine sidecar, and importing the open dynamic cases the research catalogue surfaced (ANDES

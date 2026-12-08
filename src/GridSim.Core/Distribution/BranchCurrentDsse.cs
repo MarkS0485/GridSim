@@ -118,17 +118,7 @@ public static class BranchCurrentDsse
         foreach (var kv in sum)
         {
             var i = new Complex[3];
-            for (int p = 0; p < 3; p++)
-            {
-                i[p] = wsum[kv.Key][p] > 0 ? kv.Value[p] / wsum[kv.Key][p] : Complex.Zero;
-                // #834 (rule 5): the overflow branch. Each weight 1 / sigma^2 is finite (ThreePhaseSigmaChecks), but their sum,
-                // or a weight times a current, can overflow (two sigmas near 1e-154 give 8e307 each), and Inf / Inf was a NaN
-                // current. Only a (branch, phase) whose sums are not finite is recombined, with each weight divided by the
-                // largest (sigma_min / sigma)^2, which is at most 1; the mean is the same quantity. Every finite mean keeps
-                // its bits.
-                if (!double.IsFinite(wsum[kv.Key][p]) || !double.IsFinite(kv.Value[p].Real) || !double.IsFinite(kv.Value[p].Imaginary))
-                    i[p] = NormalisedMean(currents, kv.Key, p);
-            }
+            for (int p = 0; p < 3; p++) i[p] = wsum[kv.Key][p] > 0 ? kv.Value[p] / wsum[kv.Key][p] : Complex.Zero;
             branchCurrent[kv.Key] = i;
         }
 
@@ -281,25 +271,5 @@ public static class BranchCurrentDsse
             vChild[p] = nv;
         }
         return finite;
-    }
-
-    /// <summary>#834: the weighted mean of the current measurements on (<paramref name="key"/>, <paramref name="phase"/>)
-    /// with weights (sigma_min / sigma)^2 (each at most 1, so no sum overflows): the same mean as weights 1 / sigma^2.</summary>
-    private static Complex NormalisedMean(IReadOnlyList<ThreePhaseCurrent> currents, (int From, int To) key, int phase)
-    {
-        double sigmaMin = double.PositiveInfinity;
-        foreach (ThreePhaseCurrent c in currents)
-            if (c.FromBusId == key.From && c.ToBusId == key.To && c.Phase == phase) sigmaMin = Math.Min(sigmaMin, c.Sigma);
-        Complex s = Complex.Zero;
-        double ws = 0.0;
-        foreach (ThreePhaseCurrent c in currents)
-        {
-            if (c.FromBusId != key.From || c.ToBusId != key.To || c.Phase != phase) continue;
-            double ratio = sigmaMin / c.Sigma;
-            double w = ratio * ratio;
-            s += w * c.Value;
-            ws += w;
-        }
-        return ws > 0 ? s / ws : Complex.Zero;
     }
 }

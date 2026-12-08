@@ -124,10 +124,6 @@ public sealed class VisualDisplayList
     private readonly List<VisualCommand> _commands = new();
     private int _depth;
 
-    // #1056 (D7): the view Commands hands out. A read-only wrapper over the list, so a caller cannot cast it back to the
-    // List and remove or replace a call behind Add (which keeps the layers balanced), or change a cached picture.
-    private System.Collections.ObjectModel.ReadOnlyCollection<VisualCommand>? _view;
-
     /// <summary>The calls in drawing order. Throws when a pushed layer has not been popped.</summary>
     public IReadOnlyList<VisualCommand> Commands
     {
@@ -135,7 +131,7 @@ public sealed class VisualDisplayList
         {
             if (_depth != 0)
                 throw new InvalidOperationException($"the display list has {_depth} open layer(s): every push needs a pop");
-            return _view ??= _commands.AsReadOnly();
+            return _commands;
         }
     }
 

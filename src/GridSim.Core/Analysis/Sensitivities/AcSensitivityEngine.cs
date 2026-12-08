@@ -53,14 +53,14 @@ public sealed class AcSensitivityEngine
         _model = model;
         _n = model.BusCount;
         _base = model.BaseMva;
-        BusIds = Array.AsReadOnly(model.Buses.Select(b => b.Id).ToArray());   // GPT #1460: not castable back to the array
+        BusIds = model.Buses.Select(b => b.Id).ToArray();
         _index = new Dictionary<int, int>(_n);
         for (int i = 0; i < _n; i++) _index[model.Buses[i].Id] = i;
 
         var types = new BusType[_n];
         for (int i = 0; i < _n; i++)
             types[i] = solved.SolvedBusTypes is { } st ? st[i] : (model.Buses[i].Type == BusType.Pv && !model.Generators.Any(g => g.Bus == model.Buses[i].Id) ? BusType.Pq : model.Buses[i].Type);
-        Types = Array.AsReadOnly(types);   // GPT #1460: a read-only wrapper, not castable back to the array
+        Types = types;
 
         _theta = new int[_n];
         _volt = new int[_n];
@@ -154,15 +154,8 @@ public sealed class AcSensitivityEngine
             : null;
         if (refusal is not null)
             throw new InvalidOperationException($"OUT OF SCOPE: the case has {refusal}; their outer control loops are not in the Jacobian, so the sensitivities would not be those of the solved state.");
-        // #1267 (P3): a converged state of another case with the same bus ids would build this model's Jacobian at that
-        // case's voltages; a state that records the model it was solved from must name this one.
-        solved.RequireSolvedFrom(model, "AC sensitivities");
         return new AcSensitivityEngine(model, solved);
     }
-
-    /// <summary>#1267 (P3): throw <see cref="ModelMismatchException"/> unless <paramref name="model"/> is the model this
-    /// engine was built for (or one with the same <see cref="ModelFingerprint"/>).</summary>
-    internal void RequireModel(GridModel model, string study) => ModelFingerprint.Require(_model, model, study, "sensitivity engine");
 
     private int IndexOf(int busId) => _index.TryGetValue(busId, out int i) ? i : throw new ArgumentException($"bus {busId} is not in the model.", nameof(busId));
 

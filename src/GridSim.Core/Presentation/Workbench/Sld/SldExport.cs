@@ -14,8 +14,6 @@ public static class SldExport
     public static string ToSvg(SldGeometry g, SldColourSet? colours = null, string title = "Single-line diagram", double scale = 1)
     {
         ArgumentNullException.ThrowIfNull(g);
-        // #1391: the scale multiplies the written width and height; a zero, negative or non-finite one is refused.
-        if (!(double.IsFinite(scale) && scale > 0)) throw new ArgumentOutOfRangeException(nameof(scale), "The SVG scale must be finite and positive.");
         SldBox b = g.Bounds;
         double w = b.Width * scale, h = b.Height * scale;
         var sb = new StringBuilder();

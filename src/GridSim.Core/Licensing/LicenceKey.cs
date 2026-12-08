@@ -97,11 +97,8 @@ public static class LicenceKey
         if (string.IsNullOrWhiteSpace(token)) { reason = "empty licence key"; return false; }
 
         string body = token.Trim();
-        // #64 corerest-001: the GSK1 word may be followed by ANY whitespace (a tab, or a wrap onto the next line), not
-        // only the one space of Prefix; otherwise it was decoded as three extra bytes of the blob.
-        string word = Prefix.TrimEnd();
-        if (body.StartsWith(word, StringComparison.Ordinal) && body.Length > word.Length && char.IsWhiteSpace(body[word.Length]))
-            body = body[word.Length..].Trim();
+        if (body.StartsWith(Prefix, StringComparison.Ordinal))
+            body = body[Prefix.Length..].Trim();
         // Tolerate wrapped/whitespaced pastes.
         body = new string(body.Where(c => !char.IsWhiteSpace(c)).ToArray());
 

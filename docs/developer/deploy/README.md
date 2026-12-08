@@ -29,15 +29,17 @@ which is still to come. Everything below applies to a locally built image.
 - **Replay-only in Production.** `appsettings.Production.json` sets `GridSim:ReplayOnly=true`: only the public-data
   replay is offered, and the solve API (`/api/*`) and the simulation WebSocket (`/ws/sim`) are not mapped. Every
   other dashboard address (`/dashboard/case9`, `/dashboard/live-bridge`, any bridge source but `@raw`) answers 404,
-  and no live session can be opened by any route. The API and socket are role-gated and rate-limited per client but have no per-user quota
+  and no live session can be opened by any route. The API and socket have no authorisation or rate limit yet
   (release register F14); set `GridSim__ReplayOnly=false` only on a trusted network.
 - **Session cap.** At most `GridSim:MaxSessions` sessions (dashboard tabs plus `/ws/sim` connections) run at once,
   64 by default; one more is refused with a message until another closes.
-- **No single sign-on.** The estate single sign-on and the shared estate sign-in cookie were retired and removed
-  (2026-12-06). Every visitor is anonymous and every page still works.
+- **Single sign-on off.** `appsettings.json` has `Sso:Enabled=false` and no authority, so every visitor is anonymous
+  and every page still works. To join an SSO estate set `Sso__Enabled=true`, `Sso__Authority=<login origin>`,
+  `Auth__ApplicationName`, `Auth__CookieDomain` and point `Auth__KeysDirectory` at the estate's shared key ring.
 - **Neutral site identity.** With no `Site:*` settings the page loads no analytics or other third-party script,
   carries no share-card image or organisation block, shows no footer links, and `/.well-known/security.txt` answers
-  404. The data-protection application name is `GridSim`. Every value is checked at start-up; a malformed one (a
+  404. The data-protection application name is `GridSim` unless `Auth__ApplicationName` is set (an estate that shares
+  cookies across apps must set it to the estate's name). Every value is checked at start-up; a malformed one (a
   relative URL, a tag id that is not one, a security contact without a future expiry, a line break) stops the app
   with a message naming the setting. See [Site identity settings](#site-identity-settings).
 - **No GDA bridge.** `GridSim__BridgeEndpoint` is empty, so the live bridge source is refused with a clear message.
@@ -58,9 +60,10 @@ app with a message naming the setting.
 | `Auth:KeyCertificatePassword` | empty | That file's password. Supply it from an environment file or secret store only. |
 | `Auth:KeyPreviousCertificatePath` | empty | Certificate rotation (N346): a second PKCS#12 file, the certificate being rotated out. It only decrypts keys written before the rotation; nothing new is encrypted to it. It must carry its private key and differ from `Auth:KeyCertificatePath`, or start-up stops. Honoured in every mode. |
 | `Auth:KeyPreviousCertificatePassword` | empty | That file's password, from an environment file or secret store only. |
+| `Sso:PublicOrigin` | empty | This app's public origin (for example `https://gridsim.example.com`) for the SSO landing URL and the ticket audience. Set it when the reverse proxy does not forward `X-Forwarded-Proto`; empty uses the request's own origin. A refused sign-in is logged with its reason. |
 | `AllowedHosts` | `localhost;127.0.0.1;[::1]` | The host names this instance answers (bug #170, the standard ASP.NET Core key; as an environment variable `AllowedHosts`, in Compose `GRIDSIM_ALLOWED_HOSTS`). Semicolon-separated names, `*.example.com` for any sub-domain, IPv6 in brackets; the port is ignored. A request under any other name gets a 400 whose text names this setting, before any page, API call or WebSocket runs: this is what stops a DNS-rebinding page reaching the instance. **Behind a reverse proxy that forwards `Host` (the nginx example does), set the public name, for example `AllowedHosts=gridsim.example.com`.** `*` alone answers any name (the earlier behaviour) and removes that protection; the start-up log then warns, and `/ws/sim` accepts a page's origin only when it is loopback or listed in `GridSim:AllowedOrigins`. An empty entry, a scheme, path or port in an entry, or `*` with other entries stops start-up. The container health probe sends `Host: localhost` from inside the container; the app answers a loopback `Host` from a loopback peer (with no proxy header) whatever this list holds, so the probe stays healthy under a custom list. |
 | `GridSim:AllowedOrigins` | empty | Extra page origins (comma-separated, for example `https://ops.example.com`) that may open `/ws/sim` from a browser. A page whose origin equals the request's host is accepted while `AllowedHosts` is a list of names. |
-| `GridSim:AnonymousRole` | `Operator` when every `AllowedHosts` name is a loopback name, else `Viewer` | The role band (`Viewer`, `Analyst`, `Operator`, `Administrator`) of a caller who is not signed in (environment variable `GridSim__AnonymousRole`). `POST /api/solve` needs `Analyst` and every `/ws/sim` control frame `Operator`; a refusal is a 403 or an error frame, and is written to the audit log as an `AccessDenied` entry when `Audit:LogPath` is set. A signed-in caller also holds the highest band among its `GridSim.<band>` role claims (for example `GridSim.Operator`). **Behind a reverse proxy under a public name, anonymous callers can therefore read but not solve**; give operators the role claim through the sign-in cookie, or set this on purpose (start-up warns when it gives more than `Viewer` to an instance that answers other names). Any other value stops start-up. On the dashboard, driving a live session (play, step, speed, step size, trip) needs `Operator` and the harmonics study `Analyst`; a workbench study needs `Analyst`; watching a raw replay or a bridge feed needs no role, and a live solver session needs `Operator` to open. The loopback default trusts the `Host` header: a reverse proxy in front of an instance left at the default must pass the client's host (`proxy_set_header Host $host`, as the shipped nginx example does) and the `X-Forwarded-For` header, or every caller it forwards is treated as local. |
+| `GridSim:AnonymousRole` | `Operator` when every `AllowedHosts` name is a loopback name, else `Viewer` | The role band (`Viewer`, `Analyst`, `Operator`, `Administrator`) of a caller who is not signed in (environment variable `GridSim__AnonymousRole`). `POST /api/solve` needs `Analyst` and every `/ws/sim` control frame `Operator`; a refusal is a 403 or an error frame, and is written to the audit log as an `AccessDenied` entry when `Audit:LogPath` is set. A signed-in caller also holds the highest band among its `GridSim.<band>` role claims (for example `GridSim.Operator`). **Behind a reverse proxy under a public name, anonymous callers can therefore read but not solve**; give operators the role claim through sign-on, or set this on purpose (start-up warns when it gives more than `Viewer` to an instance that answers other names). Any other value stops start-up. On the dashboard, driving a live session (play, step, speed, step size, trip) needs `Operator` and the harmonics study `Analyst`; a workbench study needs `Analyst`; watching a raw replay or a bridge feed needs no role, and a live solver session needs `Operator` to open. The loopback default trusts the `Host` header: a reverse proxy in front of an instance left at the default must pass the client's host (`proxy_set_header Host $host`, as the shipped nginx example does) and the `X-Forwarded-For` header, or every caller it forwards is treated as local. |
 | `GridSim:FrameAncestors` | `'none'` | Who may show the pages in a frame (bug #179): the Content-Security-Policy `frame-ancestors` source list sent on every answer, with the matching `X-Frame-Options` (`DENY` for `'none'`, `SAMEORIGIN` for `'self'`). For example `'self' https://portal.example.com` to let a named portal embed the dashboard; `*` lets any site frame it (not recommended). Every answer also carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. A semicolon, comma or line break, or a quoted word other than `'none'` / `'self'`, stops start-up. |
 | `GridSim:Hsts` | `true` | Outside Development the app sends `Strict-Transport-Security: max-age=31536000` on HTTPS requests (a request the trusted proxy forwarded as https counts; never for the loopback names). `false` leaves HSTS to the reverse proxy. |
 | `GridSim:MaxSessions` | `64` | Most sessions held at once (a whole number, 1 or more). |
@@ -70,9 +73,13 @@ app with a message naming the setting.
 
 Rotating the key-ring certificate (N346): put the new certificate in `Auth:KeyCertificatePath` (and its password), the
 old one in `Auth:KeyPreviousCertificatePath` (and its password), and restart every app that shares the ring. New keys are
-encrypted to the new certificate and keys written before still decrypt, so signed-in users carry on;
+encrypted to the new certificate and keys written before still decrypt, so signed-in users and SSO tickets carry on;
 the start-up log names both thumbprints. Once every key encrypted to the old certificate has expired (90 days after the
 rotation by default) or its key file has been removed, clear the two previous settings and retire the old certificate.
+
+SSO tickets are single-use on each instance without any extra service. A deployment that runs several instances
+behind one name must also register a shared distributed cache so a ticket spent on one is refused on the others.
+GridSim cannot be the SSO authority (`Sso:IsAuthority=true` stops start-up): it has no login page.
 
 ## Docker Compose
 
@@ -86,7 +93,10 @@ Put machine-specific values in a `.env` file beside `compose.yml` (not committed
 ```bash
 GRIDSIM_BRIDGE_ENDPOINT=ws://bridge.example.internal:8770/ws/bridge
 GRIDSIM_BRIDGE_ALLOW_UNENCRYPTED=true        # ws:// is refused without this; private network only, else use wss://
-GRIDSIM_KEYS_DIR=/srv/gridsim/keys
+GRIDSIM_SSO_ENABLED=true
+GRIDSIM_SSO_AUTHORITY=https://login.example.com
+GRIDSIM_KEYS_DIR=/srv/estate/keys
+GRIDSIM_KEYS_MODE=ro
 GRIDSIM_UID=1000
 GRIDSIM_GID=1000
 ```
@@ -164,6 +174,7 @@ environment variables, `:` becomes `__` (for example `Site__SecurityTxt__Contact
 | `Site:SecurityTxt:Expires` | Its `Expires` (ISO 8601, required with a contact, must be in the future at start-up). |
 | `Site:SecurityTxt:PreferredLanguages` | Its `Preferred-Languages` (default `en`). |
 | `Site:SecurityTxt:Comment` | A one-line `#` comment written first in the file. |
+| `Auth:ApplicationName` | Data-protection application name (default `GridSim`). |
 
 The web host builds `/.well-known/security.txt` from the `Site:SecurityTxt:*` settings only; it does not read the
 repository's own `.well-known/security.txt`, so a deployment without the settings answers 404 there. The `Expires` date

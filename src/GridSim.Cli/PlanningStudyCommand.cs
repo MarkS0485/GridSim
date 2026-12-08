@@ -43,7 +43,7 @@ internal static partial class PlanningStudyCommand
         var options = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true, NewLine = "\n",
+            WriteIndented = true,
             Converters = { new JsonStringEnumConverter() }
         };
         options.Converters.Add(new FiniteDoubleWriter());
@@ -62,9 +62,8 @@ internal static partial class PlanningStudyCommand
 
     public static int Run(List<string> arguments, string root)
     {
-        if (!TryParseArguments(arguments, out string manifestArg, out string outArg, out int parallel, out int? maxJobs, out string? why))
+        if (!TryParseArguments(arguments, out string manifestArg, out string outArg, out int parallel, out int? maxJobs))
         {
-            Console.Error.WriteLine($"error: planning-study: {why}.");
             Console.Error.WriteLine("usage: gridsim planning-study <manifest.json> --out <dir> [--parallel N] [--max-jobs N]");
             return CliExit.Usage;
         }
@@ -81,7 +80,7 @@ internal static partial class PlanningStudyCommand
             PlanningManifest manifest = Parse(manifestBytes);
 
             // 1. Resolve the master with the approved loader and check the complete input manifest.
-            string casePath = GridSim.Core.Security.SideFile.Resolve(manifest.Master.Path, Path.GetDirectoryName(manifestPath)!, "master.case.path");
+            string casePath = Path.GetFullPath(manifest.Master.Path, Path.GetDirectoryName(manifestPath)!);
             if (!Directory.Exists(casePath) && !(File.Exists(casePath) && casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("master.case.path must name a native JSON case directory or v2 case manifest: " + casePath);
             List<PlanningInputFile> inputs = Inputs(casePath, root);
@@ -190,46 +189,29 @@ internal static partial class PlanningStudyCommand
     /// <summary>A job passes when its status is its own engine's pass (SECURE, or VERIFIED for transfer).</summary>
     private static bool Passed(JobRecord r) => r.State == "COMPLETED" && PlanningStudyModes.Passed(r.Mode, r.Status);
 
-    private static bool TryParseArguments(List<string> a, out string manifest, out string outDir, out int parallel, out int? maxJobs, out string? why)
+    private static bool TryParseArguments(List<string> a, out string manifest, out string outDir, out int parallel, out int? maxJobs)
     {
         manifest = outDir = "";
         parallel = 1;
         maxJobs = null;
-        why = null;
-        // #279: every refusal names the flag and the reason (it was the bare usage line).
-        if (a.Count < 2 || a[1].StartsWith('-')) { why = a.Count < 2 ? "the manifest file is required" : $"the first argument must be the manifest file, not {a[1]}"; return false; }
+        if (a.Count < 2 || a[1].StartsWith('-')) return false;
         manifest = a[1];
         string? o = null;
-        bool parallelSeen = false;   // #279 cli-c-017: 'parallel == 1' let '--parallel 1' be given again
         for (int i = 2; i < a.Count; i += 2)
         {
-            string flag = a[i];
-            if (flag is not ("--out" or "--parallel" or "--max-jobs"))
-            {
-                why = flag.StartsWith('-') ? $"{flag} is not an option of this verb (it takes --out, --parallel and --max-jobs)" : $"one manifest file only; '{flag}' is extra";
-                return false;
-            }
-            if (i + 1 >= a.Count) { why = $"{flag} expected a value but none was given"; return false; }
-            if (a[i + 1].StartsWith('-')) { why = $"{flag} expected a value but got '{a[i + 1]}'"; return false; }
+            if (i + 1 >= a.Count || a[i + 1].StartsWith('-')) return false;
             string value = a[i + 1];
-            switch (flag)
+            switch (a[i])
             {
-                case "--out":
-                    if (o is not null) { why = "--out was given twice"; return false; }
-                    o = value; break;
-                case "--parallel":
-                    if (parallelSeen) { why = "--parallel was given twice"; return false; }
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) || p is < 1 or > 64)
-                    { why = $"--parallel expected a whole number from 1 to 64 but got '{value}'"; return false; }
-                    parallel = p; parallelSeen = true; break;
-                default:
-                    if (maxJobs is not null) { why = "--max-jobs was given twice"; return false; }
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int m))
-                    { why = $"--max-jobs expected a whole number of 0 or more but got '{value}'"; return false; }
+                case "--out" when o is null: o = value; break;
+                case "--parallel" when parallel == 1 && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) && p is >= 1 and <= 64:
+                    parallel = p; break;
+                case "--max-jobs" when maxJobs is null && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int m) && m >= 0:
                     maxJobs = m; break;
+                default: return false;
             }
         }
-        if (o is null) { why = "--out <dir> is required"; return false; }
+        if (o is null) return false;
         outDir = o;
         return true;
     }
@@ -244,7 +226,7 @@ internal static partial class PlanningStudyCommand
         string completePath = Path.Combine(folder, CompleteFile);
         string relative = "jobs/" + job.Folder + "/" + ResultFile;
         var watch = Stopwatch.StartNew();
-        string? refusal = ReuseRefusal(job, build, resultPath, completePath, out Completion? reusable, out PlanningJobResult? kept);
+        string? refusal = ReuseRefusal(job, build, resultPath, completePath, out Completion? reusable);
         if (reusable is not null)
             return (Record(job, "COMPLETED", reusable.Status, reusable.Outcome, reusable.Reason, relative, reusable.ResultSha256),
                 new JobTiming(job.Id, true, true, watch.Elapsed.TotalMilliseconds, null));
@@ -263,10 +245,7 @@ internal static partial class PlanningStudyCommand
                 new JobTiming(job.Id, false, false, watch.Elapsed.TotalMilliseconds, refusal));
         }
 
-        // #536: a verdict kept from the earlier result (same fingerprints, only the audit's operations not in force
-        // changed) is written again under this run's envelope instead of being re-computed.
-        bool reused = kept is not null;
-        PlanningJobResult result = kept ?? (runner ?? PlanningStudyModes.RunJob)(job);
+        PlanningJobResult result = (runner ?? PlanningStudyModes.RunJob)(job);
         string json = JsonSerializer.Serialize(new
         {
             schemaVersion = PlanningManifestVersion.Result,
@@ -316,16 +295,14 @@ internal static partial class PlanningStudyCommand
                 new JobTiming(job.Id, true, false, watch.Elapsed.TotalMilliseconds, refusal));
         }
         return (Record(job, "COMPLETED", result.Status, result.Outcome, result.Reason, relative, sha),
-            new JobTiming(job.Id, true, reused, watch.Elapsed.TotalMilliseconds, reused ? null : refusal));
+            new JobTiming(job.Id, true, false, watch.Elapsed.TotalMilliseconds, refusal));
     }
 
     /// <summary>Reuse an earlier output only when the completion record names this job, this build, the same request
     /// and input fingerprints, and the result file on disk still has the recorded length and SHA-256.</summary>
-    private static string? ReuseRefusal(PlanningJob job, string build, string resultPath, string completePath, out Completion? reusable,
-        out PlanningJobResult? kept)
+    private static string? ReuseRefusal(PlanningJob job, string build, string resultPath, string completePath, out Completion? reusable)
     {
         reusable = null;
-        kept = null;
         if (!File.Exists(completePath)) return File.Exists(resultPath) ? "result without a completion record" : null;
         Completion? record;
         try { record = JsonSerializer.Deserialize<Completion>(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(completePath)).Span, OutputJson); }
@@ -341,45 +318,8 @@ internal static partial class PlanningStudyCommand
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "result file unreadable: " + ex.Message; }
         if (bytes.Length != record.ResultBytes || PlanningFingerprints.Sha256(bytes) != record.ResultSha256) return "result file fails its write check";
         if (!PlanningStudyModes.IsVerdict(record.Status)) return "only study verdicts are reused";
-        if (StaleEnvelope(job, bytes, out kept) is string stale) return stale;
-        if (kept is not null) return "the stored audit differs from this run's (an operation not in force changed): the verdict is kept and the result rewritten";
         reusable = record;
         return null;
-    }
-
-    /// <summary>#536 (D7, P3): the result file carries the job's complete per-snapshot audit (inactive operations, their
-    /// dates and values included) and the case validation, but the request and input fingerprints cover only the applied
-    /// operations. A manifest change to an operation that is not in force left every fingerprint unchanged, so the earlier
-    /// result, with the earlier audit, was reused as this run's. Reuse now also requires the stored validation to equal
-    /// this run's (compared as JSON values), else the job is re-run. When only the audit differs, the verdict is still
-    /// this run's: the input fingerprint covers the master and the resolved case content, the request fingerprint the
-    /// study and the applied operations, and the caller has checked both equal, so a re-run (deterministic) would
-    /// compute the same status, outcome, reason and evidence. That verdict is returned in <paramref name="kept"/> and
-    /// written again under this run's audit, so no result file ever carries an earlier run's audit. The fingerprints
-    /// themselves are unchanged, so no recorded fingerprint moves.</summary>
-    private static string? StaleEnvelope(PlanningJob job, byte[] stored, out PlanningJobResult? kept)
-    {
-        kept = null;
-        try
-        {
-            using JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(stored));
-            JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("audit", out JsonElement audit)
-                || !root.TryGetProperty("validation", out JsonElement validation))
-                return "result file has no audit or validation";
-            if (!JsonElement.DeepEquals(validation, JsonSerializer.SerializeToElement(job.Case.Validation, OutputJson)))
-                return "the stored case validation differs from this run's";
-            if (JsonElement.DeepEquals(audit, JsonSerializer.SerializeToElement(job.Case.Audit, OutputJson)))
-                return null;
-            if (!root.TryGetProperty("status", out JsonElement status) || status.ValueKind != JsonValueKind.String
-                || !root.TryGetProperty("outcome", out JsonElement outcome) || outcome.ValueKind != JsonValueKind.String)
-                return "the stored audit differs from this run's and the result file has no verdict to keep";
-            string? reason = root.TryGetProperty("reason", out JsonElement r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
-            object? evidence = root.TryGetProperty("evidence", out JsonElement e) && e.ValueKind != JsonValueKind.Null ? e.Clone() : null;
-            kept = new PlanningJobResult(job.Id, status.GetString()!, outcome.GetString()!, reason, evidence);
-            return null;
-        }
-        catch (JsonException) { return "result file is not readable JSON"; }
     }
 
     private static JobRecord Record(PlanningJob job, string state, string? status, string? outcome, string? reason,
@@ -658,11 +598,7 @@ internal static partial class PlanningStudyCommand
                     return new InterfaceBranch(Int(b.Item1.GetProperty("index"), ba + ".index"), Int(b.Item1.GetProperty("from"), ba + ".from"),
                         Int(b.Item1.GetProperty("to"), ba + ".to"), Int(b.Item1.GetProperty("sign"), ba + ".sign"));
                 }).ToArray();
-                string itfName = Str(x.Item1.GetProperty("name"), at + ".name");
-                // GPT #1266: the name enters the request fingerprint's delimited text, so its delimiters are refused.
-                if (itfName.IndexOfAny(TransferPlanningStudy.InterfaceNameDelimiters) >= 0)
-                    throw new PlanningManifestException(at + ".name must not contain = < , ; a tab or a line break.");
-                return new TransferInterface(itfName, branches,
+                return new TransferInterface(Str(x.Item1.GetProperty("name"), at + ".name"), branches,
                     x.Item1.TryGetProperty("limitMw", out JsonElement l) ? Num(l, at + ".limitMw") : null);
             }).ToArray();
         (double min, double max) = Voltage(p, pa);

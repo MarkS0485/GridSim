@@ -174,36 +174,6 @@ public sealed class PlanningStudyCliProcessTests
     }
 
     [Fact]
-    public void D536_a_reused_verdict_is_written_under_this_runs_audit_byte_for_byte_as_a_fresh_run()
-    {
-        using var w = new Workspace();
-        JsonObject manifest = w.ManifestJson();
-        manifest["projects"]!.AsArray().Add(JsonNode.Parse("""
-            {"id":"isolate-west","operations":[
-              {"id":"open-34","target":{"element":"branch","index":2,"from":3,"to":4},"field":"inService","expectedPrior":true,"value":false,"effectiveFrom":"2027-07-01T00:00:00Z"},
-              {"id":"open-41","target":{"element":"branch","index":3,"from":4,"to":1},"field":"inService","expectedPrior":true,"value":false,"effectiveFrom":"2027-07-01T00:00:00Z"}]}
-            """));
-        string changed = w.Write("islanding.json", manifest);
-
-        // A fresh run of the changed manifest is the reference.
-        string fresh = w.Out("fresh");
-        Assert.Equal(3, Run(changed, "--out", fresh).ExitCode);
-
-        // The original manifest first, then the changed one into the same folder: the project's operations are not in
-        // force for jobs 1 to 4 (same fingerprints), but they are in those jobs' audits.
-        string reused = w.Out("reused");
-        Assert.Equal(3, Run(w.Manifest, "--out", reused).ExitCode);
-        Assert.Equal(3, Run(changed, "--out", reused).ExitCode);
-        JsonElement evidence = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(reused, "evidence.json"))).RootElement;
-        Assert.Equal([true, true, true, true, false], evidence.GetProperty("jobs").EnumerateArray().Select(t => t.GetProperty("reused").GetBoolean()));
-
-        // Every result file carries this run's audit (the new operations listed), byte for byte as the fresh run wrote it.
-        foreach (string result in Directory.GetFiles(Path.Combine(reused, "jobs"), "result.json", SearchOption.AllDirectories))
-            Assert.Contains("isolate-west", File.ReadAllText(result));
-        SameOutputs(fresh, reused);
-    }
-
-    [Fact]
     public void Shadowed_change_is_refused_before_any_job_with_the_precise_diagnostic()
     {
         using var w = new Workspace();

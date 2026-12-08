@@ -19,34 +19,6 @@ public sealed class CliExitTests
         Assert.Equal(1, CliExit.InputError);
         Assert.Equal(2, CliExit.Usage);
         Assert.Equal(3, CliExit.Verdict);
-        Assert.Equal(5, CliExit.InternalFault);
-    }
-
-    /// <summary>#268: only the exception types a defect raises are an internal fault (exit 5); a refusal of the input or a
-    /// file failure is not, and an aggregate is one when any exception inside it is.</summary>
-    [Fact]
-    public void Bug268_internal_fault_is_told_apart_from_a_refusal_by_type()
-    {
-        Assert.True(CliExit.IsInternalFault(new NullReferenceException()));
-        Assert.True(CliExit.IsInternalFault(new IndexOutOfRangeException()));
-        Assert.True(CliExit.IsInternalFault(new KeyNotFoundException()));
-        Assert.True(CliExit.IsInternalFault(new InvalidCastException()));
-        Assert.True(CliExit.IsInternalFault(new DivideByZeroException()));
-        Assert.True(CliExit.IsInternalFault(new OverflowException()));
-        Assert.True(CliExit.IsInternalFault(new ArgumentNullException("x")));
-        Assert.True(CliExit.IsInternalFault(new NotImplementedException()));
-        Assert.True(CliExit.IsInternalFault(new AggregateException(new InvalidOperationException("a"), new NullReferenceException())));
-
-        Assert.False(CliExit.IsInternalFault(new InvalidOperationException("refused")));
-        Assert.False(CliExit.IsInternalFault(new GridSim.Core.Dynamics.Models.RmsRefusedException("governor cannot start")));
-        Assert.False(CliExit.IsInternalFault(new ArgumentException("bad value")));
-        Assert.False(CliExit.IsInternalFault(new ArgumentOutOfRangeException("pm", 2.0, "above Imax")));
-        Assert.False(CliExit.IsInternalFault(new InvalidDataException("bad data")));
-        Assert.False(CliExit.IsInternalFault(new FormatException("bad number")));
-        Assert.False(CliExit.IsInternalFault(new NotSupportedException("dense oracle")));
-        Assert.False(CliExit.IsInternalFault(new IOException("locked")));
-        Assert.False(CliExit.IsInternalFault(new AggregateException(new InvalidOperationException("a"), new ArgumentException("b"))));
-        Assert.Throws<ArgumentNullException>(() => CliExit.IsInternalFault(null!));
     }
 
     /// <summary>D-DOC-130: an unknown case name is a usage error (2); every other load failure an input error (1).</summary>

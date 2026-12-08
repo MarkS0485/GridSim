@@ -68,13 +68,7 @@ public sealed class ModelInstance
         {
             double a = Const(d.A, s, plan), b = Const(d.B, s, plan);
             if (d.Op == "div" && b == 0.0) issues.Add(new ModelIssue("division-by-zero", "derived " + d.Name, "the divisor is zero."));
-            double dv = d.Op switch { "add" => a + b, "sub" => a - b, "mul" => a * b, _ => a / b };
-            // #546: a derived constant of finite operands can still overflow (1e308 x 10) or be inf - inf; refuse it here
-            // rather than let a gain carry infinity into the run. A zero divisor is reported once, above; an operand that is
-            // itself an allowed infinite parameter (an unlimited valve) is not a derived overflow and stays accepted.
-            if (!double.IsFinite(dv) && !(d.Op == "div" && b == 0.0) && double.IsFinite(a) && double.IsFinite(b))
-                issues.Add(new ModelIssue("non-finite", "derived " + d.Name, "the value overflows (it is not a finite number)."));
-            s[plan.ParamIndex[d.Name]] = dv;
+            s[plan.ParamIndex[d.Name]] = d.Op switch { "add" => a + b, "sub" => a - b, "mul" => a * b, _ => a / b };
         }
         foreach ((IReadOnlyList<string> names, double target, double tol) in doc.SumConstraints)
         {
@@ -115,11 +109,6 @@ public sealed class ModelInstance
     {
         if (initInputs.Length != _plan.InitInputSlots.Length)
             throw new ArgumentException($"{Document.Id}: expected {_plan.InitInputSlots.Length} initialisation input(s), got {initInputs.Length}.", nameof(initInputs));
-        // #992: an operating point that is not a finite number cannot be an equilibrium; it is refused (as the coded models
-        // refuse it, R252) before any state is written.
-        for (int i = 0; i < initInputs.Length; i++)
-            if (!double.IsFinite(initInputs[i]))
-                throw new ArgumentOutOfRangeException(nameof(initInputs), initInputs[i], $"{Document.Id}: initialisation input {i} must be a finite number.");
         for (int i = 0; i < initInputs.Length; i++) _s[_plan.InitInputSlots[i]] = initInputs[i];
         foreach ((bool isAction, int idx) in _plan.InitSequence)
         {
@@ -346,24 +335,12 @@ public sealed class ModelInstance
             if (!(hi >= lo)) throw new ArgumentException("a dead band needs upper >= lower.");
             _a = a; _lo = lo; _hi = hi;
         }
-        public override void Eval(double[] s, double dt)
-        {
-            // #1358: neither comparison holds for NaN, so the dead band would give 0 and hide it; the step is refused instead.
-            if (double.IsNaN(s[_a]))
-                throw new UserModelException("non-finite", "block " + Block.Id, "the dead band's input is not a number; the step is refused.");
-            s[Out] = UserBlocks.DeadBand(s[_a], _lo, _hi);
-        }
+        public override void Eval(double[] s, double dt) => s[Out] = UserBlocks.DeadBand(s[_a], _lo, _hi);
     }
 
     private sealed class TableOp(int a, double[] x, double[] y) : Op
     {
-        public override void Eval(double[] s, double dt)
-        {
-            // #1358: a NaN input would read as below the first breakpoint and give y[0]; the step is refused instead.
-            if (double.IsNaN(s[a]))
-                throw new UserModelException("non-finite", "block " + Block.Id, "the table's input is not a number; the step is refused.");
-            s[Out] = UserBlocks.Table(s[a], x, y);
-        }
+        public override void Eval(double[] s, double dt) => s[Out] = UserBlocks.Table(s[a], x, y);
     }
 
     private sealed class ExpSatOp(int a, double ca, double cb) : Op

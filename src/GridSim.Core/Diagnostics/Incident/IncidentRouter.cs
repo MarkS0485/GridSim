@@ -50,11 +50,6 @@ public sealed class IncidentRouter
         SecuritySeverity? severityOverride = null)
     {
         (IncidentCategory category, SecuritySeverity baseline) = IncidentPolicy.Classify(kind);
-        // #936: the override escalates (a burst); it may not take an event below its policy baseline (an audit chain
-        // break reported as Info). An undefined value is left to IncidentReport.Create, which refuses it.
-        if (severityOverride is SecuritySeverity o && Enum.IsDefined(o) && o < baseline)
-            throw new ArgumentOutOfRangeException(nameof(severityOverride), o,
-                $"A severity override may only escalate: {kind} has the policy baseline {baseline}, above {o}.");
         SecuritySeverity severity = severityOverride ?? baseline;
         IncidentReport report = IncidentReport.Create(
             raisedUtc, category, severity, summary, stateTimeUtc, detailJson, auditHash, utcNowForHorizon);
@@ -67,7 +62,6 @@ public sealed class IncidentRouter
     public void Publish(IncidentReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
-        IncidentReport.RequireCanonical(report);   // #1441: the restriction and identity checks hold at the boundary too
         _sink.Publish(report);
     }
 }

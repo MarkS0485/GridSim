@@ -42,12 +42,15 @@ public class BridgeEndpointRedactionTests
     }
 
     [Fact]
-    public void The_desktop_app_writes_the_connect_line_through_the_redaction()
+    public void Both_desktop_apps_write_the_connect_line_through_the_redaction()
     {
         string root = RepoRoot();
+        string wpf = File.ReadAllText(Path.Combine(root, "src", "GridSim.Wpf", "MainWindow.xaml.cs"));
         string ui = File.ReadAllText(Path.Combine(root, "src", "GridSim.Ui", "Hosting", "BridgeSession.cs"));
+        Assert.Contains("$\"Connected to bridge {BridgeProtocol.DisplayEndpoint(s.Bridge!)}  -  streaming", wpf, StringComparison.Ordinal);
         Assert.Contains("$\"Connected to bridge {BridgeProtocol.DisplayEndpoint(endpoint)}  -  streaming", ui, StringComparison.Ordinal);
-        // And the app does not write the raw endpoint into that line.
+        // And neither app writes the raw endpoint into that line any more.
+        Assert.DoesNotContain("$\"Connected to bridge {s.Bridge}", wpf, StringComparison.Ordinal);
         Assert.DoesNotContain("$\"Connected to bridge {endpoint}", ui, StringComparison.Ordinal);
     }
 

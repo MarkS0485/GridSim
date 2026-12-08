@@ -9,12 +9,9 @@ namespace GridSim.Core.PowerFlow;
 /// A singular system is caught per-system (its rhs segment is filled with NaN and its success flag cleared)
 /// rather than failing the whole batch - a contingency that islands must not abort the sweep.
 /// </summary>
-public sealed class CpuBatchedLuSolver : IBatchedLinearSolver, IPrecisionTiered
+public sealed class CpuBatchedLuSolver : IBatchedLinearSolver
 {
     public string Name => "batched-dense-lu (cpu)";
-
-    /// <summary>Tier A: the canonical CPU dense LU.</summary>
-    public PrecisionTier Tier => PrecisionTier.A;
 
     public bool[] SolveBatch(int count, int n, double[] aFlat, double[] bFlat)
     {

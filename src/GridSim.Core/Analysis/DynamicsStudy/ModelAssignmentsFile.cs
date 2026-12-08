@@ -256,11 +256,8 @@ public static class ModelAssignmentsFile
         var d = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (JsonProperty x in p.EnumerateObject())
         {
-            // #379 studies-015: a number the reader cannot give as a double is refused here like any other bad parameter
-            // (on .NET 10 one outside the double range, 1e400, reads as infinity, which the user model then judges).
-            if (x.Value.ValueKind != JsonValueKind.Number || !x.Value.TryGetDouble(out double pv))
-                throw new InvalidDataException($"model assignments: {at}.parameters.{x.Name} must be a number.");
-            if (!d.TryAdd(x.Name, pv)) throw new InvalidDataException($"model assignments: {at}.parameters: '{x.Name}' appears twice.");
+            if (x.Value.ValueKind != JsonValueKind.Number) throw new InvalidDataException($"model assignments: {at}.parameters.{x.Name} must be a number.");
+            if (!d.TryAdd(x.Name, x.Value.GetDouble())) throw new InvalidDataException($"model assignments: {at}.parameters: '{x.Name}' appears twice.");
         }
         return d;
     }

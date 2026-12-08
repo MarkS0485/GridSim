@@ -132,15 +132,6 @@ public static class FrequencyLimits
     public static bool BreachesRocof(double rocofHzPerS, double limitHzPerS) =>
         Math.Abs(rocofHzPerS) > limitHzPerS + RocofBreachToleranceHzPerS;
 
-    /// <summary>#1332: an active RoCoF limit is a relay setting: a finite number of Hz/s, 0 or more. NaN or +inf turned the
-    /// active flag off for every response, and a negative limit flagged a flat one.</summary>
-    public static void RequireRocofLimit(double activeRocofLimitHzPerS)
-    {
-        if (!(activeRocofLimitHzPerS >= 0.0) || !double.IsFinite(activeRocofLimitHzPerS))
-            throw new ArgumentOutOfRangeException(nameof(activeRocofLimitHzPerS), activeRocofLimitHzPerS,
-                "The active RoCoF limit must be a finite number of Hz/s, 0 or more.");
-    }
-
     /// <summary>Assess a response against the current <see cref="ActiveRocofLimitHzPerS"/>.</summary>
     public static FrequencyAssessment Assess(FrequencyResponse r) => Assess(r, ActiveRocofLimitHzPerS);
 
@@ -165,7 +156,6 @@ public static class FrequencyLimits
     {
         ArgumentNullException.ThrowIfNull(bands);
         ArgumentNullException.ThrowIfNull(r);
-        RequireRocofLimit(activeRocofLimitHzPerS);
         // A non-finite nadir or RoCoF is no response to grade: every "below the band" comparison is false for NaN, so it
         // used to be graded within limits.
         if (!double.IsFinite(r.NadirHz) || !double.IsFinite(r.InitialRocofHzPerS))
@@ -233,7 +223,6 @@ public static class FrequencyLimits
     public static FrequencyTraceReport AssessTrace(IReadOnlyList<FrequencySample> samples, double activeRocofLimitHzPerS, FrequencyBands bands)
     {
         ArgumentNullException.ThrowIfNull(bands);
-        RequireRocofLimit(activeRocofLimitHzPerS);
         if (samples.Count == 0)
             return new FrequencyTraceReport(0, 0, 0, 0, 0, false, 0, false,
                 false, false, false, activeRocofLimitHzPerS);
@@ -243,13 +232,11 @@ public static class FrequencyLimits
         int aboveOper = 0, aboveStat = 0;   // R081: the high side, same strict comparison as the low side
         bool lfdd = false;
         int nonFinite = 0;   // DP-26: NaN or infinite samples, which every comparison below silently skips
-        bool anyOrdered = false;   // #339 dynamics3-012: at least one sample that is not NaN (the extremes were measured)
 
         for (int i = 0; i < samples.Count; i++)
         {
             double f = samples[i].Hz;
             if (!double.IsFinite(f)) nonFinite++;
-            if (!double.IsNaN(f)) anyOrdered = true;
             if (f < min) min = f;
             if (f > max) max = f;
             if (f < bands.OperationalLowHz) belowOper++;
@@ -269,9 +256,6 @@ public static class FrequencyLimits
                 }
             }
         }
-
-        // An all-NaN trace has no extremes: the scan's seeds (double.MaxValue / MinValue) were reported as if measured.
-        if (!anyOrdered) { min = double.NaN; max = double.NaN; }
 
         bool legacy = BreachesRocof(maxRocof, RocofLimitLegacyHzPerS);
         bool modern = BreachesRocof(maxRocof, RocofLimitModernHzPerS);

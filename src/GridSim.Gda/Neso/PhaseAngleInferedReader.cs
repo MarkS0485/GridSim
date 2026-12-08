@@ -44,10 +44,7 @@ public sealed class PhaseAngleInferedSeries
     // sorted list returns the same order); skips the second O(n log n) sort in ReZeroed.
     private PhaseAngleInferedSeries(List<PhaseAngleSample> alreadySorted, bool _) => _samples = alreadySorted;
 
-    // #1322: a read-only view of the sorted storage. The list itself used to be returned, so a caller could cast it back
-    // and reorder it under At's binary search and ReZeroed's first sample.
-    private System.Collections.ObjectModel.ReadOnlyCollection<PhaseAngleSample>? _view;
-    public IReadOnlyList<PhaseAngleSample> Samples => _view ??= _samples.AsReadOnly();
+    public IReadOnlyList<PhaseAngleSample> Samples => _samples;
     public int Count => _samples.Count;
 
     /// <summary>
@@ -362,11 +359,6 @@ public static class PhaseAngleInferedReader
             foreach (DataField df in schema.DataFields)
                 if (seen.Add(df.Name)) union.Add(df);
         }
-        // #476: a required column that two fields name alike (after trimming and case) is ambiguous; the reference reader
-        // refuses it (GR-793), so the partition goes to the reference path, which refuses it in its own words.
-        foreach (string col in RequiredColumns)
-            if (union.Count(f => string.Equals(CsvTable.Normalize(f.Name), col, StringComparison.OrdinalIgnoreCase)) > 1)
-                return null;
         // R299 / N035: a required column absent from every part is an error, in the reference's words and order.
         string tsName = Resolve(union, TimestampColumn) ?? throw MissingColumn(dir, TimestampColumn);
         string phName = Resolve(union, PhaseColumn) ?? throw MissingColumn(dir, PhaseColumn);

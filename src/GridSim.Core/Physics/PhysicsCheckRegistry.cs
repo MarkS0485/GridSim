@@ -21,9 +21,7 @@ public static class PhysicsCheckRegistry
     /// constitutive (4,5), structural (7), a dynamics property (9), or out of model (10) - reported
     /// for completeness but never blocking a steady-state estimate.
     /// </summary>
-    /// <remarks>#889: read-only views (they were the arrays and dictionary themselves, so a caller could cast one back and
-    /// drop KCL from the gate the estimator and FDIA screen enforce). Same members, same order.</remarks>
-    public static IReadOnlyCollection<int> HardGateLaws { get; } = Array.AsReadOnly(new[] { 1, 2, 3, 6, 8 });
+    public static IReadOnlyCollection<int> HardGateLaws { get; } = new[] { 1, 2, 3, 6, 8 };
 
     // ---- Experimental laws (numbers 11 and up) -------------------------------------------------------------
     // One number per law, allocated HERE so two audits can never claim the same number again. Before October
@@ -50,7 +48,7 @@ public static class PhysicsCheckRegistry
     public const int CoiNullModeLaw = 16;
 
     /// <summary>Every experimental law number and its label - unique keys by construction.</summary>
-    public static IReadOnlyDictionary<int, string> ExperimentalLaws { get; } = new System.Collections.ObjectModel.ReadOnlyDictionary<int, string>(new Dictionary<int, string>
+    public static IReadOnlyDictionary<int, string> ExperimentalLaws { get; } = new Dictionary<int, string>
     {
         [ReciprocityLaw] = "Reciprocity (experimental)",
         [HarmonicKclLaw] = "Harmonic KCL (experimental)",
@@ -58,16 +56,16 @@ public static class PhysicsCheckRegistry
         [GridPassivityLaw] = "Grid passivity (experimental)",
         [ConverterNonPassiveBandLaw] = "Converter non-passivity band (experimental)",
         [CoiNullModeLaw] = "COI null mode (experimental)",
-    });
+    };
 
     /// <summary>Human labels for the ten laws, in number order (index 0 == law 1). <see cref="PhysicsLaws.Audit"/>
     /// labels its results from this table (R092).</summary>
-    public static IReadOnlyList<string> Names { get; } = Array.AsReadOnly(new[]
+    public static IReadOnlyList<string> Names { get; } = new[]
     {
         "Conservation of energy", "Ohm's law", "Joule heating", "Faraday induction", "Ampere's law (passivity)",
         "Kirchhoff's current law", "Kirchhoff's voltage law", "Complex power S = V I*",
         "AC phase & frequency synchronism", "Gauss's law / Coulomb",
-    });
+    };
 
     /// <summary>The label of headline law <paramref name="number"/> (1..10).</summary>
     public static string Name(int number) => number is >= 1 and <= 10

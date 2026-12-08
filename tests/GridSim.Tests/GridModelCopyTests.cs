@@ -62,8 +62,7 @@ public class GridModelCopyTests
         GridModel m = Synthetic();
         var branches = m.Branches.Take(3).ToList();
         GridModel copy = m.CopyWith(branches: branches, name: "renamed");
-        Assert.Equal(branches, copy.Branches);   // #824 (D7): the model's own copy of the list given
-        Assert.NotSame(branches, copy.Branches);
+        Assert.Same(branches, copy.Branches);
         Assert.Equal("renamed", copy.Name);
         Assert.Same(m.Buses, copy.Buses);
         Assert.Same(m.AssetDynamics, copy.AssetDynamics);

@@ -170,12 +170,7 @@ public sealed record GridEvent(
     /// 2026): this used to say "the deltaP the RoCoF is set by", which it is not for a staged event (gb-2019-08-09
     /// loses 2,768 MW over 90 s but only 1,521 MW in the first 5 s); the RoCoF-setting loss is
     /// <see cref="RocofSettingLossMw"/>.</summary>
-    /// <remarks>#931: only loss steps (negative MW) count; a positive restoration step is not a loss. For a loss step
-    /// -DeltaPMw is exactly |DeltaPMw|, so an event of losses only gives the bits it always gave.</remarks>
-    public double TotalLossMw => Losses.Sum(l => LossMagnitude(l.DeltaPMw));
-
-    // #931: the magnitude a step contributes as a LOSS: -deltaP for a deficit (negative MW), 0 for a restoration.
-    private static double LossMagnitude(double deltaPMw) => deltaPMw < 0.0 ? -deltaPMw : 0.0;
+    public double TotalLossMw => Losses.Sum(l => Math.Abs(l.DeltaPMw));
 
     /// <summary>
     /// R287 (B4, October 2026): the window (seconds of event time, from t = 0) whose losses set the initial RoCoF. The
@@ -197,7 +192,7 @@ public sealed record GridEvent(
     {
         double inWindow = Losses
             .Where(l => l.AtSeconds <= RocofSettingWindowSeconds)
-            .Sum(l => LossMagnitude(l.DeltaPMw));   // #931: restorations are not losses
+            .Sum(l => Math.Abs(l.DeltaPMw));
         return inWindow <= 0 ? TotalLossMw : inWindow;
     }
 
@@ -215,7 +210,7 @@ public sealed record GridEvent(
     }
 
     /// <summary>R287: the largest SINGLE loss step of the event (MW, magnitude); 0 when the event has no loss.</summary>
-    public double LargestSingleLossMw() => Losses.Count == 0 ? 0.0 : Losses.Max(l => LossMagnitude(l.DeltaPMw));   // #931
+    public double LargestSingleLossMw() => Losses.Count == 0 ? 0.0 : Losses.Max(l => Math.Abs(l.DeltaPMw));
 
     /// <summary>
     /// Losses + recorded actions as swing-equation <see cref="FrequencyEvent"/>s, ordered in time. This is the

@@ -98,9 +98,6 @@ public sealed class LoadRecoveryQss
         if (!(h > 0.0) || !(h < 2.0 * _s.TpSeconds) || !(h < 2.0 * _s.TqSeconds))
             throw new ArgumentOutOfRangeException(nameof(h), h, $"recovering load at bus {_s.BusId}: the QSS step must be above 0 and below 2 Tp and 2 Tq "
                 + "(forward Euler is unstable beyond).");
-        // #716: a voltage that is not a finite magnitude would leave NaN in xp and xq for every later step.
-        if (!(vPu >= 0.0) || !double.IsFinite(vPu))
-            throw new ArgumentOutOfRangeException(nameof(vPu), vPu, $"recovering load at bus {_s.BusId}: the voltage must be a finite magnitude (0 or more).");
         double ps = P0Mw * Ratio(vPu, V0Pu, _s.AlphaS), pt = P0Mw * Ratio(vPu, V0Pu, _s.AlphaT);
         double qs = Q0Mvar * Ratio(vPu, V0Pu, _s.BetaS), qt = Q0Mvar * Ratio(vPu, V0Pu, _s.BetaT);
         XpMw += h / _s.TpSeconds * (-XpMw + ps - pt);

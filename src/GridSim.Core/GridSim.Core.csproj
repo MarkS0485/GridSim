@@ -65,10 +65,6 @@
          bundled, so appending a line to the data/bundled.sha256 beside the data (which anyone who can drop a network
          there can also edit) grants nothing. -->
     <EmbeddedResource Include="..\..\data\bundled.sha256" LogicalName="GridSim.Core.bundled.sha256" />
-    <!-- gridsim integrity (technical ch. 51): a release build carries the reference set its release step made
-         (gridsim integrity references); a development build has none, and the verb then asks for one. -->
-    <EmbeddedResource Include="Integrity\integrity-references.json" LogicalName="GridSim.Core.integrity-references.json"
-                      Condition="Exists('Integrity\integrity-references.json')" />
     <!-- R4-20e: the connection-rule sets (gridsim-connection-rules/1), shipped with every limit empty and flagged. -->
     <EmbeddedResource Include="Harmonics\Planning\Rules\*.json" LogicalName="GridSim.Core.connection-rules.%(Filename)%(Extension)" />
     <!-- RC5 WP8: the grid-code requirement files (gridsim-gridcode-requirements/1), one per code edition. -->
@@ -103,35 +99,10 @@
     <EmbeddedResource Include="..\..\schemas\v2\kinds\overlay\*.kind.json" LogicalName="GridSim.Core.schemas.v2overlaykinds.%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- R5 (#421): the date of the source commit (yyyy-MM-dd, from git), stamped as assembly metadata GridSimSourceDate.
-       LicenceClock uses it as a floor for "today": a build cannot run before its source existed, so a clock set back
-       cannot revive a key that expired before this build's commit. It is the commit's date, so two builds of one commit
-       stamp the same value. Outside a git checkout (or with git missing) nothing is stamped and there is no floor. It
-       can also be passed in: -p:GridSimSourceDate=yyyy-MM-dd. Only licensing reads it; no result depends on it. -->
-  <Target Name="GridSimStampSourceDate" BeforeTargets="GetAssemblyAttributes">
-    <Exec Condition="'$(GridSimSourceDate)' == '' And '$(OS)' == 'Windows_NT'" Command="git log -1 --format=%25%25cs"
-          WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true" ContinueOnError="true"
-          StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
-      <Output TaskParameter="ConsoleOutput" PropertyName="_GridSimGitDate" />
-    </Exec>
-    <Exec Condition="'$(GridSimSourceDate)' == '' And '$(OS)' != 'Windows_NT'" Command="git log -1 --format=%25cs"
-          WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true" ContinueOnError="true"
-          StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
-      <Output TaskParameter="ConsoleOutput" PropertyName="_GridSimGitDate" />
-    </Exec>
-    <PropertyGroup>
-      <GridSimSourceDate Condition="'$(GridSimSourceDate)' == '' And $([System.Text.RegularExpressions.Regex]::IsMatch('$(_GridSimGitDate)', '^\d{4}-\d{2}-\d{2}$'))">$(_GridSimGitDate)</GridSimSourceDate>
-    </PropertyGroup>
-    <ItemGroup Condition="'$(GridSimSourceDate)' != ''">
-      <AssemblyMetadata Include="GridSimSourceDate" Value="$(GridSimSourceDate)" />
-    </ItemGroup>
-  </Target>
-
-  <!-- The case editor apps (src/GridSim.SchemaEditor, the console one, and src/GridSim.SchemaEditor.Gui, its desktop
-       front end) drive the Core-internal case-editing engine (IO/Json/CaseEditing) without widening the public API. -->
+  <!-- The case editor app (src/GridSim.SchemaEditor) drives the Core-internal case-editing engine
+       (IO/Json/CaseEditing) without widening the public API. -->
   <ItemGroup>
     <InternalsVisibleTo Include="GridSim.SchemaEditor" />
-    <InternalsVisibleTo Include="GridSim.SchemaEditor.Gui" />
   </ItemGroup>
 
   <!-- The platform-neutral UI layer (src/GridSim.Ui, UI programme Phase 0.2) will wrap the same Core-internal

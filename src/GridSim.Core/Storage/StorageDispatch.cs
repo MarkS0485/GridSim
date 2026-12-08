@@ -113,29 +113,16 @@ public sealed record StorageEnvelope(
     /// cell's terminal/OCV ratio at rated current (plus coulombic efficiency on charge) - the chemistry's own
     /// resistive loss at the planned rate.
     /// </summary>
-    /// <remarks>D4 (#1025): <paramref name="chargeConverterEfficiency"/> is the converter's efficiency on the charge path
-    /// (AC to DC). Null (the default) is the discharge value <paramref name="converterEfficiency"/>, so every existing caller
-    /// gets the same envelope bit for bit; a separate value sets the charge power limit (<c>sopChg / etaC</c>) and the
-    /// charge efficiency (<c>etaC x cell x coulombic</c>). Checked by <see cref="Assets.BatteryDcSource"/>'s rule: a finite
-    /// fraction from <see cref="Assets.BatteryDcSource.MinConverterEfficiency"/> to 1.</remarks>
-    public static StorageEnvelope FromPack(PackModel pack, double ratedMw, double converterEfficiency, double stepHours,
-        double? chargeConverterEfficiency = null)
+    public static StorageEnvelope FromPack(PackModel pack, double ratedMw, double converterEfficiency, double stepHours)
     {
         ChemistryParameters c = pack.Chemistry;
         // Power capability is planned at mid state of charge (a representative operating point), not at the
         // start state - an empty or full start would otherwise shrink the whole plan's power limits.
         var mid = new PackModel(c, pack.SeriesCells, pack.ParallelStrings, PlanningSoc, pack.AmbientC, pack.RatedPowerW, trackAgeing: false);
-        // #194: the planning pack carries the pack's fade, so power, cell efficiency and the energy window below all describe
-        // the same (aged) pack; it used to plan an aged pack's power at its new-pack capacity and resistance. Unaged: fade 0,
-        // the same envelope as before.
-        mid.Cell.CapacityFade = pack.Cell.CapacityFade;
         (double sopDis, double sopChg) = mid.StateOfPower(Math.Min(stepHours * 3600.0, MaxSopHorizonSeconds), substeps: SopSubsteps);
         double eta = converterEfficiency;
-        double etaC = chargeConverterEfficiency ?? converterEfficiency;
-        if (chargeConverterEfficiency is double given)
-            Assets.BatteryDcSource.RequireEfficiency(given, nameof(chargeConverterEfficiency), "charge");
         double maxDis = Math.Min(ratedMw, sopDis * eta / 1e6);
-        double maxChg = Math.Min(ratedMw, sopChg / etaC / 1e6);
+        double maxChg = Math.Min(ratedMw, sopChg / eta / 1e6);
 
         double wh = pack.Cell.CapacityAh * pack.ParallelStrings * pack.SeriesCells * c.NominalVoltage;   // Wh per unit SoC
         double e = mid.Cell.InternalEmf, r = mid.Cell.R0;
@@ -143,7 +130,7 @@ public sealed record StorageEnvelope(
         double cellEta = Math.Clamp(1.0 - iRated * r / e, MinCellEfficiency, 1.0);
         return new StorageEnvelope(
             maxDis, maxChg, c.SocMin * wh / 1e6, c.SocMax * wh / 1e6, pack.Soc * wh / 1e6,
-            eta * cellEta, etaC * cellEta * c.CoulombicEfficiency);
+            eta * cellEta, eta * cellEta * c.CoulombicEfficiency);
     }
 }
 
@@ -160,29 +147,7 @@ public sealed record StorageEnvelope(
 /// </summary>
 public static class StorageLpScheduler
 {
-    public sealed record Plan(double[] NetMw, double[] EnergyMwh, double ObjectiveGbp, LpStatus Status)
-    {
-        /// <summary>D4 (#764): the charge leg c_t (AC MW, 0 or more) of each step, as the LP chose it. <see cref="NetMw"/> is
-        /// <c>d_t - c_t</c>.</summary>
-        public double[] ChargeMw { get; init; } = Array.Empty<double>();
-
-        /// <summary>D4 (#764): the discharge leg d_t (AC MW, 0 or more) of each step.</summary>
-        public double[] DischargeMw { get; init; } = Array.Empty<double>();
-
-        /// <summary>
-        /// D4 (#764): the steps (ascending) where the plan charges and discharges at once (both legs above 0). The LP has
-        /// no complementarity constraint (that needs a binary per step), so at an energy bound it can cycle through the
-        /// conversion losses: at a full store under a negative price it charges at c and discharges at c x eta_c x eta_d,
-        /// earning on the consumption while its energy stays at the bound. A pack executing <see cref="NetMw"/> performs only
-        /// the net, so on these steps the plan's energy and objective are not what execution can realise. Flagged, not
-        /// netted: netting would change the energy trajectory at the bound and the objective (D4 ruling: flag only).
-        /// Empty when no step uses both legs.
-        /// </summary>
-        public int[] SimultaneousSteps { get; init; } = Array.Empty<int>();
-
-        /// <summary>D4 (#764): true when <see cref="SimultaneousSteps"/> is not empty.</summary>
-        public bool HasSimultaneousChargeAndDischarge => SimultaneousSteps.Length > 0;
-    }
+    public sealed record Plan(double[] NetMw, double[] EnergyMwh, double ObjectiveGbp, LpStatus Status);
 
     public static Plan Solve(StorageEnvelope env, IReadOnlyList<double> priceGbpPerMwh, double stepHours,
         double degradationGbpPerMwh = 0.0, double? endEnergyMwh = null)
@@ -199,12 +164,6 @@ public static class StorageLpScheduler
     internal static Plan Solve(StorageEnvelope env, IReadOnlyList<double> priceGbpPerMwh, double stepHours,
         double degradationGbpPerMwh, double? endEnergyMwh, double pricingTieMargin)
     {
-        ArgumentNullException.ThrowIfNull(env);
-        ArgumentNullException.ThrowIfNull(priceGbpPerMwh);
-        // #1032: a negative step reversed every energy coefficient and every cost, so the simplex returned an "optimal"
-        // plan whose direction was the opposite of executing it; a zero or non-finite step has no plan either.
-        if (!double.IsFinite(stepHours) || !(stepHours > 0.0))
-            throw new ArgumentOutOfRangeException(nameof(stepHours), stepHours, "The schedule step must be a finite number of hours above 0.");
         int T = priceGbpPerMwh.Count;
         if (T == 0) return new Plan(Array.Empty<double>(), Array.Empty<double>(), 0, LpStatus.Optimal);
         int n = 3 * T;                      // [d_0..d_T-1, c_0..c_T-1, e_0..e_T-1]
@@ -245,16 +204,6 @@ public static class StorageLpScheduler
         var net = new double[T];
         var energy = new double[T];
         for (int t = 0; t < T; t++) { net[t] = x[D(t)] - x[C(t)]; energy[t] = x[E(t)]; }
-        // D4 (#764): both legs, and the steps that use both at once, beside the (unchanged) net schedule.
-        var charge = new double[T];
-        var discharge = new double[T];
-        var both = new List<int>();
-        for (int t = 0; t < T; t++)
-        {
-            charge[t] = x[C(t)];
-            discharge[t] = x[D(t)];
-            if (charge[t] > 0.0 && discharge[t] > 0.0) both.Add(t);
-        }
-        return new Plan(net, energy, -obj, status) { ChargeMw = charge, DischargeMw = discharge, SimultaneousSteps = both.ToArray() };
+        return new Plan(net, energy, -obj, status);
     }
 }

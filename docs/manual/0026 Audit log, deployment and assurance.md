@@ -3,7 +3,7 @@
 This chapter covers what you need when GridSim stops being a tool on your own machine and becomes something other
 people rely on. Three things change. First, a result may have to be defended later, so the run that produced it must
 leave a record that cannot be quietly altered: the tamper-evident audit log. Second, the web app may have to run
-unattended behind a proxy: the Docker image, the compose file, nginx and the CI that builds them.
+unattended behind a proxy: the Docker image, the compose file, nginx, single sign-on and the CI that builds them.
 Third, someone outside the team may ask what assurance GridSim offers: the three documents under `docs/assurance/`
 say what is claimed and where the gaps are, and this chapter tells you how to read them. The chapter ends with the
 limits that remain.
@@ -572,9 +572,11 @@ beside `compose.yml` (never committed):
 | Setting in the container | Compose variable | Effect |
 |---|---|---|
 | `GridSim__TrustedProxies` | `GRIDSIM_TRUSTED_PROXIES` (default here `loopback,private`) | The proxies whose forwarded headers are believed (above). |
-| `GridSim__ReplayOnly` | `GRIDSIM_REPLAY_ONLY` (default `true`) | `true` offers only the public-data replay; `/api/*`, `/ws/sim` and the resident estimator are not mapped. `false` exposes the solve API, which is role-gated (`POST /api/solve` needs Analyst, `/ws/sim` controls need Operator; [ch. 9](<0009 The web app and REST and WebSocket API.md>)) and bounded by the session cap and the per-client request limit. An anonymous caller on a loopback-only host is an Operator, so use it only on a trusted network or with sign-in roles set. |
+| `GridSim__ReplayOnly` | `GRIDSIM_REPLAY_ONLY` (default `true`) | `true` offers only the public-data replay; `/api/*`, `/ws/sim` and the resident estimator are not mapped. `false` exposes the solve API, which has no authorisation yet: use it only on a trusted network. |
 | `GridSim__BridgeEndpoint` | `GRIDSIM_BRIDGE_ENDPOINT` | `wss://` (or, with the next setting, `ws://`) address of a GDA bridge ([ch. 24](<0024 The GDA bridge.md>)). Empty: bridge sessions are refused with a message. Not an absolute `ws://` / `wss://` URI: start-up stops naming the setting. |
 | `GridSim__BridgeAllowUnencrypted` | `GRIDSIM_BRIDGE_ALLOW_UNENCRYPTED` | `true` allows a `ws://` bridge address (private network or loopback only). Default `false`: a `ws://` address stops start-up. Anything but `true` / `false` stops start-up. |
+| `Sso__Enabled`, `Sso__Authority` | `GRIDSIM_SSO_ENABLED`, `GRIDSIM_SSO_AUTHORITY` | Join a single sign-on estate. Off by default; every visitor is anonymous. |
+| `Auth__ApplicationName`, `Auth__CookieDomain` | `GRIDSIM_AUTH_APP_NAME`, `GRIDSIM_COOKIE_DOMAIN` | The estate's shared data-protection name and cookie domain. Empty: the name `GridSim` and a host-only cookie. |
 | `Auth__KeysDirectory` | (fixed) | `/keys`, the mount above. |
 | `Site__ShareImageUrl` | `GRIDSIM_SHARE_IMAGE_URL` | The share card. Empty: no image tags. The page loads no third-party script. |
 | `Site__SecurityTxt__Contact`, `Site__SecurityTxt__Expires` | `GRIDSIM_SECURITY_CONTACT`, `GRIDSIM_SECURITY_EXPIRES` | Serve `/.well-known/security.txt`. Without a contact it answers 404; a contact needs a future expiry. |
@@ -622,7 +624,7 @@ sends everything to `http://127.0.0.1:5540` and does five jobs.
   interactive.
 - **A long read timeout.** `proxy_read_timeout 3600s` in the same block keeps an idle circuit open for an hour.
 - **Forwarding headers.** `Host`, `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Proto` reach the app, which uses
-  `X-Forwarded-Proto` to see the request as HTTPS. That is what makes the sign-in cookie's `Secure` policy
+  `X-Forwarded-Proto` to see the request as HTTPS. That is what makes the sign-on cookie's `Secure` policy
   (`SameAsRequest`) correct when nginx terminates TLS.
 - **Caching.** `/_framework/` assets are content-fingerprinted, so they get `expires 365d`. Other static files (css,
   js, images, fonts, wasm, json and geojson) are not fingerprinted and get `expires 1d`, which keeps repeat visits cheap
@@ -633,13 +635,46 @@ sends everything to `http://127.0.0.1:5540` and does five jobs.
 `certbot --nginx -d gridsim.example.com`, which adds the `listen 443` and `ssl_certificate` lines and the redirect from
 port 80 to this file. TLS ends at nginx; the hop to the app is plain HTTP on loopback.
 
-### Sign-in and the key ring
+### Single sign-on across an estate
 
-GridSim.Web has no user store, no login form and no password of its own, and no page requires a signed-in user: every
-page works anonymously. The estate single sign-on (the ticket hand-off at `/sso/*` and its `Sso__*` settings) and the
-shared estate sign-in cookie (`Auth__ApplicationName`, `Auth__CookieName`, `Auth__CookieDomain`) were retired and
-removed on 2026-12-06. The app keeps its own data-protection key ring in `Auth__KeysDirectory` (`/keys` in the
-container), under the application name `GridSim`, with its cookie `.AspNetCore.Identity.Application` (host-only).
+GridSim.Web can recognise a visitor who is signed in elsewhere in an estate of applications, and can receive a user
+from the estate's login site. It has no user store, no login form and no password of its own, and no page requires a
+signed-in user: with sign-on off (the default) or no cookie, every page works anonymously. A recognised visitor sees
+`signed in as <name>` in the footer.
+
+Two mechanisms exist, and both depend on the same thing: every application in the estate mounts the same
+data-protection key ring and uses the same `Auth__ApplicationName`.
+
+1. **Shared cookie.** Applications under one parent domain read the same encrypted sign-in cookie. Set
+   `Auth__CookieDomain` to the parent domain, point `Auth__KeysDirectory` at the shared ring (mount it with `GRIDSIM_KEYS_MODE=ro` when another
+   application owns it) and use the estate's `Auth__ApplicationName`. If the ring or the name differs, the cookie cannot be decrypted and the
+   visitor is anonymous; the app still runs.
+2. **Ticket hand-off, for applications on other domains.** A browser never sends one domain's cookie to another, so the
+   login site (the authority, `Sso__IsAuthority=true`, on `GET /sso/bridge`) mints a ticket, and the application
+   (the client, `GET /sso/land`) turns it into its own cookie on its own domain:
+   1. A client that has protected pages redirects an unauthenticated visitor to `<Sso__Authority>/sso/bridge`, telling it where to return.
+   2. The authority signs the visitor in if needed, then issues a ticket for that one client origin. The client origin
+      must be in the authority's `Sso__AllowedClients` list.
+   3. The browser lands on the client's `/sso/land` with the ticket. The client checks that it is genuine, unexpired,
+      bound to its own origin and not used before, and signs the visitor into a host-only cookie. A refused ticket sends
+      the visitor home, anonymous, and the reason goes to the log.
+
+   GridSim.Web has no protected page, so it never sends a visitor to the authority; it receives visitors at `/sso/land`
+   when another estate application sends them. It cannot be the authority itself: `Sso__IsAuthority=true` stops it at
+   start-up, because it has no login page. Behind a reverse proxy that does not pass on `X-Forwarded-Proto`, set
+   `Sso__PublicOrigin` to the address visitors use (for example `https://gridsim.example.com`); otherwise the app sees
+   `http`, the ticket says `https`, and the log says so on every refused sign-in.
+
+   A ticket is a data-protection payload protected with the shared ring, bound to one audience, carrying the user's
+   claims, and valid for `Sso__TicketSeconds` (120 seconds by default). There is no OIDC server, no client secret and no
+   second user database. `/sso/logout` clears only that application's own cookie.
+
+The shipped settings turn sign-on off. Turning it on for a client is `Sso__Enabled=true`, `Sso__Authority=<login origin>`
+and the three `Auth__*` settings above. `compose.yml` has no variable for `Sso__IsAuthority`, `Sso__AllowedClients` or
+`Sso__TicketSeconds`, so a compose deployment is a client unless `compose.override.yml` sets them; a list setting in an
+environment variable uses the indexed form, `Sso__AllowedClients__0`. Each ticket signs in once: a second use within its
+lifetime is refused, with nothing to configure. Several instances behind one name each keep their own record, so such a
+deployment also needs a shared distributed cache for a ticket spent on one instance to be refused on the others.
 
 **Key ring encryption.** New data-protection keys are encrypted at rest when the platform allows. On Windows the default
 (`Auth__KeyProtection=auto`) uses DPAPI for the account the app runs as. On Linux, including the container, set
@@ -685,7 +720,7 @@ At most `GridSim__MaxSessions` sessions (64 by default) run at once; one more sh
 its limit until another tab or connection closes.
 
  A full instance (`GridSim__ReplayOnly=false`) can also run the
-resident estimator, which is off unless `Realtime__Enabled=true` and is fed from the windows directory named by
+resident real-time estimator, which is off unless `Realtime__Enabled=true` and is fed from the windows directory named by
 `Realtime__WindowsDir`; its latest output is at `GET /api/realtime`. The licence tier shows in the footer.
 
 ### What CI runs
@@ -703,15 +738,15 @@ The workflows are in `.github/workflows/`.
   runs when the release workflow calls it and when started by hand; it does not run on every push.
 - **Release** (`release.yml`) runs on a `v*` tag. It requires the tag to equal the version in `Directory.Build.props`
   and a matching `CHANGELOG.md` heading, runs the test suite and the vulnerability gate, and calls the whole CI matrix
-  above; every publishing job waits for it, so nothing is built for shipping unless every leg passed. It builds the four
-  CycloneDX software bills of materials (the command-line tool, the web app, `GridSim.Core` and the Avalonia app)
-  first, then publishes the command-line binaries for each platform with the bill of materials' SHA-256 built
+  above; every publishing job waits for it, so nothing is built for shipping unless every leg passed. It builds the five
+  CycloneDX software bills of materials (the command-line tool, the web app, `GridSim.Core`, the Avalonia app and the
+  WPF app) first, then publishes the command-line binaries for each platform with the bill of materials' SHA-256 built
   in and runs each on its own platform (`--version` must answer, `case9` must solve with exit 0, and
-  `gridsim compliance verify` must report `release build  yes` with exactly that SHA-256). It publishes the Avalonia app
-  (Windows x64 and Linux x64), each build with its own bill of materials' SHA-256 and
-  checked to carry it; the desktop app is not run (it needs a display) and there is no macOS desktop build. An
+  `gridsim compliance verify` must report `release build  yes` with exactly that SHA-256). It publishes the WPF app
+  (Windows x64) and the Avalonia app (Windows x64 and Linux x64), each built with its own bill of materials' SHA-256 and
+  checked to carry it; the desktop apps are not run (they need a display) and there is no macOS desktop build. An
   independent rebuild of the Linux command-line archive must match it byte for byte, or the release stops. It signs
-  the Windows binaries (the command-line tool and the desktop app, Authenticode) when the signing
+  the Windows binaries (the command-line tool and both desktop apps, Authenticode) when the signing
   certificate is configured, trusting for the check only the committed self-signed certificate by its thumbprint;
   without the certificate secret the binary is released unsigned with a warning, or, when the repository variable
   `GRIDSIM_ALLOW_UNSIGNED_RELEASE` is `false`, the release fails in its first job. It builds and probes the
@@ -759,7 +794,7 @@ security control.
   optional signed anchor, incident raising, the secrets store, deterministic estimates and replay, and the
   false-data-injection screen are Achieved, and so is role-based access control: the web host enforces the role gate on
   its REST and WebSocket solve surface and on the dashboard's sessions and actions, and audits each denial when it has an
-  audit log, with or without the resident estimator. Web sign-in and the replay-only gate are in place as
+  audit log, with or without the resident estimator. Web sign-in, single sign-on and the replay-only gate are in place as
   compensating access controls. The distrusted-source control and service resilience are Partially achieved: the
   distrusted-source control (applied by `--distrust` and `Realtime:DistrustedSources`)
   is held at Partially achieved until the release test run has exercised it, and the supervised bridge reconnect
@@ -770,14 +805,14 @@ security control.
   control, supply-chain assurance, availability objectives). Its distinctive argument is that the 169-hour horizon
   shrinks the attack surface, because week-old state gives an attacker nothing operational. Where GridSim stands: the
   data boundary, input validation, supply chain, data security, monitoring and incident reporting are Met for the
-  component; access control (a web host without the resident estimator has no audit log, so its denials are refused but not
-  audited) and resilience (the supervised reconnect is off by default) are Partial, and
+  component; access control (the role gate is not enforced on the dashboard's own sessions) and resilience (the
+  supervised reconnect is off by default) are Partial, and
   so is the distrusted-source part of incident containment.
 - **[`rbac-sbom-secrets-notes.md`](../assurance/rbac-sbom-secrets-notes.md)** records, for access control, the bill
   of materials, secrets and availability, what is in place and what is built but not yet applied: role-based access
   to be enforced in the hosting layer and never in the core library, a bill of materials with a deliberately small
   dependency surface, and no secrets in the core path (feed credentials arrive from the environment or a secrets
-  directory at the edges). It ends with what is already in code. Where GridSim stands: sign-in, the
+  directory at the edges). It ends with what is already in code. Where GridSim stands: sign-in, single sign-on, the
   replay-only gate, the release bills of materials, provenance attestation and signing, the secrets store, the guard,
   the review gate, the FDIA screen and the audit log exist; the web host enforces the role gate on its REST and
   WebSocket solve surface.
@@ -819,6 +854,8 @@ as far as the private key is kept from the attacker.
   with an exception it can see. A forced kill leaves no record of that run, except that `interpose` has already written
   its `started` entry.
 - **The Blazor page loads and does nothing.** nginx is not sending the WebSocket upgrade headers on `/_blazor`.
+- **Every visitor is anonymous after enabling sign-on.** The key ring, `Auth__ApplicationName` or cookie domain differs
+  from the estate's, so the cookie cannot be decrypted.
 - **`/api/...` returns 404 in production.** The instance is replay-only, which is the production default.
 
 ## Limits
@@ -830,7 +867,7 @@ as far as the private key is kept from the attacker.
 - The default anchor file sits beside the log, so it protects against accidents, not against an account that can edit
   both; put it elsewhere with `--audit-anchor`.
 - `runUtc` is the writing machine's clock and the `actor` is the operating-system account name; neither is attested.
-- Only `estimate`, `crossval`, `interpose` and `serve` write audit entries, and the web host its resident
+- Only `estimate`, `crossval`, `interpose` and `serve` write audit entries, and the web host its resident real-time
   estimator run (one run entry plus its security events) when `Audit:LogPath` is set. The dashboards and the API write
   none. No dependency alert is ever written, because nothing produces one yet.
 - Incidents go to a JSON-lines file only; routing them to a SOC, ticketing or notification system is yours.
@@ -839,15 +876,13 @@ as far as the private key is kept from the attacker.
   pass, and the AUDIT LOG tab refuses an uploaded log larger than 64 MiB.
 - `EstimationAuditTrail.Record` writes a stand-alone entry to an in-memory log and nothing calls it; the CLI uses
   `EstimationAuditTrail.Outcome`.
-- The solve API and `/ws/sim` are role-gated (Analyst for `POST /api/solve`, Operator for the `/ws/sim` controls) and bounded
-  by the session cap, the solve slots and a per-client request limit. They have no per-user quota, and an anonymous caller on
-  a loopback-only host is an Operator, which is why production still starts replay-only.
+- The solve API and `/ws/sim` have no authorisation or rate limit (only the session cap bounds them), which is why
+  production starts replay-only.
+- SSO single use is per instance; a deployment with several instances needs a shared distributed cache.
 - On Linux without `Auth__KeyCertificatePath`, data-protection keys are still stored unencrypted (a start-up warning
-  says so). A key folder the host creates itself is owner-only (0700), and a start-up warning names an existing key
-  folder that other accounts can enter; the host never changes an existing folder's mode. Set a certificate, or
-  `Auth__RequireKeyProtection=true` to refuse to start without one.
-- Role-based access control is enforced on the web host's REST and WebSocket solve surface and on the dashboard's
-  sessions and actions, a host with no audit log refuses a denied call without recording it, and the supervised bridge reconnect is off by default (there is no failover); the assurance
+  says so).
+- Role-based access control is enforced on the web host's REST and WebSocket solve surface only, not on the
+  dashboard's own sessions, and the supervised bridge reconnect is off by default (there is no failover); the assurance
   documents list these as Partially achieved. Secrets come from the environment or a secrets directory; no OS
   keychain or vault backend ships.
 - `gridsim compliance verify` reads `NOT COMPLIANT` even on a release build while those controls are Partially
@@ -871,4 +906,3 @@ as far as the private key is kept from the attacker.
 - Technical ch. 10, [File and wire formats](<../technical/0010 File and wire formats.md>) - `gridsim-audit/1`.
 - Technical ch. 31 and technical ch. 35 - the matching technical treatment.
 - `docs/developer/deploy/README.md`, `compose.yml`, `Dockerfile` and `docs/assurance/` - the files this chapter describes.
-- [Ch. 40, Model passports](<0040 Model passports.md>) - the record that travels with a model and lists every change made to it.

@@ -106,111 +106,11 @@ public sealed class QstsResult
     public int TotalTapOperations => TapOperations.Sum();
     public int TotalCapacitorOperations => CapacitorOperations.Sum();
 
-    /// <summary>D4 (#818): the digest format <see cref="Digest()"/> writes: 2, the result's numbers AND its identity.</summary>
-    public const int DigestVersion = 2;
-
-    /// <summary>D4 (#818): the prefix of a version-2 digest (<c>qsts-v2:</c> then 64 lower-case hex digits). A version-1
-    /// digest is the bare 64 hex digits, so the two can never be mistaken for each other.</summary>
-    public const string DigestV2Prefix = "qsts-v2:";
-
     /// <summary>
-    /// The result's digest in the current format (<see cref="DigestVersion"/>; see <see cref="Digest(int)"/>). Two runs
-    /// agree to the bit, and describe the same study and devices, exactly when their digests agree; used by the
-    /// cross-SIMD-tier tests and published by the <c>qsts</c> verb.
+    /// SHA-256 over the bits of every number of the result (steps, operations, counts, energy, violations), as lower-case
+    /// hex. Two runs agree to the bit exactly when their digests agree; used by the cross-SIMD-tier tests.
     /// </summary>
-    public string Digest() => Digest(DigestVersion);
-
-    /// <summary>
-    /// The result's digest in format <paramref name="version"/>.
-    /// <list type="bullet">
-    /// <item>1: SHA-256 over the bits of every number of the result (steps, operations, counts, energy, violations), as
-    ///   lower-case hex. It leaves out what identifies the result: the control mode, the step length, the bus ids, the device
-    ///   names, the per-device operation counts, the taps-at-limit lists, and the length of each array (so two shapes whose
-    ///   numbers flatten to the same sequence collide). Two different studies with the same numbers had the same digest,
-    ///   although the documented contract is that equal digests mean equal results (#818).</item>
-    /// <item>2 (D4, #818): <see cref="DigestV2Prefix"/> + SHA-256 over a format tag, that identity (mode, step length, bus
-    ///   ids, every device name list, the operation counts, the failure reason), then every number of version 1 with each
-    ///   array's length written before it, each step's taps-at-limit, and each branch violation's name.</item>
-    /// </list>
-    /// Version 1 stays available, so a digest recorded before D4 still verifies (<see cref="VerifyDigest"/>).
-    /// </summary>
-    public string Digest(int version) => version switch
-    {
-        1 => DigestV1(),
-        2 => DigestV2Prefix + DigestV2(),
-        _ => throw new ArgumentOutOfRangeException(nameof(version), version, "QSTS digest versions are 1 and 2."),
-    };
-
-    /// <summary>D4 (#818): whether <paramref name="digest"/> is this result's digest, in the version its form names: a
-    /// <see cref="DigestV2Prefix"/> digest is checked as version 2, a bare 64-hex-digit digest (one recorded before D4) as
-    /// version 1. Anything else is not a QSTS digest (false).</summary>
-    public bool VerifyDigest(string digest)
-    {
-        ArgumentNullException.ThrowIfNull(digest);
-        if (digest.StartsWith(DigestV2Prefix, StringComparison.Ordinal))
-            return string.Equals(digest, Digest(2), StringComparison.Ordinal);
-        return digest.Length == 64 && string.Equals(digest, DigestV1(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>D4 (#818): version 2 (see <see cref="Digest(int)"/>), as lower-case hex.</summary>
-    private string DigestV2()
-    {
-        using var ms = new MemoryStream();
-        using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
-        {
-            w.Write("gridsim-qsts-digest/2");
-            // Identity: what study and which devices produced the numbers.
-            w.Write((int)Mode); w.Write(StepSeconds);
-            w.Write(BusIds.Count); foreach (int b in BusIds) w.Write(b);
-            foreach (IReadOnlyList<string> names in new[] { OltcNames, CapacitorNames, PvNames, StorageNames })
-            {
-                w.Write(names.Count);
-                foreach (string n in names) w.Write(n);
-            }
-            w.Write(TapOperations.Length); foreach (int n in TapOperations) w.Write(n);
-            w.Write(CapacitorOperations.Length); foreach (int n in CapacitorOperations) w.Write(n);
-            w.Write(FailureReason is not null); if (FailureReason is not null) w.Write(FailureReason);
-            // The numbers, each array with its length.
-            w.Write(Completed); w.Write(FailedStep); w.Write(UnsettledSteps);
-            w.Write(Steps.Count);
-            foreach (QstsStepRecord s in Steps)
-            {
-                w.Write(s.Step); w.Write(s.TimeSeconds); w.Write(s.Settled); w.Write(s.Solves); w.Write(s.Iterations);
-                w.Write(s.ContinuousIterations); w.Write(s.DiscreteIterations);
-                foreach (double d in new[] { s.LossMw, s.LossMvar, s.LoadMw, s.SourceMw, s.PvAvailableMw, s.PvMw, s.PvMvar, s.StorageMw, s.VminPu, s.VmaxPu, s.MaxLoadingPercent }) w.Write(d);
-                w.Write(s.VminBus); w.Write(s.VmaxBus); w.Write(s.MaxLoadingBranch);
-                WriteAll(w, s.Taps);
-                w.Write(s.CapacitorSteps.Length); foreach (int c in s.CapacitorSteps) w.Write(c);
-                WriteAll(w, s.PvP); WriteAll(w, s.PvQ); WriteAll(w, s.StorageP); WriteAll(w, s.Soc);
-                w.Write(s.Vm is not null); if (s.Vm is not null) WriteAll(w, s.Vm);
-                w.Write(s.LoadingPercent is not null); if (s.LoadingPercent is not null) WriteAll(w, s.LoadingPercent);
-                WriteAll(w, s.MonitoredPMw);
-                w.Write(s.TapsAtLimit.Count); foreach (string n in s.TapsAtLimit) w.Write(n);
-            }
-            w.Write(Operations.Count);
-            foreach (QstsOperation o in Operations)
-            {
-                w.Write(o.Step); w.Write(o.TimeSeconds); w.Write(o.Kind); w.Write(o.Device); w.Write(o.From); w.Write(o.To); w.Write(o.Sensed); w.Write(o.ControlIteration);
-            }
-            WriteAll(w, FinalSoc);
-            QstsEnergy e = Energy;
-            foreach (double d in new[] { e.LoadMwh, e.LossMwh, e.SourceMwh, e.PvAvailableMwh, e.PvMwh, e.PvCurtailedMwh, e.StorageChargeMwh, e.StorageDischargeMwh }) w.Write(d);
-            w.Write(BusViolations.Count);
-            foreach (QstsBusViolation v in BusViolations) { w.Write(v.Bus); w.Write(v.SecondsAbove); w.Write(v.SecondsBelow); w.Write(v.PuSecondsAbove); w.Write(v.PuSecondsBelow); w.Write(v.MaxPu); w.Write(v.MinPu); }
-            w.Write(BranchViolations.Count);
-            foreach (QstsBranchViolation v in BranchViolations) { w.Write(v.Branch); w.Write(v.Name); w.Write(v.SecondsOver); w.Write(v.PercentSecondsOver); w.Write(v.MaxPercent); }
-        }
-        return Convert.ToHexStringLower(SHA256.HashData(ms.ToArray()));
-    }
-
-    private static void WriteAll(BinaryWriter w, double[] values)
-    {
-        w.Write(values.Length);
-        foreach (double d in values) w.Write(d);
-    }
-
-    /// <summary>Version 1 (see <see cref="Digest(int)"/>): the pre-D4 digest, byte for byte.</summary>
-    private string DigestV1()
+    public string Digest()
     {
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))

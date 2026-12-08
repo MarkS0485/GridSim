@@ -31,7 +31,7 @@ public static class PsseDyrRenewables
         GfmRole = "grid forming";
 
     /// <summary>Every renewable role, for the reader's bookkeeping.</summary>
-    public static readonly IReadOnlyList<string> AllRoles = Array.AsReadOnly(new[] { ConverterRole, ElectricalRole, PlantRole, DriveTrainRole, AeroRole, PitchRole, TorqueRole, DerRole, GfmRole });   // GPT #662
+    public static readonly IReadOnlyList<string> AllRoles = new[] { ConverterRole, ElectricalRole, PlantRole, DriveTrainRole, AeroRole, PitchRole, TorqueRole, DerRole, GfmRole };
 
     /// <summary>
     /// Renewable models whose PSS/E record order no public source gives, refused by name with the reason (never read with a
@@ -46,7 +46,7 @@ public static class PsseDyrRenewables
         ["REGCB1"] = "REGC_B", ["REGCBU1"] = "REGC_B",
         ["REECD1"] = "REEC_D", ["REECDU1"] = "REEC_D",
         ["REGFMA1"] = "REGFM_A1", ["REGFMAU1"] = "REGFM_A1", ["REGFM_A"] = "REGFM_A1",
-    }.AsReadOnly();
+    };
 
     /// <summary>Every accepted record name, mapped to its WECC model name.</summary>
     public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -62,7 +62,7 @@ public static class PsseDyrRenewables
         ["WTTQA1"] = "WTGTRQ_A", ["WTTQAU1"] = "WTGTRQ_A", ["WTGTRQ_A"] = "WTGTRQ_A", ["WTGQ_A"] = "WTGTRQ_A",
         ["DER_A"] = "DER_A",
         ["REGC_B"] = "REGC_B", ["REEC_D"] = "REEC_D", ["REGFM_A1"] = "REGFM_A1",
-    }.AsReadOnly();
+    };
 
     /// <summary>The role of each WECC model.</summary>
     public static readonly IReadOnlyDictionary<string, string> Roles = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -71,7 +71,7 @@ public static class PsseDyrRenewables
         ["REPC_A"] = PlantRole, ["WTGT_A"] = DriveTrainRole, ["WTGAR_A"] = AeroRole, ["WTGPT_A"] = PitchRole, ["WTGTRQ_A"] = TorqueRole,
         ["DER_A"] = DerRole,
         ["REGC_B"] = ConverterRole, ["REEC_D"] = ElectricalRole, ["REGFM_A1"] = GfmRole,
-    }.AsReadOnly();
+    };
 
     /// <summary>The (ICON, CON) counts of each WECC model's PSS/E record.</summary>
     public static readonly IReadOnlyDictionary<string, (int Icons, int Cons)> Counts = new Dictionary<string, (int, int)>(StringComparer.Ordinal)
@@ -79,7 +79,7 @@ public static class PsseDyrRenewables
         ["REGC_A"] = (1, 14), ["REEC_A"] = (6, 45), ["REEC_B"] = (5, 25), ["REEC_C"] = (5, 45), ["REPC_A"] = (7, 27),
         ["WTGT_A"] = (0, 5), ["WTGAR_A"] = (0, 2), ["WTGPT_A"] = (0, 10), ["WTGTRQ_A"] = (1, 15), ["DER_A"] = (0, 48),
         ["REGC_B"] = (0, 11), ["REEC_D"] = (6, 78), ["REGFM_A1"] = (0, 22),
-    }.AsReadOnly();
+    };
 
     /// <summary>The WECC model a record names, or null when it is not a mapped renewable model. A USRMDL record names its
     /// model in its first value.</summary>

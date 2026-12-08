@@ -352,13 +352,20 @@ public sealed class PageClippingTests
         finally { Close(w); }
     }
 
-    // The RowLinkBtn style draws a row's Border with Padding="10,7" (the padding the WPF app drew, which ignored the
-    // Button's own Padding). The ported tabs had copied the ignored values (2,1 / 3,1 / 3,2 / 10,6), which Avalonia
-    // honours, so their rows were tighter (T6-T15 comparison, 2026-10-24). Every row link in the room tabs must be
-    // padded 10,7 (by the style, or by an explicit 10,7).
+    // The WPF RowLinkBtn template (src/GridSim.Wpf/Theme.xaml) draws a row's Border with Padding="10,7" and ignores the
+    // Button's own Padding, so every WPF row link is padded 10,7 whatever its XAML says. The ported tabs had copied the
+    // ignored values (2,1 / 3,1 / 3,2 / 10,6), which Avalonia honours, so their rows were tighter than WPF's (T6-T15
+    // comparison, 2026-10-24). Every row link in the ported room tabs must be padded as the WPF rows are drawn.
     [Fact]
-    public void Row_links_in_the_ported_room_tabs_are_padded_10_7()
+    public void Row_links_in_the_ported_room_tabs_are_padded_as_the_WPF_rows_are_drawn()
     {
+        string wpfTheme = File.ReadAllText(Path.Combine(RepoRoot(), "src", "GridSim.Wpf", "Theme.xaml"));
+        int style = wpfTheme.IndexOf("x:Key=\"RowLinkBtn\"", StringComparison.Ordinal);
+        Assert.True(style >= 0, "the WPF RowLinkBtn style is gone");
+        int border = wpfTheme.IndexOf("<Border x:Name=\"bd\"", style, StringComparison.Ordinal);
+        Assert.True(border > style && wpfTheme.IndexOf("Padding=\"10,7\"", border, StringComparison.Ordinal) is int at && at > border
+            && at < wpfTheme.IndexOf('>', border), "the WPF RowLinkBtn template no longer pads its row 10,7");
+
         var bad = new List<string>();
         foreach (string file in Directory.GetFiles(Path.Combine(RepoRoot(), "src", "GridSim.App", "Tabs"), "*.axaml"))
         {

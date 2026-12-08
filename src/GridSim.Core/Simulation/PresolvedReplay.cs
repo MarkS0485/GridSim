@@ -27,10 +27,8 @@ public sealed class PresolvedReplay
     public string CurrentLabel => Label(Index);
     public string Label(int i) => _labels[Math.Clamp(i, 0, Math.Max(0, Count - 1))];
 
-    // #596: the sum is formed in long, so a large step cannot wrap round to a negative index (and Rewind never negates
-    // int.MinValue).
-    public void Advance(int n = 1) => Index = (int)Math.Clamp((long)Index + n, 0L, Math.Max(0, Count - 1));
-    public void Rewind(int n = 1) => Index = (int)Math.Clamp((long)Index - n, 0L, Math.Max(0, Count - 1));
+    public void Advance(int n = 1) => Index = Math.Clamp(Index + n, 0, Math.Max(0, Count - 1));
+    public void Rewind(int n = 1) => Advance(-n);
     public void Seek(int i) => Index = Math.Clamp(i, 0, Math.Max(0, Count - 1));
     public void SeekFraction(double f) => Seek((int)Math.Round(Math.Clamp(f, 0, 1) * Math.Max(0, Count - 1)));
     public void Restart() => Index = 0;
@@ -38,10 +36,8 @@ public sealed class PresolvedReplay
     private PresolvedReplay(string title, IReadOnlyList<SimFrame> frames, IReadOnlyList<string> labels, GridModel layout)
     {
         Title = title;
-        // #1377: private read-only copies, so a caller cannot cast Frames back to a list and reorder or replace frames
-        // under the labels and layout taken from them.
-        Frames = Array.AsReadOnly(frames.ToArray());
-        _labels = Array.AsReadOnly(labels.ToArray());
+        Frames = frames;
+        _labels = labels;
         LayoutModel = layout;
     }
 
@@ -144,10 +140,7 @@ public sealed class PresolvedReplay
         int Col(string name) => Array.FindIndex(cols, c => c.Trim().Equals(name, StringComparison.OrdinalIgnoreCase));
         int iTick = Col("tick"), iIndex = Col("index");
         int iKey = iTick >= 0 ? iTick : iIndex;
-        // #1442: a recognised sidecar whose header names no frame key used to be dropped without a word, every frame
-        // falling back to snapshot defaults; it is refused instead.
-        if (iKey < 0)
-            throw new InvalidDataException($"{Path.GetFileName(csv)}: the header names no 'tick' or 'index' column, so its rows cannot be matched to the snapshots.");
+        if (iKey < 0) return map;
         int iFreq = Col("freq_hz"), iRocof = Col("rocof_hz_s"), iGen = Col("gen_mw"), iDem = Col("demand_mw"),
             iT = Col("t_seconds"), iTime = Col("time_utc");
 
@@ -181,35 +174,30 @@ public sealed class PresolvedReplay
 
             double? hour = null;
             string? label = null;
-            bool fromSeconds = false;
-            if (iT >= 0 && Num(iT) is double ts) { hour = ts / 3600.0; label = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"t={ts:F2}s"); fromSeconds = true; }   // bug #193: invariant
-            // corerest-024 (#201): a row's time_utc is horizon-checked whenever it has one, also when t_seconds gives the frame
-            // its clock (the check sat in the else branch, so any sidecar with a t_seconds column skipped it for every row).
-            // The clock and label of such a row still come from t_seconds, as before.
-            if (iTime >= 0 && iTime < f.Length)
+            if (iT >= 0 && Num(iT) is double ts) { hour = ts / 3600.0; label = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"t={ts:F2}s"); }   // bug #193: invariant
+            else if (iTime >= 0 && iTime < f.Length)
             {
-                string stamp = f[iTime].Trim();
-                if (!fromSeconds) label = stamp;
+                label = f[iTime].Trim();
                 // A naive stamp (no 'Z' and no offset) is UTC by contract: the column is called time_utc. Without
                 // AssumeUniversal, .NET reads a naive stamp as machine-local time and AdjustToUniversal then shifts
                 // it by the local offset, so on a BST machine every frame's hour came out one hour early. With both
                 // flags a naive stamp is taken as UTC, and a stamp that carries 'Z' or an offset is still converted
                 // to UTC exactly as before.
-                if (stamp.Length > 0)
+                if (label.Length > 0)
                 {
                     // ISO 8601 only (UtcTime.TryParseIso8601, as every other GridSim instant): the lenient parse read
                     // 01/02/2024 as 2 January. The writer (gda-replay) stamps the round-trip "o" form, which is ISO.
-                    if (!Diagnostics.UtcTime.TryParseIso8601(stamp, out DateTime dt))
+                    if (!Diagnostics.UtcTime.TryParseIso8601(label, out DateTime dt))
                     {
                         // Fail loud: a present but unreadable timestamp used to leave the hour silently at 0
                         // (midnight), which mislabels the replay clock rather than telling anyone the CSV is bad.
                         throw new InvalidDataException(
-                            $"{Path.GetFileName(csv)} line {r + 1}: time_utc '{stamp}' is not a readable date/time.");
+                            $"{Path.GetFileName(csv)} line {r + 1}: time_utc '{label}' is not a readable date/time.");
                     }
                     // D-DOC-061: a replayed state is a grid instant, so it must be older than the horizon.
                     Diagnostics.ForwardInferenceGuard.RejectFuture(dt, utcNow,
                         $"{Path.GetFileName(csv)} line {r + 1}: replayed state time_utc");
-                    if (!fromSeconds) hour = dt.TimeOfDay.TotalHours;
+                    hour = dt.TimeOfDay.TotalHours;
                 }
             }
 

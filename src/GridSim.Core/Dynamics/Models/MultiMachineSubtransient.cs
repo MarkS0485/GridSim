@@ -188,19 +188,6 @@ public static class MultiMachineSubtransient
     /// floating-point rounding of a stage time formed as onset + clearing, never a genuine sub-step offset.</summary>
     public const double StageTimeToleranceSteps = 1e-6;
 
-    /// <summary>
-    /// #927: the number of whole steps a fixed-step machine simulation takes to cover <paramref name="durationSeconds"/>:
-    /// the CEILING of duration / step, so the run reaches at least the requested end. It used to be the nearest whole
-    /// number (Math.Round), which for a ratio of 2.4 stopped at 2 steps, short of the requested interval. The ratio is
-    /// first reduced by <see cref="StageTimeToleranceSteps"/> (a millionth of a step), the tolerance every fault edge
-    /// already uses, so a duration that is a whole number of steps up to floating-point rounding (3.0 / 0.005 is
-    /// 599.9999999999999 or 600.0000000000001 depending on the operands) takes exactly that number, as before: for every
-    /// ratio within a millionth of a step of a whole number, and every ratio whose fraction is at least one half (except
-    /// an exact half, which Math.Round sent to the even neighbour), the count is the one Math.Round gave.
-    /// </summary>
-    internal static double CoveringStepCount(double durationSeconds, double stepSeconds)
-        => Math.Max(0.0, Math.Ceiling(durationSeconds / stepSeconds - StageTimeToleranceSteps));
-
     /// <summary>DYN-10: the largest number of steps one run may take, 100,000,000 (1,000 s at 10 us). The traces are sized
     /// from the count up front, so a larger run is refused by name rather than overflowing the cast.</summary>
     public const int MaxRunSteps = 100_000_000;
@@ -386,7 +373,7 @@ public static class MultiMachineSubtransient
         double ws = 2.0 * Math.PI * f0;
         // DYN-10: the step count is checked against a stated cap before the cast (a ratio above int.MaxValue wrapped to a
         // negative count and the trace lists were then sized with it).
-        double stepRatio = CoveringStepCount(durationSeconds, stepSeconds);   // #927: covers the duration (was Math.Round)
+        double stepRatio = Math.Round(durationSeconds / stepSeconds);
         if (!(stepRatio <= MaxRunSteps))
             throw new ArgumentOutOfRangeException(nameof(durationSeconds), durationSeconds,
                 FormattableString.Invariant($"the run is {stepRatio:R} steps of {stepSeconds:R} s, more than the {MaxRunSteps} a run may take."));
@@ -430,7 +417,7 @@ public static class MultiMachineSubtransient
                         $"machine trip names machine {tr.Machine}, but the fleet has {n} machines (0 to {n - 1}).");
                 if (!double.IsFinite(tr.AtSeconds) || tr.AtSeconds < 0.0)
                     throw new ArgumentOutOfRangeException(nameof(machineTrips), tr.AtSeconds,
-                        FormattableString.Invariant($"machine {tr.Machine} trip time must be finite and at or after t = 0 (got {tr.AtSeconds} s)."));
+                        $"machine {tr.Machine} trip time must be finite and at or after t = 0 (got {tr.AtSeconds} s).");
                 if (!double.IsPositiveInfinity(tripAt[tr.Machine]))
                     throw new ArgumentException($"machine {tr.Machine} is tripped twice.", nameof(machineTrips));
                 tripAt[tr.Machine] = tr.AtSeconds;
@@ -539,7 +526,7 @@ public static class MultiMachineSubtransient
             for (int s = 0; s < stages.Count; s++)
                 if (!double.IsFinite(stages[s].AtSeconds) || (s > 0 && stages[s].AtSeconds < stages[s - 1].AtSeconds))
                     throw new ArgumentException(
-                        FormattableString.Invariant($"RMS network stage {s} is at {stages[s].AtSeconds} s; stages must be finite times in time order."), nameof(stages));
+                        $"RMS network stage {s} is at {stages[s].AtSeconds} s; stages must be finite times in time order.", nameof(stages));
         IRmsNetwork NetAt(double t)
         {
             IRmsNetwork net = network;
@@ -621,7 +608,7 @@ public static class MultiMachineSubtransient
                 var col = new Complex[nc];
                 net.SolveInto(e0, unitI, imZ, col);
                 if (!(col[c].Magnitude > 0.0) || !double.IsFinite(col[c].Magnitude))
-                    throw new InvalidOperationException(FormattableString.Invariant($"Converter node {nodeBuses[c]}: its driving-point impedance is {col[c]}; the unit cannot be solved with the network."));
+                    throw new InvalidOperationException($"Converter node {nodeBuses[c]}: its driving-point impedance is {col[c]}; the unit cannot be solved with the network.");
                 z[c] = col;
             }
             cache[net] = z;

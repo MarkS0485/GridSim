@@ -32,7 +32,7 @@ To examine one instant, pause the transport bar first. Every drill-down reads th
 
 ## Colour rules shared by the tabs
 
-These ramps live in `src/GridSim.Ui/Presentation/ColourRamps.cs`. Hex values are the palette constants.
+These ramps live in `src/GridSim.Wpf/Visuals/Palette.cs`. Hex values are the palette constants.
 
 | Ramp | Rule |
 |---|---|

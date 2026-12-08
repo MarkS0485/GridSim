@@ -161,7 +161,6 @@ public sealed class BridgeSession : ObservableModel
     private bool _bridgeControlsInit;                    // guards the pickers from firing a restart during programmatic setup
     private bool _bridgeLive;                            // set once the first live frame lands, so the pill flips CONNECTING->LIVE
     private bool _bridgeFaulted;                         // the stream faulted: nothing on screen is live; right-click offers reconnect
-    private string? _faultPill;                          // #514: the pill the fault wrote, put back by PLAY and RETURN TO LIVE while faulted
     private bool _restoreLivePill;                       // a finished query left a non-live pill: the next live frame restores LIVE
     private bool _bridgeRestartRunning, _bridgeRestartPending;   // serialise stream restarts (one Stop/Start pair at a time)
     private DateTime? _bridgeTickUtc;                    // N144: the latest tick's UTC instant (MARKET price trace per settlement period)
@@ -422,9 +421,7 @@ public sealed class BridgeSession : ObservableModel
             // and shown on PLAY. The stream itself keeps running on the server.
             if (_paused) { _heldHud = scalars; return; }
             Feed?.UpdateHud(scalars?.InertiaMwS, scalars?.ConditionIndex, scalars?.RocofHeadroomHzS);
-            // #1383: a server "error" message raises Faulted without ending the receive loop; when valid frames resume on
-            // the same client the stream is live again, so the fault latch (STREAM LOST, reconnect-only menu) is cleared.
-            if (!_bridgeLive) { _bridgeLive = true; _bridgeFaulted = false; Feed?.SetBridgeStatus($"LIVE  *  streaming {_bridgeCase}", BridgeChoices.OkColour); RaiseState(); }
+            if (!_bridgeLive) { _bridgeLive = true; Feed?.SetBridgeStatus($"LIVE  *  streaming {_bridgeCase}", BridgeChoices.OkColour); RaiseState(); }
             // A finished scalars-only (or failed) query must not leave WHAT-IF / QUERY FAILED on the pill while live
             // frames render; the query's outcome stays in the results panel, the event log and (on failure) the alarms.
             else if (_restoreLivePill && !_whatIf) { _restoreLivePill = false; Feed?.SetBridgeStatus($"LIVE  *  streaming {_bridgeCase}", BridgeChoices.OkColour); }
@@ -469,9 +466,8 @@ public sealed class BridgeSession : ObservableModel
             // the bridge-only HUD and lake blocks are cleared, an alarm is raised, and right-click offers to reconnect.
             _bridgeFaulted = true;
             _bridgeLive = false;
-            _faultPill = horizon ? "HORIZON REJECTION  *  stream stopped  *  right-click the map to reconnect"
-                                 : "BRIDGE FAULT  *  disconnected  *  right-click the map to reconnect";
-            Feed?.SetBridgeStatus(_faultPill, BridgeChoices.BadColour);
+            Feed?.SetBridgeStatus(horizon ? "HORIZON REJECTION  *  stream stopped  *  right-click the map to reconnect"
+                                          : "BRIDGE FAULT  *  disconnected  *  right-click the map to reconnect", BridgeChoices.BadColour);
             Feed?.MarkStreamLost(horizon ? "HORIZON REJECTION" : "BRIDGE FAULT");
             Feed?.Log(Feed.Clock, $"Bridge fault: {ex.Message}");
             RaiseState();
@@ -647,10 +643,6 @@ public sealed class BridgeSession : ObservableModel
 
     private int _streamGeneration;   // APP-26: bumped by every stream restart (ApplyStreamAsync)
 
-    /// <summary>#812: how many times the stream has been restarted on this session (an answer, or a cached per-page query, of an
-    /// earlier generation describes a stream that is no longer showing).</summary>
-    public int StreamGeneration => _streamGeneration;
-
     /// <summary>
     /// Re-anchor the live stream on the currently selected zone and historical start, without reconnecting: stop the
     /// current stream and start the new one on the same socket (WPF ApplyBridgeStream). Any what-if is cleared first.
@@ -733,14 +725,6 @@ public sealed class BridgeSession : ObservableModel
             Feed?.SetBridgeStatus($"PAUSED  *  {_bridgeCase}  *  display held, stream still running", BridgeChoices.WarnColour);
             return;
         }
-        // #514: after a fault nothing is live: PLAY puts the fault back on the pill and shows no held frame, HUD or market
-        // block as if it were live (the fault cleared them; reconnecting is what brings the stream back).
-        if (_bridgeFaulted)
-        {
-            _heldHud = null; _heldMarket = null;
-            ShowFaultPill();
-            return;
-        }
 
         if (_heldHud is { } hud) Feed?.UpdateHud(hud.InertiaMwS, hud.ConditionIndex, hud.RocofHeadroomHzS);
         if (_heldMarket is { } held) Feed?.UpdateMarketData(held.Op, held.Mk, held.TickUtc);
@@ -761,9 +745,6 @@ public sealed class BridgeSession : ObservableModel
         else Feed?.SetBridgeStatus($"CONNECTING  *  {_bridgeCase}", BridgeChoices.WarnColour);   // nothing has arrived yet
     }
 
-    private void ShowFaultPill() =>
-        Feed?.SetBridgeStatus(_faultPill ?? "BRIDGE FAULT  *  disconnected  *  right-click the map to reconnect", BridgeChoices.BadColour);
-
     // The one place the hold changes, so the front end's play/pause button always follows it.
     private void SetPausedField(bool paused)
     {
@@ -782,7 +763,6 @@ public sealed class BridgeSession : ObservableModel
         Feed?.ClearQueryResult();
         RaiseState();
         if (_bridge is not null && _paused) { SetPaused(false); return; }
-        if (_bridgeFaulted) { ShowFaultPill(); return; }   // #514: a faulted stream has nothing live to return to
         if (_bridge is not null && _lastLive is SimFrame f)
         {
             _display.RenderFrame(f);
@@ -908,8 +888,7 @@ public sealed class BridgeSession : ObservableModel
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            // #821: a failure of a query sent on a stream since restarted belongs to that stream, not the current one.
-            if (ReferenceEquals(_bridge, b) && generation == _streamGeneration)
+            if (ReferenceEquals(_bridge, b))
             {
                 Feed?.SetBridgeStatus($"QUERY FAILED  *  {op}: {ex.Message}", BridgeChoices.BadColour);
                 // The pill returns to LIVE on the next frame, so the failure is also kept in the alarm list.
@@ -977,11 +956,8 @@ public sealed class BridgeSession : ObservableModel
         ArgumentNullException.ThrowIfNull(stillShowing);
         if (_bridge is not GridBridgeClient b) return;
         page(null, "querying GDA per-asset data ...");
-        // #812: the stream (and its anchor) this query is for; a restart while it is in flight makes the answer stale.
-        int generation = _streamGeneration;
-        DateTime at = _bridgeQueryAt;
         QueryResult qr;
-        try { qr = await b.Query("asset", at, new { busId }).ConfigureAwait(true); }   // continuation on UI thread
+        try { qr = await b.Query("asset", _bridgeQueryAt, new { busId }).ConfigureAwait(true); }   // continuation on UI thread
 #pragma warning disable CA1031 // Not swallowed: shown on the page, as WPF shows it.
         catch (Exception ex)
 #pragma warning restore CA1031
@@ -990,18 +966,12 @@ public sealed class BridgeSession : ObservableModel
             return;
         }
         if (!ReferenceEquals(_bridge, b)) return;                             // switched away mid-flight
-        if (generation != _streamGeneration)
-        {
-            // #812: the stream restarted while the query was in flight: the answer describes the previous stream.
-            stillShowing()?.Invoke(null, "the stream restarted while this was queried; open the page again to query the new stream");
-            return;
-        }
         // Only apply if the same substation page is still open (the user may have navigated on).
         if (stillShowing() is { } cur)
         {
             bool has = qr.Asset is { IsEmpty: false };
             cur(qr.Asset,
-                has ? $"GDA @ {at:yyyy-MM-dd HH:mm}Z  *  bus {busId}"
+                has ? $"GDA @ {_bridgeQueryAt:yyyy-MM-dd HH:mm}Z  *  bus {busId}"
                     : $"no GDA per-asset data resolved for bus {busId}");
         }
     }

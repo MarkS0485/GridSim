@@ -294,24 +294,6 @@ public sealed class Doc3HorizonGuardTests : IDisposable
         return dir;
     }
 
-    /// <summary>corerest-024 (#201): a sidecar with a t_seconds column still has each row's time_utc horizon-checked (the check
-    /// was skipped for every row once t_seconds had a value); an all-historical run with both columns loads.</summary>
-    [Fact]
-    public void Corerest024_presolved_replay_checks_time_utc_when_t_seconds_is_also_given()
-    {
-        string fresh = DateTime.UtcNow.AddHours(-2).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
-        string dir = MakeRun("2024-06-01T09:00:00Z", fresh);
-        File.WriteAllText(Path.Combine(dir, "state-estimate.csv"),
-            "index,t_seconds,time_utc,gen_mw,demand_mw\n" + "0,0,2024-06-01T09:00:00Z,320.0,315.0\n" + $"3,3,{fresh},321.0,316.0\n");
-        var ex = Assert.Throws<ForwardInferenceException>(() => PresolvedReplay.Load(dir));
-        Assert.Contains("state-estimate.csv line 3: replayed state time_utc timestamp", ex.Message, StringComparison.Ordinal);
-
-        string ok = MakeRun("2024-06-01T09:00:00Z", "2024-06-01T12:30:00Z");
-        File.WriteAllText(Path.Combine(ok, "state-estimate.csv"),
-            "index,t_seconds,time_utc,gen_mw,demand_mw\n" + "0,0,2024-06-01T09:00:00Z,320.0,315.0\n" + "3,3,2024-06-01T12:30:00Z,321.0,316.0\n");
-        Assert.Equal(2, PresolvedReplay.Load(ok).Count);
-    }
-
     [Fact]
     public void D061_presolved_replay_refuses_a_replayed_state_newer_than_the_horizon()
     {

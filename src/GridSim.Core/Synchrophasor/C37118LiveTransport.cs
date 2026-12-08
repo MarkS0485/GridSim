@@ -152,18 +152,9 @@ public sealed class C37118StreamFramer
 /// keeps. A device that sends more is faulty or hostile, and the receive stops with InvalidDataException rather than let
 /// the capture grow until the timeout (up to 86400 s). Each frame is at most 65535 bytes, so the default bounds that part
 /// of the capture at 64 MiB.</param>
-/// <param name="MaxCaptureBytes">#1016: the most bytes one receive keeps in its capture, DATA frames included (only
-/// non-DATA frames were bounded, so a large <paramref name="DataFrames"/> and a fast sender could grow the capture until
-/// memory ran out). A frame that would take the capture past it stops the receive with InvalidDataException. The default
-/// is the input-file limit (<see cref="IO.InputFileLimits.DefaultMaxBytes"/>, 256 MiB): a longer capture could not be
-/// read back by pmu-ingest anyway.</param>
 public sealed record C37118LiveOptions(int DataFrames, TimeSpan Timeout, IPAddress? UdpSource = null, bool AllowAnyUdpSender = false,
-    TimeSpan? ConnectTimeout = null, TimeSpan? FirstFrameTimeout = null, int MaxNonDataFrames = C37118LiveOptions.DefaultMaxNonDataFrames,
-    long MaxCaptureBytes = C37118LiveOptions.DefaultMaxCaptureBytes)
+    TimeSpan? ConnectTimeout = null, TimeSpan? FirstFrameTimeout = null, int MaxNonDataFrames = C37118LiveOptions.DefaultMaxNonDataFrames)
 {
-    /// <summary>#1016: the default <see cref="MaxCaptureBytes"/> (the input-file limit, 256 MiB).</summary>
-    public const long DefaultMaxCaptureBytes = IO.InputFileLimits.DefaultMaxBytes;
-
     /// <summary>The default <see cref="MaxNonDataFrames"/>: far above the one CONFIG frame (plus one per configuration
     /// change) a real device sends.</summary>
     public const int DefaultMaxNonDataFrames = 1024;
@@ -182,8 +173,6 @@ public sealed record C37118LiveOptions(int DataFrames, TimeSpan Timeout, IPAddre
         if (ConnectTimeout is { } c && !(c > TimeSpan.Zero)) throw new ArgumentOutOfRangeException(nameof(ConnectTimeout), c, "a connect timeout must be above zero.");
         if (FirstFrameTimeout is { } f && !(f > TimeSpan.Zero)) throw new ArgumentOutOfRangeException(nameof(FirstFrameTimeout), f, "a first-frame timeout must be above zero.");
         if (MaxNonDataFrames < 1) throw new ArgumentOutOfRangeException(nameof(MaxNonDataFrames), MaxNonDataFrames, "a live receive must keep at least the device's CONFIG frame.");
-        if (MaxCaptureBytes < 1 || MaxCaptureBytes > Array.MaxLength)
-            throw new ArgumentOutOfRangeException(nameof(MaxCaptureBytes), MaxCaptureBytes, "the capture limit must be at least 1 byte and at most the largest array.");
     }
 
     /// <summary>Bug #173: refuse to listen beyond this machine with nobody named as the sender. A UDP bind address that is
@@ -314,8 +303,6 @@ public static class C37118LiveReceiver
                     // Bug #177: refuse an endless run of non-DATA frames before keeping one more.
                     if (!isData && ++nonData > options.MaxNonDataFrames)
                         throw TooManyNonDataFrames($"the device at {host}:{port}", options.MaxNonDataFrames, data);
-                    if (capture.Count + (long)frame.Length > options.MaxCaptureBytes)   // #1016
-                        throw CaptureTooLarge($"the device at {host}:{port}", options.MaxCaptureBytes, data);
                     capture.AddRange(frame);
                     if (isData) data++;
                 }
@@ -393,8 +380,6 @@ public static class C37118LiveReceiver
                 throw TooManyNonDataFrames($"the sender {from}", options.MaxNonDataFrames, data);
             frames++;
             if (!C37118Decoder.VerifyCrc(datagram)) crc++;
-            if (capture.Count + (long)datagram.Length > options.MaxCaptureBytes)   // #1016
-                throw CaptureTooLarge($"the sender {from}", options.MaxCaptureBytes, data);
             capture.AddRange(datagram);
             if (isData) data++;
         }
@@ -405,11 +390,6 @@ public static class C37118LiveReceiver
     private static InvalidDataException TooManyNonDataFrames(string who, int max, int data) =>
         new(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{who} sent more than {max} frames that are not DATA frames (CONFIG, HEADER, COMMAND) after {data} DATA frame(s); a working device sends one CONFIG frame per configuration, so the receive stops rather than keep buffering them."));
-
-    // #1016: the refusal for a receive whose capture would pass its byte limit.
-    private static InvalidDataException CaptureTooLarge(string who, long max, int data) =>
-        new(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{who}: the capture would pass its {max}-byte limit after {data} DATA frame(s); the receive stops rather than keep buffering. Ask for fewer DATA frames."));
 
     /// <summary>The bind address <c>udp://:port</c> (no address) means. Bug #173: loopback, not every interface.</summary>
     public const string DefaultUdpBind = "127.0.0.1";

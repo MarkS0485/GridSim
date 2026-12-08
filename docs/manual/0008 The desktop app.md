@@ -1,23 +1,19 @@
 # 8. The desktop app
 
-`GridSim.App.Desktop` is the control-room dashboard. It is an Avalonia app that runs on Windows and Linux. It solves a
-network once per tick and shows the result as a live map, a column of system read-outs, and fifteen tabs that each read
-the same solved frame. It runs three kinds of feed through the same screens: a local live solve, a recorded run
-directory that you step through, and a stream from the GDA bridge. This chapter covers starting it, the window and its
-menus, the model picker, the map, the live view and its controls, the tabs, the asset explorer, run replay, bridge mode,
-`settings.json`, the workbench and the script console. The browser version is summarised at the end.
+`GridSim.Wpf` is the Windows control-room dashboard. It solves a network once per tick and shows the result as a live
+map, a column of system read-outs, and sixteen tabs that each read the same solved frame. It runs three kinds of feed
+through the same screens: a local live solve, a recorded run directory that you step through, and a stream from the GDA
+bridge. This chapter covers starting it, the window, the model picker, the map, the live view and its controls, the
+tabs, the asset explorer, run replay, bridge mode and `settings.json`. The browser version is summarised at the end.
 
-The app is three projects: `GridSim.App.Desktop` (the entry point), `GridSim.App` (the windows and views) and
-`GridSim.Ui` (the logic it shares with the other front ends). The release page carries
-`gridsim-app-<version>-win-x64.zip` and `gridsim-app-<version>-linux-x64.tar.gz`. There is no macOS download: on macOS
-you build the app from source (the commands are in `RC1.md` at the repository root).
+The app is a WPF program (`net10.0-windows`), so it runs only on Windows. It builds on other systems.
 
-On Linux it uses Avalonia's X11 backend; under a Wayland session it runs through XWayland. It needs these libraries from the distribution: libICE, libSM, fontconfig and ICU (on Debian or Ubuntu, `libice6 libsm6 libfontconfig1` and the release's `libicu` package).
+On Linux and macOS the cross-platform Avalonia app (`GridSim.App.Desktop`, the `gridsim-app-<version>-linux-x64` download) runs instead. On Linux it uses Avalonia's X11 backend; under a Wayland session it runs through XWayland. It needs these libraries from the distribution: libICE, libSM, fontconfig and ICU (on Debian or Ubuntu, `libice6 libsm6 libfontconfig1` and the release's `libicu` package). Without them the app stops at start-up with a missing-library error. The Linux build has not yet been run on a desktop Linux machine (X11 or Wayland); its pages are checked on Windows by the headless UI smoke run.
 
 ## Starting it
 
 ```bash
-dotnet run --project src/GridSim.App.Desktop
+dotnet run --project src/GridSim.Wpf
 ```
 
 Close the app before rebuilding: a running copy locks its own binaries (see [ch. 1, Getting started](<0001 Getting started.md>)).
@@ -38,15 +34,13 @@ All arguments are optional. The app reads the raw command line (`Environment.Get
   (`--tab operator`).
 - **One other word** is the model text. The app opens on the first model-picker entry whose label contains it,
   ignoring case (`case118`, `GB full`, `Replay`). With no model text, it opens on the model you last used, and on the
-  first entry in the picker if that model no longer exists. A last-used replay (a run directory) is not reopened at
-  start-up, because it opens paused and solves nothing: the app opens the first live case instead.
+  first entry in the picker if that model no longer exists.
 
 Each flag takes its value as the next word, and that word is never the model text: `--back 30` sets the look-back and
 leaves the model alone, and `--tab OPERATOR` on its own opens the last-used model on the OPERATOR tab.
 
-The app refuses a command line it cannot honour. It shows a small window listing every problem and, once you dismiss
-it, closes with exit code 2 (a usage error, as in the CLI) instead of opening on something you did not ask for. It
-refuses:
+The app refuses a command line it cannot honour. It shows a message listing every problem and closes with exit
+code 2 (a usage error, as in the CLI) instead of opening on something you did not ask for. It refuses:
 
 - a value that matches nothing: a zone, tab or model text that no entry contains, a `--back` that is not a preset, or a
   source that is not one of the three;
@@ -61,27 +55,12 @@ is selected (see [Bridge mode](#bridge-mode)). To boot into bridge mode, select 
 the picker arguments:
 
 ```bash
-dotnet run --project src/GridSim.App.Desktop -- bridge --zone ukpn --back 30 --bridge-source estimated
+dotnet run --project src/GridSim.Wpf -- bridge --zone ukpn --back 30 --bridge-source estimated
 ```
 
 ## The window
 
-The window has a menu bar and four horizontal bands.
-
-**Menu bar.** It carries the commands that the buttons and keys also run, in these menus:
-
-| Menu | Commands |
-|---|---|
-| File | Open case... (`Ctrl+O`), Open case folder..., Open v2 case..., Open run folder... (`Ctrl+Shift+O`), Audit log..., Script console..., Workbench... (`Ctrl+Shift+B`), Exit (`Ctrl+Q`) |
-| Edit | Undo (`Ctrl+Z`), Redo (`Ctrl+Y`) |
-| Case | Save (`Ctrl+S`), Save As... (`Ctrl+Shift+S`), Check, Switch to Run |
-| Map | Select tool (`Esc`), Place bus (`P`), Connect (`L`), Delete (`Delete`) |
-| Run | Play or pause (`F5`), Step once (`F6`), Finer step (`.`), Coarser step (`,`), and the Solver, Step size and Speed lists |
-| View | Colour by, Fit to view (`F`), Minimap (`M`), Coast (`C`), Boundaries (`B`), GSP areas (`G`), DNO areas (`D`), GSP regions (`R`), Assets (`A`), Fleet, Line routes, Trip largest infeed (`T`), Clear selection (`Esc`) |
-| Help | About GridSim, Licence, Third-party notices |
-
-The Edit, Case and Map menus hold the commands for editing a case on the map (place a bus, connect, delete, undo,
-save). This chapter describes the running dashboard and does not cover them.
+The window has four horizontal bands.
 
 **Header (top).** From left to right:
 
@@ -97,12 +76,11 @@ save). This chapter describes the running dashboard and does not cover them.
   verdict and no entries. See [ch. 26, Audit log, deployment and assurance](<0026 Audit log, deployment and assurance.md>).
 - On the right, the **status lamp** and the clock: the simulated clock, `tick` and the tick count.
 
-**Tab strip and tab content.** Fifteen tabs ([The tabs](#the-tabs)).
+**Tab strip and tab content.** Sixteen tabs ([The tabs](#the-tabs)).
 
 **Transport bar.** One playback bar under the tabs, visible from every tab ([The transport bar](#the-transport-bar)).
 
-**Status bar.** A status line on the left, and the version and build on the right. A problem (for example no models
-found, a geography layer that did not load, a command that failed) shows in red beside the status line.
+**Footer.** A legend: `ROUNDEL = SUBSTATION (ring colour = voltage)` and `LINE = CORRIDOR (dashes = power flow, colour = loading)`.
 
 ### The status lamp
 
@@ -152,16 +130,13 @@ gets its parent folder appended in brackets, so every label is unique.
 | `GDA  <folder>` | A model materialised by `gridsim gda --out`, one entry per sub-folder holding a `system.json`. | `gda-out/` |
 | `MATPOWER  <case>` | One entry per `.m` file, sorted by path. | `data/matpower` (recursive) |
 | `Replay  <run>` | A recorded run directory ([Replaying a run directory](#replaying-a-run-directory)). | `results/` folders, or LOAD RUN... |
-| `v2  <file>` | A JSON v2 case manifest (`*.case.json`, schema `gridsim-case/2`). Listed after the runs and before the live bridge. | `*.case.json` files under `data/`, `gda-out/` and `results/`, or File > Open v2 case... |
-| `Case  <folder>` | A v1 case folder (one holding `system.json`) that you opened. | File > Open case folder... |
 | `Live bridge` | A stream from the GDA bridge ([Bridge mode](#bridge-mode)). | Listed only when `BridgeEndpoint` is set |
 
 An entry appears only when its files are present. The three bundled GB entries and the MATPOWER entries come from the
 `data/` folder that the build copies beside the executable. The app looks for `gda-out/` and `results/` in the
 application folder and in each of its seven parent folders, so they are found whether you run from the repository
 root or from `bin/`. A folder that cannot be read (access denied, a dropped network share) is skipped, and the event
-log names it. If no model is found at all, the status bar says `No grid models found (expected data/uk next to the app).`
-in red and the app stays empty.
+log names it. If no model is found at all, the app shows a message box and stays empty.
 [Ch. 2, Loading networks](<0002 Loading networks.md>) describes the models themselves.
 
 A model loads in this order: parse the case (MATPOWER cases are normalised for raw ohm and kW distribution files),
@@ -236,9 +211,8 @@ The map draws substations as roundels and corridors as lines.
 
 ![The reduced GB model fitted to the map view, with the coastline and the minimap at the bottom left.](../screenshots/reduced/network-map-fitted.png)
 
-The screenshots in this chapter were captured on an earlier build, from the WPF app that the Avalonia app replaced and
-was ported from. The layout is the same, but their fonts, glyphs and some labels (a middle dot in the header clock,
-dashes in subtitles) differ from the current ASCII text, which the prose gives.
+The screenshots in this chapter were captured on an earlier build. Their glyphs and some labels (a middle dot in the
+header clock, dashes in subtitles) differ from the current ASCII text, which the prose gives.
 
 ### Colour modes
 
@@ -259,13 +233,12 @@ until then the rings stay voltage-coloured, as they do in every other mode.
 
 The FLEET button overlays the generation fleet on the map: one diamond per unit, coloured by fuel and sized by
 capacity. The map toggles `M` (minimap), `C` (coastline), `B`
-(boundary cuts) and `G` (GSP areas) are listed under [Keyboard shortcuts](#keyboard-shortcuts). The DNO and
-GSP buttons and the View menu's Assets command overlay real geography: DNO licence-area boundaries, GSP regions, and
-geocoded REPD/DUKES assets coloured by technology. They are dimmed and disabled unless that geography has been
-materialised locally under `gda-out/geo` (files `dno_areas.geojson`, `gsp_regions.geojson` and `assets.geojson`). The
-two buttons, the Assets command and the `D`, `R` and `A` keys are enabled together when any one of the three files
-loads, not per file; a file that cannot be read leaves its layer empty and the status bar says
-`Geography layer not loaded: <file>: <reason>`. The app reads
+(boundary cuts) and `G` (GSP areas) are listed under [Keyboard shortcuts](#keyboard-shortcuts). The DNO, GSP and
+ASSETS buttons overlay real geography: DNO licence-area boundaries, GSP regions, and geocoded REPD/DUKES assets
+coloured by technology. They are dimmed and disabled unless that geography has been materialised locally under
+`gda-out/geo` (files `dno_areas.geojson`, `gsp_regions.geojson` and `assets.geojson`). The three buttons and the
+`D`, `R` and `A` keys are enabled together when any one of the three files loads, not per file; a file that cannot be
+read leaves its layer empty and the event log says `Geography layer not loaded: <file>: <reason>`. The app reads
 `gda-out/geo` next to the executable, or, when run from a repository clone, in a parent folder up to the repository
 root (the folder holding `GridSim.slnx`), never above it. Imported test cases have none.
 
@@ -284,19 +257,19 @@ a MATPOWER file, a replay and the GDA bridge are drawn exactly as before. The we
 
 ## The live view
 
-A local model solves once per interval, off the user-interface thread. The interval is 800 ms divided by the
-playback speed. A solve never overlaps the previous one: the next interval starts only once the previous frame has been
-delivered, so a slow solve lowers the frame rate instead of piling up.
+A local model solves once per timer tick on a background thread. The timer interval is 800 ms divided by the
+playback speed. A solve never overlaps the previous one: if the previous solve is still running when the timer fires,
+that tick is skipped.
 
 ### Controls
 
-- **PAUSE / RESUME** stops and restarts the play loop. While paused the map animation also stops.
+- **PAUSE / RESUME** stops and restarts the timer. While paused the map animation also stops.
 - **STEP** sets the simulated time advanced by each solve: 1 ms, 10 ms, 100 ms, 1 s, 10 s, 1 min, 5 min or 20 min
   (default 20 min). The frequency model integrates the swing equation at the step size. Fine steps let you watch
   RoCoF and the nadir after a trip in slow motion; coarse steps sweep the demand curve.
 - **x1** cycles the playback speed x1, x5, x15, x60. It sets how often a solve is attempted: every 800, 160, 53.3
   or 13.3 ms. It does not change the STEP size. The real rate is lower when a solve takes longer than the interval.
-- The colour, FLEET, DNO and GSP buttons act on the map.
+- The colour, FLEET, DNO, GSP and ASSETS buttons act on the map.
 
 ### Frequency display
 
@@ -330,7 +303,7 @@ available on this feed (replay or bridge stream)`. In bridge mode a right-click 
 
 ## The tabs
 
-There are fifteen tabs, in this fixed order. All read the one solved frame; none re-solves the base case. The EXPERIMENTAL tab
+There are sixteen tabs, in this fixed order. All read the one solved frame; none re-solves the base case. The EXPERIMENTAL tab
 does its work only while it is the selected tab; switching to it computes the current frame at once. A tab that is
 also a chapter 10 view is marked, and that chapter explains how to read it.
 
@@ -351,13 +324,11 @@ also a chapter 10 view is marked, and that chapter explains how to read it.
 | HARMONICS | A reference panel for `gridsim harmonics`: what the study covers, the command line, and the schema names. It runs no study. See [ch. 17, Harmonic studies](<0017 Harmonic studies.md>). |
 | CYCLE | The resident analysis cycle's budget read-out: high-tier jobs met or missed, utilisation and per-job outcomes. See ch. 10. |
 | ASSETS | The asset explorer ([The asset explorer](#the-asset-explorer)). See ch. 10. |
+| ABOUT | The release number, build, runtime and active licence, and where a crash log is written. |
 
-The release number, build, runtime and active licence are in Help > About GridSim, with a note on where a crash log is
-written.
-
-An unhandled exception on the UI thread or on any other thread writes a crash log, names its path on the error stream
-and the trace log, and ends the app. A failed background task that nobody awaited writes a crash log only, and the app
-keeps running.
+An unhandled exception on the UI thread or on any other thread writes a crash log, shows a message box naming its
+path and ends the app. A failed background task that nobody awaited writes a crash log only, with no message box, and
+the app keeps running.
 
 ## The transport bar
 
@@ -369,7 +340,8 @@ One bar sits under the tabs and its contents change with the feed.
 | restart, previous, next, scrubber, frame read-out | hidden | shown | hidden |
 | STEP | shown | hidden | hidden |
 | x1 speed | yes | yes | disabled (the server paces the stream) |
-| Colour, FLEET, DNO, GSP | yes | yes | yes |
+| SOLVER | yes | disabled (pre-solved) | disabled (solved by the server) |
+| Colour, FLEET, DNO, GSP, ASSETS | yes | yes | yes |
 | ZONE, FROM, SRC | hidden | hidden | shown |
 
 ## The asset explorer
@@ -387,7 +359,7 @@ per class with a live count and a headline metric:
 | SUBSTATIONS | Every bus | Count of buses outside 0.94 - 1.06 pu |
 | TAP CHANGERS | On-load tap changers and the buses they regulate | Count held within their deadband, shown as `n / N` |
 
-A search box on the tab finds assets by name, bus id or kind. Each fleet page lists its items; click an item for its detail page. Detail pages cross-link: a circuit to its two
+Each fleet page lists its items; click an item for its detail page. Detail pages cross-link: a circuit to its two
 substations, a substation to its plant and circuits, a generator back to its bus. The BACK button pops one page, ASSETS
 returns to the landing page, and the breadcrumb shows the trail. The header strip shows the simulated time and tick of
 the displayed frame. The visible page refreshes with every frame while the ASSETS tab is selected, and not while
@@ -527,11 +499,7 @@ typo is kept for you to fix. A write that fails does not stop the window closing
 | `DnoAreas` | `false` | The DNO overlay. |
 | `GspRegions` | `false` | The GSP region overlay. |
 | `Assets` | `false` | The geocoded assets overlay. |
-| `LineRoutes` | `false` | The map's Line routes layer (View > Line routes): the asset overlay's line routes drawn as polylines through their towers. |
 | `BridgeEndpoint` | empty | WebSocket URL of the GDA bridge. Non-empty adds the Live bridge entry. |
-
-`BridgeAllowUnencrypted`, `BridgeAutoReconnect` and `BridgeReconnectMaxAttempts` also control the bridge connection;
-they are described in [ch. 3, Configuration](<0003 Configuration.md>).
 
 The licence is resolved separately, offline: the `GRIDSIM_LICENCE` environment variable, then
 `%LOCALAPPDATA%\GridSim\licence.gridsim`, then the free Personal tier. See
@@ -563,9 +531,9 @@ Every typed session is recorded as `session-<UTC time>.gss` and `.run.json` in `
 
 ## Keyboard shortcuts
 
-The single-key shortcuts are window-wide and act on the map. They stand aside while keyboard focus is in a text box or a
-combo box, so typing a substation name never trips a unit. Ctrl and Alt chords and the function keys are not typed
-characters, so they work from a text box too. Click the map to return keyboard focus to it.
+The shortcuts are window-wide and act on the map. They are ignored when keyboard focus is in a text box, a password
+box or a combo box, and for Ctrl and Alt chords, so typing a substation name never trips a unit. Click the map to
+return keyboard focus to it.
 
 | Key | Action |
 |---|---|
@@ -581,12 +549,7 @@ characters, so they work from a text box too. Click the map to return keyboard f
 | `.` | A finer STEP. |
 | `,` | A coarser STEP. |
 | `Esc` | Clear the selection. |
-| `F5` | Play or pause. |
-| `F6` | Step once: one solve on a live case, the next frame on a replay. |
-| `Ctrl+O`, `Ctrl+Shift+O`, `Ctrl+Q` | Open case..., Open run folder..., Exit. |
-| `Ctrl+Shift+B` | Open the workbench (also File > Workbench...). Unlike the single keys above, it acts from any control. |
-
-The Edit, Case and Map menus add the keys listed in [The window](#the-window).
+| `Ctrl+Shift+B` | Open the workbench (also File > Workbench...). Unlike the keys above, it acts from any control. |
 
 ## Performance
 
@@ -602,7 +565,8 @@ time of the model on the machine in front of you.
 platform. It differs from the desktop app in these ways:
 
 - It has no ZONE, FROM or SRC pickers. A bridge session is chosen by its address.
-- It adds the tabs TRIP / DEVICE and CONFORMANCE, and AUDIT LOG is a tab, not a button.
+- It adds the tabs TRIP / DEVICE and CONFORMANCE, and AUDIT LOG is a tab, not a button. It has no ABOUT tab on its
+  full strip.
 - Its HARMONICS tab runs the study in the page, where the desktop tab is a reference panel.
 - A raw public-data replay session shows a reduced tab strip.
 
@@ -611,17 +575,19 @@ platform. It differs from the desktop app in these ways:
 This section is about usage telemetry (data about you or your use of the app sent to a third party), not the grid
 telemetry GridSim reads as input.
 
-The desktop app (`GridSim.App.Desktop`) sends no usage telemetry. Avalonia, its UI framework, has telemetry only at build time: its
+Neither desktop app (the WPF dashboard `GridSim.Wpf` nor the Avalonia app `GridSim.App.Desktop`) sends usage
+telemetry. WPF has none. Avalonia, the UI framework of the second app, has telemetry only at build time: its
 `Avalonia.BuildServices` package adds a build step that sends anonymous build statistics. This repository switches
 that step off (`Directory.Build.targets` replaces it with an empty one, and every CI workflow sets
 `AVALONIA_TELEMETRY_OPTOUT=1`). Avalonia sends nothing at run time, and GridSim adds no telemetry library.
 
-A guard enforces this in the desktop app (and in the CLI, the web app, the case editor and the script console). It is the first thing the app runs, before any
+A guard enforces this in both apps (and in the CLI and the web app). It is the first thing the app runs, before any
 window or setting is loaded, and the app exits with code **78** if any of these is true:
 
 - **The build marker is missing.** Every GridSim assembly is built with the marker `TelemetryOff=true`. The app's
-  assemblies must all carry it with exactly that value: `GridSim.App.Desktop`, `GridSim.App`, `GridSim.Ui`,
-  `GridSim.Core` and `GridSim.Scripting`. A binary not built by this repository's build cannot start.
+  assemblies must all carry it with exactly that value: for the WPF dashboard `GridSim.Wpf`, `GridSim.Ui` and
+  `GridSim.Core`; for the Avalonia app `GridSim.App.Desktop`, `GridSim.App`, `GridSim.Ui`, `GridSim.Core` and
+  `GridSim.Scripting`. A binary not built by this repository's build cannot start.
 - **A telemetry library or agent is loaded**, at start-up or at any time later. The refused names are
   `Avalonia.BuildServices`, `Microsoft.ApplicationInsights`, `Microsoft.Extensions.Logging.ApplicationInsights`,
 `OpenTelemetry.Exporter`, `Azure.Monitor`, `Sentry`, `Microsoft.VisualStudio.Telemetry`, `Segment`, `Mixpanel`,
@@ -662,6 +628,7 @@ Names are matched ignoring case.
 
 On exit the app writes one line to the error stream and the trace log, naming the reason, for example
 `GridSim.App.Desktop: telemetry guard: environment variable SENTRY_DSN is set (it switches on a telemetry exporter). Exiting with code 78.`
+(the WPF dashboard, which has no console, writes it to the trace log only, starting `GridSim.Wpf:`).
 It shows no dialog. Remove the variable or the library and start the app again.
 
 The guard checks what is loaded and configured. It does not watch network traffic.

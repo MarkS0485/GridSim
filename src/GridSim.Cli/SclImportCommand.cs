@@ -58,23 +58,16 @@ internal static class SclImportCommand
         Console.WriteLine($"  projection at these switch states: {proj.Buses.Count.ToString(Inv)} bus(es), {proj.Model.Branches.Count.ToString(Inv)} branch(es)");
         foreach (string w in proj.Warnings) Console.WriteLine($"  warning: {w}");
 
-        // #825: once CreateNew has made the file, a failed write removes it again (never a file that was already there).
-        bool created = false;
         try
         {
             string? dir = Path.GetDirectoryName(output);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             using var fs = new FileStream(output!, FileMode.CreateNew, FileAccess.Write);
-            created = true;
-            using var w = new StreamWriter(fs, new UTF8Encoding(false)) { NewLine = "\n" };
+            using var w = new StreamWriter(fs, new UTF8Encoding(false));
             w.Write(SubstationJson.Write(r.Model));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (created)
-            {
-                try { File.Delete(output!); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            }
             Console.Error.WriteLine($"error: {verb}: cannot write the node-breaker case: {ex.Message}");
             return CliExit.InputError;
         }

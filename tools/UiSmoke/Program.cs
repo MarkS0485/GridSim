@@ -3,8 +3,8 @@ using Avalonia.Headless;
 
 namespace GridSim.UiSmoke;
 
-// UiSmoke: the cross-platform successor of tools/AssetSmoke (UI programme Phase 1 item 7; AssetSmoke and the WPF app
-// were removed on 2026-11-30). It renders every page of the Avalonia window to PNG with
+// UiSmoke: the cross-platform successor of tools/AssetSmoke (UI programme Phase 1 item 7; it replaces AssetSmoke in
+// Phase 2, when WPF is retired, and until then both are kept). It renders every page of the Avalonia window to PNG with
 // the real Skia renderer on Avalonia's headless platform: no display, no GPU, no window grabbing, no synthesised input,
 // the same on Windows, Linux and macOS.
 //

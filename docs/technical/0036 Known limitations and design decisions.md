@@ -160,7 +160,7 @@ lives, so a later release can lift it deliberately.
 - **The exact LAV retry loop can repeat a step.** When the plain step is rejected and a weighted step predicts no
   decrease, the loop returns to the plain step, so it can alternate until its 40 retries are spent and then report
   failure; each retry warm-starts from the previous LP basis, so the repeats are not provably identical and the loop
-  is kept as it is. (`WlsStateEstimator`.)
+  is kept as validated. (`WlsStateEstimator`.)
 - **Test coverage gaps.** The dense GPU step is checked against the sparse step to solver tolerance only. (The exact
   dense-versus-sparse test of the constrained and feasible gates with a free weight of 1e8 beside pseudo rows is
   `Gr534ConstrainedDenseSparseParityTests`, GR-534.)
@@ -202,10 +202,9 @@ lives, so a later release can lift it deliberately.
   passes) may stop unsettled; the step carries on with the last iterate and the failure is counted
   (`ConverterIterationFailures`, in the events export). The critical clearing time and the stability verdicts read
   synchronism only; the command line prints a WARNING beside a single-run RMS verdict whose count is not zero, and
-  the verdict and exit code are unchanged (the CCT search does not report the count). A converter whose solved current is above its limit
-  (or, grid-forming, whose initial EMF is outside its voltage loop's range) is refused at the start; its initial state
-  is not checked against its low-voltage active-current management or its dip threshold, so a converter that starts
-  beyond one of those is not stationary from the first step. (`RmsTransientStability`, `RmsConverter`.)
+  the verdict and exit code are unchanged (the CCT search does not report the count). The converter's initial state is not checked
+  against its current limit, its low-voltage active-current management or its dip threshold, so a converter that
+  starts beyond one of them is not stationary from the first step. (`RmsTransientStability`, `RmsConverter`.)
 - **Machine initialisation conventions.** Both the classical and the subtransient preparation share a bus's solved
   reactive output between co-located machines by reactive capability (`Qmax - Qmin`, else `MBase`) and its active
   output by scheduled `Pg` (the classical one shared both by `Pg` before GR-083, so a 0 MW voltage-control machine
@@ -246,22 +245,6 @@ lives, so a later release can lift it deliberately.
   does not balance. `Vsc1Data.DcFollowsLimitedPower` feeds that limit back too, cutting the power converter's power to
   what the voltage converter can deliver plus losses. It stays off by default because turning it on moves results
   whenever that limit binds. (`VscLinkState`.)
-- **Known defect: `modal-full` can report a genuine small eigenvalue as a marginal zero.** In the dense path, a real
-  slow mode, including a weakly unstable real one, can be reported as exactly zero and left out of the right-half-plane
-  count, and the program cannot currently tell the two apart. This is a wrong result with no sound fix. When the dense
-  decomposition declines a defective matrix (the normal case for an undamped multi-machine model, whose rigid-body
-  zero is a double eigenvalue), every eigenvalue with |s| below 1e-6 x ||A||_1 is reported as zero with the rigid-body
-  vector. The numerical split of the defective zero is only about sqrt(eps) x ||A||, but no threshold separates it
-  from a real slow mode: with exciter gains in ||A||_1 the floor is of order 1e-2 1/s. The residual check passes both,
-  because inverse iteration at either value converges to the same vector. Read a marginal zero in `modal-full` output
-  as "zero, or an eigenvalue smaller than that floor", and check slow real modes with a time-domain run or with the
-  shift-invert Arnoldi path (`--method arnoldi`). (`FullModalAnalysis`.)
-- **Fixed (#180, December 2026): an undisturbed classical run is stationary bit for bit.** The classical multi-machine
-  model sets each machine's mechanical power to its electrical output at the initial rotor angles. That power used to be
-  summed term by term while the integrator's electrical power is summed as dot products, so the two differed by about
-  one ulp and an undisturbed case9 run moved its speed by about 1e-21 pu in the first step. The mechanical power is now
-  formed with the integrator's own arithmetic (`ClassicalMultiMachine.ElectricalPowerAt`), so d(omega)/dt is exactly 0
-  at t = 0. Pm moved by about 1 ulp. (`ClassicalInit`, `ClassicalMultiMachine`.)
 
 ## Distribution feeders and harmonics
 
@@ -448,25 +431,28 @@ lives, so a later release can lift it deliberately.
 - **"No inertia data" has two exit codes.** A case whose machines carry no inertia exits 1 for `screen` and
   `experimental wave` and 2 for `stability`, `modal` and `trip`. (`Program.cs`.)
 
-## Web host, sessions and sign-in
+## Web host, sessions and sign-on
 
-- **The key ring is symmetric key material.** The shared estate sign-in cookie reader (and with it the mounting of an
-  estate's key ring under the estate's application name) was retired and removed on 2026-12-06; the host keeps its own
-  ring in `Auth:KeysDirectory` under the application name `GridSim`. Off Windows, without a certificate
-  (`Auth:KeyCertificatePath`), the keys stay
-  unencrypted at rest: they are the master keys of the sign-in cookie and the antiforgery tokens
-  (session state is held in memory and the licence file holds a signed key, not a secret). Since R5 (#422) a key folder
-  the host creates is owner-only (0700), and at start-up an unencrypted ring in a folder other accounts can enter is
-  named with the fix (`chmod 700`, or a certificate); an existing folder's mode is never changed. `Auth:RequireKeyProtection=true` makes an unencrypted ring a start-up
-  refusal. (`KeyRingProtection`, `Program.cs`.)
-- **Sign-in cookie roles.** The estate single sign-on (the `/sso/*` ticket routes) and the shared estate sign-in
-  cookie were retired and removed (2026-12-06). The app's own cookie slides over 8 hours (`Auth:SlidingHours`) and is
-  capped at 14 days from sign-in (`Auth:AbsoluteDays`) since GR-732; its roles are not re-checked on each request: a
-  role removed takes effect at the next sign-in, which is at most 8 hours idle or 14 days in all. (`SessionCookieSettings`, `Program.cs`.)
+- **The estate key ring is shared symmetric key material.** To recognise estate users the web host mounts the
+  estate's data-protection key ring under the estate's application name and cookie scheme. Data protection is
+  symmetric, so the host could also mint an estate sign-in cookie or ticket; treat a GridSim host with the ring mounted
+  as part of the estate's trust boundary, not as a "decrypt-only" consumer. With the ring writable, GridSim can create a
+  key in it (on first run or at the 90-day rollover) protected by its own account's DPAPI on Windows or in plain XML on
+  Linux, where the estate may protect its keys with a certificate; mount the ring read-only or give GridSim the
+  estate's protection settings. (`KeyRingProtection`, `Program.cs`.)
+- **Sign-on flow.** `/sso/land` signs the browser in from a ticket in the query string with no state bound to the
+  browser that started the flow (a login CSRF is possible between estate users); `/sso/logout` is a GET (a page
+  elsewhere can sign a visitor out of GridSim when sign-on is on); the sign-in cookie slides over 8 hours
+  (`Auth:SlidingHours`) and is capped at 14 days from sign-in (`Auth:AbsoluteDays`) since GR-732, but its roles are not
+  re-checked against the authority: they are the ones in the ticket minted at sign-in, so a role removed at the authority
+  takes effect at the next sign-in, which is at most 8 hours idle or 14 days in all. Re-validating against the
+  authority on each request is deferred, because it needs a per-provider refresh. (Its `Secure` flag no longer follows the request
+  scheme: with sign-on on it is always set, GR-733.) The ticket and logout endpoints are the estate's shared sign-on
+  protocol, so binding the flow to the browser waits for a protocol version the authority also speaks. Run sign-on
+  only over HTTPS. (`EstateSso`, `Program.cs`.)
 - **Resource limits are per instance, except the session count.** `/api/solve` and `/api/topology` are capped per instance
-  (`GridSim:MaxConcurrentSolves`, 503 when full; `GridSim:SolveTimeoutSeconds`, 504), but the web host passes the solver
-  no cancellation token (the solver itself can be stopped through `PowerFlowOptions.Cancellation`), so a timed-out solve
-  runs on and keeps its slot until it ends, and `/api/topology` still re-lays a non-replay model on
+  (`GridSim:MaxConcurrentSolves`, 503 when full; `GridSim:SolveTimeoutSeconds`, 504), but a solve cannot be interrupted,
+  so a timed-out one runs on and keeps its slot until it ends, and `/api/topology` still re-lays a non-replay model on
   every call; `/ws/sim` limits `step` and `start` frames with a token bucket per socket (`GridSim:WsControlBurst`,
   `GridSim:WsControlRatePerSecond`), not per client; since GR-235 one client (a signed-in subject, or an anonymous
   caller's remote address) holds at most `GridSim:MaxSessionsPerClient` sessions (default 16) inside the global
@@ -485,7 +471,7 @@ lives, so a later release can lift it deliberately.
   treats a ping unanswered for 60 s as a dead connection (`KeepAliveInterval`, `KeepAliveTimeout`), so a silently
   dropped TCP path is detected within about 90 s: pending queries fail and Faulted is raised. A detected loss is
   reconnected only when supervised reconnect is configured (`GridSim:BridgeReconnect` on the web host,
-  `BridgeAutoReconnect` in the desktop app; both off by default).
+  `BridgeAutoReconnect` in the desktop app; both off by default, and the legacy WPF window is not wired).
   (`GridBridgeClient`, `BridgeReconnectSupervisor`.)
 - **Web output conventions.** A NaN or infinite double in any JSON response or `/ws/sim` frame is written as `null`,
   with no flag (the converter reads a number written as a string under the Web defaults, since GR-717). Decided (GR-234):
@@ -514,12 +500,8 @@ lives, so a later release can lift it deliberately.
   only the `.geojson` and `.json` files of its folder since GR-708; two `gda-*` folders that slug alike get distinct
   ids, the later one numbered, as `mp-*` and `run-*` ids do.)
   (`CaseCatalog`, `Program.cs`.)
-- **Licence checks trust the local machine.** GridSim stays offline, so there is no trusted time. Since R5 (#421) the
-  expiry and not-yet-valid checks take "today" as the latest of the clock, the date of the build's source commit and a
-  high-water mark (`licence-seen.txt` beside the licence file, the latest date seen while a key was in use, only ever
-  moved forward), so setting the clock back no longer revives an expired key while that file is kept. Deleting or
-  editing the file, or running an older build with the clock set back, still extends a key, and a clock once set
-  forward by mistake keeps a key expired until the file is deleted (licensing chapter); keys and signed anchors are written in the low-S
+- **Licence checks trust the local machine.** Expiry and not-yet-valid checks read the local clock, so setting the
+  clock back extends a key (as the licensing chapter states); keys and signed anchors are written in the low-S
   ECDSA form since GR-726, but verification still accepts the high-S twin (keys issued before were in either form),
   harmless while there is no revocation list; and a JSON case directory is parsed in full before the
   licence refuses it (a MATPOWER file is refused before the parse, from the bus rows its text declares, GR-712). (The bundled-network hashes are taken afresh on every check, before and after the model is
@@ -540,22 +522,25 @@ lives, so a later release can lift it deliberately.
 - **Some presentation physics lives in the desktop and web projects.** The desktop MACHINE view integrates its own
   narrative quantities (a droop-implied surplus, commanded and delivered torque, a mains-clock accumulator, a narrative
   battery state of charge) and the dashboard runs its own swing studies on a trip; the web has twins of some of them.
-  These are presentation, labelled as such, and not part of the verified Core results; moving them into Core
-  presenters is a refactor for a later release. (`MachineModel`, `DashboardModel`.)
+  These are presentation, labelled as such, and not part of the validated Core results; moving them into Core
+  presenters is a refactor for a later release. (`MachineVm`, `DashboardViewModel`.)
 - **The GENERATION tile shows net positive injection, by definition.** GENERATION is defined as the sum of the positive
   net bus injections, so generation at a bus with local load is reduced by that load, and the derived percentages
-  divide by it. It is kept as defined (owner decision on GR-753): the shared dashboard model reproduces the tile of the WPF app
-  (removed 2026-11-30) exactly and the parity tests freeze it; summing generator output instead would need a generator total carried in the
-  frame and the parity oracle re-baselined. (`DashboardModel`.)
+  divide by it. It is kept as defined (owner decision on GR-753): the shared dashboard model reproduces the WPF tile
+  exactly and the parity tests freeze it; summing generator output instead would need a generator total carried in the
+  frame and the parity oracle re-baselined. (`DashboardModel`, `DashboardViewModel`.)
 - **The GB map is drawn without latitude scaling.** Longitude and latitude are each scaled to the bounding box, which
   stretches Great Britain east-west by about 1.6 times; positions are consistent with each other, distances are not.
   The fix, scaling longitude by the cosine of the box centre's latitude, has to be made in the coastline, the bus
-  locator and the case geography together so buses stay on the coastline, and the app's coastline was copied point for
-  point from the WPF app's (removed 2026-11-30); it is scheduled after RC2 (owner decision on GR-761). (`CoastlineGb`, `GeoLocator`,
+  locator and the case geography together so buses stay on the coastline, and the app's coastline is pinned point for
+  point to the WPF copy; it is scheduled after RC2 (owner decision on GR-761). (`CoastlineGb`, `GeoLocator`,
   `GeographyData`.)
 - **Model switching runs on the UI thread.** Loading a case, laying it out, the licence hash and building the live
   simulation run on the dispatcher thread, and a solve started on the old model is not cancelled by a switch.
   (`MainWindow`.)
+- **Unbound view-model values (WPF only).** The Avalonia OPERATOR tab shows response, net interconnector flow and
+  voltage band in a System strip, and the MARKET tab shows system sell price, day-ahead and NIV in a Prices row. The
+  WPF OPERATOR and MARKET views still show none of these. (`OperatorVm`, `MarketVm`.)
 
 ## GDA data builds
 
@@ -722,7 +707,7 @@ lives, so a later release can lift it deliberately.
   guard (`PresentationMathGuardTests`) scans the presentation assemblies GridSim.Ui and GridSim.Web with the same
   forbidden list, allowing the host's trigonometry only in five display-geometry types that draw and compute nothing
   people read (`PhasorGeometry`, `GaugeGeometry`, `SchematicView`, and the web's `Gauge` and `Phasor` components); a
-  stale allowlist entry fails too. The Avalonia app assemblies themselves are not scanned (the test project does
+  stale allowlist entry fails too. The Avalonia and WPF app assemblies themselves are not scanned (the test project does
   not reference them; their view models live in GridSim.Ui). Its vector list names the reciprocal-estimate intrinsics
   and `Lerp` (GR-861). Since
   1.95.436 a second test requires every `AddScaledRow` call in `src` to name `fastFma: false` literally.
@@ -827,9 +812,9 @@ that close a gap are added beside the old ones.
   `--certificate-password`.
 - **What the SBOMs describe.** Each project SBOM lists the NuGet packages of its project. Since GR-439 the release
   also makes an SBOM of the built web image with Syft (the Ubuntu base's packages and the ASP.NET runtime, checked for
-  both), and adds the bundled .NET runtime to the self-contained
+  both), and adds the bundled .NET runtime (and, for the WPF app, the Windows Desktop runtime) to the self-contained
   CLI and desktop SBOMs as framework components, by name and version, before they are hashed; the runtime's own
-  packages are not itemised. Every self-contained publish of the CLI and the desktop app copies the .NET runtime's own
+  packages are not itemised. Every self-contained publish of the CLI and the two desktop apps copies the .NET runtime's own
   `THIRD-PARTY-NOTICES.TXT` beside the binary as `dotnet-THIRD-PARTY-NOTICES.txt` and fails if it cannot find it
   (GR-892); the container image's runtime notices are still referenced by URL.
 - **Line endings.** `.gitattributes` pins LF for the Dockerfile and `.dockerignore` only, so on a Windows checkout with

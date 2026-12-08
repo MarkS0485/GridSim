@@ -166,8 +166,6 @@ public static class SyntheticGb
     private const double LegacyTxRateMva = 12;   // 11/6.6 kV legacy transformer rating (MVA)
     private const double LadderReactiveToActive = 0.25;   // 33 / 11 / 6.6 kV ladder demand Q / P (pf ~= 0.97)
 
-    private const int MaxSecondaryDraw = 7;   // the per-primary secondary draw is 4 + rng.Next(4): at most 7 (#966)
-
     public static GridModel Build(Options? options = null)
     {
         Options opt = options ?? new Options();
@@ -177,12 +175,6 @@ public static class SyntheticGb
         if (!double.IsFinite(opt.Scale) || opt.Scale <= 0)
             throw new ArgumentOutOfRangeException(nameof(options), opt.Scale,
                 "SyntheticGb: Scale must be a finite number above 0 (it multiplies the 11 kV secondaries per primary; 1.0 ~= 2,000+ buses).");
-        // #966: the largest per-primary draw is MaxSecondaryDraw secondaries; a scale that makes that count overflow an int
-        // used to wrap to a negative (or int.MinValue) count, and the floor of 2 quietly built a tiny network.
-        if (MaxSecondaryDraw * opt.Scale >= int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(options), opt.Scale,
-                $"SyntheticGb: Scale {opt.Scale.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} is too large: " +
-                "the 11 kV secondaries per primary would not fit a 32-bit count.");
         var rng = new Random(opt.Seed);
 
         var buses = new List<Bus>();

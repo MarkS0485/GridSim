@@ -70,11 +70,24 @@ public class ImbalancePriceTraceTests
     }
 
     [Fact]
-    public void The_desktop_market_model_takes_one_sample_per_period_with_the_bridge_tick()
+    public void The_wpf_market_view_takes_one_sample_per_period_with_the_bridge_tick()
     {
-        // Source contract: the market model calls the Core rule with the tick.
+        // Source contract (the WPF project is not loaded by the test host): MarketVm calls the Core rule with the tick,
+        // the dashboard passes the tick through, and the main window reads it from RawDataReceived.
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/MarketVm.cs moved to
+        // src/GridSim.Ui/Tabs/Market/MarketModel.cs; assertions unchanged, and strengthened: the WPF view-model must
+        // derive from that model and keep no price history of its own.
         string vm = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "Market", "MarketModel.cs");
         Assert.Contains("ImbalancePriceTrace.Append(_priceHist, ip, at, ref _pricePeriod)", vm, StringComparison.Ordinal);
         Assert.DoesNotContain("_priceHist.Add(", vm, StringComparison.Ordinal);
+        string adapter = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "Views", "MarketVm.cs");
+        Assert.Contains("public sealed class MarketVm : MarketModel", adapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("_priceHist", adapter, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImbalancePriceTrace.Append(", adapter, StringComparison.Ordinal);
+        string dash = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "DashboardViewModel.cs");
+        Assert.Contains("Market.SetMarketData(mk, tickUtc);", dash, StringComparison.Ordinal);
+        string win = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "MainWindow.xaml.cs");
+        Assert.Contains("client.RawDataReceived += (f, mix, wx, ics, ts)", win, StringComparison.Ordinal);
+        Assert.Contains("_vm.UpdateMarketData(op, mk, _bridgeTickUtc);", win, StringComparison.Ordinal);
     }
 }

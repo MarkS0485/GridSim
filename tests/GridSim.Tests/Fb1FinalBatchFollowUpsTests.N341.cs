@@ -154,11 +154,11 @@ public sealed partial class Fb1FinalBatchFollowUpsTests
     {
         (GridModel model, PowerFlowResult pf, double[] xdp) = Case9At60();
         CctBracket five = ClassicalInit.CriticalClearingBracket(model, pf, xdp, 7, holdNonMachines: true);
-        Assert.Equal((161, (int?)162, (int?)null, false), (five.StableSteps, five.UnstableSteps, five.PocketStableSteps, five.UnstableAtZero));
-        Assert.Equal(0.322, five.StableSeconds);   // 275 * 0.002 rounds to the double nearest 0.55
+        Assert.Equal((275, (int?)276, (int?)279, false), (five.StableSteps, five.UnstableSteps, five.PocketStableSteps, five.UnstableAtZero));
+        Assert.Equal(0.55, five.StableSeconds);   // 275 * 0.002 rounds to the double nearest 0.55
 
         CctBracket twenty = ClassicalInit.CriticalClearingBracket(model, pf, xdp, 7, holdNonMachines: true, postClearWindowSeconds: 20.0);
-        Assert.Equal((159, (int?)160, (int?)null, false),
+        Assert.Equal((218, (int?)219, (int?)null, false),
             (twenty.StableSteps, twenty.UnstableSteps, twenty.PocketStableSteps, twenty.UnstableAtZero));
         Assert.True(twenty.StableSteps < five.StableSteps);
     }

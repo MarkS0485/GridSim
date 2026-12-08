@@ -95,7 +95,7 @@ internal static class SubstationStateCommand
                     cg = CgmesSubstationReader.Read(archive, new CgmesReadOptions(baseMva));
                     model = cg.Model;
                 }
-                else model = SubstationJson.Read(GridSim.Core.IO.InputFile.ReadAllText(casePath));
+                else model = SubstationJson.Read(File.ReadAllText(casePath));
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
 
@@ -114,16 +114,8 @@ internal static class SubstationStateCommand
             if (sequence is not null)
             {
                 if (!File.Exists(sequence)) { Console.Error.WriteLine($"error: {verb}: sequence file '{sequence}' does not exist."); return CliExit.InputError; }
-                // #374 studies-012: read under the side-file size limit (as File.ReadAllText reads: UTF-8, a byte order mark
-                // honoured), and an unreadable file (access denied, a sharing violation) is an input error like a malformed
-                // one, not an internal error.
-                try
-                {
-                    using var sequenceReader = new StreamReader(GridSim.Core.Security.SideFile.OpenRead(Path.GetFullPath(sequence),
-                        GridSim.Core.Security.SideFile.DocumentMaxBytes, "--sequence"), System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                    actions = ReadSequence(sequenceReader.ReadToEnd());
-                }
-                catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"error: {verb}: {sequence}: {ex.Message}"); return CliExit.InputError; }
+                try { actions = ReadSequence(File.ReadAllText(sequence)); }
+                catch (Exception ex) when (ex is InvalidDataException or JsonException) { Console.Error.WriteLine($"error: {verb}: {sequence}: {ex.Message}"); return CliExit.InputError; }
             }
 
             // F10: the one licence choke point (Gated). The projected case is a user model like any other: the tier's bus limit applies
@@ -223,8 +215,7 @@ internal static class SubstationStateCommand
     /// <summary>Reads a <c>gridsim-switching-sequence/1</c> file: {"schema", "steps": [{"action": "open"|"close", "switch": id, "note"?}]}, strictly.</summary>
     internal static IReadOnlyList<SwitchingAction> ReadSequence(string json)
     {
-        // #746: a key given twice ("action", "switch") is refused: it let one copy silently decide the operation.
-        using JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = false, AllowDuplicateProperties = false });
+        using JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = false });
         JsonElement root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("the sequence must be a JSON object.");
         foreach (JsonProperty p in root.EnumerateObject())

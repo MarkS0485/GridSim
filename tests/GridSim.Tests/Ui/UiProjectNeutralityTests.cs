@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests.Ui;
 
 /// <summary>
-/// UI programme Phase 0.2: GridSim.Ui is the platform-neutral half of the desktop app, shared by the Avalonia app (and, until it was removed, the WPF app) and
+/// UI programme Phase 0.2: GridSim.Ui is the platform-neutral half of the desktop app, shared by the WPF app now and
 /// by the planned Avalonia app (desktop and mobile) later. It must never take a dependency on a user-interface
 /// framework: not WPF (System.Windows, PresentationFramework, PresentationCore, WindowsBase, System.Xaml), not Windows
 /// Forms, not Avalonia. These tests check that three ways, so no single loophole lets one in: the built assembly's

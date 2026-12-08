@@ -118,10 +118,8 @@ public static class UnitRelayAssessment
                 return NotCheckable(st, g, gen.Name!, $"{hv}, and a fault snapshot carries no current for the unit, so the machine terminal voltage its VTs read cannot be recovered");
             if (!solved)
                 return NotCheckable(st, g, gen.Name!, $"{hv}, and the state carries no solved output for the unit, so the machine terminal voltage its VTs read cannot be recovered");
-            // protection-004 (#76): a unit with no rating (MBase 0 or below) is not checkable either, as 32 and 40 refuse it;
-            // the system base used to stand in for the rating the unit transformer reactance is on, without a word.
-            if (!(gen.MBase > 0.0) || !double.IsFinite(gen.MBase))
-                return NotCheckable(st, g, gen.Name!, $"the unit has no rating (MBase {gen.MBase.ToString("R", CultureInfo.InvariantCulture)} MVA), so the unit transformer reactance has no base");
+            if (!double.IsFinite(gen.MBase))
+                return NotCheckable(st, g, gen.Name!, $"the unit's rating is not finite (MBase {gen.MBase.ToString("R", CultureInfo.InvariantCulture)} MVA), so the unit transformer reactance has no base");
             double vhv = ctx.Vm[bi];
             if (!(vhv > 0.0))
                 return NotCheckable(st, g, gen.Name!, $"{hv}, and its solved voltage is {F(vhv)} pu, so the unit's current is undefined");

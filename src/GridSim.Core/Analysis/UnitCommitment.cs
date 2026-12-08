@@ -127,10 +127,7 @@ public sealed record UcResult(
 /// <item>Capacity: P &lt;= Pmax u (and P &gt;= Pmin u by construction).</item>
 /// <item>Logic: u(t) - u(t-1) = v(t) - w(t), from the unit's initial state.</item>
 /// <item>Minimum up / down time (Rajan and Takriti): the starts in the last UT periods &lt;= u(t); the stops in the last
-/// DT periods &lt;= 1 - u(t); a unit inside its initial minimum time is held in its state. The windows are horizon-local
-/// (GPT #1005): a start or stop within UT / DT periods of the end is held only to the last period, with no carry-over
-/// obligation beyond the horizon; a rolling study carries the end state into the next run's InitiallyOn /
-/// InitialPeriods.</item>
+/// DT periods &lt;= 1 - u(t); a unit inside its initial minimum time is held in its state.</item>
 /// <item>Ramps: P(t) - P(t-1) &lt;= RU u(t-1) + max(RU, Pmin) v(t), and the mirror for falling output with stops.</item>
 /// <item>Spinning reserve: sum_g (Pmax u - P) &gt;= reserve(t).</item>
 /// <item>Network: each rated branch's DC flow, PTDF x generation plus the flow the loads alone drive (from the same DC
@@ -161,16 +158,6 @@ public static class UnitCommitment
             throw new ArgumentOutOfRangeException(nameof(options), options.PeriodHours, "The period length must be a finite number of hours above 0.");
         if (options.QuadraticSegments < 1)
             throw new ArgumentOutOfRangeException(nameof(options), options.QuadraticSegments, "A quadratic cost needs at least one segment.");
-        // GPT #1007: the column cap is checked before any horizon-sized allocation (the period arrays included). Every
-        // unit has at least three columns per period (on, start, stop), so a problem with more than MaxColumns / 3
-        // unit-periods could never pass the cap checked after the build; it is refused here, in long arithmetic.
-        if (options.MaxColumns < 1)
-            throw new ArgumentOutOfRangeException(nameof(options), options.MaxColumns, "Unit commitment: the column limit must be at least 1.");
-        int unitCount = model.Generators.Count;
-        long leastColumns = 3L * unitCount * T;
-        if (leastColumns > options.MaxColumns)
-            throw new ArgumentException(FormattableString.Invariant(
-                $"Unit commitment: at least {leastColumns} columns ({unitCount} unit(s) x {T} period(s) x 3) exceed the limit of {options.MaxColumns}; shorten the horizon or raise the limit."), nameof(options));
         double[] scale = options.DemandScale ?? Enumerable.Repeat(1.0, T).ToArray();
         double[] reserve = options.ReserveMw ?? new double[T];
         if (scale.Length != T) throw new ArgumentException(FormattableString.Invariant($"Unit commitment: {scale.Length} demand scale(s) for {T} period(s)."), nameof(options));
@@ -193,7 +180,7 @@ public static class UnitCommitment
 
         var notes = new List<string>();
         var units = new Unit[G];
-        for (int g = 0; g < G; g++) units[g] = BuildUnit(gens[g], g, options.Units?[g] ?? new UcUnitData(), options.QuadraticSegments, notes, options.MaxColumns);
+        for (int g = 0; g < G; g++) units[g] = BuildUnit(gens[g], g, options.Units?[g] ?? new UcUnitData(), options.QuadraticSegments, notes);
 
         double loadMw = model.Buses.Sum(b => b.Pd);
         // B33: the buses' shunt conductance Gs is a constant-power DC load. It is a shunt, not demand, so the period load
@@ -522,7 +509,7 @@ public static class UnitCommitment
     private sealed record Unit(string Name, double Pmin, double Pmax, double[] SegmentLength, double[] SegmentSlope,
         double FixedCostPerHour, double StartupCost, bool MustRun, UcUnitData Data);
 
-    private static Unit BuildUnit(Generator gen, int g, UcUnitData d, int quadSegments, List<string> notes, int maxColumns)
+    private static Unit BuildUnit(Generator gen, int g, UcUnitData d, int quadSegments, List<string> notes)
     {
         string name = gen.Name ?? $"gen {g} (bus {gen.Bus})";
         double pmin = gen.Pmin, pmax = gen.Pmax;
@@ -559,11 +546,6 @@ public static class UnitCommitment
             }
             else if (curve.Quadratic != 0)
             {
-                // GPT #831: a quadratic unit with a range gives quadSegments columns per period, so a segment count above
-                // the column cap could never pass it; refuse it before the break points are allocated.
-                if (pmax > pmin && quadSegments > maxColumns)
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"Unit commitment: unit {name}'s {quadSegments} quadratic segments exceed the column limit of {maxColumns}; use fewer segments or raise the limit."));
                 for (int k = 1; k < quadSegments; k++) xs.Add(pmin + (pmax - pmin) * k / quadSegments);
             }
             if (pmax > pmin) xs.Add(pmax);

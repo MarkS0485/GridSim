@@ -16,16 +16,11 @@ public static class InertiaModelSelector
     /// solver): the inertia model is an explicit user choice, defaulting to
     /// <see cref="InertiaModel.LumpedScalar"/>.
     /// </summary>
-    public static InertiaModel Resolve(InertiaModel kind) => Defined(kind);
-
-    /// <summary>#1333: an undefined number was built and labelled as the lumped model while reported as itself; it is refused.</summary>
-    private static InertiaModel Defined(InertiaModel kind) => Enum.IsDefined(kind) ? kind
-        : throw new ArgumentOutOfRangeException(nameof(kind), kind, "The inertia model must be LumpedScalar or Distributed.");
+    public static InertiaModel Resolve(InertiaModel kind) => kind;
 
     /// <summary>Build the model for <paramref name="kind"/>, with a human-readable label for the UI.</summary>
     public static (IInertiaModel model, InertiaModel resolved, string label) Create(InertiaModel kind)
     {
-        kind = Defined(kind);
         IInertiaModel model = kind switch
         {
             InertiaModel.Distributed => new DistributedInertiaModel(),
@@ -35,7 +30,7 @@ public static class InertiaModelSelector
     }
 
     /// <summary>The model's display name.</summary>
-    public static string Label(InertiaModel kind) => Defined(kind) switch
+    public static string Label(InertiaModel kind) => kind switch
     {
         InertiaModel.Distributed => "Distributed (multi-domain)",
         _ => "Lumped scalar (COI)",

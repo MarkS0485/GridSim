@@ -98,8 +98,6 @@ public static class GridCodeExtRequirements
         if (pts.Length != 2) throw new InvalidDataException("extension file: ffci.retainedVoltageLine.points must hold two points.");
         JsonElement env = Obj(f, "envelope");
         var envelope = Arr(env, "points").Select(p => (Num(p, "seconds"), Num(p, "fraction"))).ToArray();
-        // #802: the check reads the first point (the envelope's leading zero part); an empty list crashed it at evaluation.
-        if (envelope.Length == 0) throw new InvalidDataException("extension file: ffci.envelope.points must hold at least one point.");
         for (int i = 1; i < envelope.Length; i++)
             if (!(envelope[i].Item1 > envelope[i - 1].Item1)) throw new InvalidDataException("extension file: ffci.envelope.points must increase in time.");
         JsonElement blocking = Obj(f, "blocking");

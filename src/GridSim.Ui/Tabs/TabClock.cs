@@ -8,8 +8,8 @@ namespace GridSim.Ui.Tabs;
 /// set from the frame's hour. A front end that feeds a tab straight from its run pipeline, without going through the
 /// dashboard, needs exactly the same string, so the formula is written here once, character for character the
 /// dashboard's: the whole hour and the whole minute of <see cref="SimFrame.Hour"/>, each two digits.
-/// <para>UiTabsBatch2ParityTests (retired with WPF, 2026-12-01) pinned this against <c>DashboardModel.Clock</c> after an <c>Update</c> for every minute
-/// of a day and for awkward hours, so the two did not drift apart; with WPF gone this is the only clock.</para>
+/// <para>UiTabsBatch2ParityTests pins this against <c>DashboardModel.Clock</c> after an <c>Update</c> for every minute
+/// of a day and for awkward hours, so the two can never drift apart.</para>
 /// </summary>
 public static class TabClock
 {

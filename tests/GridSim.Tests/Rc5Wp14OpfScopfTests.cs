@@ -180,7 +180,7 @@ public sealed class Rc5Wp14OpfScopfTests
     [Theory]
     [InlineData("acopf-opt case9 --objective cost", "9a0e0a73c811bcc501d00f69adc2c6220af46df9d64268e9c483b4bd30b8eaee", "3f38afc98b71e598edab08d4c7eefc911e8e207391c410df5bfd603fea52c619")]
     [InlineData("acopf-opt case9 --objective losses", "e1636335c750b224d290a5190cedd7d618960c443d645b82498d3d316ab1c7e6", "e9c6e8d931a695a83e2e470347abcbb39af2a2cc815bd85e93c9b2886d807e2f")]
-    [InlineData("acopf-opt case9 --objective rpo", "bc33168484e23d795c112042ef148c09596682d996d1b635a210e351b56e8669", "f3786acd69ed083be8014b68500de6d9f770082da13d0b12c8613873dc62577f")]   // re-pinned RC6 (D3 #998, box-measured): the held units sit inside [Pmin, Pmax], so their multipliers are the solve's fixing multipliers (Pfix), not Pmin shadow prices; B160 had recorded the hold's price labelled as Pmin
+    [InlineData("acopf-opt case9 --objective rpo", "937da210fb2512936d25f0f464be53caf235f275189ee20d1d0bd4931f04cab1", "1d7ebbe6ed165e3621c1be0d652b385dfca98e48d2761cd0afbf28083701a06d")]
     [InlineData("acopf-opt case30 --objective cost", "14a50a580f1d71175376688a7823d027e4c6332dfdd07a14cab4258761e4718a", "bdaec3137f8e5f10300896e93729f2c93259db591b56cd11d404e3e2ecdb7a1e")]
     [InlineData("acopf-opt case30 --objective losses", "ef82a162fb68c121f3e0d79d274c570eac95f6cf8c442c1c45af12a7895251c5", "838cfa9c5f450e84910ffe15cb82a64295f3036e509e33e1bca13fea3b2ada39")]
     // case30 rpo ends in a numerical failure (exit 3, no result file) in 2.1.107 as well; its console is pinned.
@@ -199,16 +199,9 @@ public sealed class Rc5Wp14OpfScopfTests
             string outFile = Path.Combine(dir, "out.json");
             string[] args = command.Split(' ').Select(t => t == "SHUNT" ? shunt : t).Concat(new[] { "--out", outFile }).ToArray();
             CliProcess.Result r = CliProcess.RunBuilt(args);
-            // Box run 1 (2026-12-06): every value is compared before any fails and the message carries the full SHAs (the
-            // string assert truncated them to 41 characters, so the rpo row's moved console SHA could not be re-pinned).
-            // The rpo row is expected to move under D3 #998 (Pfix labels; proof in the deferred-decisions log): its held
-            // units are interior (163 MW in 10..300, 85 MW in 10..270), so complementary slackness forces their Pmin
-            // multipliers to 0, and the B160 pin recorded an equality price labelled Pmin.
-            string console = ConsoleSha(r.StdOut);
-            string? json = File.Exists(outFile) ? Sha(File.ReadAllBytes(outFile)) : null;
-            int exit = jsonSha is null ? 3 : 0;
-            Assert.True(console == consoleSha && json == jsonSha && r.ExitCode == exit,
-                $"{command}: exit {r.ExitCode} (pinned {exit}), console {console} (pinned {consoleSha}), json {json ?? "none"} (pinned {jsonSha ?? "none"})");
+            Assert.Equal(consoleSha, ConsoleSha(r.StdOut));
+            if (jsonSha is null) { Assert.Equal(3, r.ExitCode); Assert.False(File.Exists(outFile)); }
+            else { Assert.Equal(0, r.ExitCode); Assert.Equal(jsonSha, Sha(File.ReadAllBytes(outFile))); }
         }
         finally { Directory.Delete(dir, true); }
     }

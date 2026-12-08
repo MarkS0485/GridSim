@@ -73,7 +73,7 @@ public sealed class Pss1a
         if (lead == 0.0 && lag == 0.0) return null;
         if (lag == 0.0)
             throw new System.ArgumentOutOfRangeException(lagName,
-                FormattableString.Invariant($"PSS1A {lagName} = 0 with {leadName} = {lead} is a pure derivative (improper); set both to 0 to switch the stage off."));
+                $"PSS1A {lagName} = 0 with {leadName} = {lead} is a pure derivative (improper); set both to 0 to switch the stage off.");
         return new LeadLag(lead, lag);
     }
 

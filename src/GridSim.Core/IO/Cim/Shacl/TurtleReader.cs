@@ -365,7 +365,7 @@ public static class TurtleReader
             Next();
             if (_i + n > s.Length) throw Error("a \\u escape is cut short");
             string hex = s.Substring(_i, n);
-            if (!int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int cp) || cp > 0x10FFFF || cp is >= 0xD800 and <= 0xDFFF) throw Error($"'{hex}' is not a code point");   // #357: a surrogate is not a scalar value
+            if (!int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int cp) || cp > 0x10FFFF) throw Error($"'{hex}' is not a code point");
             Advance(n);
             return char.ConvertFromUtf32(cp);
         }

@@ -126,20 +126,26 @@ Console.Error.WriteLine($"GridSim.Web: script policy: {scriptCsp.Description}");
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// ---- Data protection and the app's own cookie ----------------------------------------------------------------------
-// D8 (2026-12-06): the shared estate sign-in cookie reader is retired and removed (Mark), as the estate single sign-on
-// was. Auth:ApplicationName, Auth:CookieName and Auth:CookieDomain are no longer read: the data-protection application
-// name is always the product name (SiteSettings.DefaultApplicationName, "GridSim"), the cookie always
-// .AspNetCore.Identity.Application and host-only. Those were the defaults, so a standalone deployment behaves exactly
-// as before. Every page stays fully usable anonymously.
-// Auth:KeysDirectory stays: it is where this app keeps its OWN data-protection key ring (its cookie, antiforgery tokens
-// and circuits; the container mounts /keys there). Unset, the ring is App_Data/keys under the content root, as before.
-var authAppName = GridSim.Web.Site.SiteSettings.DefaultApplicationName;
+// ---- Shared estate single-sign-on: lightweight CONSUMER (recognise only) ------------------------
+// This is a public raw-replay demo with no user store of its own. It joins the estate SSO purely to
+// RECOGNISE a visitor who is already signed in on the parent domain - nothing is forced, no login/
+// register UI is added, no Identity DB is touched. The estate auth cookie is a self-contained,
+// DataProtection-encrypted cookie: to DECRYPT it we only need (1) the SAME key ring, (2) the SAME
+// application name and (3) a cookie authentication scheme bound to the SAME cookie name/domain.
+// All of this is ADDITIVE - every page stays fully accessible anonymously.
+//
+// KeysDirectory MUST point at the shared estate key ring on the host (the same folder the estate's login site
+// persists) for decryption to succeed; if it is unset we fall back to a local dir, which simply means
+// the estate cookie won't decrypt and every visitor is treated as anonymous - the app still runs.
+// N087: the application name is a deployment setting. Unset, it is the neutral product name (SiteSettings.
+// DefaultApplicationName, "GridSim"); before N087 the code fell back to one specific estate's name, so every
+// deployment silently shared that estate's cookie-protection purpose. An estate deployment sets Auth__ApplicationName.
+var authAppName = builder.Configuration["Auth:ApplicationName"];
+if (string.IsNullOrWhiteSpace(authAppName)) authAppName = GridSim.Web.Site.SiteSettings.DefaultApplicationName;
 var authKeysDir = builder.Configuration["Auth:KeysDirectory"];
 if (string.IsNullOrWhiteSpace(authKeysDir))
     authKeysDir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
-// R5 (#422): a key folder created here is owner-only off Windows; an existing one keeps its mode (see below).
-GridSim.Web.Site.KeyRingProtection.EnsureKeysDirectory(authKeysDir);
+Directory.CreateDirectory(authKeysDir);
 // D-DOC-064: the key ring is encrypted at rest with the platform's protector (DPAPI on Windows, a certificate where
 // Auth:KeyCertificatePath is set), chosen by Auth:KeyProtection and checked here, before anything else is built, so a
 // setting that cannot be honoured stops start-up naming itself. See Site/KeyRingProtection.cs for every mode.
@@ -152,9 +158,6 @@ GridSim.Web.Site.KeyRingProtection.Plan keyPlan =
     GridSim.Web.Site.KeyRingProtection.Resolve(builder.Configuration, OperatingSystem.IsWindows(), startupSecrets);
 GridSim.Web.Site.KeyRingProtection.RequireEncryptedIfAsked(builder.Configuration, keyPlan);   // Auth:RequireKeyProtection (opt-in)
 Console.Error.WriteLine(keyPlan.LogLine);
-// R5 (#422): an unencrypted ring in a folder other accounts can enter is named, with the fix.
-if (GridSim.Web.Site.KeyRingProtection.FolderAccessWarningFor(authKeysDir, keyPlan) is { } keyFolderWarning)
-    Console.Error.WriteLine(keyFolderWarning);
 IDataProtectionBuilder dataProtection = builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(authKeysDir))
     .SetApplicationName(authAppName);
@@ -165,13 +168,23 @@ GridSim.Web.Site.SessionCookieSettings sessionCookie = GridSim.Web.Site.SessionC
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddCookie(IdentityConstants.ApplicationScheme, options =>
     {
-        // D8: the name and host-only scope the defaults always gave (Auth:CookieName / Auth:CookieDomain retired).
-        options.Cookie.Name = ".AspNetCore.Identity.Application";
+        var cookieName = builder.Configuration["Auth:CookieName"];
+        options.Cookie.Name = string.IsNullOrWhiteSpace(cookieName)
+            ? ".AspNetCore.Identity.Application"
+            : cookieName;
+
+        var cookieDomain = builder.Configuration["Auth:CookieDomain"];
+        if (!string.IsNullOrWhiteSpace(cookieDomain)) options.Cookie.Domain = cookieDomain;
 
         options.Cookie.SameSite = SameSiteMode.Lax;
-        // The estate single sign-on (GR-733 made its cookie always Secure) was retired and removed on 2026-12-06. This app
-        // issues no sign-in cookie of its own, so the policy is the one it always had with sign-on off.
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // GR-733 (October 2026): with sign-on on, the sign-in cookie is ALWAYS Secure. It used to follow the request
+        // scheme (SameAsRequest), so behind a proxy that does not send X-Forwarded-Proto (or one GridSim:TrustedProxies
+        // does not trust) the estate sign-in cookie went out without Secure and could be sent over plain http. Sign-on
+        // is documented as HTTPS-only, so nothing valid changes; with sign-on off this app issues no sign-in cookie of
+        // its own and the policy stays as it was.
+        options.Cookie.SecurePolicy = builder.Configuration.GetValue<bool>("Sso:Enabled")
+            ? CookieSecurePolicy.Always
+            : CookieSecurePolicy.SameAsRequest;
         options.SlidingExpiration = true;
         // GR-732: the idle window (Auth:SlidingHours, default 8) and the absolute cap from sign-in (Auth:AbsoluteDays,
         // default 14), read and checked once above. The cap is enforced from a sign-in time stored inside the cookie,
@@ -182,7 +195,9 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
         // Demo app: never bounce anyone to a login form - an unauthenticated visitor is simply anonymous.
         // D-DOC-170: this app serves no login or access-denied page, so a challenge must not redirect to the cookie
         // handler's defaults (/Account/Login, /Account/AccessDenied), which answered "Nothing at this address". A
-        // challenge here answers 401 and a forbid 403, with no redirect.
+        // challenge here answers 401 and a forbid 403, with no redirect. An SSO client (Sso:Enabled with an Authority)
+        // replaces the login answer with the redirect to the authority's /sso/bridge (EstateSso.AddEstateSso, which
+        // configures these options after this block).
         options.Events.OnRedirectToLogin = ctx =>
         {
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -194,6 +209,20 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
             return Task.CompletedTask;
         };
     });
+
+// D-DOC-170: GridSim is never the SSO AUTHORITY. The authority's /sso/bridge challenges a visitor who is not signed in,
+// and this app has no login page to send them to, so Sso:IsAuthority=true could only ever produce a dead end. Refused at
+// start-up with the reason, rather than discovered by the first visitor. (The shared EstateSso code keeps its authority
+// branch for the estate's own login site.)
+if (builder.Configuration.GetValue<bool>("Sso:Enabled") && builder.Configuration.GetValue<bool>("Sso:IsAuthority"))
+    throw new InvalidOperationException(
+        "GridSim.Web: configuration setting Sso:IsAuthority=true is not supported: GridSim has no login page, so it cannot mint SSO tickets. Point Sso:Authority at the estate's login site instead.");
+
+// D-DOC-171: Sso:PublicOrigin, when set, must be a bare http(s) origin; checked here so a typo stops start-up.
+WebSite.Data.Sso.EstateSso.ValidatePublicOrigin(builder.Configuration["Sso:PublicOrigin"]);
+
+// ---- Cross-domain SSO (client): federate login to the estate authority; host-only session. ----
+WebSite.Data.Sso.EstateSso.AddEstateSso(builder.Services, builder.Configuration);
 
 builder.Services.AddAuthorization();
 // GR-235: the dashboard reads the caller's remote address through this, to count its sessions against the per-client quota.
@@ -467,7 +496,7 @@ if (replayOnly)
 }
 
 // Behind nginx (loopback) terminating TLS - honour X-Forwarded-Proto/For so the request is seen as
-// https. ADDITIVE: harmless for direct/local requests too.
+// https (the SSO cookie itself is always Secure since GR-733). ADDITIVE: harmless for direct/local requests too.
 // N226 (October 2026): only from the proxies GridSim:TrustedProxies names (default loopback; Docker Compose sets
 // "loopback,private" because the host proxy reaches the container from the bridge gateway). Before N226 both known
 // lists were cleared, which believes the headers from ANY caller. A malformed value stops start-up naming the setting.
@@ -491,7 +520,7 @@ app.UseForwardedHeaders(fwd);
 
 app.UseStaticFiles();
 
-// Recognise the app's own cookie (decrypt-only; no forced auth). Placed after static files
+// Recognise the shared estate login cookie (decrypt-only; no forced auth). Placed after static files
 // and before antiforgery/endpoints so User is populated for every component that reads it.
 app.UseAuthentication();
 app.UseAuthorization();
@@ -567,11 +596,10 @@ app.MapGet("/compliance", () =>
         buildHash = a.BuildHash,
         sbomSha256 = a.SbomSha256,
         manifestHash = a.ManifestHash,
-        // #142: the one release rule (a CI release build whose commit is a full git object name), as BuildStatus reads it.
-        releaseBuild = a.IsExactRelease,
+        releaseBuild = a.IsReleaseBuild,
         // Bug #176: the source-tree state the build stamped (clean, dirty or unknown), and why it is not a release build.
         sourceTree = a.SourceTree,
-        notReleaseReason = a.ReleaseRefusalReason,
+        notReleaseReason = a.NotReleaseReason,
         inScopeControls = a.InScopeControlCount,
         achievedControls = a.AchievedControlCount,
         compliant = a.IsCompliant,
@@ -619,6 +647,8 @@ app.MapGet("/health", (IServiceProvider sp) =>
 // 'self') on every page; it is given the configured value so the pages carry the same framing rule as every other answer.
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = securityHeaders.FrameAncestors);
+
+WebSite.Data.Sso.EstateSso.MapEstateSso(app);
 
 app.Run();
 

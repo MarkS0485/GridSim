@@ -107,11 +107,9 @@ public sealed class ShellActions : IShellActions
         var skipped = new List<string>();
         (List<ModelSource> _, ModelSource selected) =
             CaseChoice.WithRunFolder(_options.DiscoverCases(_vm.Settings, skipped), dir);
-        _vm.ProblemText = null;
-        // #1469: recorded for this session only once the Author-mode prompt (if any) let the load go ahead; a Cancel there
-        // left the folder unopened, so it does not join the Open case list.
-        if (!await _vm.LoadCaseUnlessAuthorKeptAsync(selected).ConfigureAwait(true)) return;
         if (!_vm.OpenedRunFolders.Contains(dir, StringComparer.OrdinalIgnoreCase)) _vm.OpenedRunFolders.Add(dir);
+        _vm.ProblemText = null;
+        await _vm.LoadCaseAsync(selected).ConfigureAwait(true);
     }
 
     // ======================================== Shell slice (v2 + pickers, 2026-10-20) ========================================
@@ -198,14 +196,12 @@ public sealed class ShellActions : IShellActions
     // the picker does not list it twice), and it is loaded through the one load path.
     private async Task OpenSessionCaseAsync(ModelSource source, string folder)
     {
+        if (!_vm.OpenedCases.Any(s => s.SameSourceAs(source))) _vm.OpenedCases.Add(source);
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (!_vm.OpenedFolders.Contains(full, StringComparer.OrdinalIgnoreCase)) _vm.OpenedFolders.Add(full);
         ModelSource selected = _vm.Sources.FirstOrDefault(s => s.SameSourceAs(source)) ?? source;
         _vm.ProblemText = null;
-        // #1469: recorded for this session only once the Author-mode prompt (if any) let the load go ahead; a Cancel there
-        // left the case unopened, so neither it nor its folder joins the Open case list.
-        if (!await _vm.LoadCaseUnlessAuthorKeptAsync(selected).ConfigureAwait(true)) return;
-        if (!_vm.OpenedCases.Any(s => s.SameSourceAs(source))) _vm.OpenedCases.Add(source);
-        if (!_vm.OpenedFolders.Contains(full, StringComparer.OrdinalIgnoreCase)) _vm.OpenedFolders.Add(full);
+        await _vm.LoadCaseAsync(selected).ConfigureAwait(true);
     }
 
     // The catalogue list plus this session's hand-opened cases and the v2 manifests in the folders the user opened (each

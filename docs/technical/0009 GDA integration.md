@@ -560,8 +560,8 @@ a daily shape with trough 0.60 at 04:00 and peak 1.00 at 16:00.
 *Per step.* For step `i`:
 
 1. `step.ApplyTo(base)`. Without per-bus factors this is `GridScenario.AtLoad`: every bus `Pd` and `Qd` scaled by the
-   factor, every generator not on a slack bus scaled by the factor, then `Dispatcher.Balance` re-balances each
-   island's slack. With per-bus factors each listed bus is scaled by its own factor, then `Dispatcher.Balance`.
+   factor, every generator not on the first slack bus scaled by the factor, then `Dispatcher.Balance` re-balances the
+   slack. With per-bus factors each listed bus is scaled by its own factor, then `Dispatcher.Balance`.
 2. With storage, `StorageFleet.Advance` and `Apply` inject the hypothetical sites. The step length is the gap to the next
    timestamp (the last step reuses the previous gap; a one-step series uses 0.5 h), floored at `GdaMinStepHours`
    (1e-6 h).
@@ -1423,7 +1423,7 @@ is what a bridge `state` frame carries for the `estimated` source.
 - [ch. 6, State estimation](<0006 State estimation.md>) - the WLS formulation, the chi-square test and the `estimate` verb the estimated-state builder drives
 - [ch. 8, Provenance and invariants](<0008 Provenance and invariants.md>) - `ProvenanceTag` and the forward-inference guard the bridge enforces
 - [ch. 10, File and wire formats](<0010 File and wire formats.md>) - field-by-field schemas for the bridge messages, the case files and the lake products
-- [ch. 11, Validation](<0011 Validation.md>) - how the estimated history is verified and closed
+- [ch. 11, Validation](<0011 Validation.md>) - how the estimated history is validated and closed
 - [ch. 13, Asset dynamics data grounding](<0013 Asset-dynamics data grounding.md>) - the passive plant a replay can run
 - [ch. 27, Battery energy storage](<0027 Battery energy storage.md>) - the storage model behind `--bess`
 - [ch. 22, Estimating GB history](<../manual/0022 Estimating GB history.md>) - running the GDA pipeline day by day

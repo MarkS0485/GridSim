@@ -15,8 +15,8 @@ namespace GridSim.Tests;
 ///   - the bracket is at step resolution: clearing at the CCT holds synchronism in a direct Study, and clearing
 ///     one step later loses it (so the reported number means exactly what the CLI says it means);
 ///   - the dense and sparse network paths give the same bracket, bit-for-bit;
-///   - the WSCC-9 bus-7 value with the CLI's synthesised GENROU data is exactly 0.35000000000000003 s (175 steps of 2 ms; 0.604 s, 302 steps, before #350),
-///     where, on the pre-#350 data, the old continuous bisection gave 0.6039981842041016 s.
+///   - the WSCC-9 bus-7 value with the CLI's synthesised GENROU data is exactly 0.604 s (302 steps of 2 ms),
+///     where the old continuous bisection gave 0.6039981842041016 s.
 /// </summary>
 public class RmsCctStepQuantisedTests
 {
@@ -46,16 +46,16 @@ public class RmsCctStepQuantisedTests
     }
 
     [Fact]
-    public void Case9_bus7_cct_is_exactly_175_steps()
+    public void Case9_bus7_cct_is_exactly_302_steps()
     {
         (GridModel model, PowerFlowResult pf, IReadOnlyList<SubtransientInit.MachineData> data) = Case9();
         CctBracket b = RmsTransientStability.CriticalClearingBracket(model, pf, data, 7);
         Assert.False(b.UnstableAtZero);
-        Assert.Equal(175, b.StableSteps);
-        Assert.Equal(176, b.UnstableSteps);
+        Assert.Equal(302, b.StableSteps);
+        Assert.Equal(303, b.UnstableSteps);
         Assert.True(b.AtStepResolution);
-        Assert.Equal(175 * Step, b.StableSeconds);
-        Assert.Equal(0.35000000000000003, b.StableSeconds);   // 175 * 0.002 rounds to 0.35000000000000003 (#449: renamed from _302_steps, the pre-#350 value)
+        Assert.Equal(302 * Step, b.StableSeconds);
+        Assert.Equal(0.604, b.StableSeconds);   // 302 * 0.002 rounds to the double nearest 0.604
         Assert.Equal(b.StableSeconds, RmsTransientStability.CriticalClearingTimeSeconds(model, pf, data, 7));
     }
 

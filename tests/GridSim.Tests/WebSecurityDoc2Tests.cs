@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using GridSim.Web.Sessions;
@@ -11,17 +12,19 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WebSite.Data.Sso;
 using Xunit;
 
 namespace GridSim.Tests;
 
 /// <summary>
 /// DOC-2 (docs-session findings, stream 2), the security half: D-DOC-016 replay-only covers every live route,
-/// D-DOC-064 key-ring encryption at rest, D-DOC-170 the login challenge. (The SSO tests of D-DOC-017 / 196 / 171 and the
-/// authority refusal went with the estate single sign-on, retired and removed 2026-12-06.) Every host is
+/// D-DOC-017 / 196 SSO tickets are single-use and the ticket endpoints are tested, D-DOC-171 the SSO audience behind a
+/// proxy, D-DOC-064 key-ring encryption at rest, D-DOC-170 the login challenge and the authority refusal. Every host is
 /// the real GridSim.Web app in memory (WebApplicationFactory) with its own temporary key folder, so no test reads or
 /// writes a real key ring. No secret, personal name, host or address appears: origins are example.org / localhost.
 /// </summary>
@@ -143,7 +146,235 @@ public sealed class WebSecurityDoc2Tests
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // D-DOC-170: no login page, so no redirect to one.
+    // D-DOC-017 (SECURITY) / D-DOC-196: SSO tickets are single-use; the ticket endpoints are tested.
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A signed-in visitor as the authority would see them (made-up values only).</summary>
+    private static ClaimsPrincipal Visitor() => new(new ClaimsIdentity(new[]
+    {
+        new Claim(ClaimTypes.NameIdentifier, "visitor-id-1"),
+        new Claim(ClaimTypes.Name, "visitor-1"),
+        new Claim(ClaimTypes.Role, "viewer"),
+        new Claim("transient-claim", "dropped"),
+    }, "test"));
+
+    private static Uri LandUri(string ticket, string r = "/after")
+        => new($"/sso/land?t={Uri.EscapeDataString(ticket)}&r={Uri.EscapeDataString(r)}", UriKind.Relative);
+
+    private static bool SetsAuthCookie(HttpResponseMessage r) =>
+        r.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? v)
+        && v.Any(s => s.StartsWith(".AspNetCore.Identity.Application=", StringComparison.Ordinal)
+                      && !s.StartsWith(".AspNetCore.Identity.Application=;", StringComparison.Ordinal));
+
+    [Fact]
+    public async Task A_sso_ticket_signs_in_once_and_a_replay_is_refused()
+    {
+        // The hole: GridSim.Web registers no distributed cache, so before D-DOC-017 the single-use check was skipped and
+        // the same ticket signed in every time it was presented until it expired.
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        Assert.Null(f.Services.GetService<IDistributedCache>());   // the precondition of the hole: no shared cache
+        using HttpClient c = Client(f);
+        string ticket = f.Services.GetRequiredService<EstateSsoTickets>().Issue(Visitor(), "http://localhost");
+
+        using HttpResponseMessage first = await c.GetAsync(LandUri(ticket));
+        Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        Assert.Equal("/after", first.Headers.Location?.OriginalString);
+        Assert.True(SetsAuthCookie(first), "the first use must sign the visitor in");
+
+        using HttpResponseMessage replay = await c.GetAsync(LandUri(ticket));
+        Assert.Equal(HttpStatusCode.Redirect, replay.StatusCode);
+        Assert.Equal("/", replay.Headers.Location?.OriginalString);
+        Assert.False(SetsAuthCookie(replay), "a replayed ticket must not sign anyone in");
+    }
+
+    [Fact]
+    public async Task The_same_ticket_raced_from_many_requests_signs_in_exactly_once()
+    {
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        EstateSsoTickets tickets = f.Services.GetRequiredService<EstateSsoTickets>();
+        string ticket = tickets.Issue(Visitor(), "http://localhost");
+        SsoTicketCheck[] results = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => tickets.CheckAsync(ticket, "http://localhost"))));
+        Assert.Equal(1, results.Count(r => r.Claims is not null));
+        Assert.All(results.Where(r => r.Claims is null), r => Assert.Contains("already used", r.Refusal, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_ticket_carries_only_the_listed_claims()
+    {
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        EstateSsoTickets tickets = f.Services.GetRequiredService<EstateSsoTickets>();
+        SsoTicketCheck ok = await tickets.CheckAsync(tickets.Issue(Visitor(), "http://localhost/"), "http://localhost");
+        Assert.NotNull(ok.Claims);
+        Assert.Null(ok.Refusal);
+        Assert.Equal(new[] { ClaimTypes.NameIdentifier, ClaimTypes.Name, ClaimTypes.Role }, ok.Claims!.Select(cl => cl.Type).ToArray());
+        Assert.Equal("visitor-1", ok.Claims!.Single(cl => cl.Type == ClaimTypes.Name).Value);
+    }
+
+    [Fact]
+    public async Task A_ticket_for_another_app_is_refused_and_not_spent()
+    {
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        EstateSsoTickets tickets = f.Services.GetRequiredService<EstateSsoTickets>();
+        string ticket = tickets.Issue(Visitor(), "https://app.example.org");
+        SsoTicketCheck wrong = await tickets.CheckAsync(ticket, "https://other.example.org");
+        Assert.Null(wrong.Claims);
+        Assert.Contains("'https://app.example.org'", wrong.Refusal, StringComparison.Ordinal);
+        Assert.Contains("'https://other.example.org'", wrong.Refusal, StringComparison.Ordinal);
+        // Not burned by the mis-addressed attempt: the right audience still signs in, once.
+        Assert.NotNull((await tickets.CheckAsync(ticket, "https://app.example.org")).Claims);
+        Assert.Null((await tickets.CheckAsync(ticket, "https://app.example.org")).Claims);
+    }
+
+    [Fact]
+    public async Task Expired_tampered_and_nonce_less_tickets_are_refused_with_a_reason()
+    {
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        EstateSsoTickets tickets = f.Services.GetRequiredService<EstateSsoTickets>();
+        ITimeLimitedDataProtector p = f.Services.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector(EstateSsoTickets.Purpose).ToTimeLimitedDataProtector();
+
+        string expired = p.Protect("{\"a\":\"http://localhost\",\"j\":\"n1\",\"c\":[]}", DateTimeOffset.UtcNow.AddSeconds(-5));
+        Assert.Contains("expired", (await tickets.CheckAsync(expired, "http://localhost")).Refusal, StringComparison.Ordinal);
+
+        string good = tickets.Issue(Visitor(), "http://localhost");
+        string tampered = good[..^4] + (good.EndsWith("AAAA", StringComparison.Ordinal) ? "BBBB" : "AAAA");
+        Assert.Contains("tampered", (await tickets.CheckAsync(tampered, "http://localhost")).Refusal, StringComparison.Ordinal);
+
+        string noNonce = p.Protect("{\"a\":\"http://localhost\",\"j\":\"\",\"c\":[]}", TimeSpan.FromMinutes(1));
+        Assert.Contains("no nonce", (await tickets.CheckAsync(noNonce, "http://localhost")).Refusal, StringComparison.Ordinal);
+
+        Assert.Contains("no ticket", (await tickets.CheckAsync("", "http://localhost")).Refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sso_ticket_endpoints_answer_404_when_off_and_bridge_404_on_a_client()
+    {
+        await using (var off = Factory(null))
+        {
+            using HttpClient c = Client(off);
+            using HttpResponseMessage land = await c.GetAsync(new Uri("/sso/land?t=x", UriKind.Relative));
+            Assert.Equal(HttpStatusCode.NotFound, land.StatusCode);
+        }
+        await using (var client = Factory(null, ("Sso:Enabled", "true"), ("Sso:Authority", "https://login.example.org")))
+        {
+            using HttpClient c = Client(client);
+            using HttpResponseMessage bridge = await c.GetAsync(new Uri("/sso/bridge?to=x", UriKind.Relative));
+            Assert.Equal(HttpStatusCode.NotFound, bridge.StatusCode);
+            // A garbage ticket is not an error page: home, anonymous, no cookie.
+            using HttpResponseMessage land = await c.GetAsync(LandUri("garbage"));
+            Assert.Equal(HttpStatusCode.Redirect, land.StatusCode);
+            Assert.Equal("/", land.Headers.Location?.OriginalString);
+            Assert.False(SetsAuthCookie(land));
+        }
+    }
+
+    [Fact]
+    public async Task Land_redirect_is_kept_on_this_site()
+    {
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        using HttpClient c = Client(f);
+        EstateSsoTickets tickets = f.Services.GetRequiredService<EstateSsoTickets>();
+        foreach (string r in new[] { "//elsewhere.example.org/x", "https://elsewhere.example.org/", "relative" })
+        {
+            using HttpResponseMessage land = await c.GetAsync(LandUri(tickets.Issue(Visitor(), "http://localhost"), r));
+            Assert.Equal(HttpStatusCode.Redirect, land.StatusCode);
+            Assert.Equal("/", land.Headers.Location?.OriginalString);
+        }
+    }
+
+    /// <summary>A clock a test moves by hand.</summary>
+    private sealed class ManualTime : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 10, 5, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public void One_time_store_spends_a_nonce_once_and_forgets_it_only_after_its_keep_time()
+    {
+        var clock = new ManualTime();
+        var store = new SsoOneTimeStore(clock);
+        DateTimeOffset until = clock.Now.AddMinutes(2.5);
+        Assert.True(store.TryConsume("n1", until));
+        Assert.False(store.TryConsume("n1", until));
+        Assert.True(store.TryConsume("n2", until));
+        Assert.Equal(2, store.Count);
+
+        clock.Now = clock.Now.AddMinutes(1);           // within the keep time: still held after a sweep
+        Assert.True(store.TryConsume("n3", clock.Now.AddMinutes(2.5)));
+        Assert.False(store.TryConsume("n1", until));
+        Assert.Equal(3, store.Count);
+
+        clock.Now = clock.Now.AddMinutes(5);           // n1 and n2 are past their keep time: swept
+        Assert.True(store.TryConsume("n4", clock.Now.AddMinutes(2.5)));
+        Assert.Equal(1, store.Count);
+    }
+
+    [Fact]
+    public async Task With_a_shared_cache_a_ticket_spent_on_one_instance_is_refused_on_another()
+    {
+        // Two instances behind one name: each has its own in-process store, both share one distributed cache (the
+        // multi-instance set-up the class documents). The second instance refuses the ticket the first accepted.
+        var dp = new EphemeralDataProtectionProvider();
+        var shared = new ServiceCollection().AddDistributedMemoryCache().BuildServiceProvider();
+        IDistributedCache cache = shared.GetRequiredService<IDistributedCache>();
+        EstateSsoTickets Instance()
+        {
+            var sp = new ServiceCollection().AddSingleton(cache).AddSingleton(new SsoOneTimeStore()).BuildServiceProvider();
+            return new EstateSsoTickets(dp, Options.Create(new EstateSsoOptions { Enabled = true }), sp);
+        }
+        EstateSsoTickets a = Instance(), b = Instance();
+        string ticket = a.Issue(Visitor(), "https://app.example.org");
+        Assert.NotNull((await a.CheckAsync(ticket, "https://app.example.org")).Claims);
+        SsoTicketCheck onB = await b.CheckAsync(ticket, "https://app.example.org");
+        Assert.Null(onB.Claims);
+        Assert.Contains("another instance", onB.Refusal, StringComparison.Ordinal);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // D-DOC-171: the SSO audience behind a proxy.
+    // ------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_http_vs_https_audience_mismatch_names_the_proxy_header_and_the_setting()
+    {
+        // The silent failure: a TLS proxy that does not forward X-Forwarded-Proto makes the app see http, the ticket
+        // says https, and every sign-in quietly bounced home. The refusal now says why (and is logged by /sso/land).
+        await using var f = Factory(null, ("Sso:Enabled", "true"));
+        EstateSsoTickets tickets = f.Services.GetRequiredService<EstateSsoTickets>();
+        SsoTicketCheck r = await tickets.CheckAsync(tickets.Issue(Visitor(), "https://app.example.org"), "http://app.example.org");
+        Assert.Null(r.Claims);
+        Assert.Contains("X-Forwarded-Proto", r.Refusal, StringComparison.Ordinal);
+        Assert.Contains("Sso:PublicOrigin", r.Refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sso_public_origin_is_the_audience_when_configured()
+    {
+        // The test server is reached as http://localhost; with Sso:PublicOrigin the app answers as the public origin,
+        // so a ticket minted for it signs in even though the request itself arrived as plain http on another name.
+        await using var f = Factory(null, ("Sso:Enabled", "true"), ("Sso:PublicOrigin", "https://app.example.org/"));
+        using HttpClient c = Client(f);
+        string ticket = f.Services.GetRequiredService<EstateSsoTickets>().Issue(Visitor(), "https://app.example.org");
+        using HttpResponseMessage land = await c.GetAsync(LandUri(ticket));
+        Assert.Equal("/after", land.Headers.Location?.OriginalString);
+        Assert.True(SetsAuthCookie(land));
+    }
+
+    [Theory]
+    [InlineData("app.example.org")]
+    [InlineData("https://app.example.org/path")]
+    [InlineData("ftp://app.example.org")]
+    [InlineData("https://app.example.org/?q=1")]
+    public void A_malformed_sso_public_origin_stops_start_up(string value)
+    {
+        using var f = Factory(null, ("Sso:Enabled", "true"), ("Sso:PublicOrigin", value));
+        var ex = Assert.ThrowsAny<Exception>(() => f.CreateClient());
+        Assert.Contains("Sso:PublicOrigin", ex.ToString(), StringComparison.Ordinal);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // D-DOC-170: no login page, so no redirect to one; GridSim is never the SSO authority.
     // ------------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -165,6 +396,14 @@ public sealed class WebSecurityDoc2Tests
         o.Events.RedirectToAccessDenied(new RedirectContext<CookieAuthenticationOptions>(denied, scheme, o, new AuthenticationProperties(), "/Account/AccessDenied"));
         Assert.Equal(StatusCodes.Status403Forbidden, denied.Response.StatusCode);
         Assert.False(denied.Response.Headers.ContainsKey("Location"));
+    }
+
+    [Fact]
+    public void Sso_authority_mode_stops_start_up_with_the_reason()
+    {
+        using var f = Factory(null, ("Sso:Enabled", "true"), ("Sso:IsAuthority", "true"));
+        var ex = Assert.ThrowsAny<Exception>(() => f.CreateClient());
+        Assert.Contains("Sso:IsAuthority=true is not supported", ex.ToString(), StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------------------------------------------------

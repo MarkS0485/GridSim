@@ -88,7 +88,7 @@ public static class AnalysisJobLibrary
     /// <para><b>Keyed by branch identity (R288).</b> The chunk is fixed at construction, but a frame's model can
     /// have fewer branches (IslandPartition drops every branch of a dead island once a recloser holds a spur
     /// open), which shifted fixed indices onto the wrong outages and pushed the tail out of range. Each chunk
-    /// entry is therefore a <see cref="BranchKey"/> (endpoints, circuit name, and occurrence among same-circuit branches),
+    /// entry is therefore a <see cref="BranchKey"/> (endpoints plus occurrence among same-endpoint branches),
     /// resolved to the current frame's index on every run. A branch absent from the frame is de-energised, so
     /// there is nothing to outage: it is skipped rather than mis-attributed.</para>
     /// </summary>
@@ -118,27 +118,23 @@ public static class AnalysisJobLibrary
     }
 
     /// <summary>
-    /// A branch's identity that survives index shifts (R288): its endpoints, its circuit (the branch name, "" when it
-    /// has none) and its occurrence number among the branches with the same (From, To, circuit) in model order.
-    /// Dead-island removal takes every branch on a pair together, and topology changes keep branches in place
-    /// (InService flag), so the occurrence is stable. #1283: named parallel circuits are bound by their name, so a frame
-    /// that reorders or replaces them cannot put one circuit's outage on another; an unnamed circuit keeps the
-    /// occurrence rule, and a circuit the frame no longer has is skipped as absent.
+    /// A branch's identity that survives index shifts (R288): its endpoints and its occurrence number among the
+    /// branches with the same (From, To) in model order. Dead-island removal takes every branch on a pair
+    /// together, and topology changes keep branches in place (InService flag), so the occurrence is stable.
     /// </summary>
-    internal readonly record struct BranchKey(int From, int To, string Circuit, int Occurrence)
+    internal readonly record struct BranchKey(int From, int To, int Occurrence)
     {
         /// <summary>The key of every branch of <paramref name="m"/>, by index.</summary>
         public static BranchKey[] ForEach(GridModel m)
         {
-            var seen = new Dictionary<(int, int, string), int>();
+            var seen = new Dictionary<(int, int), int>();
             var keys = new BranchKey[m.Branches.Count];
             for (int i = 0; i < keys.Length; i++)
             {
                 Branch b = m.Branches[i];
-                string circuit = b.Name ?? "";
-                int k = seen.GetValueOrDefault((b.From, b.To, circuit));
-                seen[(b.From, b.To, circuit)] = k + 1;
-                keys[i] = new BranchKey(b.From, b.To, circuit, k);
+                int k = seen.GetValueOrDefault((b.From, b.To));
+                seen[(b.From, b.To)] = k + 1;
+                keys[i] = new BranchKey(b.From, b.To, k);
             }
             return keys;
         }
@@ -208,8 +204,7 @@ public static class AnalysisJobLibrary
                 while (progress.Next < chunk.Length)
                 {
                     ct.ThrowIfCancellationRequested();
-                    // #1034: a branch out of service on this frame has nothing to outage (AN-02), as a branch absent from it.
-                    if (index.TryGetValue(chunk[progress.Next], out int bi) && m.Branches[bi].InService)
+                    if (index.TryGetValue(chunk[progress.Next], out int bi))
                         progress.Done.Add(ContingencyAnalysis.ScreenOutage(m, new[] { bi }, solver, options)
                             with { FrameTick = ctx.Frame.Tick });   // GR-339: the frame this outage was screened on
                     // else: the branch is not in this frame (a de-energised dead island) - nothing to outage.
@@ -247,12 +242,7 @@ public static class AnalysisJobLibrary
         Run = (ctx, ct) =>
         {
             GridModel m = ctx.Frame.Model;
-            // Gate: never block a huge case. #1327 (D7): the gate says so (JobOutcome.Skipped with the reason), where it used
-            // to return null, which the cycle reported as a completed harmonic study.
-            if (m.BusCount == 0) return new JobSkipped("the model has no buses");
-            if (m.BusCount > opt.HarmonicsBusLimit)
-                return new JobSkipped(FormattableString.Invariant(
-                    $"skipped (size): {m.BusCount} buses is over the harmonics bus limit {opt.HarmonicsBusLimit} (CycleOptions.HarmonicsBusLimit)"));
+            if (m.BusCount == 0 || m.BusCount > opt.HarmonicsBusLimit) return null; // gate: never block a huge case
             int srcBus = m.Buses.OrderByDescending(b => b.Pd).FirstOrDefault()?.Id ?? m.Buses[0].Id;
             // N131 (Ruling R1, Mark delegated 2026-10-04): the default synthetic source is the cited G5 Issue 5 Table B.3
             // six-pulse profile (it was the idealised 1/h six-pulse spectrum, which understates it).

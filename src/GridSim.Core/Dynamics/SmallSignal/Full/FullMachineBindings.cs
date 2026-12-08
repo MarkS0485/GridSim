@@ -88,10 +88,9 @@ public sealed record FullMachineBindings(IReadOnlyList<FullMachineSpec> Specs, s
                     int ci = 0;
                     foreach (JsonElement c in ce.EnumerateArray()) coded.Add(Str(c, $"{p}.coded[{ci++}]"));
                 }
-                specs.Add(new FullMachineSpec(gi, mm, xdp, xd, xq, tdop, damp, inf, exc, gov, pss, coded.Count == 0 ? null : coded.AsReadOnly()));
+                specs.Add(new FullMachineSpec(gi, mm, xdp, xd, xq, tdop, damp, inf, exc, gov, pss, coded.Count == 0 ? null : coded));
             }
-            // #880: read-only views, so the specs assembled are the ones the hashes describe.
-            return new FullMachineBindings(specs.AsReadOnly(), hash, used.AsReadOnly());
+            return new FullMachineBindings(specs, hash, used);
         }
     }
 
@@ -109,10 +108,9 @@ public sealed record FullMachineBindings(IReadOnlyList<FullMachineSpec> Specs, s
             pars = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (JsonProperty kv in pe.EnumerateObject())
             {
-                // #60: TryGetDouble, as GetDouble throws a FormatException for a number beyond the double range (1e400).
-                if (kv.Value.ValueKind != JsonValueKind.Number || !kv.Value.TryGetDouble(out double pv) || !double.IsFinite(pv))
+                if (kv.Value.ValueKind != JsonValueKind.Number || !double.IsFinite(kv.Value.GetDouble()))
                     throw new FullBindingException($"{path}.parameters.{kv.Name}", "must be a finite number.");
-                pars[kv.Name] = pv;
+                pars[kv.Name] = kv.Value.GetDouble();
             }
         }
         try
@@ -151,8 +149,8 @@ public sealed record FullMachineBindings(IReadOnlyList<FullMachineSpec> Specs, s
     private static double Num(JsonElement m, string name, string p, double dflt)
     {
         if (!m.TryGetProperty(name, out JsonElement e)) return dflt;
-        if (e.ValueKind != JsonValueKind.Number || !e.TryGetDouble(out double v) || !double.IsFinite(v))   // #60: not GetDouble (1e400 throws)
+        if (e.ValueKind != JsonValueKind.Number || !double.IsFinite(e.GetDouble()))
             throw new FullBindingException($"{p}.{name}", "must be a finite number (got " + e.ToString().ToString(CultureInfo.InvariantCulture) + ").");
-        return v;
+        return e.GetDouble();
     }
 }

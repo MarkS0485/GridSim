@@ -57,28 +57,11 @@ internal static class ThreePhaseSigmaChecks
             for (int i = 0; i < currents.Count; i++)
                 if (!IsUsable(currents[i].Sigma))
                     bad.Add($"current #{i + 1} (branch {currents[i].FromBusId}->{currents[i].ToBusId}, phase {Phase(currents[i].Phase)}) sigma {Fmt(currents[i].Sigma)}");
-        if (bad.Count > 0)
-            throw new ArgumentException(
-                $"{estimator}: {bad.Count} measurement sigma(s) unusable (each must be a finite number above 0 pu whose weight " +
-                $"1 / sigma^2 is finite and above 0): {string.Join("; ", bad.Take(MaxListed))}" +
-                (bad.Count > MaxListed ? $"; and {bad.Count - MaxListed} more." : "."));
-
-        // #918: the measured values themselves must be numbers: a NaN or infinite magnitude or current component used to
-        // pass and come back as a non-finite estimate instead of a named refusal. A voltage magnitude is 0 or above.
-        var badValue = new List<string>();
-        if (vmags is not null)
-            for (int i = 0; i < vmags.Count; i++)
-                if (!double.IsFinite(vmags[i].Value) || vmags[i].Value < 0.0)
-                    badValue.Add($"voltage magnitude #{i + 1} (bus {vmags[i].BusId}, phase {Phase(vmags[i].Phase)}) value {Fmt(vmags[i].Value)}");
-        if (currents is not null)
-            for (int i = 0; i < currents.Count; i++)
-                if (!double.IsFinite(currents[i].Value.Real) || !double.IsFinite(currents[i].Value.Imaginary))
-                    badValue.Add($"current #{i + 1} (branch {currents[i].FromBusId}->{currents[i].ToBusId}, phase {Phase(currents[i].Phase)}) value {Fmt(currents[i].Value.Real)} + j{Fmt(currents[i].Value.Imaginary)}");
-        if (badValue.Count > 0)
-            throw new ArgumentException(
-                $"{estimator}: {badValue.Count} measured value(s) unusable (a voltage magnitude must be a finite number, 0 pu or above; " +
-                $"a current a finite phasor): {string.Join("; ", badValue.Take(MaxListed))}" +
-                (badValue.Count > MaxListed ? $"; and {badValue.Count - MaxListed} more." : "."));
+        if (bad.Count == 0) return;
+        throw new ArgumentException(
+            $"{estimator}: {bad.Count} measurement sigma(s) unusable (each must be a finite number above 0 pu whose weight " +
+            $"1 / sigma^2 is finite and above 0): {string.Join("; ", bad.Take(MaxListed))}" +
+            (bad.Count > MaxListed ? $"; and {bad.Count - MaxListed} more." : "."));
     }
 
     /// <summary>The phase letter, or the raw index when it is not 0, 1 or 2 (so a bad phase cannot hide the sigma).</summary>

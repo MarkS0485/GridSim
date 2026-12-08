@@ -27,10 +27,8 @@ public sealed record CgmesExportResult(CgmesVersion Version, IReadOnlyList<Cgmes
 /// RC4 R4-11 part B: writes a node-breaker <see cref="SubstationModel"/> as separate CGMES profile documents: EQ (substations,
 /// voltage levels, bays, connectivity nodes, switches, terminals, lines, two-winding transformers, loads, machines, shunts,
 /// rating limits), TP (the TopologicalNodes the closed switches make, from <see cref="SubstationProjection"/>), SSH (the switch
-/// states, set-points and terminal flags) and, when a solved state is given, SV (SvVoltage per TopologicalNode); WP24 adds
-/// three-winding transformers (three ends at a star point). <see cref="CgmesSubstationReader"/> reads them back into an
-/// identical model; a three-winding unit's pairwise impedances come back as sums of the star impedances written (#219), so
-/// they are its own bits when those sums are exact and otherwise within the rounding of one addition.
+/// states, set-points and terminal flags) and, when a solved state is given, SV (SvVoltage per TopologicalNode).
+/// <see cref="CgmesSubstationReader"/> reads them back into an identical model.
 /// </summary>
 /// <remarks>
 /// <para>Identity. Every object's native id is kept in IdentifiedObject.description as "gridsim-id=&lt;id&gt;"; the mRID is kind-prefixed
@@ -478,7 +476,7 @@ public static class CgmesSubstationExporter
         {
             var sb = new StringBuilder();
             var s = new XmlWriterSettings { Indent = true, IndentChars = "  ", NewLineChars = "\n", NewLineHandling = NewLineHandling.Replace, OmitXmlDeclaration = true };
-            using (var xw = XmlWriter.Create(sb, s)) CimExporter.WriteChecked(root, xw);   // io-007 (#146)
+            using (var xw = XmlWriter.Create(sb, s)) root.WriteTo(xw);
             return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + sb + "\n";
         }
     }

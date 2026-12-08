@@ -32,9 +32,6 @@ public sealed class TabulatedCurve
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(points);
-        // #567: the points are copied before they are checked, and the copy is what the curve keeps and publishes (read
-        // only), so a caller that changes its own list afterwards cannot put unchecked points behind the validation.
-        points = Array.AsReadOnly(System.Linq.Enumerable.ToArray(points));
         if (points.Count < 2) throw new ArgumentException($"Curve '{id}' needs at least two points.", nameof(points));
         for (int i = 0; i < points.Count; i++)
         {

@@ -56,8 +56,6 @@ public sealed class AssetDynamicsFleet
     // read by the swing, so no trajectory number depends on them.
     private double _inverterTrippedMw;
     private double _protectionTrippedMw;
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<IActiveAssetDynamics> _assetsView;
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<double> _dispatchView;
 
     private AssetDynamicsFleet(IActiveAssetDynamics[] active, double[] pgMw, int[] generatorIndex, int generatorCount,
         double baseDemandMw = 0.0)
@@ -67,9 +65,6 @@ public sealed class AssetDynamicsFleet
         _generatorIndex = generatorIndex;
         _generatorCount = generatorCount;
         _baseDemandMw = baseDemandMw;
-        // #543: the public views are read-only wrappers, so a caller cannot cast them back to the arrays the fleet steps.
-        _assetsView = Array.AsReadOnly(active);
-        _dispatchView = Array.AsReadOnly(pgMw);
         int network = 0;
         foreach (IActiveAssetDynamics a in active) if (a.UsesNetworkState) network++;
         NetworkStageAssetCount = network;
@@ -95,7 +90,7 @@ public sealed class AssetDynamicsFleet
 
     public bool IsEmpty => _active.Length == 0;
     public int Count => _active.Length;
-    public IReadOnlyList<IActiveAssetDynamics> Assets => _assetsView;
+    public IReadOnlyList<IActiveAssetDynamics> Assets => _active;
 
     /// <summary>
     /// Build the fleet from a model's generators + their resolved authored classes (active kinds), plus any
@@ -152,7 +147,7 @@ public sealed class AssetDynamicsFleet
     }
 
     /// <summary>The dispatched output (MW) each active asset would book as lost infeed on a trip now, in fleet order.</summary>
-    public IReadOnlyList<double> DispatchMw => _dispatchView;
+    public IReadOnlyList<double> DispatchMw => _pgMw;
 
     /// <summary>
     /// R043 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): hand every generator-bound
@@ -174,9 +169,6 @@ public sealed class AssetDynamicsFleet
             throw new ArgumentException(
                 $"AssetDynamicsFleet.SetDispatch: the operating point has {dispatched.Generators.Count} in-service generators but the "
                 + $"fleet was built from a model with {_generatorCount}; it is not an operating point of that model.", nameof(dispatched));
-        // #1291: every bound unit is checked (its bus, and a finite Pg for an inverter, whose own SetDispatch refuses a
-        // non-finite one) BEFORE any is updated, so a refusal leaves the whole fleet at its previous dispatch rather than
-        // part old and part new. The updates below are the same assignments in the same order as before.
         for (int i = 0; i < _active.Length; i++)
         {
             int gi = _generatorIndex[i];
@@ -186,16 +178,6 @@ public sealed class AssetDynamicsFleet
                 throw new ArgumentException(
                     $"AssetDynamicsFleet.SetDispatch: generator {gi} of the operating point is at bus {g.Bus}, but the asset bound to it "
                     + $"('{_active[i].ClassName}') is at bus {_active[i].Bus}.", nameof(dispatched));
-            if (!double.IsFinite(g.Pg) && _active[i] is GridFollowingInverter or GridFormingInverter)
-                throw new ArgumentOutOfRangeException(nameof(dispatched), g.Pg,
-                    $"AssetDynamicsFleet.SetDispatch: generator {gi} of the operating point ('{_active[i].ClassName}' at bus {_active[i].Bus}) "
-                    + "has a dispatched output that is not a finite number of MW.");
-        }
-        for (int i = 0; i < _active.Length; i++)
-        {
-            int gi = _generatorIndex[i];
-            if (gi < 0) continue;   // a placed protection device
-            Generator g = dispatched.Generators[gi];
             _active[i].SetDispatch(g.Pg);
             _pgMw[i] = g.Pg;
         }
@@ -211,46 +193,6 @@ public sealed class AssetDynamicsFleet
             foreach (IActiveAssetDynamics a in _active)
                 if (a is Protection.ProtectionController pc) pc.SetDemandScale(scale);
         }
-    }
-
-    /// <summary>
-    /// D4 (#1293): the fleet's whole moving state: each GridSim controller's own state (grid-following, grid-forming,
-    /// protection), the dispatch each would book, and the cumulative trip totals. For a caller that must put a rejected step
-    /// back (<see cref="RestoreState"/>). An asset of a type GridSim does not build (a caller's own controller) is not
-    /// captured and is left as it is on restore.
-    /// </summary>
-    internal object CaptureState()
-    {
-        var assets = new object?[_active.Length];
-        for (int i = 0; i < _active.Length; i++)
-            assets[i] = _active[i] switch
-            {
-                GridFollowingInverter g => g.CaptureState(),
-                GridFormingInverter g => g.CaptureState(),
-                Protection.ProtectionController p => p.CaptureState(),
-                _ => null,
-            };
-        return (assets, (double[])_pgMw.Clone(), _trippedDeficitMw, _trippedInertiaMwS, _inverterTrippedMw, _protectionTrippedMw);
-    }
-
-    /// <summary>D4 (#1293): put a state captured by <see cref="CaptureState"/> back.</summary>
-    internal void RestoreState(object state)
-    {
-        (object?[] assets, double[] pg, double tripped, double trippedInertia, double inverterTripped, double protectionTripped) =
-            ((object?[], double[], double, double, double, double))state;
-        for (int i = 0; i < _active.Length; i++)
-        {
-            if (assets[i] is not { } s) continue;
-            switch (_active[i])
-            {
-                case GridFollowingInverter g: g.RestoreState(s); break;
-                case GridFormingInverter g: g.RestoreState(s); break;
-                case Protection.ProtectionController p: p.RestoreState(s); break;
-            }
-        }
-        Array.Copy(pg, _pgMw, _pgMw.Length);
-        _trippedDeficitMw = tripped; _trippedInertiaMwS = trippedInertia;
-        _inverterTrippedMw = inverterTripped; _protectionTrippedMw = protectionTripped;
     }
 
     /// <summary>Reset every controller and the cumulative trip state (for a fresh simulation run).</summary>

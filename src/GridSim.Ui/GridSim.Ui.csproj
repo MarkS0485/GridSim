@@ -5,9 +5,8 @@
        Avalonia app) must share without copying: the simulation host (load a model, run the LiveSim / PresolvedReplay
        loop, produce frames), the model catalogue, the persisted settings, the geography overlay data and the colour
        ramps. It has NO user-interface framework at all: no WPF (System.Windows, PresentationFramework, WindowsBase) and
-       no Avalonia; a test (UiProjectNeutralityTests) fails the run if one creeps in. The Avalonia app (GridSim.App)
-       references this project and drives it. (The WPF app, which this project was extracted from, was removed on
-       2026-11-30.)
+       no Avalonia; a test (UiProjectNeutralityTests) fails the run if one creeps in. WPF stays the parity oracle: it
+       references this project and drives it.
        It references Core only (no Gpu or Gda) and no third-party package.
        Version: set once for every project in Directory.Build.props (F02); do not add one here. -->
   <PropertyGroup>

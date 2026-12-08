@@ -11,8 +11,7 @@ clause; `--list` prints their ids and titles and the check ids. See [ch. 15](<00
 for the checks and their methods.
 
 The study file is strict JSON, `gridsim-gridcode-study/1` (schema `schemas/gridcode/gridsim-gridcode-study-1.schema.json`):
-`schema`, `label`, `case` (a case path relative to the study file, read as any case argument, or `{ "path", "sha256" }`;
-see below), `unit` (`bus`, and `name`
+`schema`, `label`, `case` (a case path relative to the study file, read as any case argument), `unit` (`bus`, and `name`
 when the bus has several generators), `pccBus`, `code` (`gb-ecc` or `eu-rfg`), `moduleType` (`B`, `C` or `D`),
 `technology` (`synchronous`, `ppm`, `hvdc`, `dc-ppm` or `ppm-gfm`), `connectionKv` and `checks`; optionally `dynData` (a
 `gridsim-dynamics/2` file, or a `.dyr` file for a `.raw` case, binding every generator; needed by the RMS and governor
@@ -21,14 +20,6 @@ checks), `plantBuses` (for `q-capability`), `frtProfile` (RfG: the TSO's `uret` 
 50.5 Hz) and `stepSeconds` (RMS step, default 0.01). The checks are `frt-envelope`, `frt-retained-voltage`,
 `frt-recovery`, `frt-uv-settings`, `q-capability`, `lfsm-o`, `lfsm-u`, `fsm-step`, `rocof-settings`, `rocof-event` and
 `frequency-relays`, each `{ "id": ..., inputs }` as the schema lists.
-
-`case` and `dynData` may each be bound to their content as `{ "path": ..., "sha256": ... }`, as in the other study
-documents. The case identity is the SHA-256 of a single case file, of the consumed-file list (each file with its SHA-256)
-for a case folder or a `.json` case, or of the build identity and the serialised model for a built-in name; the
-`dynData` identity is the SHA-256 of its bytes. A declared hash that differs is refused (exit 1) with
-`Case SHA256 mismatch. Resolved identity: <sha256>` (or `dynData SHA256 mismatch. ...`), and a file that changes while it
-is loaded is refused. Every result records the case identity as `provenance.caseSha256`, bound or not, beside the case
-file name (`provenance.case`) and the `dynData` name and hash (`provenance.dynData`).
 
 Four more GB checks run only when named, with `code` `gb-ecc`. Their values come from the extension file
 `gb-ecc-issue6-rev33-ext`, and a result that runs one records its hash as `provenance.requirementsExtSha256`:

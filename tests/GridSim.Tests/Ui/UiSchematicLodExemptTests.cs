@@ -9,7 +9,7 @@ namespace GridSim.Tests.Ui;
 /// <summary>
 /// SchematicView's level-of-detail exemptions (UI programme 4.2 follow-up, 2026-10-24): Author mode keeps its selected
 /// bus and Connect's first bus on the map at every zoom, so a low-kV bus placed on a large case does not vanish at the
-/// fitted view. With no exemption every rule is the old one (the retired WPF parity test pinned that against the old map).
+/// fitted view. With no exemption every rule is the old one (UiSchematicParityTests pins that against the old map).
 /// </summary>
 public sealed class UiSchematicLodExemptTests
 {

@@ -259,16 +259,24 @@ public sealed partial class B2LiveLoopTests
         // Source guards: the live surfaces grade against the case's own bands (behaviour is pinned above in Core).
         string scadaWeb = Src("src", "GridSim.Web", "Sessions", "ScadaService.cs");
         Assert.Contains("ScadaThresholds.IsFrequencyAlarm(f.FrequencyHz, f.Model.FrequencyHz)", scadaWeb);
-        // The SCADA tab's alarm rule lives in src/GridSim.Ui/Tabs/Scada/ScadaModel.cs (the WPF view-model that derived
-        // from it went with the WPF app, 2026-11-30).
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/ScadaVm.cs moved to
+        // src/GridSim.Ui/Tabs/Scada/ScadaModel.cs; assertions unchanged, and strengthened: the WPF view-model must derive
+        // from that model and may neither run the alarm rule itself nor carry the literal 50 Hz band text.
         string scadaWpf = Src("src", "GridSim.Ui", "Tabs", "Scada", "ScadaModel.cs");
         Assert.Contains("ScadaThresholds.IsFrequencyAlarm(frame.FrequencyHz, nominalHz)", scadaWpf);
         Assert.DoesNotContain("OUTSIDE 49.9-50.1\"", scadaWpf);
+        string scadaAdapter = Src("src", "GridSim.Wpf", "Views", "ScadaVm.cs");
+        Assert.Contains("public sealed class ScadaVm : ScadaModel", scadaAdapter);
+        Assert.DoesNotContain("IsFrequencyAlarm", scadaAdapter);
+        Assert.DoesNotContain("OUTSIDE 49.9-50.1\"", scadaAdapter);
         string dash = Src("src", "GridSim.Web", "Components", "Pages", "Dashboard.razor");
         Assert.Contains("Min=\"@SparkMinHz\" Max=\"@SparkMaxHz\"", dash);
         Assert.Contains("_session?.Bands", dash);
         Assert.DoesNotContain("Minimum=\"2970\"", Src("src", "GridSim.Web", "Components", "Tabs", "MachineTab.razor"));
-        // The desktop MACHINE view (src/GridSim.App/Tabs/MachineView.axaml): its GRID SPEED gauge must bind the model's band.
+        Assert.DoesNotContain("Minimum=\"2970\"", Src("src", "GridSim.Wpf", "Views", "MachineView.xaml"));
+        // Test retargeted 2026-10-20 (UI programme 1.6): Views/MachineView.xaml was ported to
+        // src/GridSim.App/Tabs/MachineView.axaml (the WPF file stays until Phase 2 and is still read above); assertion
+        // unchanged; strengthened: the port is checked too, and its GRID SPEED gauge must bind the model's band.
         string machineAxaml = Src("src", "GridSim.App", "Tabs", "MachineView.axaml");
         Assert.DoesNotContain("Minimum=\"2970\"", machineAxaml);
         Assert.Contains("Minimum=\"{Binding RpmGaugeMin}\" Maximum=\"{Binding RpmGaugeMax}\"", machineAxaml);

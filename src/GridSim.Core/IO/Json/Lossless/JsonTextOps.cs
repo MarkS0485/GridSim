@@ -106,7 +106,7 @@ internal static class JsonTextOps
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(obj);
         if (obj.Kind != JsonSourceKind.Object) throw new ArgumentException("members are removed from an object only.", nameof(obj));
-        return RemoveChild(text, obj, obj.Members.Select(m => (m.Start, m.End)).ToList(), index);
+        return RemoveChild(obj, obj.Members.Select(m => (m.Start, m.End)).ToList(), index);
     }
 
     /// <summary>Remove element number <paramref name="index"/> of an array, with its separator.</summary>
@@ -115,45 +115,10 @@ internal static class JsonTextOps
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(array);
         if (array.Kind != JsonSourceKind.Array) throw new ArgumentException("elements are removed from an array only.", nameof(array));
-        return RemoveChild(text, array, array.Elements.Select(e => (e.Start, e.End)).ToList(), index);
+        return RemoveChild(array, array.Elements.Select(e => (e.Start, e.End)).ToList(), index);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-
-    /// <summary>#946: true when separator text [<paramref name="from"/>, <paramref name="to"/>) (outside any value, so only
-    /// whitespace, commas and comments) holds a comment.</summary>
-    private static bool HasComment(JsonSourceText text, int from, int to)
-    {
-        for (int i = from; i < to; i++)
-            if (text.ByteAt(i) == (byte)'/') return true;
-        return false;
-    }
-
-    /// <summary>#946: the offset of the comma in separator text [<paramref name="from"/>, <paramref name="to"/>), skipping
-    /// comments (a comma inside one is not a separator), or -1 when there is none.</summary>
-    private static int TrailingComma(JsonSourceText text, int from, int to)
-    {
-        int i = from;
-        while (i < to)
-        {
-            byte c = text.ByteAt(i);
-            if (c == (byte)',') return i;
-            if (c == (byte)'/' && i + 1 < to && text.ByteAt(i + 1) == (byte)'/')
-            {
-                while (i < to && text.ByteAt(i) != (byte)'\n') i++;
-                continue;
-            }
-            if (c == (byte)'/' && i + 1 < to && text.ByteAt(i + 1) == (byte)'*')
-            {
-                i += 2;
-                while (i + 1 < to && !(text.ByteAt(i) == (byte)'*' && text.ByteAt(i + 1) == (byte)'/')) i++;
-                i += 2;
-                continue;
-            }
-            i++;
-        }
-        return -1;
-    }
 
     private static IReadOnlyList<JsonTextEdit> InsertChild(JsonSourceText text, JsonSourceNode container,
         List<(int Start, int End)> children, int index, string childText, JsonContainerStyle style)
@@ -181,30 +146,15 @@ internal static class JsonTextOps
         return new[] { JsonTextEdit.InsertText(children[0].Start, childText + style.Separator) };
     }
 
-    private static IReadOnlyList<JsonTextEdit> RemoveChild(JsonSourceText text, JsonSourceNode container, List<(int Start, int End)> children, int index)
+    private static IReadOnlyList<JsonTextEdit> RemoveChild(JsonSourceNode container, List<(int Start, int End)> children, int index)
     {
         if (index < 0 || index >= children.Count)
             throw new ArgumentOutOfRangeException(nameof(index), index, $"the container has {children.Count} child(ren).");
 
-        // The only child: empty the container completely ("[]" or "{}"), a trailing comma included, because "[,]" is not
-        // JSON even with trailing commas allowed.
+        // The only child: empty the container completely ("[]" or "{}"); a trailing comma or comment inside goes too,
+        // because "[,]" is not JSON even with trailing commas allowed.
         if (children.Count == 1)
-        {
-            int innerStart = container.Start + 1, innerEnd = container.End - 1;
-            (int childStart, int childEnd) = children[0];
-            // #946: comments around the child are separator text, outside its span, and the lossless editor keeps them;
-            // emptying the whole interior deleted the author's comments with the child. When the interior holds a comment,
-            // only the child and its trailing comma go, and every comment and the layout around them stay. With no comment
-            // inside (whitespace and at most a comma), the container is emptied exactly as before.
-            if (HasComment(text, innerStart, childStart) || HasComment(text, childEnd, innerEnd))
-            {
-                int comma = TrailingComma(text, childEnd, innerEnd);
-                return comma < 0
-                    ? new[] { JsonTextEdit.Remove(childStart, childEnd - childStart) }
-                    : new[] { JsonTextEdit.Remove(childStart, childEnd - childStart), JsonTextEdit.Remove(comma, 1) };
-            }
-            return new[] { JsonTextEdit.Remove(innerStart, innerEnd - innerStart) };
-        }
+            return new[] { JsonTextEdit.Remove(container.Start + 1, container.End - 1 - (container.Start + 1)) };
 
         // Not the first: remove from the end of the previous child to the end of this one, which takes the separator
         // before it (comma, whitespace, comments) and leaves whatever followed it attached to the previous child.

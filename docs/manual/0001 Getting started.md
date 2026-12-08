@@ -1,26 +1,9 @@
 # 1. Getting started
 
-Download one self-contained archive, unpack it (or run the Windows installer) and solve a power system, with no
-account and no .NET to install. This chapter takes you from a bare machine to a solved power flow in two ways: a release download (a minute) or
-a build from source. It then covers what the build must report, running the test suite, your first solves with their real
-output, the `--help` and `--version` answers and a first look at the desktop and web apps. Each section stands alone, so
-jump to the one you need, and use the closing path to choose the next chapter.
-
-## Solve a network in two minutes
-
-Unpack the release archive for your machine (the list is below), open a terminal in that folder and run:
-
-```bash
-gridsim case9 --once
-```
-
-You get the converged solution of the WSCC 9-bus benchmark: Newton-Raphson reaches a mismatch of 1.64E-014 per unit in
-4 iterations, with every bus voltage, angle and injection, the losses (4.64 MW) and the generation and demand totals.
-The same command takes any built-in case (`case14`, `case118`, `case300`), any MATPOWER file, and the full 3,539-bus GB
-transmission model (`gridsim --dir data/gb-full --once`). Run it twice, or on another machine, and the bytes match: that
-is the point of GridSim. The full output is under [First solve](#first-solve) below, and
-[Your first hour](<0038 Your first hour.md>) takes you from here to a contingency study, a short circuit and a replay of
-a real GB disturbance.
+This chapter takes you from a bare machine to a solved power flow. It covers the two ways to get the `gridsim`
+command line tool (a release download, or a build from source), what the build must report, how to run the test
+suite and read its result, your first solve with its real output, the `--help` and `--version` answers, and a first
+look at the desktop and web apps. Read it once, then use the closing path to choose the next chapter.
 
 ## What `gridsim` means in this manual
 
@@ -38,10 +21,9 @@ So `gridsim case9 --once` from source is `dotnet run --project src/GridSim.Cli -
 built file starts faster than `dotnet run`, which checks the build on every call, so use it for scripts and for
 anything you time.
 
-GridSim ships no `dotnet tool` package: the project chose self-contained release binaries over a tool because a tool
-needs the SDK on the target machine and cannot carry the `data/` folder beside the executable. The release archives
-below are the install route, and on Windows the [installer](#installing-with-the-windows-installer) puts the same
-binaries on your `PATH`.
+GridSim ships no `dotnet tool` package and no installer: the project chose self-contained release binaries over a
+tool because a tool needs the SDK on the target machine and cannot carry the `data/` folder beside the executable.
+The release archives below are the install route.
 
 ## Installing a release (no SDK needed)
 
@@ -50,7 +32,7 @@ page. Each release is built by `.github/workflows/release.yml` from the tagged c
 `ubuntu-latest` and checks the tag against the version, builds, runs `dotnet test GridSim.slnx -c Release --no-build`
 (normal CPU mode, no `continue-on-error`) and runs the vulnerable-package check; every later job needs `verify`. Each
 command line archive is then smoke-tested and given the published-output tests on a runner of its own operating
-system. What is published is the command line tool and the Avalonia desktop app. The `GridSim.Core`
+system. What is published is the command line tool and the WPF and Avalonia desktop apps. The `GridSim.Core`
 NuGet package and the container images are on the roadmap and not published (see below). The release page carries:
 
 | Archive | Contents |
@@ -58,19 +40,21 @@ NuGet package and the container images are on the roadmap and not published (see
 | `gridsim-<version>-win-x64.zip` | the `gridsim.exe` command line tool for Windows x64 |
 | `gridsim-<version>-linux-x64.tar.gz` | the `gridsim` command line tool for Linux x64 |
 | `gridsim-<version>-osx-arm64.tar.gz` | the `gridsim` command line tool for macOS on Apple silicon |
+| `gridsim-wpf-<version>-win-x64.zip` | the WPF desktop app (`GridSim.Wpf.exe`) for Windows x64 |
 | `gridsim-app-<version>-win-x64.zip` | the Avalonia desktop app (`GridSim.App.Desktop.exe`) for Windows x64 |
 | `gridsim-app-<version>-linux-x64.tar.gz` | the Avalonia desktop app (`GridSim.App.Desktop`) for Linux x64 |
 | `SHA256SUMS.txt` | the SHA-256 checksum of every other file on the page |
-| `gridsim-<version>.sbom.json`, `gridsim-web-<version>.sbom.json`, `gridsim-core-<version>.sbom.json`, `gridsim-app-<version>.sbom.json` | CycloneDX software bills of materials for the command line tool, the web image, the `GridSim.Core` package and the Avalonia app (the web image and the package are on the roadmap, so their bills of materials come ahead of them) |
+| `gridsim-<version>.sbom.json`, `gridsim-web-<version>.sbom.json`, `gridsim-core-<version>.sbom.json`, `gridsim-app-<version>.sbom.json`, `gridsim-wpf-<version>.sbom.json` | CycloneDX software bills of materials for the command line tool, the web image, the `GridSim.Core` package, the Avalonia app and the WPF app (the web image and the package are on the roadmap, so their bills of materials come ahead of them) |
 
-**Release downloads are the install route.** The `GridSim.Core` NuGet package and container images (the web app and the
-command line tool) are planned and not published yet, so do not look for them on a feed or a registry. You can build both
-images on your own machine today:
+**Containers and the NuGet package are on the roadmap.** Neither the `GridSim.Core` NuGet package nor a container
+image (the web app or the command line tool) is published yet. They wait for broader validation, and shipping GridSim as
+a code library also needs a safe way to handle licences, which is still to come, so do not look for them on a feed or a
+registry. The groundwork is there:
 
-- `Dockerfile` (web app, replay-only in Production) and `Dockerfile.cli` (command line tool) build locally; the commands
-  are in [ch. 3](<0003 Configuration.md>) and in `docs/developer/deploy/README.md`.
+- `Dockerfile` (web app, replay-only in Production) and `Dockerfile.cli` (command line tool) build on your own machine;
+  the commands are in [ch. 3](<0003 Configuration.md>) and in `docs/developer/deploy/README.md`.
 - The release workflow already packs and signs `GridSim.Core` and builds and probes both images, keeping them as
-  workflow artefacts. The jobs that would push them are switched off.
+  workflow artefacts. The jobs that would push them are switched off, and stay off until the project decides otherwise.
 
 A macOS desktop app is not in a release: build it from source (below).
 `GridSim.Gda` and the GDA data are not release artefacts either: the `gda` verbs are in the command line tool, but
@@ -94,64 +78,10 @@ first run; on macOS, `xattr -d com.apple.quarantine gridsim` clears the download
 
 To build from source instead, read on.
 
-## Installing with the Windows installer
-
-Windows x64 only. The installer is one per-user MSI, `GridSim-<version>-win-x64.msi`. It needs no administrator rights,
-no network and no .NET install, and it sends nothing anywhere. It is built from the source tree (the command is at the
-end of this section) and is not a release download yet. It is not code signed, because no signing certificate exists
-yet, so Windows SmartScreen shows "Windows protected your PC" when you run it: choose More info, then Run anyway.
-
-**What it installs**, in `%LOCALAPPDATA%\Programs\GridSim` (change it with `INSTALLFOLDER="D:\Tools\GridSim\"` on the
-`msiexec` command line):
-
-| Where | What |
-|---|---|
-| the install folder | `gridsim.exe` (the command line tool), `gridsim-script.exe` (the scripting console, [ch. 35](<0035 Scripting.md>)), `GridSim.SchemaEditor.exe` (the case editor console, [ch. 33](<0033 The case editor.md>)), `GridSim.SchemaEditor.Gui.exe` (the case editor desktop app), `GridSim.App.Desktop.exe` (the Avalonia desktop app, [ch. 8](<0008 The desktop app.md>)), the bundled `data/` and `schemas/` folders, `LICENSE.md` and `THIRD-PARTY-NOTICES.md`. Each program is self-contained and single file, as in the release archives. The WPF app is not included. |
-| `web\` | GridSim.Web, self-contained ([ch. 9](<0009 The web app and REST and WebSocket API.md>)). It is not a service and does not start by itself. |
-| `sdk\` | `GridSim.Core.dll` and its XML documentation file `GridSim.Core.xml`, for your own .NET code (a `Reference` with a `HintPath`; a `README.txt` there shows it). |
-
-**Start menu** (the per-user GridSim folder; no desktop shortcuts): GridSim, GridSim Case Editor, GridSim Scripting
-Console and GridSim Web (local). The last one opens a console window, starts the web app on `http://127.0.0.1:5180/`
-(this computer only; set `GRIDSIM_WEB_PORT` first for another port) with the web app's own settings, and opens your
-browser. Closing that window stops
-it. No firewall rule is added. There is no local docs shortcut, because the installer carries no docs folder.
-
-**`PATH` and variables.** The install folder is appended to your own `PATH` (the per-user one, `HKCU\Environment`), so a
-new terminal finds `gridsim`, `gridsim-script` and `GridSim.SchemaEditor`. Open a new terminal after installing; a
-terminal that was open keeps the old `PATH`. The installer also sets `GRIDSIM_HOME` to the install folder, for scripts
-and for the `HintPath` above; GridSim's own programs do not read it. It sets no other variable: the variables of
-[ch. 3](<0003 Configuration.md>) (`GRIDSIM_LICENCE`, `GRIDSIM_LICENCE_FILE`, `GRIDSIM_JOURNAL` and the rest) stay yours.
-The rule is strict: `GRIDSIM_HOME` is set only when neither you nor the machine has a `GRIDSIM_HOME`, a value you set is
-never overwritten, and uninstall removes only what the installer set (the `PATH` entry, and `GRIDSIM_HOME` when it still
-holds the value the installer wrote). `msiexec /i GridSim.msi SETGRIDSIMHOME=0` skips `GRIDSIM_HOME`.
-
-**Upgrade.** Run a newer MSI: it replaces the installed version (a major upgrade), and an older MSI is refused with a
-message. Files you added inside the install folder, such as cases in `data\`, are not touched by the upgrade or by the
-uninstall that goes with it.
-
-**Uninstall.** Settings, Apps, Installed apps, GridSim, Uninstall (or `msiexec /x GridSim.msi`). It removes the program
-files, the Start menu folder, the `PATH` entry and `GRIDSIM_HOME` as above. Your licence file and run records are in the
-per-user data folder, not the install folder, and stay. A folder with files you added, or that the web app wrote while
-running (`web\App_Data`), is left behind; delete it by hand.
-
-**Build and test it** on a Windows machine with the .NET SDK named in `global.json` (the build restores NuGet packages,
-so it needs the network once; nothing built uses it afterwards):
-
-```powershell
-pwsh tools\installer\build-installer.ps1 -Test
-```
-
-This publishes every app into `artifacts\installer-stage`, builds `installer\GridSim.Installer.wixproj` (WiX Toolset v5,
-packages pinned in that file; the installer project is not in `GridSim.slnx`) into `artifacts\installer\`, writes the
-SHA-256 beside the MSI, and with `-Test` installs, checks and uninstalls it on that machine
-(`tools\installer\test-installer.ps1`). The version is the `<Version>` in `Directory.Build.props`. A build made this way
-is a local build: it carries no SBOM hash, so `gridsim compliance verify` does not call it a release build. The signing
-step in the script is switched off until a certificate exists.
-
 ## Prerequisites
 
 The one hard requirement is the **.NET 10 SDK**: the SDK, not only the runtime, because you compile the source and
-run the test host. Every project in `GridSim.slnx` targets `net10.0`, and
+run the test host. Every project in `GridSim.slnx` targets `net10.0` (`GridSim.Wpf` targets `net10.0-windows`), and
 the repository has no `global.json`, so any installed 10.0 SDK builds it. Confirm the SDK is present:
 
 ```bash
@@ -163,7 +93,7 @@ Everything else is optional and depends on the task:
 | Task | Needs |
 |---|---|
 | Build, test, run the CLI | .NET 10 SDK only, any OS |
-| Run the desktop app (`GridSim.App.Desktop`) | .NET 10 SDK on Windows or Linux (macOS: build from source, see `RC1.md`) |
+| Run the desktop app (`GridSim.Wpf`) | .NET 10 SDK on Windows (it builds on every OS, because the project sets `EnableWindowsTargeting`, and runs only on Windows) |
 | `crossval` (diff against pandapower) | Python with `pandapower` (which brings `numpy` and `scipy`); without it the export is still written and the verb exits 77 ("skipped"), never 0 |
 | GPU backends (`--gpu`) | a ROCm, OpenCL (FP64) or CUDA device; a missing device warns and falls back to CPU |
 | GDA-materialised cases (`gb-spine`, `zone-*`) | the read-only GDA data lake on an authorised machine; it is never in the repository |
@@ -188,9 +118,9 @@ The commands in the rest of this chapter run from that folder, the repository ro
 dotnet build GridSim.slnx -c Release
 ```
 
-The solution builds, among others: the libraries `GridSim.Core`, `GridSim.Gda` and `GridSim.Gpu`, the command line
-tool `GridSim.Cli`, the case editor `GridSim.SchemaEditor`, the web app `GridSim.Web`, the desktop app
-`GridSim.App.Desktop` (with its `GridSim.App` and `GridSim.Ui` libraries) and the test projects.
+The solution builds eight projects: the libraries `GridSim.Core`, `GridSim.Gda` and `GridSim.Gpu`, the command line
+tool `GridSim.Cli`, the case editor `GridSim.SchemaEditor`, the web app `GridSim.Web`, the desktop app `GridSim.Wpf`
+and the test project `tests/GridSim.Tests`.
 
 `Directory.Build.props` turns on `TreatWarningsAsErrors` with the .NET code analysers in `Recommended` mode, so a healthy
 build ends with **0 warnings and 0 errors**. A warning fails the build; fix it, never suppress it. The same rule
@@ -306,7 +236,7 @@ $ gridsim case9 --once
 GridSim  -  IEEE 9-bus (WSCC)
 9 buses  9 branches  3 generators  base 100 MVA  60 Hz
 ========================================================================
-Converged (4 NR iters, 0 OLTC passes, max mismatch 1.64E-014 p.u.)
+Converged (4 NR iters, 0 OLTC passes, max mismatch 1.65E-014 p.u.)
 Generator output 0.32 GW  Demand 0.32 GW  Losses 4.6 MW  Inertia 7.5 GVAs
 
 Bus  Name                            kV    Vm(pu)  Va(deg)    P(MW)   Q(MVAr)
@@ -322,7 +252,7 @@ Protection simulation: no relay would operate on this state (generic settings).
 `case9` loads at its WSCC nominal frequency, so the second line ends `60 Hz`; the power flow does not use the
 frequency.
 
-The signature of this run is 4 Newton iterations, a final mismatch of 1.64E-014 p.u. and 4.64 MW of total losses.
+The signature of this run is 4 Newton iterations, a final mismatch of 1.65E-014 p.u. and 4.64 MW of total losses.
 `PowerFlowTests` pins convergence within 6 iterations, a final mismatch below 1e-8 p.u., the published voltages (to
 1e-3 p.u.) and angles (to 1e-2 degrees) and the 4.64 MW loss (to two decimal places); it does not pin the iteration
 count or the 1e-14 level. A case9 solve that does not converge, or whose voltages or losses differ from these, means
@@ -379,16 +309,17 @@ script runs it, so it terminates.
 
 ## The apps at a glance
 
-**Desktop app (Windows and Linux).**
+**Desktop app (Windows).**
 
 ```bash
-dotnet run --project src/GridSim.App.Desktop
+dotnet run --project src/GridSim.Wpf
 ```
 
 The control-room dashboard opens on the last model you used, or on the reduced GB model on first launch, and animates
 the day and night curve on a network map. The NETWORK picker switches case; the SOLVER picker forces an engine (Auto
-picks per network). To boot onto a case, pass its label or any part of it: `dotnet run --project src/GridSim.App.Desktop -- case118`. Text
-that matches no label is refused with a message and exit code 2. The launch arguments are in [ch. 3](<0003 Configuration.md>)
+picks per network). To boot onto a case, pass its label or any part of it as the first argument that does not start
+with `-`: `dotnet run --project src/GridSim.Wpf -- case118`. Text that matches no label boots the first model in the
+picker, not the last-used one. The launch arguments are in [ch. 3](<0003 Configuration.md>)
 and the tour is [ch. 8, The desktop app](<0008 The desktop app.md>).
 
 **Web app.** `dotnet run --project src/GridSim.Web` serves the same control room in a browser on any OS, in the
@@ -403,13 +334,13 @@ While the desktop app runs, especially under the Visual Studio debugger, its out
 `GridSim.Core` is the root dependency, any rebuild that re-links a downstream assembly fails with MSB3027 or MSB3021
 copy errors. Two fixes:
 
-1. Stop the app first: stop the debugger, or from a shell run `taskkill /F /IM GridSim.App.Desktop.exe` (in Git Bash
-   write the flags with doubled slashes, `taskkill //F //IM GridSim.App.Desktop.exe`).
+1. Stop the app first: stop the debugger, or from a shell run `taskkill /F /IM GridSim.Wpf.exe` (in Git Bash write
+   the flags with doubled slashes, `taskkill //F //IM GridSim.Wpf.exe`).
 2. Compile-check without touching the running app by redirecting the build output:
 
    ```bash
-   dotnet build src/GridSim.App.Desktop/GridSim.App.Desktop.csproj -p:BaseOutputPath=obj/verifybin/
-   rm -rf src/GridSim.App.Desktop/obj/verifybin      # discard the scratch output afterwards
+   dotnet build src/GridSim.Wpf/GridSim.Wpf.csproj -p:BaseOutputPath=obj/verifybin/
+   rm -rf src/GridSim.Wpf/obj/verifybin      # discard the scratch output afterwards
    ```
 
    Treat that as a compile gate only: do not launch the binaries it produces.
@@ -418,8 +349,7 @@ When you batch several UI edits, keep the app closed and build once at the end.
 
 ## Where to go next
 
-For a guided hour of steps chosen for your role (student, academic, engineer, planner, developer), read
-[ch. 38, Your first hour](<0038 Your first hour.md>). Otherwise, a short path through the manual:
+A short path through the manual:
 
 1. [Ch. 2, Loading networks](<0002 Loading networks.md>): the built-in cases, MATPOWER files, JSON case folders
    and the GB models.

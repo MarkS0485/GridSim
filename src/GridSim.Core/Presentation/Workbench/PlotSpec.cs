@@ -63,9 +63,7 @@ public sealed record PlotSpec(string Id, string Title, double Width, double Heig
         L("id", Id);
         L("title", Title);
         L("size", N(Width), N(Height));
-        // #1390: a backslash or a pipe inside an entry is escaped, so ["A|B"] and ["A", "B"] no longer share a canonical
-        // text (and hash). An entry without either character, every built-in legend among them, is written as it was.
-        L("legend", string.Join("|", Legend.Select(e => e.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("|", "\\|", StringComparison.Ordinal))));
+        L("legend", string.Join("|", Legend));
         foreach (PlotPanel p in Panels)
         {
             L("panel", N(p.Left), N(p.Top), N(p.Width), N(p.Height));

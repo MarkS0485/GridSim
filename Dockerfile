@@ -6,7 +6,7 @@
 #
 # Two stages: the .NET SDK image builds the web app with the same publish profile the release uses
 # (src/GridSim.Web/Properties/PublishProfiles/portable.pubxml); the much smaller ASP.NET Core runtime image
-# runs it. Nothing machine-specific is baked in: the data-protection key folder, the GDA bridge
+# runs it. Nothing machine-specific is baked in: single sign-on, the data-protection key folder, the GDA bridge
 # address and the cookie domain all come from environment variables at run time (see compose.yml and
 # docs/developer/deploy/README.md). The image runs as the unprivileged "app" user the .NET images provide.
 #

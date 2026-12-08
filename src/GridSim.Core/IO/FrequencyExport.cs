@@ -28,7 +28,7 @@ public static class FrequencyExport
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly FrequencyExportJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, // uniform camelCase across meta + body
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // IO-21: a diverged run (or zero effective inertia) can hand over NaN or Infinity; it is written as the named

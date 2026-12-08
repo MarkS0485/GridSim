@@ -31,9 +31,8 @@ namespace GridSim.Core.Analysis;
 /// with its own slack, could not run the security DC-OPF or the CLI <c>dcopf</c> verb). Each island now gets its
 /// own reference bus, chosen the way the AC power flow's island pre-pass (<see cref="PowerFlow.IslandPartition"/>)
 /// chooses one: the island's slack bus if it has one (the first in model order), otherwise the bus of its largest
-/// generator by |Pg| (the first in model order among ties), and when every unit is at Pg = 0 the bus of its largest
-/// Pmax (#119, the AC rule of bug hunt finding 8). One difference: an island whose units all have Pmax &lt;= 0
-/// (synchronous condensers only) is blacked out by the AC pre-pass; here it keeps its first generator bus. The island
+/// generator by |Pg| (the first in model order among ties). One difference: here any generator on the island counts,
+/// even one at Pg = 0, while the AC pre-pass blacks out an island whose generators all have Pg = 0. The island
 /// holding the overall slack keeps exactly the reference this class always used. Every reference row and column
 /// is removed from B', which is then block diagonal and factored once. A PTDF column means "inject at the bus,
 /// withdraw at ITS island's reference"; flows in other islands are zero. An island with no generator
@@ -50,7 +49,7 @@ public sealed class DistributionFactors
     /// LODF column so the two can never disagree.</summary>
     public const double IslandingSensitivityTolerance = 1e-9;
 
-    private readonly SparseLuFactorization? _bPrime; // factored reduced susceptance; null only when B' has order zero (#508)
+    private readonly SparseLuFactorization _bPrime; // factored reduced susceptance
     private readonly int[] _redOf;   // full bus index -> reduced index (every island reference -> -1)
     private readonly int _n;         // bus count
     private readonly int _nr;        // reduced size: the bus count minus one reference per island
@@ -77,7 +76,7 @@ public sealed class DistributionFactors
     /// exactly one, whose reference is <see cref="SlackBusId"/>.</summary>
     public IReadOnlyList<DcIsland> Islands { get; }
 
-    private DistributionFactors(SparseLuFactorization? bPrime, int[] redOf, int n, int nr,
+    private DistributionFactors(SparseLuFactorization bPrime, int[] redOf, int n, int nr,
         int[] from, int[] to, double[] b, IReadOnlyList<int> busIds, int slackId, IReadOnlyList<DcIsland> islands,
         double[]? shiftInjPu, double[]? flowOffsetPu, double[]? gsMw)
     {
@@ -101,21 +100,9 @@ public sealed class DistributionFactors
     public static DistributionFactors Build(GridModel model, int? slackBusId = null)
     {
         Prepared p = Prepare(model, slackBusId);
-        // #508: every island a single bus (its reference) leaves B' of order zero: no unknowns, the empty solution, not a
-        // singular network (SparseLu.Factor returns null for order zero, which is not a verdict on the network).
-        SparseLuFactorization? fact = p.Nr == 0 ? null : SparseLu.Factor(p.BPrime) ?? throw p.SingularError();
-        DistributionFactors df = FromPrepared(p, fact);
-        df._source = model;   // #1267 (P3): the model the factors were built for
-        return df;
+        SparseLuFactorization fact = SparseLu.Factor(p.BPrime) ?? throw p.SingularError();
+        return FromPrepared(p, fact);
     }
-
-    // #1267 (P3): the model Build was given; null for factors made through FromPrepared (the batched DC power flow).
-    private GridModel? _source;
-
-    /// <summary>#1267 (P3): throw <see cref="ModelMismatchException"/> unless <paramref name="model"/> is the model these
-    /// factors were built for (or one with the same <see cref="ModelFingerprint"/>). Factors that record no model are
-    /// accepted, as before.</summary>
-    internal void RequireBuiltFor(GridModel model, string study) => ModelFingerprint.Require(_source, model, study, "distribution factors");
 
     /// <summary><see cref="Build(GridModel, int?)"/> with B' factored under the OPT-IN diagonal-preference pivot rule (see
     /// <see cref="SparseLuFactorization.Factor"/>); 0 is exactly <see cref="Build(GridModel, int?)"/>. Used only by
@@ -124,10 +111,8 @@ public sealed class DistributionFactors
     {
         if (diagonalPreference == 0.0) return Build(model, slackBusId);
         Prepared p = Prepare(model, slackBusId);
-        SparseLuFactorization? fact = p.Nr == 0 ? null : SparseLu.Factor(p.BPrime, diagonalPreference) ?? throw p.SingularError();
-        DistributionFactors df = FromPrepared(p, fact);
-        df._source = model;   // #1267 (P3)
-        return df;
+        SparseLuFactorization fact = SparseLu.Factor(p.BPrime, diagonalPreference) ?? throw p.SingularError();
+        return FromPrepared(p, fact);
     }
 
     /// <summary>
@@ -149,7 +134,7 @@ public sealed class DistributionFactors
     }
 
     /// <summary>The factors from a <see cref="Prepare"/> result and the factorisation of its B'.</summary>
-    internal static DistributionFactors FromPrepared(Prepared p, SparseLuFactorization? fact)
+    internal static DistributionFactors FromPrepared(Prepared p, SparseLuFactorization fact)
         => new(fact, p.RedOf, p.N, p.Nr, p.From, p.To, p.B, p.BusIds, p.SlackBusId, p.Islands,
             p.ShiftInjectionPu, p.FlowOffsetPu, p.GsMw);
 
@@ -159,9 +144,9 @@ public sealed class DistributionFactors
     {
         ArgumentNullException.ThrowIfNull(model);
         int n = model.Buses.Count;
-        var index = BusIndex(model);
+        var index = new Dictionary<int, int>(n);
         var busIds = new int[n];
-        for (int i = 0; i < n; i++) busIds[i] = model.Buses[i].Id;
+        for (int i = 0; i < n; i++) { index[model.Buses[i].Id] = i; busIds[i] = model.Buses[i].Id; }
 
         // The islands and their references. The island holding the overall slack (the slackBusId override, else the
         // first Slack bus, else bus 0: the rule this class always used) keeps that slack as its reference, and it is
@@ -264,21 +249,10 @@ public sealed class DistributionFactors
     /// </summary>
     public static IReadOnlyList<DcIsland> FindIslands(GridModel model, int? slackBusId = null)
     {
-        return IslandsCore(model, BusIndex(model), slackBusId).Islands;
-    }
-
-    /// <summary>analysis-004 (#118): the bus id to model index map. A duplicated bus id is refused by name (as DcScopf
-    /// does): the matrix side took the last occurrence and the injection side the first, so injections landed on a bus no
-    /// branch touches (a singular B' or a made-up dead island) instead of a refusal.</summary>
-    private static Dictionary<int, int> BusIndex(GridModel model)
-    {
         int n = model.Buses.Count;
         var index = new Dictionary<int, int>(n);
-        for (int i = 0; i < n; i++)
-            if (!index.TryAdd(model.Buses[i].Id, i))
-                throw new InvalidOperationException(FormattableString.Invariant(
-                    $"DC distribution factors: bus id {model.Buses[i].Id} appears twice in the model; every bus needs its own id."));
-        return index;
+        for (int i = 0; i < n; i++) index[model.Buses[i].Id] = i;
+        return IslandsCore(model, index, slackBusId).Islands;
     }
 
     /// <summary>The islands (see <see cref="FindIslands"/>, in model order) and each island's reference bus index,
@@ -329,9 +303,8 @@ public sealed class DistributionFactors
             members[k].Add(i);
         }
 
-        // Generators: whether each island has any, and the largest |Pg| and Pmax on each bus (for the reference election).
+        // Generators: whether each island has any, and the largest |Pg| on each bus (for the reference election).
         var largestPgOnBus = new Dictionary<int, double>();
-        var largestPmaxOnBus = new Dictionary<int, double>();
         var hasGen = new bool[members.Count];
         foreach (Generator gen in model.Generators)
         {
@@ -339,7 +312,6 @@ public sealed class DistributionFactors
             hasGen[islandOf[gi]] = true;
             double a = Math.Abs(gen.Pg);
             if (!largestPgOnBus.TryGetValue(gi, out double cur) || a > cur) largestPgOnBus[gi] = a;
-            if (!largestPmaxOnBus.TryGetValue(gi, out double curMax) || gen.Pmax > curMax) largestPmaxOnBus[gi] = gen.Pmax;
         }
 
         var islands = new DcIsland[members.Count];
@@ -362,15 +334,6 @@ public sealed class DistributionFactors
                     double best = -1.0;
                     foreach (int i in comp)
                         if (largestPgOnBus.TryGetValue(i, out double a) && a > best) { best = a; reference = i; }
-                    // #119: every unit at Pg = 0 - the AC rule (finding 8) elects the bus with the largest real-power
-                    // capability (first in model order among ties), not the first bus carrying any generator. An island
-                    // with no Pmax > 0 (condensers only; the AC pre-pass blacks it out) keeps the first generator bus.
-                    if (best == 0.0)
-                    {
-                        double bestMax = 0.0;
-                        foreach (int i in comp)
-                            if (largestPmaxOnBus.TryGetValue(i, out double pmax) && pmax > bestMax) { bestMax = pmax; reference = i; }
-                    }
                 }
                 if (reference < 0) reference = comp[0];
             }
@@ -400,7 +363,7 @@ public sealed class DistributionFactors
         => _from[branch] >= 0 && Math.Abs(1.0 - SelfSensitivity(branch)) < IslandingSensitivityTolerance;
 
     /// <summary>Solve B' x = rhs_reduced and scatter into a full angle vector (every island reference at angle 0).</summary>
-    private double[] SolveTheta(double[] reducedRhs) => ThetaFromReduced(_bPrime is null ? reducedRhs : _bPrime.Solve(reducedRhs));
+    private double[] SolveTheta(double[] reducedRhs) => ThetaFromReduced(_bPrime.Solve(reducedRhs));
 
     /// <summary>Scatter a reduced solution of B' x = rhs into a full angle vector (every island reference at 0).</summary>
     private double[] ThetaFromReduced(double[] x)

@@ -20,12 +20,6 @@ public class FaultAnalysisIsolatedBusTests
         GridModel c = IeeeCases.Case9();
         PowerFlowResult pf = new NewtonRaphsonPowerFlow().Solve(c);
         Assert.True(pf.Converged);
-        // #738 (D7, P3): this state was solved from case9, and the study pairs it with a different model. A state that
-        // records the model it was solved from is now refused with another model (proof the old pairing was wrong: it
-        // combined case9's voltages with a network that was never solved). The path under test, a prefault state that
-        // lacks a bus of the model, is reached by a state that records no model (read from disk or the bridge), so the
-        // state is made one.
-        pf.SolvedFrom = null;
         var withIsolated = new GridModel
         {
             BaseMva = c.BaseMva, Branches = c.Branches, Generators = c.Generators, Name = c.Name,

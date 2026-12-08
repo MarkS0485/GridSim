@@ -136,9 +136,7 @@ public sealed record SubstationTopologyWarning(TopologyWarningKind Kind, string 
 /// substation; else a feeder device when it names a line, transformer, generator or demand (the first such role
 /// written); else a spare. A device whose "from" is not a section of this substation is unplaced.</item>
 /// <item>Feeder devices on the same section naming the same circuit are one bay, in series. A circuit reached from two
-/// sections through closed bays joins those sections (a double busbar selector arrangement); for a line or a transformer
-/// only the bays of the same END do (the end is the authored bus of the bay's section), since a branch's two ends are
-/// different terminals joined through its impedance, not at zero impedance.</item>
+/// sections through closed bays joins those sections (a double busbar selector arrangement).</item>
 /// <item>Two sections are one node when a chain of closed couplers and closed bays joins them (union-find).</item>
 /// </list>
 /// </summary>
@@ -275,14 +273,11 @@ public sealed class SubstationTopology
         var sectionIndex = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int i = 0; i < n; i++) sectionIndex[sectionRecords[i].Id] = i;
         // IO-22: a transformer's two bays are different terminals, so its circuit node is the END reached, keyed by the
-        // authored bus of the bay's section (a transformer bayed at both voltages does not join them). Bug #326: a line is a
-        // two-terminal circuit too (a short tie or a bus-section reactor written as a line can be bayed at both its ends in
-        // one substation), so it is keyed by its end the same way; joining its two ends at zero impedance gave a false
-        // implied coupling and hid a real split. The one-terminal circuits (generator, demand) keep one node per circuit,
-        // so two bays of one of them still join their sections, as two bays of the same end of a branch do.
+        // authored bus of the bay's section (a transformer bayed at both voltages does not join them). Every other feeder
+        // kind keeps one node per circuit.
         long?[] sectionBus = sectionRecords.Select(BusOf).ToArray();
         (TopologyFeeder, long?) EndKey(TopologyBay b) =>
-            (b.Feeder!, b.Feeder!.Target is AssetRefTarget.Transformer or AssetRefTarget.Line ? sectionBus[sectionIndex[b.Section]] : null);
+            (b.Feeder!, b.Feeder!.Target == AssetRefTarget.Transformer ? sectionBus[sectionIndex[b.Section]] : null);
         var feederIndex = new Dictionary<(TopologyFeeder, long?), int>();
         foreach (TopologyBay b in bayList)
             if (b.Feeder is not null && !feederIndex.ContainsKey(EndKey(b))) feederIndex[EndKey(b)] = n + feederIndex.Count;

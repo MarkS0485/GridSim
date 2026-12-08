@@ -44,26 +44,6 @@ public static class SymmetricEigen
         foreach (double x in a) frob2 += x * x;
         if (!double.IsFinite(frob2))
             throw new ArgumentException("matrix contains a NaN or infinite entry (or entries so large their squares overflow).", nameof(matrix));
-        // CBH-004 (bug hunt 2026-11-28): for entries below about 1e-145 every square underflows (or loses its digits in the
-        // subnormals), the off-diagonal mass and its tolerance both come out 0, and the matrix was declared converged before
-        // any rotation: [[2, 1], [1, 2]] x 1e-170 returned the eigenvalues [2, 2] x 1e-170 instead of [1, 3] x 1e-170. Such a
-        // matrix is scaled up by the power of two that brings its largest entry to [1, 2) (exact), solved, and its
-        // eigenvalues scaled back (exact unless they are subnormal); the eigenvectors do not change with the scale. Every
-        // matrix whose sum of squares is at or above HouseholderQr.TinySumOfSquares is computed exactly as before.
-        int scaleExp = 0;
-        if (frob2 < HouseholderQr.TinySumOfSquares)
-        {
-            double maxAbs = 0.0;
-            foreach (double x in a) maxAbs = Math.Max(maxAbs, Math.Abs(x));
-            if (maxAbs > 0.0)
-            {
-                scaleExp = Math.ILogB(maxAbs);
-                for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) a[i, j] = Math.ScaleB(a[i, j], -scaleExp);
-                frob2 = 0.0;
-                foreach (double x in a) frob2 += x * x;
-            }
-        }
         double tolNorm = NumericTolerances.JacobiRelativeOffTolerance * Math.Sqrt(frob2);
         double offTolerance = tolNorm * tolNorm;
 
@@ -132,8 +112,8 @@ public static class SymmetricEigen
         // (or held non-finite values).
         if (!converged)
             throw new InvalidOperationException(
-                FormattableString.Invariant($"Jacobi eigen-solver did not converge in {NumericTolerances.JacobiMaxSweeps} sweeps (off-diagonal mass still above ")
-                + FormattableString.Invariant($"(eps * ||A||_F)^2 = {offTolerance:E3}); the input must be a finite symmetric matrix."));
+                $"Jacobi eigen-solver did not converge in {NumericTolerances.JacobiMaxSweeps} sweeps (off-diagonal mass still above "
+                + $"(eps * ||A||_F)^2 = {offTolerance:E3}); the input must be a finite symmetric matrix.");
 
         // Sort eigenvalues ascending, carrying the eigenvector columns along.
         var order = new int[n];
@@ -148,7 +128,7 @@ public static class SymmetricEigen
         var vectors = wantVectors ? new double[n, n] : new double[0, 0];
         for (int j = 0; j < n; j++)
         {
-            values[j] = scaleExp == 0 ? diag[order[j]] : Math.ScaleB(diag[order[j]], scaleExp);
+            values[j] = diag[order[j]];
             if (wantVectors) for (int i = 0; i < n; i++) vectors[i, j] = v[i, order[j]];
         }
         return (values, vectors);

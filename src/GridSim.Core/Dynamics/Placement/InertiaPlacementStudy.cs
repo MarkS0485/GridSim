@@ -298,7 +298,7 @@ public static class InertiaPlacementStudy
         double addMwS = budgetGvaS * 1000.0 - residualMwS;
         if (!(addMwS > 0.0))
             throw new ArgumentOutOfRangeException(nameof(budgetGvaS), budgetGvaS,
-                FormattableString.Invariant($"The budget ({budgetGvaS} GVA.s) must exceed the residual fleet inertia ({residualGvaS:R} GVA.s)."));
+                $"The budget ({budgetGvaS} GVA.s) must exceed the residual fleet inertia ({residualGvaS:R} GVA.s).");
         var vm = new Dictionary<int, double>();
         var byId = new Dictionary<int, Bus>();
         for (int i = 0; i < model.Buses.Count; i++) { vm[model.Buses[i].Id] = solved.Vm[i]; byId[model.Buses[i].Id] = model.Buses[i]; }
@@ -355,9 +355,9 @@ public static class InertiaPlacementStudy
             {
                 GridModel m = WithCondensers(model, basePf, pl, budget, options.ResidualFleetFraction, options.CondenserH, out residual);
                 PowerFlowResult pf = solve(m);
-                pf.RequireConverged(FormattableString.Invariant($"inertia placement study ({pl.Name}, {budget} GVA.s)"));
+                pf.RequireConverged($"inertia placement study ({pl.Name}, {budget} GVA.s)");
                 double dv = MaxVoltageChange(basePf, pf);
-                if (dv > 1e-9) notes.Add(FormattableString.Invariant($"{pl.Name} at {budget} GVA.s: adding the condensers moved a bus voltage by {dv:R} pu."));
+                if (dv > 1e-9) notes.Add($"{pl.Name} at {budget} GVA.s: adding the condensers moved a bus voltage by {dv:R} pu.");
                 var data = m.Generators.Select(machineData).ToList();
                 foreach ((PlacementLoss loss, MappedSite at) in mappedLosses)
                 {
@@ -379,7 +379,7 @@ public static class InertiaPlacementStudy
             List<PlacementRun> mine = runs.Where(r => r.Placement == pl.Name).ToList();
             foreach (double limit in options.RocofLimitsHzPerS)
                 minimums.Add(Minimum(pl.Name, string.Create(CultureInfo.InvariantCulture, $"A: worst bus RoCoF <= {limit} Hz/s"),
-                    options.BudgetsGvaS, b => CriterionAWorst(mine.Where(r => r.BudgetGvaS == b).ToList()), limit, lowerIsBetter: true));
+                    options.BudgetsGvaS, b => mine.Where(r => r.BudgetGvaS == b).Max(r => r.ScaledWorstBusRocofHzPerS), limit, lowerIsBetter: true));
             foreach (double target in options.TimeToFloorTargetsSeconds)
                 minimums.Add(Minimum(pl.Name, string.Create(CultureInfo.InvariantCulture, $"B: >= {target} s to {options.FrequencyFloorHz} Hz, no response"),
                     options.BudgetsGvaS, b => mine.Where(r => r.BudgetGvaS == b).Min(r => r.SwingTimeToFloorSeconds),
@@ -426,9 +426,6 @@ public static class InertiaPlacementStudy
             if (bf.WorstRocofHzPerS[b] > worst) { worst = bf.WorstRocofHzPerS[b]; worstBus = bf.BusIds[b]; }
             if (bf.AngleJumpDeg[b] > jump) { jump = bf.AngleJumpDeg[b]; jumpBus = bf.BusIds[b]; }
         }
-        // #333: no bus gave a number (a diverged run): the measure is not a number, not the -1 start of the search.
-        if (worstBus < 0) worst = double.NaN;
-        if (jumpBus < 0) jump = double.NaN;
 
         // Time to the floor and the lowest COI frequency after the event.
         int ke = 0;
@@ -642,16 +639,6 @@ public static class InertiaPlacementStudy
             }
         }
         return new LumpedResponseRun(budgetGvaS, lossMw, t, fr.NadirHz);
-    }
-
-    /// <summary>#333: criterion A's measure at one budget: the largest full-loss worst-bus RoCoF over its loss runs, or NaN
-    /// (which fails the criterion) when any of them lost synchronism or gave no finite measure. LINQ's Max skipped a NaN
-    /// run, so a budget passed while one of its losses had diverged.</summary>
-    internal static double CriterionAWorst(IReadOnlyList<PlacementRun> runs)
-    {
-        foreach (PlacementRun r in runs)
-            if (!r.StayedInSynchronism || !double.IsFinite(r.ScaledWorstBusRocofHzPerS)) return double.NaN;
-        return runs.Max(r => r.ScaledWorstBusRocofHzPerS);
     }
 
     private static PlacementMinimum Minimum(string placement, string criterion, IReadOnlyList<double> budgets,

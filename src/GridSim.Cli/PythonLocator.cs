@@ -100,11 +100,9 @@ internal static class PythonLocator
         // 2. The active virtual environment's own interpreter.
         string? venv = getEnv(VirtualEnvVariable);
         // R4-11: a relative VIRTUAL_ENV would be resolved against the current folder, so it is skipped.
-        // #133 cli-b-012: the quotes are stripped for the join as well as for the test, so a quoted VIRTUAL_ENV is found.
-        string? venvDir = venv?.Trim().Trim('"');
-        if (!string.IsNullOrWhiteSpace(venvDir) && FullyQualified(venvDir, isWindows))
+        if (!string.IsNullOrWhiteSpace(venv) && FullyQualified(venv.Trim().Trim('"'), isWindows))
         {
-            string py = isWindows ? Path.Combine(venvDir, "Scripts", "python.exe") : Path.Combine(venvDir, "bin", "python");
+            string py = isWindows ? Path.Combine(venv.Trim(), "Scripts", "python.exe") : Path.Combine(venv.Trim(), "bin", "python");
             if (fileExists(py)) Add(py, $"{VirtualEnvVariable}");
         }
 

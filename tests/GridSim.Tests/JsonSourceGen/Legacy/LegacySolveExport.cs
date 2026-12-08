@@ -19,7 +19,7 @@ internal static class LegacySolveExport
 {
     private static readonly JsonSerializerOptions Opts = new()
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // Real solves emit non-finite values: PEGASE cases carry Inf gen limits, and a non-converged BFS
         // slice returns MaxMismatch = +inf. Without this the export throws mid-run and kills a transient/

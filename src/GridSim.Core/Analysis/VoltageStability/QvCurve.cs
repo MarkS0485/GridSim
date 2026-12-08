@@ -37,10 +37,6 @@ public sealed record QvCurveResult(
 /// </summary>
 public static class QvCurve
 {
-    /// <summary>#547 / #983: the most grid steps the requested range may hold ((vmax - vmin) / step, refusal above). Each
-    /// point is a full AC solve of a model copy; the default 0.4 to 1.2 pu at 0.01 pu is 80.</summary>
-    public const int MaxSweepPoints = 10_000;
-
     /// <summary>Compute the curve at <paramref name="busId"/> between <paramref name="vMinPu"/> and <paramref name="vMaxPu"/>
     /// on a grid of <paramref name="stepPu"/> anchored at the operating point.</summary>
     public static QvCurveResult Compute(GridModel model, int busId, double vMinPu = 0.4, double vMaxPu = 1.2, double stepPu = 0.01)
@@ -49,11 +45,6 @@ public static class QvCurve
         if (!(stepPu > 0) || !double.IsFinite(stepPu)) throw new ArgumentException("the voltage step must be a positive finite number.", nameof(stepPu));
         if (!(vMinPu > 0) || !(vMaxPu > vMinPu) || !double.IsFinite(vMaxPu))
             throw new ArgumentException("the voltage range needs 0 < vmin < vmax.", nameof(vMinPu));
-        // #547 / #983: each sweep branch takes at most (range + tolerance) / step points, so this bound also ends a step
-        // too small to move the voltage (which used to loop for ever on the same point).
-        if (!((vMaxPu - vMinPu + 2e-12) / stepPu <= MaxSweepPoints))
-            throw new ArgumentException(FormattableString.Invariant(
-                $"the voltage step {stepPu:R} pu gives more than {MaxSweepPoints} points over {vMinPu:R} to {vMaxPu:R} pu; use a coarser step."), nameof(stepPu));
         int b = -1;
         for (int i = 0; i < model.BusCount; i++) if (model.Buses[i].Id == busId) { b = i; break; }
         if (b < 0) throw new ArgumentException($"bus {busId} is not in the model.", nameof(busId));
@@ -67,11 +58,6 @@ public static class QvCurve
         Bus bus = model.Buses[b];
         if (bus.Type == BusType.Slack) return Refused("OUT OF SCOPE: bus is the slack; its voltage is already fixed and its reactive output is not a free control", baseSolve.Vm[b]);
         double v0 = baseSolve.Vm[b];
-        // #987: the curve is anchored on the operating point, which must lie in the requested range (each sweep branch
-        // checks one bound only, so a range above or below it returned points outside the range).
-        if (v0 < vMinPu - 1e-12 || v0 > vMaxPu + 1e-12)
-            return Refused(FormattableString.Invariant(
-                $"OUT OF SCOPE: the operating voltage {v0:R} pu is outside the requested range {vMinPu:R} to {vMaxPu:R} pu, where the curve is anchored"), v0);
 
         bool hasUnits = model.Generators.Any(g => g.Bus == busId);
         double q0 = hasUnits ? baseSolve.QInjMvar[b] + LoadAtVoltage.Mw(bus, v0).QMvar : 0.0;

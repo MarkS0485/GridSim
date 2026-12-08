@@ -65,11 +65,6 @@ public static class ScenarioExpander
                 if (groups is null) throw new StudyCaseException($"{name}: names group '{op.Group}' but the study case has no groups document.");
                 if (!groups.TryGet(op.Group, out _)) throw new StudyCaseException($"{name}: group '{op.Group}' is not defined in the groups document.");
             }
-            // #962: an undefined quantity fell into the availability branch of Expand, an undefined action acted as set.
-            if (!Enum.IsDefined(op.Quantity))
-                throw new StudyCaseException($"{name}: quantity {(int)op.Quantity} is not a defined quantity.");
-            if (!Enum.IsDefined(op.Action))
-                throw new StudyCaseException($"{name}: action {(int)op.Action} is not a defined action (scale or set).");
             bool flag = op.Quantity == ScenarioQuantity.InService;
             if (flag)
             {

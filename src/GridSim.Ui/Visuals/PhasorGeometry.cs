@@ -89,7 +89,7 @@ public sealed class PhasorScene
 ///
 /// <para>This is the arithmetic of the WPF <c>Visuals/Phasor.cs</c> <c>OnRender</c>, moved here operation for operation
 /// (same expressions, same order, the same label format strings), so the WPF control and the Avalonia control draw the
-/// same numbers. <c>UiVisualsParityTests</c> (retired with WPF, 2026-12-01) pinned it against a verbatim copy of the old WPF code, bit for bit.</para>
+/// same numbers. <c>UiVisualsParityTests</c> pins it against a verbatim copy of the old WPF code, bit for bit.</para>
 ///
 /// <para>The angles use <see cref="Math.Atan2"/>, <see cref="Math.Cos"/> and <see cref="Math.Sin"/>, as the WPF phasor
 /// always did: cosmetic screen layout, not a solved number (the same note as <see cref="SchematicView"/>). The angle and

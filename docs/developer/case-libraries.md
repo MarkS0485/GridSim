@@ -4,7 +4,7 @@ How GridSim gets its networks. Every standard test system  -  from the WSCC 9-bu
 ~78k-bus continental models  -  enters the solver through one of two doors: a small set of
 **built-in factories** (`IeeeCases`) or the **MATPOWER `.m` parser** reading files committed
 under `data/matpower/`. This document describes both, the committed archive, how cases are
-checked, how to add one, and the known non-convergence / parse-gap classes.
+validated, how to add one, and the known non-convergence / parse-gap classes.
 
 - Parser: `src/GridSim.Core/IO/Matpower/MatpowerParser.cs`
 - Parse result record: `src/GridSim.Core/IO/Matpower/MatpowerCase.cs`
@@ -187,9 +187,8 @@ cares where a `GridModel` came from (`IeeeCases.cs:6-12`).
 `Case9()` is the WSCC 9-bus system (MATPOWER `case9`), 3 generators, 3 loads, 100 MVA base, 345 kV. Since N199
 (October 2026) it reads the embedded `case9.m` itself, so its buses (with the file's 0.9-1.1 pu limits), branches
 (RATE_A, RATE_B, RATE_C), generators (Pmin 10 MW each) and cost curves are the file's, and lays over each unit only
-the published WSCC machine data from Anderson and Fouad, given on the 100 MVA base (H 23.64 / 6.40 / 3.01 s and the
-transient reactances), converted onto each machine's rating, which stays its MBase (247.5 / 192 / 128 MVA; #350), and
-which no `.m` file carries. Before N199 it was typed out by
+the published WSCC machine data from Anderson and Fouad: the machine rating as MBase (247.5 / 192 / 128 MVA) and the
+inertia constant H on that base (23.64 / 6.40 / 3.01 s), which no `.m` file carries. Before N199 it was typed out by
 hand without the limits, Pmin, RATE_B / RATE_C and costs. By project convention it is the physics ground truth.
 
 ### Embedded `.m` factories
@@ -287,7 +286,7 @@ reached 10,000 buses (`case_ACTIVSg10k`) in its partial snapshot
 
 ### Auto-discovery
 
-Both the CLI and the desktop picker enumerate `data/matpower` **recursively** for `*.m`, so whatever
+Both the CLI and the WPF picker enumerate `data/matpower` **recursively** for `*.m`, so whatever
 `fetch-cases.sh` drops in is picked up automatically:
 
 - CLI registry `BuildCases` (`src/GridSim.Cli/Program.cs:793-826`): starts with the nine embedded
@@ -295,7 +294,7 @@ Both the CLI and the desktop picker enumerate `data/matpower` **recursively** fo
   (`Program.cs:814`), **skipping any file whose stem duplicates an embedded classic** so disk copies
   of `case9`/`case14`/... don't double-register (`Program.cs:798-799`, `:817-818`). A rough bus-count
   hint is parsed from digits in the filename for ordering (`Program.cs:819-821`).
-- Desktop `ModelCatalog.Discover` (`src/GridSim.Ui/Models/ModelCatalog.cs`): adds one `ModelSource` per
+- WPF `ModelCatalog.Discover` (`src/GridSim.Wpf/ModelCatalog.cs:38-44`): adds one `ModelSource` per
   discovered `.m` labelled `"MATPOWER  <stem>"`, alongside the GB reduced/synthetic/GDA sources.
 
 ---
@@ -372,9 +371,9 @@ the tools.
 
 1. Drop a valid MATPOWER `.m` file anywhere under `data/matpower/` (any subfolder; discovery is
    recursive).
-2. It is **auto-discovered**: the CLI `bench`/`sweep`/N-1/stress verbs and the desktop source picker
+2. It is **auto-discovered**: the CLI `bench`/`sweep`/N-1/stress verbs and the WPF source picker
    enumerate `data/matpower/**/*.m` (`src/GridSim.Cli/Program.cs:814`,
-   `src/GridSim.Ui/Models/ModelCatalog.cs`). No code change.
+   `src/GridSim.Wpf/ModelCatalog.cs:41`). No code change.
 3. Constraints: the file must have an `mpc.bus` matrix (`MatpowerParser.cs:47-48`) and at least one
    type-3 slack bus (`MatpowerParser.cs:86-87`). If the filename stem duplicates an embedded classic
    (`case9`, `case14`, ..., `cigre_mv`), the CLI skips the disk copy in favour of the embedded one

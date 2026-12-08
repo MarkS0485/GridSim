@@ -69,7 +69,6 @@ internal static class HostingCli
         HostingConstraint.ReversePower => "reverse-power",
         HostingConstraint.TapOperations => "tap-operations",
         HostingConstraint.NonConvergence => "non-convergence",
-        HostingConstraint.Unsettled => "unsettled",   // D4 (#519)
         _ => "none",
     };
 

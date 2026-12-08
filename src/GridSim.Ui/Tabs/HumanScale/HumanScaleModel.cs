@@ -231,39 +231,6 @@ public class HumanScaleModel : ObservableModel
     private static string Humanise(double v) => Math.Round(Math.Abs(v)).ToString("N0");
 
     /// <summary>
-    /// #944: each electrical island's angles are measured from its own slack (an independent reference), so an angle in
-    /// one island says nothing against an angle in another. With more than one island in the solution, the twist is read
-    /// on the largest island only (most buses; ties to the island holding the lowest bus id); one island is left as it is.
-    /// The islands are the components over the in-service branches, as the Core island rule (DistributionFactors) joins them.
-    /// </summary>
-    private static void RestrictToMainIsland(GridModel model, Dictionary<int, double> angleByBus)
-    {
-        var parent = new Dictionary<int, int>(angleByBus.Count);
-        foreach (int id in angleByBus.Keys) parent[id] = id;
-        int Find(int x)
-        {
-            while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
-            return x;
-        }
-        foreach (Branch br in model.Branches)
-        {
-            if (!br.InService || !parent.ContainsKey(br.From) || !parent.ContainsKey(br.To)) continue;
-            int a = Find(br.From), b = Find(br.To);
-            if (a != b) parent[Math.Max(a, b)] = Math.Min(a, b);
-        }
-        var size = new Dictionary<int, int>();
-        foreach (int id in angleByBus.Keys)
-        {
-            int root = Find(id);
-            size[root] = size.GetValueOrDefault(root) + 1;
-        }
-        if (size.Count <= 1) return;
-        int main = size.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).First().Key;
-        foreach (int id in angleByBus.Keys.ToList())
-            if (Find(id) != main) angleByBus.Remove(id);
-    }
-
-    /// <summary>
     /// THE TWIST. Every bus already carries a solved voltage angle (degrees). Referenced to the southern
     /// grid, that angle is the physical wind-up of the 1,000 km torsion bar - and for the 2-pole 3,000-rpm
     /// sets it is literally the rotor's mechanical lead. Power south = (V1.V2/X).sin(delta): the angle IS
@@ -280,7 +247,6 @@ public class HumanScaleModel : ObservableModel
 
         var angleByBus = new Dictionary<int, double>(r.BusIds.Count);
         for (int i = 0; i < r.BusIds.Count; i++) angleByBus[r.BusIds[i]] = r.VaDeg[i];
-        RestrictToMainIsland(model, angleByBus);
 
         // Bucket buses into latitude bands. GB models name their buses ("North Scotland", "Midlands",
         // "London & South East ..."), so key off the NAME - unambiguous, and immune to the north-up vs

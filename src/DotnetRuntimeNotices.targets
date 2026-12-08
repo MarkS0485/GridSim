@@ -10,7 +10,7 @@
        does. It fails the publish, naming the path, if the runtime pack or the file is not found: a release must never
        ship the runtime without them. It does nothing for a build, or for a publish that is not self-contained.
 
-       Imported by GridSim.Cli and GridSim.App.Desktop (the two self-contained apps).
+       Imported by GridSim.Cli, GridSim.App.Desktop and GridSim.Wpf (the three self-contained apps).
        Pinned by GA7E3Batch7Tests. -->
   <Target Name="ShipDotnetRuntimeNotices" AfterTargets="Publish" DependsOnTargets="ResolveFrameworkReferences"
           Condition="'$(SelfContained)' == 'true' And '$(RuntimeIdentifier)' != ''">

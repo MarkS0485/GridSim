@@ -115,7 +115,7 @@ internal static class LibraryChecks
     internal static void Limits(string who, string minName, double min, string maxName, double max)
     {
         if (double.IsNaN(min) || double.IsNaN(max) || !(max >= min))
-            throw new ArgumentException(FormattableString.Invariant($"{who}: {maxName} must be at least {minName} (got {minName} = {min}, {maxName} = {max})."), maxName);
+            throw new ArgumentException($"{who}: {maxName} must be at least {minName} (got {minName} = {min}, {maxName} = {max}).", maxName);
     }
 
     /// <summary>A lead-lag stage (1 + s lead)/(1 + s lag): both 0 bypass it (null, exactly unity); a lead with no lag is an
@@ -127,7 +127,7 @@ internal static class LibraryChecks
         if (lag == 0.0)
         {
             if (lead == 0.0) return null;
-            throw new ArgumentOutOfRangeException(lagName, lag, FormattableString.Invariant($"{who}: {lagName} = 0 with {leadName} = {lead} is a pure derivative (improper); set both to 0 to bypass the stage."));
+            throw new ArgumentOutOfRangeException(lagName, lag, $"{who}: {lagName} = 0 with {leadName} = {lead} is a pure derivative (improper); set both to 0 to bypass the stage.");
         }
         return new LeadLag(lead, lag);
     }

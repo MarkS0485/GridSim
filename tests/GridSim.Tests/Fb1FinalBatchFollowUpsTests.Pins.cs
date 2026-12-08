@@ -40,15 +40,15 @@ public sealed partial class Fb1FinalBatchFollowUpsTests
     /// D2's estimates (old continuous value / sqrt(1.2)) were 251 / 156 / 151 / 236 / 152 / 278 / 162 / 347 at buses 1-4,
     /// 6-9; the measured values differ where the fixed 5 s window catches a later swing (N341).</summary>
     [Theory]
-    [InlineData(1, 168, 175, 0.336)]
-    [InlineData(2, 113, -1, 0.226)]
-    [InlineData(3, 133, -1, 0.266)]
-    [InlineData(4, 157, -1, 0.314)]
-    [InlineData(5, 215, -1, 0.43)]
-    [InlineData(6, 124, -1, 0.248)]
-    [InlineData(7, 161, -1, 0.322)]
-    [InlineData(8, 115, -1, 0.23)]
-    [InlineData(9, 199, -1, 0.398)]
+    [InlineData(1, 249, 251, 0.498)]
+    [InlineData(2, 156, 160, 0.312)]
+    [InlineData(3, 151, -1, 0.302)]
+    [InlineData(4, 235, -1, 0.47000000000000003)]
+    [InlineData(5, 478, 482, 0.9560000000000001)]
+    [InlineData(6, 152, -1, 0.304)]
+    [InlineData(7, 275, 279, 0.55)]
+    [InlineData(8, 159, -1, 0.318)]
+    [InlineData(9, 333, 347, 0.666)]
     public void Pin_case9_at_60_hz_classical_cct_per_bus(int bus, int stableSteps, int pocketSteps, double stableSeconds)
     {
         (GridModel model, PowerFlowResult pf, double[] xdp) = Case9At60();
@@ -85,10 +85,10 @@ public sealed partial class Fb1FinalBatchFollowUpsTests
     /// <summary>The RMS CCT bracket of WSCC-9 at 60 Hz, exactly. Bus 7 (the CLI's default fault bus for case9): 277 steps
     /// (0.554 s), unstable at 278 (D2 estimated 275-276; 302 at 50 Hz). The generator buses too: 242 / 163 / 146.</summary>
     [Theory]
-    [InlineData(1, 166, 0.332)]
-    [InlineData(2, 110, 0.22)]
-    [InlineData(3, 129, 0.258)]
-    [InlineData(7, 160, 0.32)]
+    [InlineData(1, 242, 0.484)]
+    [InlineData(2, 163, 0.326)]
+    [InlineData(3, 146, 0.292)]
+    [InlineData(7, 277, 0.554)]
     public void Pin_case9_at_60_hz_rms_cct(int bus, int stableSteps, double stableSeconds)
     {
         (GridModel model, PowerFlowResult pf, _) = Case9At60();
@@ -108,8 +108,8 @@ public sealed partial class Fb1FinalBatchFollowUpsTests
     /// case9 at its own 60 Hz, undamped and with D = 2 on every machine. The modes are 1.1073672160731265 Hz and
     /// 1.989035856686255 Hz undamped (D2 estimated about 1.1074 / 1.9890 Hz: the 50 Hz 1.0109 / 1.8157 x sqrt(1.2)).</summary>
     [Theory]
-    [InlineData(false, "EA9507E36ED8CFD23146AB1E3B19EC4EBF248CA25F4E4D650C04EC5D6F51AFBF")]
-    [InlineData(true, "1A7D034803AF7C27AB6B5D33AD497234E1F7BD5B1AF433B35244C22CD6F731F4")]
+    [InlineData(false, "FFB387F7D544584423C7F71AFA085B3D1EDFCA4812C80B7E6C27CF42287F0101")]
+    [InlineData(true, "E84C855F4F61BCF2919D28AE2172DEBF107EAA0A02313ECE4998316AB90F35DE")]
     public void Pin_case9_at_60_hz_modal_digest(bool damped, string expected)
     {
         (GridModel model, PowerFlowResult pf, _) = Case9At60();
@@ -133,7 +133,7 @@ public sealed partial class Fb1FinalBatchFollowUpsTests
         if (!damped)
         {
             double[] hz = r.Modes.Where(m => m.IsOscillatory).Select(m => m.FrequencyHz).Distinct().OrderBy(x => x).ToArray();
-            Assert.Equal(new[] { 1.5554173620896108, 2.32774770081523 }, hz);
+            Assert.Equal(new[] { 1.1073672160731265, 1.989035856686255 }, hz);
         }
     }
 

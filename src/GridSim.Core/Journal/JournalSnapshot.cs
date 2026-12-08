@@ -29,22 +29,13 @@ public static class JournalSnapshot
     /// </summary>
     public static string? Put(string objectsDir, string sha256, byte[] bytes)
     {
-        // #782: the hash names the object's path (its first two characters a folder, the rest the file), so only a
-        // SHA-256 in hex is taken, as Get takes; text such as "ab..\..\outside" used to compose a path outside the store.
-        ArgumentNullException.ThrowIfNull(sha256);
-        if (sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
-            throw new ArgumentException("A snapshot object is named by a SHA-256 in hexadecimal (64 characters).", nameof(sha256));
         if (bytes.LongLength > MaxBytes) return "size";
         string path = ObjectPath(objectsDir, sha256);
         // SEC-06: an object that is there is kept only when it still has its own hash; one cut short by a crash or a full
         // disk (it used to be skipped for ever, and every Get then reported it damaged) is replaced.
         if (File.Exists(path))
         {
-            bool? intact = Intact(path, sha256, bytes.LongLength, out Exception? unreadable);
-            if (intact == true) return null;
-            // #1318: an object there that cannot be read is unverified, so it is not claimed as kept (it used to be): a
-            // sharing or lock violation is "busy", anything else "damaged". It is left as it is.
-            if (intact is null) return unreadable is not null && IsSharingOrLock(unreadable) ? "busy" : "damaged";
+            if (Intact(path, sha256, bytes.LongLength)) return null;
             try
             {
                 File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
@@ -53,13 +44,8 @@ public static class JournalSnapshot
             // R3-05: a damaged object that cannot be removed is reported, not claimed as kept.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "damaged"; }
         }
-        // #101 corerest-005: a store folder that cannot be made (a read-only volume) is "write-failed", not an exception.
-        try
-        {
-            JournalFile.CreateUserOnlyDirectory(objectsDir);
-            JournalFile.CreateUserOnlyDirectory(Path.GetDirectoryName(path)!);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "write-failed"; }
+        JournalFile.CreateUserOnlyDirectory(objectsDir);
+        JournalFile.CreateUserOnlyDirectory(Path.GetDirectoryName(path)!);
         // SEC-06: written to a temporary sibling, flushed to disk, then moved into place, so the final name only ever holds
         // a whole object.
         string temp = path + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -92,12 +78,6 @@ public static class JournalSnapshot
         {
             // Another writer kept the same bytes first: the object is content-addressed, so it is the same object.
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // #101 corerest-005: writing the temporary object failed (a full disk, a read-only volume): reported as the
-            // doc says, instead of escaping from Put.
-            return "write-failed";
-        }
         finally
         {
             if (File.Exists(temp))
@@ -119,18 +99,16 @@ public static class JournalSnapshot
     };
 
     /// <summary>SEC-06: true when the object at <paramref name="path"/> has the expected length and its own hash. A Put of an
-    /// object that is there re-hashes it (time in its size, where it used to be a file-exists check). #1318: null when the
-    /// object cannot be read (<paramref name="unreadable"/> says why); it used to count as intact.</summary>
-    private static bool? Intact(string path, string sha256, long length, out Exception? unreadable)
+    /// object that is there re-hashes it (time in its size, where it used to be a file-exists check).</summary>
+    private static bool Intact(string path, string sha256, long length)
     {
-        unreadable = null;
         try
         {
             if (new FileInfo(path).Length != length) return false;
             using FileStream fs = File.OpenRead(path);
             return Convert.ToHexStringLower(SHA256.HashData(fs)) == sha256;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { unreadable = ex; return null; }   // unreadable now: left as it is
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }   // unreadable now: left as it is
     }
 
     /// <summary>
@@ -146,32 +124,8 @@ public static class JournalSnapshot
         string? refusal = PathConfinement.Refusal(path, full, objectsDir);
         if (refusal is not null) { why = "snapshot object refused: " + refusal; return null; }
         if (!File.Exists(full)) { why = "no snapshot object"; return null; }
-        // #937: the store never keeps an object over MaxBytes, so a larger file is damaged; refused before it is read
-        // (it used to be read whole first, however large). The read itself is capped too, for a file that grows meanwhile.
-        // #1319: an object that is there but cannot be read (permissions, another program holding it) is reported like the
-        // other refusals; the exception used to escape and end the whole replay batch.
-        byte[]? bytes;
-        try { bytes = ReadCapped(full); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            why = "snapshot object unreadable: " + ex.Message;
-            return null;
-        }
-        if (bytes is null) { why = "snapshot object damaged (larger than the store keeps)"; return null; }
+        byte[] bytes = File.ReadAllBytes(full);
         if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != sha256) { why = "snapshot object damaged (its hash differs)"; return null; }
         return bytes;
-    }
-
-    /// <summary>#937: the whole file, or null when it holds more than <see cref="MaxBytes"/>.</summary>
-    private static byte[]? ReadCapped(string path)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (fs.Length > MaxBytes) return null;
-        var buffer = new byte[fs.Length];
-        int total = 0, n;
-        while (total < buffer.Length && (n = fs.Read(buffer, total, buffer.Length - total)) > 0) total += n;
-        if (total < buffer.Length) Array.Resize(ref buffer, total);       // shrank meanwhile: the hash check decides
-        else if (fs.ReadByte() >= 0) return null;                         // grew meanwhile: over what was measured
-        return buffer;
     }
 }

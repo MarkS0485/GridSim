@@ -64,24 +64,24 @@ public static class Iec61400StudyFile
         int edition = Int(e.GetProperty("edition"), what + ".edition");
 
         JsonElement g = Part(e, "genSystem", what, GenFields, Array.Empty<string>());
-        var gen = new Iec61400GenSystem(N(g, "dipmax", what + ".genSystem"), N(g, "diqmin", what + ".genSystem"), N(g, "diqmax", what + ".genSystem"), N(g, "tg", what + ".genSystem"));
+        var gen = new Iec61400GenSystem(N(g, "dipmax", what), N(g, "diqmin", what), N(g, "diqmax", what), N(g, "tg", what));
 
         JsonElement p = Part(e, "pControl", what, PRequired.Concat(b ? PTypeB : PTypeA).ToArray(), Array.Empty<string>());
-        var pc = new Iec61400PControl(N(p, "dpmax", what + ".pControl"), N(p, "tpord", what + ".pControl"), N(p, "dprefmax", what + ".pControl"), N(p, "dprefmin", what + ".pControl"),
-            b ? 0.0 : N(p, "tpwtref", what + ".pControl"), b ? N(p, "tpaero", what + ".pControl") : 0.0, Flag(p.GetProperty("mpuscale"), what + ".pControl.mpuscale"), N(p, "updip", what + ".pControl"));
+        var pc = new Iec61400PControl(N(p, "dpmax", what), N(p, "tpord", what), N(p, "dprefmax", what), N(p, "dprefmin", what),
+            b ? 0.0 : N(p, "tpwtref", what), b ? N(p, "tpaero", what) : 0.0, Flag(p.GetProperty("mpuscale"), what + ".pControl.mpuscale"), N(p, "updip", what));
 
         JsonElement q = Part(e, "qControl", what, QFields, Array.Empty<string>());
         int mode = Int(q.GetProperty("windQcontrolModesType"), what + ".qControl.windQcontrolModesType");
         if (mode is < 0 or > 4) throw new InvalidDataException($"{what}.qControl.windQcontrolModesType must be 0 to 4 (got {mode.ToString(CultureInfo.InvariantCulture)}).");
         var qc = new Iec61400QControl((Iec61400QControlMode)mode, Int(q.GetProperty("windLVRTQcontrolModesType"), what + ".qControl.windLVRTQcontrolModesType"),
-            N(q, "iqh1", what + ".qControl"), N(q, "iqmax", what + ".qControl"), N(q, "iqmin", what + ".qControl"), N(q, "iqpost", what + ".qControl"), N(q, "kiq", what + ".qControl"), N(q, "kiu", what + ".qControl"), N(q, "kpq", what + ".qControl"),
-            N(q, "kpu", what + ".qControl"), N(q, "kpufrt", what + ".qControl"), N(q, "kqv", what + ".qControl"), N(q, "qmax", what + ".qControl"), N(q, "qmin", what + ".qControl"), N(q, "rdroop", what + ".qControl"), N(q, "xdroop", what + ".qControl"),
-            N(q, "tpost", what + ".qControl"), N(q, "tqord", what + ".qControl"), N(q, "tuss", what + ".qControl"), N(q, "udb1", what + ".qControl"), N(q, "udb2", what + ".qControl"), N(q, "umax", what + ".qControl"), N(q, "umin", what + ".qControl"),
-            N(q, "uqdip", what + ".qControl"), N(q, "uqrise", what + ".qControl"), N(q, "uref0", what + ".qControl"));
+            N(q, "iqh1", what), N(q, "iqmax", what), N(q, "iqmin", what), N(q, "iqpost", what), N(q, "kiq", what), N(q, "kiu", what), N(q, "kpq", what),
+            N(q, "kpu", what), N(q, "kpufrt", what), N(q, "kqv", what), N(q, "qmax", what), N(q, "qmin", what), N(q, "rdroop", what), N(q, "xdroop", what),
+            N(q, "tpost", what), N(q, "tqord", what), N(q, "tuss", what), N(q, "udb1", what), N(q, "udb2", what), N(q, "umax", what), N(q, "umin", what),
+            N(q, "uqdip", what), N(q, "uqrise", what), N(q, "uref0", what));
 
         JsonElement l = Part(e, "currentLimit", what, LimFields, Array.Empty<string>());
-        var lim = new Iec61400CurrentLimit(N(l, "imax", what + ".currentLimit"), N(l, "imaxdip", what + ".currentLimit"), Flag(l.GetProperty("mdfslim"), what + ".currentLimit.mdfslim"),
-            Flag(l.GetProperty("mqpri"), what + ".currentLimit.mqpri"), N(l, "kpqu", what + ".currentLimit"), N(l, "upqumax", what + ".currentLimit"),
+        var lim = new Iec61400CurrentLimit(N(l, "imax", what), N(l, "imaxdip", what), Flag(l.GetProperty("mdfslim"), what + ".currentLimit.mdfslim"),
+            Flag(l.GetProperty("mqpri"), what + ".currentLimit.mqpri"), N(l, "kpqu", what), N(l, "upqumax", what),
             Table(l.GetProperty("ipvdl"), what + ".currentLimit.ipvdl"), Table(l.GetProperty("iqvdl"), what + ".currentLimit.iqvdl"));
 
         Iec61400Mechanical? mech = null;
@@ -89,24 +89,24 @@ public static class Iec61400StudyFile
         {
             if (!b) throw new InvalidDataException($"{what}.mechanical: a Type 4A unit has no drive train model; remove it.");
             JsonElement m = Part(e, "mechanical", what, MechFields, Array.Empty<string>());
-            mech = new Iec61400Mechanical(N(m, "cdrt", what + ".mechanical"), N(m, "hgen", what + ".mechanical"), N(m, "hwtr", what + ".mechanical"), N(m, "kdrt", what + ".mechanical"));
+            mech = new Iec61400Mechanical(N(m, "cdrt", what), N(m, "hgen", what), N(m, "hwtr", what), N(m, "kdrt", what));
         }
         else if (b) throw new InvalidDataException($"{what}: a Type 4B unit needs mechanical (cdrt, hgen, hwtr, kdrt).");
 
         JsonElement pl = Part(e, "pll", what, PllFields, Array.Empty<string>());
-        var pll = new Iec61400Pll(N(pl, "tpll", what + ".pll"), N(pl, "upll1", what + ".pll"), N(pl, "upll2", what + ".pll"));
+        var pll = new Iec61400Pll(N(pl, "tpll", what), N(pl, "upll1", what), N(pl, "upll2", what));
         JsonElement ms = Part(e, "measurement", what, MeasFields, Array.Empty<string>());
-        var meas = new Iec61400Measurement(N(ms, "tufilt", what + ".measurement"), N(ms, "tpfilt", what + ".measurement"), N(ms, "tqfilt", what + ".measurement"));
+        var meas = new Iec61400Measurement(N(ms, "tufilt", what), N(ms, "tpfilt", what), N(ms, "tqfilt", what));
 
         Iec61400Protection? prot = null;
         if (e.TryGetProperty("protection", out _))
         {
             JsonElement r = Part(e, "protection", what, ProtFields, Array.Empty<string>());
             string w = what + ".protection.";
-            prot = new Iec61400Protection(N(r, "uover", what + ".protection"), N(r, "uunder", what + ".protection"), N(r, "fover", what + ".protection"), N(r, "funder", what + ".protection"),
+            prot = new Iec61400Protection(N(r, "uover", what), N(r, "uunder", what), N(r, "fover", what), N(r, "funder", what),
                 Table(r.GetProperty("tuover"), w + "tuover"), Table(r.GetProperty("tuunder"), w + "tuunder"),
                 Table(r.GetProperty("tfover"), w + "tfover"), Table(r.GetProperty("tfunder"), w + "tfunder"),
-                N(r, "tufilt", what + ".protection"), N(r, "tffilt", what + ".protection"), N(r, "dfmax", what + ".protection"));
+                N(r, "tufilt", what), N(r, "tffilt", what), N(r, "dfmax", what));
         }
 
         var data = new Iec61400Data(type, edition, gen, pc, qc, lim, mech, pll, meas, prot);
@@ -123,8 +123,6 @@ public static class Iec61400StudyFile
         return p;
     }
 
-    // studies-023 (#387): what names the sub-object (iec61400[0].measurement), so tufilt in measurement and in protection
-    // are told apart.
     private static double N(JsonElement parent, string name, string what)
     {
         JsonElement v = parent.GetProperty(name);

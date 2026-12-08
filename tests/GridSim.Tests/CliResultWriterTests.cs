@@ -110,7 +110,7 @@ public sealed class CliResultWriterTests
             IReadOnlyList<string> written = CliResultWriter.WriteCsv(r, Path.Combine(dir, "out.csv"), 3);
 
             Assert.Equal(new[] { Path.Combine(dir, "out.csv"), Path.Combine(dir, "out-second.csv"), Path.Combine(dir, "out-summary.csv") }, written);
-            string nl = "\n";   // #154: the CSV writer pins LF, so the platform newline no longer applies
+            string nl = Environment.NewLine;
             Assert.Equal($"a,b{nl}1,0.1{nl}2,\"x,y\"{nl}", File.ReadAllText(written[0]));
             Assert.Equal($"c{nl}true{nl}{nl}", File.ReadAllText(written[1]));
             Assert.Equal($"key,value{nl}verb,demo{nl}exit_code,3{nl}case,case9{nl}total,{(1.0 / 3.0).ToString("R", CultureInfo.InvariantCulture)}{nl}",
@@ -133,7 +133,7 @@ public sealed class CliResultWriterTests
             r.Set("max_lambda", 2.5);
             IReadOnlyList<string> written = CliResultWriter.WriteCsv(r, Path.Combine(dir, "sub", "cpf.csv"), 0);
             Assert.Single(written);
-            string nl = "\n";   // #154: the CSV writer pins LF, so the platform newline no longer applies
+            string nl = Environment.NewLine;
             Assert.Equal($"key,value{nl}verb,cpf{nl}exit_code,0{nl}max_lambda,2.5{nl}", File.ReadAllText(written[0]));
         }
         finally { Directory.Delete(dir, recursive: true); }

@@ -376,9 +376,9 @@ The loop runs under `GcScope.LowLatency()`. Probes: `EmtProbeKind.NodeVoltage` r
 `EmtProbeKind.BranchCurrent` reads `prevI` of the branch whose `ElementId` equals the probe target (a shunt
 element with several parts answers with its first part: `G`, then `C`, then `L`), or the line's `i_km`, and
 `NaN` when the id names neither. `EmtResult` carries the probe names, the points (`steps + 1`, instants
-`step * dt`) and `EmtRunStats(Steps, Refactorizations, MaxProbeAbs)`. `MaxProbeAbs` covers the stepped
-samples and not the `t = 0` sample. The result holds no wall-clock time (it held `WallMs` before 2.1.176), so two
-identical runs give equal results; the `emt` verb times the call itself for its console line. A NaN or infinite probe value, at `t = 0` or at any step, throws
+`step * dt`) and `EmtRunStats(Steps, Refactorizations, MaxProbeAbs, WallMs)`. `MaxProbeAbs` covers the stepped
+samples and not the `t = 0` sample. `WallMs` is wall-clock time of the loop and differs from run to run; it is
+not part of the numerical result. A NaN or infinite probe value, at `t = 0` or at any step, throws
 `InvalidOperationException` ("non-finite value in trajectory (numerical failure)", naming the probe and the instant)
 at the first step it appears; no trajectory with a non-finite value is returned (the CLI maps it to exit 3).
 

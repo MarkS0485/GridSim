@@ -182,7 +182,7 @@ public static class FrequencyRiskPresenter
             if (!IsSingleInfeedUnit(g.Type)) continue;
             // Fail loud: a non-finite output would silently win or lose the comparison.
             if (!double.IsFinite(g.Pg))
-                throw new ArgumentException(FormattableString.Invariant($"Generator '{g.Name}' has a non-finite output {g.Pg} MW."), nameof(generators));
+                throw new ArgumentException($"Generator '{g.Name}' has a non-finite output {g.Pg} MW.", nameof(generators));
             // Strictly greater: an idle or absorbing unit (Pg <= 0) never wins, and the first of equal units stays.
             if (g.Pg > largest) { largest = g.Pg; winner = g; }
         }

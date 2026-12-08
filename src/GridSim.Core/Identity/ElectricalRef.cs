@@ -157,15 +157,6 @@ public static class ElectricalRef
         for (int i = 0; i < parts.Length; i++)
         {
             if (ElectricalWords.TryByteOf(parts[i], out bytes[i])) continue;
-            // #852: the nearest-word search costs 256 edit distances, each as long as the word; a word far longer than any
-            // electrical word is refused without it (and without repeating it), so an oversized input costs no more
-            // than reading it.
-            if (parts[i].Length > SuggestionWordLimit)
-            {
-                error = "The reference has a word (word " + (i + 1).ToString(Inv) + ", " + parts[i].Length.ToString(Inv)
-                    + " letters) far longer than any electrical word (" + ElectricalWords.MaxLength.ToString(Inv) + " letters at most).";
-                return false;
-            }
             error = "The reference '" + text + "': '" + parts[i] + "' (word " + (i + 1).ToString(Inv) + ") is not an electrical word. Nearest: "
                 + string.Join(", ", NearestWords(parts[i])) + ".";
             return false;
@@ -205,10 +196,6 @@ public static class ElectricalRef
     }
 
     // ======================================== nearest words ========================================
-
-    /// <summary>#852: a word longer than this is not offered nearest words when a reference is decoded (four times the
-    /// longest electrical word: a typo of a real word is never that long).</summary>
-    private const int SuggestionWordLimit = 4 * ElectricalWords.MaxLength;
 
     /// <summary>
     /// Up to <see cref="Suggestions"/> electrical words nearest to <paramref name="word"/> by edit distance

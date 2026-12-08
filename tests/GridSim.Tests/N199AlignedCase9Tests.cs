@@ -110,7 +110,7 @@ public sealed class N199AlignedCase9Tests
         // Anderson and Fouad's WSCC 3-machine data, as the hand-coded case carried it before N199 (unchanged): the
         // machine rating as MBase and H on that base. The file's mBase is a 100 MVA placeholder and it has no H.
         GridModel b = IeeeCases.Case9(), f = FromFile();
-        var expected = new Dictionary<int, (double MBase, double H)> { [1] = (247.5, 9.55151515151515), [2] = (192.0, 3.3333333333333335), [3] = (128.0, 2.3515625) };
+        var expected = new Dictionary<int, (double MBase, double H)> { [1] = (247.5, 23.64), [2] = (192.0, 6.40), [3] = (128.0, 3.01) };
         foreach (Generator g in b.AllGenerators)
         {
             SameBits(expected[g.Bus].MBase, g.MBase, $"gen {g.Bus} MBase");

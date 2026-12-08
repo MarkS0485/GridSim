@@ -391,29 +391,24 @@ public class ScadaModel : ObservableModel
             Add(clock, ScadaThresholds.PriorityInformation, MutedColour, "SYS.PF", "Power flow converged again");
         _lastConverged = converged;
 
-        // #907: the band and the corridor thresholds are judged on a converged solution only; an unconverged iterate raises none
-        // and leaves the edge state as it was (the SYS.PF event above says the frame is invalid).
-        if (converged)
+        // --- voltage band, summarised once on the band edge (avoids 2,000 events/tick) ---
+        double vmin = double.PositiveInfinity, vmax = double.NegativeInfinity;
+        int worstBus = 0;
+        for (int i = 0; i < r.Vm.Length; i++)
         {
-            // --- voltage band, summarised once on the band edge (avoids 2,000 events/tick) ---
-            double vmin = double.PositiveInfinity, vmax = double.NegativeInfinity;
-            int worstBus = 0;
-            for (int i = 0; i < r.Vm.Length; i++)
-            {
-                double v = r.Vm[i];
-                if (v < vmin) { vmin = v; worstBus = i; }
-                if (v > vmax) vmax = v;
-            }
-            bool vInBand = vmin >= ScadaThresholds.VoltageBandLowPu && vmax <= ScadaThresholds.VoltageBandHighPu;
-            if (!vInBand && _lastVoltageInBand)
-            {
-                string src = worstBus < r.BusIds.Count ? $"BUS-{r.BusIds[worstBus]}" : "SYS";
-                Add(clock, ScadaThresholds.PriorityVoltageOutOfBand, RedColour, src, $"VOLTAGE OUT OF BAND {vmin:F3}-{vmax:F3} pu");
-            }
-            else if (vInBand && !_lastVoltageInBand)
-                Add(clock, ScadaThresholds.PriorityInformation, MutedColour, "SYS", "Voltages returned to band");
-            _lastVoltageInBand = vInBand;
+            double v = r.Vm[i];
+            if (v < vmin) { vmin = v; worstBus = i; }
+            if (v > vmax) vmax = v;
         }
+        bool vInBand = vmin >= ScadaThresholds.VoltageBandLowPu && vmax <= ScadaThresholds.VoltageBandHighPu;
+        if (!vInBand && _lastVoltageInBand)
+        {
+            string src = worstBus < r.BusIds.Count ? $"BUS-{r.BusIds[worstBus]}" : "SYS";
+            Add(clock, ScadaThresholds.PriorityVoltageOutOfBand, RedColour, src, $"VOLTAGE OUT OF BAND {vmin:F3}-{vmax:F3} pu");
+        }
+        else if (vInBand && !_lastVoltageInBand)
+            Add(clock, ScadaThresholds.PriorityInformation, MutedColour, "SYS", "Voltages returned to band");
+        _lastVoltageInBand = vInBand;
 
         // --- frequency band ---
         // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the alarm band about the frame's
@@ -426,37 +421,34 @@ public class ScadaModel : ObservableModel
             Add(clock, ScadaThresholds.PriorityInformation, MutedColour, "SYS.F_HZ", $"Frequency recovered {frame.FrequencyHz:F3} Hz");
         _lastFreqInBand = fInBand;
 
-        if (converged)
+        // --- corridor loading, only on the registered (heaviest) points to bound cost ---
+        // Each threshold logs once on its crossing (tracked per corridor), not every tick.
+        var nowAlarm = new HashSet<string>();
+        var nowWatch = new HashSet<string>();
+        foreach (ScadaPointModel pt in Points)
         {
-            // --- corridor loading, only on the registered (heaviest) points to bound cost ---
-            // Each threshold logs once on its crossing (tracked per corridor), not every tick.
-            var nowAlarm = new HashSet<string>();
-            var nowWatch = new HashSet<string>();
-            foreach (ScadaPointModel pt in Points)
-            {
-                if (pt.Kind != PointKind.BranchP) continue;   // one event-bearing point per corridor
-                int i = pt.Index;
-                if ((uint)i >= (uint)r.LineFlows.Count) continue;
-                double load = r.LineFlows[i].LoadingPercent;
-                string corridor = pt.Tag;   // already the corridor tag with .P_MW suffix
+            if (pt.Kind != PointKind.BranchP) continue;   // one event-bearing point per corridor
+            int i = pt.Index;
+            if ((uint)i >= (uint)r.LineFlows.Count) continue;
+            double load = r.LineFlows[i].LoadingPercent;
+            string corridor = pt.Tag;   // already the corridor tag with .P_MW suffix
 
-                if (load > ScadaThresholds.CorridorAlarmPct)
-                {
-                    nowAlarm.Add(corridor);
-                    nowWatch.Add(corridor);
-                    if (!_liveBranchAlarms.Contains(corridor))
-                        Add(clock, ScadaThresholds.PriorityCorridorAlarm, AmberColour, corridor, $"CORRIDOR LOADING {load:F0}% OF RATING");
-                }
-                else if (load > ScadaThresholds.CorridorWatchPct)
-                {
-                    nowWatch.Add(corridor);
-                    if (!_liveBranchWatch.Contains(corridor))
-                        Add(clock, ScadaThresholds.PriorityInformation, MutedColour, corridor, $"corridor loading {load:F0}%  -  watch");
-                }
+            if (load > ScadaThresholds.CorridorAlarmPct)
+            {
+                nowAlarm.Add(corridor);
+                nowWatch.Add(corridor);
+                if (!_liveBranchAlarms.Contains(corridor))
+                    Add(clock, ScadaThresholds.PriorityCorridorAlarm, AmberColour, corridor, $"CORRIDOR LOADING {load:F0}% OF RATING");
             }
-            Swap(_liveBranchAlarms, nowAlarm);
-            Swap(_liveBranchWatch, nowWatch);
+            else if (load > ScadaThresholds.CorridorWatchPct)
+            {
+                nowWatch.Add(corridor);
+                if (!_liveBranchWatch.Contains(corridor))
+                    Add(clock, ScadaThresholds.PriorityInformation, MutedColour, corridor, $"corridor loading {load:F0}%  -  watch");
+            }
         }
+        Swap(_liveBranchAlarms, nowAlarm);
+        Swap(_liveBranchWatch, nowWatch);
 
         // --- OLTC tap movements (information, P3) ---
         foreach (ScadaPointModel pt in Points)

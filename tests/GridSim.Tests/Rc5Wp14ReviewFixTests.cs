@@ -144,8 +144,8 @@ public sealed class Rc5Wp14ReviewFixTests
         OpfRoundingResult flipped = OpfRounding.Solve(two, new AcOpfExtendedOptions { Objective = AcOpfObjective.ReactivePower, Controls = oltc });
         Assert.Equal(OpfRoundingStatus.Flipped, flipped.Status);
         IReadOnlyList<OptimisationReport.Row> fr = OptimisationReport.Rows(flipped);
-        Assert.Equal("7a1a7fa64cf8d009acbec3a53fb53893584e8dd1e6effb90a2c99680fcafa1ed", Sha(OptimisationReport.Json("acopf-opt", fr)));
-        Assert.Equal("494d62bf90cda62aa88af9435c5fd1ec29023b52967d96ac0b88199b6fdee63d", Sha(OptimisationReport.Csv(fr)));
+        Assert.Equal("ad340cda14907c9f042d410eab8d5e86965b060f4a2d60c0281a9b4a9ffa44c7", Sha(OptimisationReport.Json("acopf-opt", fr)));
+        Assert.Equal("51b844879f898a6722df066cf8b7fead9910f652c3cc56a2cbab2c4f7a7ba2fb", Sha(OptimisationReport.Csv(fr)));
 
         // case14, losses, a tap control (0.9 .. 1.1, step 0.0125) on each of its three off-nominal transformers (branches
         // 7, 8 and 9: 4-7, 4-9, 5-6), flip and neighbours rounding.

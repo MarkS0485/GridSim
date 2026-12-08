@@ -314,7 +314,7 @@ model order that has no generator, else the first bus of the model. The last fie
 | Column | Meaning |
 |---|---|
 | `Bus` | The machine's terminal bus. |
-| `H sys (s)` | Inertia constant on the system base: `H x MBase / BaseMva`. Bus 1 of `case9` is 9.5515 s on its 247.5 MVA rating at 100 MVA, which is the published 23.64 s. |
+| `H sys (s)` | Inertia constant on the system base: `H x MBase / BaseMva`. Bus 1 of `case9` is 23.64 s on 247.5 MVA at 100 MVA, which is 58.509 s. |
 | `\|E'\| pu` | Magnitude of the internal EMF `E' = Vt + j X'd It`, with X'd moved to the system base and `It` from the solved generator output. It is held constant through the run. |
 | `delta0 (deg)` | Angle of `E'` in the power-flow angle frame (slack bus at 0 degrees). It is the rotor angle the swing starts from. |
 

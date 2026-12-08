@@ -63,11 +63,6 @@ internal static class CliProcess
     internal static Result RunBuilt(params string[] args)
         => Run(DotnetHost(), new[] { BuiltCliDll() }.Concat(args).ToArray());
 
-    /// <summary>Run the built CLI with <paramref name="workingDirectory"/> as its current folder (the licence and crash
-    /// folders stay in the run's own temporary folder).</summary>
-    internal static Result RunBuiltIn(string workingDirectory, params string[] args)
-        => Run(DotnetHost(), new[] { BuiltCliDll() }.Concat(args).ToArray(), workingDirectory: workingDirectory);
-
     /// <summary>
     /// Run the built CLI with some environment variables overridden for the child only (D06): a non-null value sets
     /// the variable, a null value removes it. The test process's own environment is never changed.
@@ -92,7 +87,7 @@ internal static class CliProcess
     /// summary).
     /// </summary>
     internal static Result Run(string exe, string[] args, int timeoutMs = 120_000, IReadOnlyDictionary<string, string?>? environment = null,
-        bool machineLicence = false, string? workingDirectory = null)
+        bool machineLicence = false)
     {
         string work = TestTemp.Under("gridsim-cli-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
@@ -100,7 +95,7 @@ internal static class CliProcess
         {
             var psi = new ProcessStartInfo(exe)
             {
-                WorkingDirectory = workingDirectory ?? work,
+                WorkingDirectory = work,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = true,     // a verb that waits for a key sees end-of-input, never blocks

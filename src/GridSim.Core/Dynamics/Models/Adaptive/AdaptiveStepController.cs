@@ -29,10 +29,7 @@ public interface IAdaptiveOde
 /// <param name="InitialStepSeconds">The first trial step (s).</param>
 /// <param name="MinStepSeconds">The smallest step the controller will take (s). A step at this size that still fails the
 /// error test stops the run with an error (it is never accepted silently).</param>
-/// <param name="MaxStepSeconds">The largest step the controller chooses (s). A step that would stop within a tenth of itself
-/// before a scheduled event or the end of the run is stretched to land on it, so the largest step taken can be up to
-/// 1.1 x this value (the result's MaxStepSeconds reports the step taken). The stretched step passes the same error test as
-/// any other (CBH-012, bug hunt 2026-11-28: the stretch is deliberate and is now stated here).</param>
+/// <param name="MaxStepSeconds">The largest step (s).</param>
 /// <param name="EventTimeToleranceSeconds">The width (s) to which a relay or other state event is located by bisection.</param>
 public sealed record AdaptiveOptions(
     double RelativeTolerance = 1e-6,
@@ -161,9 +158,6 @@ public sealed class AdaptiveStepController
         double err = 0.0;
         for (int i = 0; i < n; i++)
         {
-            // CBH-008 (bug hunt 2026-11-28): a non-finite new state rejects the step, as this method promises. Its error
-            // estimate can stay finite while the state-based scale becomes infinite, and finite / infinite = 0 accepted it.
-            if (!double.IsFinite(yNew[i])) return double.PositiveInfinity;
             // y5 - y4 = h * sum (b5 - b4) k  (the seventh stage carries the fourth-order weight only)
             double e = h * (71.0 / 57600.0 * k1[i] - 71.0 / 16695.0 * k3[i] + 71.0 / 1920.0 * k4[i]
                 - 17253.0 / 339200.0 * k5[i] + 22.0 / 525.0 * k6[i] - 1.0 / 40.0 * k7[i]);

@@ -35,10 +35,6 @@ public sealed class SocBucket : IDcSource
 
     public SocBucket(double capacityMwh, double socMin, double socMax, double socInit)
     {
-        // #1030: the capacity divides every SoC step; a negative one charged the store while it reported a discharge, and
-        // 0 or NaN made the SoC non-finite. (An asset class with capacityMwh 0 builds no bucket at all: DcSources.FromClass.)
-        if (!(capacityMwh > 0.0))
-            throw new ArgumentOutOfRangeException(nameof(capacityMwh), capacityMwh, "The store's capacity must be a number of MWh above 0.");
         _capacityMwh = capacityMwh; _socMin = socMin; _socMax = socMax; _socInit = socInit; _soc = socInit;
     }
 
@@ -67,12 +63,6 @@ public sealed class SocBucket : IDcSource
     }
 
     public void Reset() => _soc = _socInit;
-
-    /// <summary>D4 (#1293): the bucket's state, for a caller that must put a step back (<see cref="RestoreSoc"/>).</summary>
-    internal double CaptureSoc() => _soc;
-
-    /// <summary>D4 (#1293): put the state captured by <see cref="CaptureSoc"/> back.</summary>
-    internal void RestoreSoc(double soc) => _soc = soc;
 }
 
 /// <summary>
@@ -85,7 +75,6 @@ public sealed class BatteryDcSource : IDcSource
 {
     private readonly PackModel _initial;
     private readonly double _eta;
-    private readonly double _etaCharge;   // D4 (#1025): the charge-path efficiency; the discharge value unless given
 
     /// <summary>Default converter efficiency (R198).</summary>
     public const double DefaultConverterEfficiency = 0.98;
@@ -95,17 +84,6 @@ public sealed class BatteryDcSource : IDcSource
     public const double MinConverterEfficiency = 0.5;
 
     public BatteryDcSource(PackModel pack, double converterEfficiency = DefaultConverterEfficiency)
-        : this(pack, converterEfficiency, null)
-    {
-    }
-
-    /// <summary>
-    /// D4 (#1025): a converter whose charge path has its own efficiency <paramref name="chargeConverterEfficiency"/>
-    /// (AC to DC: DC = AC x etaC on charge, and the charge headroom is the pack's limit / etaC). Null is the discharge value
-    /// <paramref name="converterEfficiency"/>, the one efficiency every source used before, so an existing source is the same
-    /// arithmetic bit for bit. Both are checked by the GR-627 rule.
-    /// </summary>
-    public BatteryDcSource(PackModel pack, double converterEfficiency, double? chargeConverterEfficiency)
     {
         // R231 (B2): the snapshot keeps the pack's ageing state, so a reset restores it rather than dropping it.
         _initial = (pack ?? throw new ArgumentNullException(nameof(pack))).Clone(keepAgeing: true);
@@ -114,17 +92,6 @@ public sealed class BatteryDcSource : IDcSource
             throw new ArgumentOutOfRangeException(nameof(converterEfficiency), converterEfficiency,
                 $"The battery converter efficiency must be a finite fraction from {MinConverterEfficiency.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} to 1.");
         _eta = converterEfficiency;
-        if (chargeConverterEfficiency is double c) RequireEfficiency(c, nameof(chargeConverterEfficiency), "charge");
-        _etaCharge = chargeConverterEfficiency ?? converterEfficiency;
-    }
-
-    /// <summary>D4 (#1025): the GR-627 rule for a converter efficiency, for the charge path (its own message, so the
-    /// discharge message tests match is untouched).</summary>
-    internal static void RequireEfficiency(double eta, string paramName, string path)
-    {
-        if (!double.IsFinite(eta) || eta < MinConverterEfficiency || eta > 1.0)
-            throw new ArgumentOutOfRangeException(paramName, eta,
-                $"The battery converter {path} efficiency must be a finite fraction from {MinConverterEfficiency.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} to 1.");
     }
 
     public PackModel Pack { get; private set; }
@@ -133,36 +100,22 @@ public sealed class BatteryDcSource : IDcSource
     public (double UpMw, double DownMw) Headroom()
     {
         (double disW, double chgW) = Pack.InstantaneousLimitsW();
-        return (disW * _eta / 1e6, chgW / _etaCharge / 1e6);
+        return (disW * _eta / 1e6, chgW / _eta / 1e6);
     }
 
     public double Draw(double acMw, double dt)
     {
-        double dcW = acMw >= 0 ? acMw * 1e6 / _eta : acMw * 1e6 * _etaCharge;
+        double dcW = acMw >= 0 ? acMw * 1e6 / _eta : acMw * 1e6 * _eta;
         PackStepResult r = Pack.Step(dcW, dt);
         LastStep = r;
-        return r.DcPowerW >= 0 ? r.DcPowerW * _eta / 1e6 : r.DcPowerW / _etaCharge / 1e6;
+        return r.DcPowerW >= 0 ? r.DcPowerW * _eta / 1e6 : r.DcPowerW / _eta / 1e6;
     }
 
     /// <summary>The pack's result for the most recent <see cref="Draw"/> (auxiliary load, heat, limit).</summary>
     public PackStepResult? LastStep { get; private set; }
 
-    /// <summary>The converter efficiency (the discharge path; also the charge path unless one was given).</summary>
+    /// <summary>The converter efficiency.</summary>
     public double ConverterEfficiency => _eta;
-
-    /// <summary>D4 (#1025): the converter's charge-path efficiency (<see cref="ConverterEfficiency"/> unless given).</summary>
-    public double ChargeConverterEfficiency => _etaCharge;
-
-    /// <summary>D4 (#1288 / #1293): the source's state (the pack, ageing included, and the last step's result), for a caller
-    /// that must put a step back.</summary>
-    internal BatteryState CaptureState() => new(Pack.Clone(keepAgeing: true), LastStep);
-
-    /// <summary>D4: put a state captured by <see cref="CaptureState"/> back, in place (the same pack object).</summary>
-    internal void RestoreState(BatteryState state)
-    {
-        Pack.RestoreFrom(state.Pack);
-        LastStep = state.LastStep;
-    }
 
     /// <summary>
     /// Back to the state the pack had when this source was built.
@@ -182,10 +135,6 @@ public sealed class BatteryDcSource : IDcSource
     /// </summary>
     public void Reset() => Pack.RestoreFrom(_initial);
 }
-
-/// <summary>D4 (#1288 / #1293): a captured <see cref="BatteryDcSource"/> state: a deep copy of the pack (ageing included)
-/// and the last step's result.</summary>
-internal sealed record BatteryState(PackModel Pack, PackStepResult? LastStep);
 
 /// <summary>Builds an asset class's DC source: a chemistry pack when <c>batteryChemistry</c> is set (with
 /// <c>capacityMwh</c> as the usable energy), else the SoC bucket when <c>capacityMwh</c> is set, else none
@@ -220,25 +169,6 @@ public static class DcSources
         6 => BatteryChemistryLibrary.LeadAcid,
         _ => null,
     };
-
-    /// <summary>D4 (#1293): the state of a DC source GridSim builds (the SoC bucket or a chemistry pack), null for none. A
-    /// source of another type is not captured (it is the caller's own type) and <see cref="RestoreState"/> leaves it.</summary>
-    internal static object? CaptureState(IDcSource? dc) => dc switch
-    {
-        SocBucket b => b.CaptureSoc(),
-        BatteryDcSource p => p.CaptureState(),
-        _ => null,
-    };
-
-    /// <summary>D4 (#1293): put a state from <see cref="CaptureState"/> back.</summary>
-    internal static void RestoreState(IDcSource? dc, object? state)
-    {
-        switch (dc)
-        {
-            case SocBucket b when state is double soc: b.RestoreSoc(soc); break;
-            case BatteryDcSource p when state is BatteryState s: p.RestoreState(s); break;
-        }
-    }
 
     public static IDcSource? FromClass(AssetClass cls, double ratedMw)
     {

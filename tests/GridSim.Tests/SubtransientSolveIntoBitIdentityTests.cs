@@ -95,12 +95,12 @@ public class SubtransientSolveIntoBitIdentityTests
     // B0E17941... -> 53163F4F..., A3AB9C05... -> 2D35A7C2..., B81C2D16... -> A26160E5..., 9FA727CF... -> D0E5E11C...,
     // 82ACBD92... -> 0A57D46A... (hashes abbreviated). The dense-vs-sparse
     // SolveInto identity tests below are unchanged.
-    [InlineData(false, false, false, "C1CB5C11C32523EA2FE668B600719AFABC281EBA68E3C0FF857983EA96BBFD79")]
-    [InlineData(false, true, false, "DE4A58830EA284B5E2E1B9989D3BF47777C40D36D77EC5F7147655FBB17B0997")]
-    [InlineData(false, false, true, "F5DBA12B2321FCA8F7589AFC77A3A10F6BC93B8444460BA60FDFB9AF01DE48A6")]
-    [InlineData(true, false, false, "F14D89351543B55596F74C6D1429620FB746CFC4543AFD865DACB865C1D2E221")]
-    [InlineData(true, true, false, "F7DCCB86CF9EFF4A03CBB340974682893B42AB3E4ECD45A267B2AC4963F29F15")]
-    [InlineData(true, true, true, "4B710D02F902C2EFD26D17A7745B28B4BE6839816D382CA9936A5D64D4680C05")]
+    [InlineData(false, false, false, "A0168CC5D860C5F6356E484BB58CCB3F8D8390543B049F007A77AFE74C16AEED")]
+    [InlineData(false, true, false, "6103EE19CFF07E6F2C736FB7F5314DB5091D5BF3B4ED0DAF64769D843501B7DC")]
+    [InlineData(false, false, true, "B51BF0ADFED0580237CADD24C3943BF5B45002906FA23F046B047840F430E5C0")]
+    [InlineData(true, false, false, "5FEDA9D1EC6D3866311BAA9049C8EEC2B7462052546DDEF9DAAEDB6BCD685464")]
+    [InlineData(true, true, false, "C98CA028EE156108DAF6B7D8AEE4171F1070FC022031ADDED162257A3910CBDB")]
+    [InlineData(true, true, true, "E60C4736F329D18EF4F54AF0DE3C599F9B8CDDCD23F2F206D2DE915002A5D674")]
     public void Trajectories_are_bit_identical_to_the_allocating_kernel(bool sparse, bool battery, bool avr, string digest)
     {
         MultiMachineSubtransient.Result r = Run(sparse, battery, avr);

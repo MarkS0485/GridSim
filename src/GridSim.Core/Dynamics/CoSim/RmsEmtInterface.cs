@@ -41,10 +41,6 @@ public sealed class PhasorSide
     public PhasorSide(Complex sourcePhasor, double frequencyHz, double zcOhm, double travelSeconds)
     {
         if (!(frequencyHz > 0) || !(zcOhm > 0) || !(travelSeconds > 0)) throw new ArgumentException("Frequency, surge impedance and travel time must be positive.");
-        // #642: finite values only (an infinite surge impedance made the equivalent non-finite).
-        if (!double.IsFinite(frequencyHz) || !double.IsFinite(zcOhm) || !double.IsFinite(travelSeconds))
-            throw new ArgumentException("Frequency, surge impedance and travel time must be finite.");
-        RequireFinite(sourcePhasor, nameof(sourcePhasor));
         double th = 2.0 * Math.PI * frequencyHz * travelSeconds;
         if (!(th < Math.PI / 2.0)) throw DomainRefusal.Mark(new ArgumentException("The line is longer than a quarter wave at the fundamental: the phasor equivalent is not a simple inductive Thevenin impedance."));
         _a = DetMath.Cos(th);
@@ -55,8 +51,6 @@ public sealed class PhasorSide
     /// <summary>A source behind a series impedance (a lumped line or transformer).</summary>
     public PhasorSide(Complex sourcePhasor, Complex seriesImpedance)
     {
-        RequireFinite(sourcePhasor, nameof(sourcePhasor));   // #642
-        RequireFinite(seriesImpedance, nameof(seriesImpedance));
         _a = Complex.One; _b = seriesImpedance; _source = sourcePhasor;
     }
 
@@ -66,17 +60,8 @@ public sealed class PhasorSide
     /// <summary>Schedule a new source phasor from time <paramref name="atSeconds"/> (applied at the first exchange at or after it; schedule in time order).</summary>
     public void ScheduleSourceChange(double atSeconds, Complex newSourcePhasor)
     {
-        // #642: a NaN time passed the order check but was never due, blocking every later change; an infinite one never applied.
-        if (!double.IsFinite(atSeconds)) throw new ArgumentOutOfRangeException(nameof(atSeconds), atSeconds, "A source change needs a finite time.");
-        RequireFinite(newSourcePhasor, nameof(newSourcePhasor));
         if (_schedule.Count > 0 && atSeconds < _schedule[^1].T) throw new ArgumentException("Schedule changes in time order.");
         _schedule.Add((atSeconds, newSourcePhasor));
-    }
-
-    private static void RequireFinite(Complex z, string name)
-    {
-        if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
-            throw new ArgumentException("The value must be a finite complex number.", name);
     }
 
     /// <summary>Back to the initial source (called at the start of a run).</summary>
@@ -170,7 +155,7 @@ public sealed class RmsEmtInterface
         var itf = new RmsEmtInterface(name, rms, options) { _held = rms.Equivalent };
         BoundaryEquivalent eq = itf._held;
         double w = itf._w;
-        if (!(eq.Impedance.Imaginary > 0) || eq.Impedance.Real < 0) throw Refuse(FormattableString.Invariant($"{name}: the equivalent impedance {eq.Impedance} is not inductive (R >= 0, X > 0); a series R-L or parallel R-L cannot represent it."));
+        if (!(eq.Impedance.Imaginary > 0) || eq.Impedance.Real < 0) throw Refuse($"{name}: the equivalent impedance {eq.Impedance} is not inductive (R >= 0, X > 0); a series R-L or parallel R-L cannot represent it.");
         var meas = new double[3][];
         var cur = new double[3][];
         for (int k = 0; k < 3; k++) { meas[k] = new double[n]; cur[k] = new double[n]; }

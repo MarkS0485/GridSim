@@ -25,8 +25,7 @@ public static class AdaptiveCct
     public const string StableThroughWindow = "STABLE THROUGH WINDOW";
     /// <summary>Even the shortest clearing time tried (the tolerance) loses synchronism.</summary>
     public const string UnstableAtZero = "UNSTABLE AT ZERO CLEARING";
-    /// <summary>Both ends of the bracket were found; its width is at most the tolerance, or, when the tolerance is below the
-    /// spacing of doubles at the critical time, the two ends are adjacent doubles and the note says so.</summary>
+    /// <summary>Both ends of the bracket were found; its width is at most the tolerance.</summary>
     public const string Bracketed = "CCT BRACKETED";
 
     /// <summary>Bisect for the critical clearing time in <c>(0, maxClearingSeconds]</c> to <paramref name="toleranceSeconds"/>.</summary>
@@ -45,13 +44,6 @@ public static class AdaptiveCct
         while (hi - lo > toleranceSeconds)
         {
             double mid = lo + 0.5 * (hi - lo);
-            // CBH-011 (bug hunt 2026-11-28): a tolerance below the spacing of doubles at the critical time cannot be met. Once
-            // lo and hi are adjacent doubles the midpoint rounds to one of them, the trial repeats a known answer and the bracket
-            // never shrinks; the search used to loop for ever (each trial a full simulation). It stops at the finest bracket a
-            // double can hold and says so.
-            if (mid <= lo || mid >= hi)
-                return new Result(Bracketed, lo, hi, toleranceSeconds, trials, FormattableString.Invariant(
-                    $"bisected on clearing times that are not rounded to a step; monotone stability assumed (no pocket probe); the bracket ends at two adjacent doubles, {hi - lo:R} s wide, because the tolerance {toleranceSeconds:R} s is below the spacing of doubles there"));
             if (Try(mid)) lo = mid; else hi = mid;
         }
         return new Result(Bracketed, lo, hi, toleranceSeconds, trials,

@@ -26,8 +26,8 @@
         }
         <AuthorizeView>
             <Authorized>
-                <span style="flex:0 0 auto; color:#9aa4b2; white-space:nowrap;" title="Signed in">
-                    signed in as <strong style="color:#c7d0dc;">@(context.User.Identity?.Name ?? "signed-in user")</strong>
+                <span style="flex:0 0 auto; color:#9aa4b2; white-space:nowrap;" title="Signed in via single sign-on">
+                    signed in as <strong style="color:#c7d0dc;">@(context.User.Identity?.Name ?? "estate user")</strong>
                 </span>
             </Authorized>
         </AuthorizeView>
@@ -57,11 +57,11 @@
             ? "unlimited buses"
             : $"up to {Licence.Entitlement.BusLimit:N0} buses";
 
-    private string ExpiryText => Licence.IsNotYetValid
+    private string ExpiryText => Licence.Entitlement.IsNotYetValid
         ? $"{GridSim.Core.Licensing.LicenceGate.Sep}NOT YET VALID (starts {Licence.Entitlement.Issued:yyyy-MM-dd})"
         : Licence.Entitlement.Expires == DateOnly.MaxValue
             ? string.Empty
-            : Licence.IsExpired
+            : Licence.Entitlement.IsExpired
                 ? $"{GridSim.Core.Licensing.LicenceGate.Sep}EXPIRED {Licence.Entitlement.Expires:yyyy-MM-dd}"
                 : $"{GridSim.Core.Licensing.LicenceGate.Sep}expires {Licence.Entitlement.Expires:yyyy-MM-dd}";
 }

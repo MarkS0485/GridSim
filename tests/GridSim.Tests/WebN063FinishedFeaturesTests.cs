@@ -147,13 +147,18 @@ public sealed class WebN063FinishedFeaturesTests
     public void Wpf_substation_page_reads_the_shared_formatter()
     {
         // The desktop page keeps no private copy of the row text (it would drift from the web copy).
-        // src/GridSim.Ui/Assets/Pages/SubstationPages.cs reads the formatter, and no file anywhere under
-        // src/GridSim.Ui/Assets keeps a private row text.
+        // Test retargeted 2026-10-20 (UI programme ASSETS A2): src/GridSim.Wpf/Views/Assets/SubstationPages.cs moved to
+        // src/GridSim.Ui/Assets/Pages/SubstationPages.cs; assertions unchanged, and strengthened: no file anywhere under
+        // src/GridSim.Ui/Assets keeps a private row text, nor does the WPF page left behind, which must derive from the
+        // moved model (so the bridge's ApplyAsset it inherits is the one that reads the formatter).
         string src = File.ReadAllText(Path.Combine(RepoRoot(), "src", "GridSim.Ui", "Assets", "Pages", "SubstationPages.cs"));
         Assert.Contains("AssetInsightFormatter.Rows(asset)", src, StringComparison.Ordinal);
         Assert.DoesNotContain("private static (string, string) EnvelopeRow", src, StringComparison.Ordinal);
         foreach (string file in Directory.GetFiles(Path.Combine(RepoRoot(), "src", "GridSim.Ui", "Assets"), "*.cs", SearchOption.AllDirectories))
             Assert.DoesNotContain("EnvelopeRow", File.ReadAllText(file), StringComparison.Ordinal);
+        string wpf = File.ReadAllText(Path.Combine(RepoRoot(), "src", "GridSim.Wpf", "Views", "Assets", "SubstationPages.cs"));
+        Assert.DoesNotContain("EnvelopeRow", wpf, StringComparison.Ordinal);
+        Assert.Contains("    : SubstationDetailModel<PlantRow, ConnectionRow>(busId, explorer)", wpf, StringComparison.Ordinal);
     }
 
     [Fact]

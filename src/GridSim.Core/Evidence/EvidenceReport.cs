@@ -79,7 +79,7 @@ public sealed record EvidenceReport(
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly EvidenceReportJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     });

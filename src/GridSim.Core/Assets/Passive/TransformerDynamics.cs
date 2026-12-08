@@ -108,11 +108,6 @@ public sealed class TransformerDynamics : IPassiveAssetDynamics
     {
         double dt = ctx.DtSeconds;
         double v = ctx.LocalVoltagePu;
-        // #901: a negative tick ran the tap delay backwards and the thermal lag away from its drive; a NaN one poisoned
-        // both. Refused before either moves.
-        if (!(dt >= 0.0) || !double.IsFinite(dt))
-            throw new ArgumentOutOfRangeException(nameof(ctx), dt,
-                $"Asset class '{ClassName}' (branch '{BranchName}'): the tick length (DtSeconds) must be a finite number of seconds, 0 or more.");
 
         // A non-finite voltage means the controlled bus was not observed this tick (for example it is not in the
         // solved result). A real tap changer with no valid measurement does nothing, so hold the tap AND the delay

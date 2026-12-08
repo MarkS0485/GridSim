@@ -15,11 +15,10 @@ namespace GridSim.Cli;
 /// RC4 R4-07: the verbs <c>devices-check</c>, <c>fault-line</c>, <c>sc-trace</c> and <c>protection-audit</c> over placed
 /// protection devices (<c>gridsim-devices/1</c>, GridSim.Core/Protection/Devices and /Workflow). A positional case (or, for
 /// <c>protection-audit</c>, a strict <c>gridsim-protection-audit/1</c> study file naming the case and the device file),
-/// strict flags, results through the shared writer. All arithmetic is in Core. Exit codes: 0 done (and, for the audit,
-/// sc-trace and fault-line, every graded pair coordinated); 1 the case, devices or curve data cannot be loaded or are
-/// invalid; 2 usage; 3 the study ran and a pair is not coordinated or a device would not operate at its minimum fault (for
-/// the audit also: an instantaneous element overreaches, a breaker is not adequate, or no pair could be graded, ANA-21; for
-/// sc-trace, no pair could be graded; for fault-line, no fault point had a graded pair, #628 / #648).
+/// strict flags, results through the shared writer. All arithmetic is in Core. Exit codes: 0 done (and, for the audit, every
+/// pair coordinated); 1 the case, devices or curve data cannot be loaded or are invalid; 2 usage; 3 the study ran and a
+/// pair is not coordinated or a device would not operate at its minimum fault (for the audit also: an instantaneous element
+/// overreaches, a breaker is not adequate, or no pair could be graded, ANA-21).
 /// RC5 WP4 adds <c>protection-eval</c> (every placed element, 21, 67, 50N/51N and 87L included, on the phasors of one
 /// three-phase or unbalanced fault) and <c>protection-grade</c> (coordination checks G1 to G5 over a fault list), both
 /// over GridSim.Core/Protection/Placed; the four verbs above are unchanged.
@@ -175,7 +174,7 @@ internal static class ProtectionDevicesCommand
         if (m is null) return exit;
         BoundDeviceSet b = BindFile(dev, m, a.Str("--curves"));
         if (!File.Exists(tracePath)) throw new StudyCaseException($"swing trace '{tracePath}' does not exist.");
-        SwingTrace trace = SwingTrace.Parse(GridSim.Core.IO.InputFile.ReadAllText(tracePath));
+        SwingTrace trace = SwingTrace.Parse(File.ReadAllText(tracePath));
         CliResult? rep = CliOutput.Report;
         rep?.Set("case", m.Name).Set("mode", "swing").Set("samples", trace.TimeS.Count);
         Console.WriteLine($"protection-eval - {m.Name}: power-swing blocking over {trace.TimeS.Count} sample(s), {F(trace.TimeS[0])} s to {F(trace.TimeS[^1])} s:");
@@ -280,24 +279,19 @@ internal static class ProtectionDevicesCommand
             if (!Directory.Exists(dir)) throw new StudyCaseException($"curve directory '{dir}' does not exist.");
             return CurveLibrary.LoadDirectory(dir);
         }
-        // #296: the shipped curve folder at its fixed place beside the program (data/protection-curves, copied there by
-        // the build and the installer, as the bundled data is), or --curves. It used to be the first data/protection-curves
-        // in up to eight ancestor folders of the program, so a stray folder above an install changed relay timings
-        // without a trace. A missing shipped folder is reported, not silently replaced: only the built-in equation
-        // families remain, and a device that names a tabulated curve is then refused by name when it is bound.
-        string shipped = ShippedCurveFolder;
-        if (Directory.Exists(shipped)) return CurveLibrary.LoadDirectory(shipped);
-        Console.Error.WriteLine($"warning: protection curves: the shipped curve folder '{shipped}' is missing; only the built-in equation families are available (give --curves <folder> for tabulated curves).");
+        string? d = AppContext.BaseDirectory;
+        for (int up = 0; up < 8 && d is not null; up++, d = Path.GetDirectoryName(d))
+        {
+            string cand = Path.Combine(d, "data", "protection-curves");
+            if (Directory.Exists(cand)) return CurveLibrary.LoadDirectory(cand);
+        }
         return new CurveLibrary();   // built-in equation families only
     }
-
-    /// <summary>#296: the fixed location of the shipped tabulated curves: data/protection-curves beside the program.</summary>
-    internal static string ShippedCurveFolder => Path.Combine(AppContext.BaseDirectory, "data", "protection-curves");
 
     private static BoundDeviceSet BindFile(string devicesPath, GridModel m, string? curves)
     {
         if (!File.Exists(devicesPath)) throw new StudyCaseException($"devices file '{devicesPath}' does not exist.");
-        return DeviceSetValidator.Bind(DeviceSet.Parse(GridSim.Core.IO.InputFile.ReadAllBytes(devicesPath)), m, Curves(curves));
+        return DeviceSetValidator.Bind(DeviceSet.Parse(File.ReadAllBytes(devicesPath)), m, Curves(curves));
     }
 
     private static GridModel? LoadCase(string verb, string? path, Func<string, GridModel> load, out int exit)
@@ -356,13 +350,9 @@ internal static class ProtectionDevicesCommand
         bool hasBus = a.Str("--bus") is not null, hasBr = a.Str("--branch") is not null;
         if (hasBus == hasBr) throw new UsageException("give exactly one of --bus <id> or --branch <i> --fraction <d>");
         if (hasBus && a.Str("--fraction") is not null) throw new UsageException("--fraction goes with --branch");
-        // cli-c-026 (#294): --fraction and --branch are checked as protection-eval checks them.
-        double frac = a.Num("--fraction", 0.5);
-        if (!(frac >= 0.0 && frac <= 1.0)) throw new UsageException($"--fraction expected a number in [0, 1] but got '{a.Str("--fraction")}'");
-        FaultSpec fault = hasBus ? FaultSpec.AtBus((int)Whole(a, "--bus")) : FaultSpec.AlongBranch((int)Whole(a, "--branch"), frac);
+        FaultSpec fault = hasBus ? FaultSpec.AtBus((int)Whole(a, "--bus")) : FaultSpec.AlongBranch((int)Whole(a, "--branch"), a.Num("--fraction", 0.5));
         GridModel? m = LoadCase("sc-trace", a.Positional, load, out int exit);
         if (m is null) return exit;
-        if (fault.Branch is int br && (br < 0 || br >= m.Branches.Count)) throw new UsageException($"--branch {br}: case '{m.Name}' has branches 0..{m.Branches.Count - 1}.");
         BoundDeviceSet b = BindFile(dev, m, a.Str("--curves"));
         TraceResult t = ShortCircuitTrace.Run(b, fault, Objective(a), Cti(a));
         CliResult? rep = CliOutput.Report;
@@ -376,28 +366,8 @@ internal static class ProtectionDevicesCommand
         }
         PrintTrace(m.Name, t);
         FillTrace(rep, t);
-        // #648 / #628 (P2, a verdict needs evidence): a pair graded below the interval (or whose backup does not operate)
-        // is exit 3, as the header says; a trace in which no pair could be graded has no coordination evidence, so it is
-        // NOT EVALUATED (exit 3), as protection-audit treats a study with no graded pair (ANA-21).
-        string coordination = Coordination(t);
-        Console.WriteLine($"  coordination: {coordination}");
-        rep?.Set("coordination", coordination);
         rep?.Complete();
-        return coordination == "coordinated" ? CliExit.Ok : CliExit.Verdict;
-    }
-
-    // The coordination verdict of one trace: "not coordinated" when an evaluated pair fails, "not evaluated" when no pair
-    // was graded, else "coordinated".
-    private static string Coordination(TraceResult t)
-    {
-        bool any = false;
-        foreach (PairRow p in t.Pairs)
-        {
-            if (!p.Evaluated) continue;
-            if (!p.Coordinated) return "not coordinated";
-            any = true;
-        }
-        return any ? "coordinated" : "not evaluated";
+        return CliExit.Ok;
     }
 
     private static long Whole(Args a, string n)
@@ -428,7 +398,7 @@ internal static class ProtectionDevicesCommand
         CliResult? rep = CliOutput.Report;
         rep?.Set("case", m.Name).Set("branch", branch).Set("objective", obj.ToString().ToLowerInvariant());
         CliResultTable? tab = rep?.Table("fault_line", "fraction", "fault_bus", "fault_current_ka", "first_device", "first_time_s", "second_device", "worst_pair_margin_s", "coordinated");
-        int bad = 0, notEvaluated = 0;
+        int bad = 0;
         foreach (double d in fractions)
         {
             TraceResult t = ShortCircuitTrace.Run(b, FaultSpec.AlongBranch(branch, d), obj, cti);
@@ -436,25 +406,18 @@ internal static class ProtectionDevicesCommand
             {
                 Console.WriteLine($"fault-line branch {branch} d = {F(d)}: not evaluated: {t.NotEvaluated}");
                 tab?.Row(d, null, null, null, null, null, null, null);
-                notEvaluated++;
                 continue;
             }
             Iec60909.Duty duty = Iec60909.ThreePhase(Faulted(m, branch, d), t.FaultBusId, obj);
             double worst = t.Pairs.Where(p => p.Evaluated).Select(p => p.MarginS).DefaultIfEmpty(double.NaN).Min();
-            // #628 (P2): a point with no graded pair is not evaluated (coordinated left empty), not coordinated by an
-            // empty All.
-            string verdict = Coordination(t);
-            bool? coordinated = verdict == "not evaluated" ? null : verdict == "coordinated";
-            if (coordinated == false) bad++;
-            if (coordinated is null) notEvaluated++;
+            bool coordinated = t.Pairs.Where(p => p.Evaluated).All(p => p.Coordinated);
+            if (!coordinated) bad++;
             double? first = t.PrimaryId is null ? null : t.Rows.First(r => r.DeviceId == t.PrimaryId).ClearingTimeS;
-            Console.WriteLine($"fault-line branch {branch} d = {F(d)}: Ik'' {F(duty.IkppKa)} kA; first {t.PrimaryId ?? "none"} {(first is double f ? F(f) + " s" : "")}; second {t.BackupId ?? "none"}; worst pair margin {F(worst)} s {(coordinated == true ? "" : coordinated == false ? "NOT COORDINATED" : "NOT EVALUATED (no pair graded)")}");
+            Console.WriteLine($"fault-line branch {branch} d = {F(d)}: Ik'' {F(duty.IkppKa)} kA; first {t.PrimaryId ?? "none"} {(first is double f ? F(f) + " s" : "")}; second {t.BackupId ?? "none"}; worst pair margin {F(worst)} s {(coordinated ? "" : "NOT COORDINATED")}");
             tab?.Row(d, t.FaultBusId, duty.IkppKa, t.PrimaryId, first, t.BackupId, double.IsNaN(worst) ? null : worst, coordinated);
         }
         rep?.Complete();
-        // cli-c-026 (#294): when no fault point could be evaluated there is no answer, as sc-trace says for one point (exit 3).
-        // #628: a point with no graded pair counts as not evaluated, so a line on which no pair was graded is exit 3.
-        return bad > 0 || notEvaluated == fractions.Count ? CliExit.Verdict : CliExit.Ok;
+        return bad > 0 ? CliExit.Verdict : CliExit.Ok;
     }
 
     private static GridModel Faulted(GridModel m, int branch, double d) => FaultAlongLine.Build(m, branch, d).Model;
@@ -493,7 +456,7 @@ internal static class ProtectionDevicesCommand
     private static AuditRequest ReadStudy(string path)
     {
         string dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        using JsonDocument doc = StudyCaseJson.Parse(GridSim.Core.IO.InputFile.ReadAllBytes(path), "The protection-audit study");
+        using JsonDocument doc = StudyCaseJson.Parse(File.ReadAllBytes(path), "The protection-audit study");
         JsonElement root = doc.RootElement;
         StudyCaseJson.Obj(root, "study", ["manifestVersion", "case", "devices", "curves", "coordinationTimeIntervalS", "faults"], ["manifestVersion", "case", "devices"]);
         string v = StudyCaseJson.Str(root.GetProperty("manifestVersion"), "manifestVersion");
@@ -547,20 +510,7 @@ internal static class ProtectionDevicesCommand
         if (req.Faults is not null)
             foreach (FaultSpec f in req.Faults.Where(f => f.Bus is not null))
                 if (!m.Buses.Any(x => x.Id == f.Bus)) throw new StudyCaseException($"faults.buses: bus {f.Bus} is not in the case.");
-        // #294: an alongLine branch index is study-file data, so a bad one is an input error (exit 1) like a bad faults.buses
-        // id; it reached FaultAlongLine as an ArgumentException and came back as a usage error (exit 2).
-        if (req.Faults is not null)
-            foreach (FaultSpec f in req.Faults.Where(f => f.Branch is not null))
-                if (f.Branch is int fb && (fb < 0 || fb >= m.Branches.Count))
-                    throw new StudyCaseException($"faults.alongLine: branch {fb} is not in the case (case '{m.Name}' has branches 0..{m.Branches.Count - 1}).");
-        ProtectionAuditResult r;
-        // Anything else the audit refuses in the study's data (a fault along an out-of-service branch, a transformer or a
-        // mutually coupled line) is an input error naming the study, also exit 1.
-        try { r = ProtectionAudit.Run(b, req.Faults, req.Cti); }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-        {
-            throw new StudyCaseException($"the audit refused the study's data: {CliExit.UserMessage(ex)}");
-        }
+        ProtectionAuditResult r = ProtectionAudit.Run(b, req.Faults, req.Cti);
         Console.WriteLine($"protection-audit - {m.Name}: {b.Devices.Count} device(s), {r.Faults.Count} fault(s), required interval {F(r.RequiredMarginS)} s: {r.Verdict.ToString().ToUpperInvariant()}");
         foreach (AuditPair p in r.Pairs)
             Console.WriteLine($"  pair {p.PrimaryId} -> {p.BackupId} shot {p.Shot}: worst margin {F(p.WorstMarginS)} s at {p.WorstFault} ({p.FaultsEvaluated} fault(s)) {(p.Coordinated ? "ok" : "NOT COORDINATED")}");

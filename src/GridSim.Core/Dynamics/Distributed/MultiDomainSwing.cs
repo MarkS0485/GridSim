@@ -29,9 +29,6 @@ namespace GridSim.Core.Dynamics.Distributed;
 /// </summary>
 public static class MultiDomainSwing
 {
-    /// <summary>#939: how far the shares of one event may sum from 1 (the rounding of a proportional split).</summary>
-    public const double EventShareSumTolerance = 1e-9;
-
     public sealed record Result(
         FrequencyResponse Coi,
         IReadOnlyList<DomainTrace> Domains,
@@ -71,7 +68,6 @@ public static class MultiDomainSwing
         // The events with their per-domain shares, in the time order every engine sums them in (a stable sort, so equal
         // times keep the given order, exactly as SwingKernel.SortedEvents orders them).
         FrequencyEvent[] given = events.ToArray();
-        SwingKernel.RequireEventTimes(given);   // #1330
         if (eventShares is not null)
         {
             if (eventShares.Count != given.Length)
@@ -79,20 +75,6 @@ public static class MultiDomainSwing
             for (int x = 0; x < eventShares.Count; x++)
                 if (eventShares[x] is null || eventShares[x].Length != masses.Length)
                     throw new ArgumentException($"eventShares[{x}] must hold one share per swing-mass domain ({masses.Length}).", nameof(eventShares));
-            // #939: a share row places the whole event: finite, 0 or more, summing to 1 (to rounding), or the domain COI no
-            // longer re-aggregates to the lumped event.
-            for (int x = 0; x < eventShares.Count; x++)
-            {
-                double sum = 0.0;
-                foreach (double s in eventShares[x])
-                {
-                    if (!(s >= 0.0) || !double.IsFinite(s))
-                        throw new ArgumentException($"eventShares[{x}] holds {s}; a share must be a finite number, 0 or more.", nameof(eventShares));
-                    sum += s;
-                }
-                if (!(Math.Abs(sum - 1.0) <= EventShareSumTolerance))
-                    throw new ArgumentException($"eventShares[{x}] sums to {sum}; the shares of one event must sum to 1.", nameof(eventShares));
-            }
         }
         int[] evOrder = Enumerable.Range(0, given.Length).OrderBy(x => given[x].AtSeconds).ToArray();
         FrequencyEvent[] ev = evOrder.Select(x => given[x]).ToArray();

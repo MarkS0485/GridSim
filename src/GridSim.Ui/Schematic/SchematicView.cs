@@ -274,10 +274,6 @@ public sealed class SchematicView
     {
         if (!(width >= 0) || !(height >= 0))
             throw new ArgumentOutOfRangeException(nameof(width), $"world bounds must have a non-negative size (got {width:R} x {height:R})");
-        // #990: finite but extreme coordinates (say -1e308 and 1e308) overflow the extent to infinity, which the check
-        // above lets through; the fit then gave infinite offsets. A non-finite bound is the defect the summary names.
-        if (!double.IsFinite(left) || !double.IsFinite(top) || !double.IsFinite(width) || !double.IsFinite(height))
-            throw new ArgumentOutOfRangeException(nameof(width), $"world bounds must be finite (got {left:R}, {top:R}, {width:R} x {height:R})");
         WorldLeft = left;
         WorldTop = top;
         WorldWidth = width;

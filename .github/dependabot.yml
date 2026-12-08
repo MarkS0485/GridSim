@@ -8,8 +8,8 @@
 # .github/workflows/dotnet-runtime-watch.yml also opens an issue when global.json is behind the latest 10.0 SDK.
 #
 # Ecosystems covered:
-#   * nuget           -  PackageReferences in every project: Core, Gda, Gpu (ILGPU), Cli, Web and the tests
-#                        (F06: Gpu and Web were missing, so the ILGPU packages were never updated).
+#   * nuget           -  PackageReferences in every project: Core, Gda, Gpu (ILGPU), Cli, Web, Wpf and the tests
+#                        (F06: Gpu, Web and Wpf were missing, so the ILGPU packages were never updated).
 #                        UI programme 0.4 (2026-10-20): the Avalonia app (App, App.Desktop, App.Tests) too.
 #                        tools/UiSmoke (the headless page capture; Avalonia.Headless) moves with them.
 #                        RC4: the scripting projects (Scripting, Scripting.Console, Scripting.Tests) too.
@@ -29,9 +29,9 @@ updates:
       - "/src/GridSim.Gpu"
       - "/src/GridSim.Cli"
       - "/src/GridSim.Web"
+      - "/src/GridSim.Wpf"
       - "/src/GridSim.App"
       - "/src/GridSim.App.Desktop"
-      - "/src/GridSim.SchemaEditor.Gui"
       - "/src/GridSim.Scripting"
       - "/src/GridSim.Scripting.Console"
       - "/tests/GridSim.Tests"

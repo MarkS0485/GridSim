@@ -41,11 +41,6 @@ public enum HostingConstraint
     TapOperations,
     /// <summary>A power flow did not converge (voltage collapse or beyond the network's transfer limit).</summary>
     NonConvergence,
-    /// <summary>D4 (#519): the controls did not settle within their iteration caps at some step
-    /// (<see cref="QstsResult.UnsettledSteps"/>), in more steps than the base run's. The controlled state the limits would be
-    /// judged on was not established, so the size is not certified (conservative). Always judged: it is a validity
-    /// condition of the run, not a limit a study can leave out.</summary>
-    Unsettled,
 }
 
 /// <summary>One snapshot condition: the demand multiplier (all buses with demand) and the hosted resource's output
@@ -187,25 +182,9 @@ public static class HostingCapacity
         if (!(s.MvaPerMw >= 1) || !double.IsFinite(s.MvaPerMw)) p.Add("mvaPerMw must be at least 1.");
         if (!(s.LoadPowerFactor > 0 && s.LoadPowerFactor <= 1)) p.Add("the load power factor must be in (0, 1].");
         if (!(s.AllowedViolationSeconds >= 0)) p.Add("allowedViolationSeconds must be 0 or more.");
-        // cli-c-023 (#287): the reverse-power allowance was never checked (a negative or NaN one judged every flow).
-        if (!(s.ReverseFlowAllowanceMw >= 0) || !double.IsFinite(s.ReverseFlowAllowanceMw)) p.Add("reverseFlowAllowanceMw must be a finite number, 0 or more.");
         if (s.TapIncreasePercent is double t && !(t >= 0)) p.Add("tapIncreasePercent must be 0 or more.");
         if (s.Threads < 1) p.Add("threads must be at least 1.");
         if (s.Method == HostingMethod.Snapshot && s.TapIncreasePercent is not null) p.Add("the tap-operation criterion needs the QSTS method (a snapshot has no time).");
-        // #1379: an infinite allowance can never be exceeded, so the constraint it bounds would never be judged.
-        if (double.IsPositiveInfinity(s.AllowedViolationSeconds)) p.Add("allowedViolationSeconds must be finite.");
-        if (s.TapIncreasePercent is double ti && double.IsPositiveInfinity(ti)) p.Add("tapIncreasePercent must be finite.");
-        // #1435: the run loops compare the resource and method with exact values (anything else ran as a load / a
-        // snapshot), and a criteria set that names no real constraint judged nothing and certified maxMw.
-        if (!Enum.IsDefined(s.Resource)) p.Add($"resource {(int)s.Resource} is not defined (pv or load).");
-        if (!Enum.IsDefined(s.Method)) p.Add($"method {(int)s.Method} is not defined (snapshot or qsts).");
-        if (s.Criteria is { } crit)
-        {
-            foreach (HostingConstraint hc in crit)
-                if (!Enum.IsDefined(hc)) { p.Add($"criterion {(int)hc} is not a defined constraint."); break; }
-            if (!crit.Any(hc => hc != HostingConstraint.None && Enum.IsDefined(hc)))
-                p.Add("criteria must name at least one constraint to judge (or be left out to judge them all).");
-        }
         var busIds = model.Buses.Select(b => b.Id).ToHashSet();
         var types = new Dictionary<int, BusType>();
         foreach (Bus b in model.Buses) types.TryAdd(b.Id, b.Type);
@@ -287,10 +266,6 @@ public static class HostingCapacity
             throw new InvalidDataException($"hosting-capacity study refused: the base case (no added resource) does not solve: {results.First(r => !r.Completed).FailureReason}.");
         var all = new List<HostingViolation>();
         for (int i = 0; i < results.Count; i++) all.AddRange(Violations(s, results[i], null));
-        // D4 (#519): an unsettled base is named in the result (its unsettled steps are the allowance a size is judged against).
-        for (int i = 0; i < results.Count; i++)
-            if (results[i].UnsettledSteps > 0)
-                all.Add(UnsettledViolation(results[i]));
         return new BaseRun(results, all);
     }
 
@@ -309,15 +284,7 @@ public static class HostingCapacity
                 {
                     if (s.Judges(HostingConstraint.NonConvergence)) found.Add(new HostingViolation(HostingConstraint.NonConvergence, -1, double.NaN, r.FailureReason ?? "did not converge"));
                 }
-                else
-                {
-                    found.AddRange(Violations(s, r, baseRun.Results[i]));
-                    // D4 (#519): Completed means every power flow converged, not that the controls settled. A size whose run
-                    // has more unsettled steps than the base's is not certified: the state its limits would be judged on was
-                    // never established. It used to pass with no word (GPT's volt-var case certified 10 MW with a step
-                    // unsettled). Judged whatever the criteria (a validity condition, not a limit).
-                    if (r.UnsettledSteps > baseRun.Results[i].UnsettledSteps) found.Add(UnsettledViolation(r));
-                }
+                else found.AddRange(Violations(s, r, baseRun.Results[i]));
                 i++;
             }
             return Order(found);
@@ -336,10 +303,6 @@ public static class HostingCapacity
         }
         return new HostingLocationResult(bus, lo, hi, atHi, evaluations, baseRun.Violations);
     }
-
-    /// <summary>D4 (#519): the violation naming a run's unsettled steps.</summary>
-    private static HostingViolation UnsettledViolation(QstsResult r) => new(HostingConstraint.Unsettled, -1, r.UnsettledSteps,
-        FormattableString.Invariant($"{r.UnsettledSteps} step{(r.UnsettledSteps == 1 ? "" : "s")} with the controls not settled within their iteration caps"));
 
     private static List<HostingViolation> Order(List<HostingViolation> v) =>
         v.OrderBy(x => (int)x.Constraint).ThenBy(x => x.Element).ToList();

@@ -77,24 +77,6 @@ public static class MultiPhaseV2Writer
         // N360 (CF6): the converter units and their ids are two aligned lists too.
         if (feeder.ConverterIds.Count != feeder.Converters.Count)
             throw new InvalidDataException($"feeder '{feeder.Name}': {feeder.ConverterIds.Count} converter ids for {feeder.Converters.Count} converter units; the lists are not aligned.");
-        // #1363: one base is written (the feeder's), and the reader gives it to the model too; a model on another base would
-        // come back changed, so the mismatch is refused rather than written.
-        if (BitConverter.DoubleToInt64Bits(feeder.BaseMva) != BitConverter.DoubleToInt64Bits(m.BaseMva))
-            throw new InvalidDataException($"feeder '{feeder.Name}': its base {R(feeder.BaseMva)} MVA differs from its model's {R(m.BaseMva)} MVA; the v2 form holds one base.");
-        // #712: a per-element provenance entry must name an element the document writes; an unknown key (a typo) used to be
-        // dropped from the output without a word.
-        if (prov.ByElement.Count > 0)
-        {
-            var known = new HashSet<string>(StringComparer.Ordinal);
-            foreach (PhaseBus b in m.Buses) known.Add($"bus:{b.Id}");
-            foreach (string id in feeder.BranchIds) known.Add($"branch:{id}");
-            foreach (string id in feeder.CapacitorIds) known.Add($"capacitor:{id}");
-            foreach (string id in feeder.LoadIds) known.Add($"load:{id}");
-            foreach (string id in feeder.ConverterIds) known.Add($"converter:{id}");
-            foreach (string key in prov.ByElement.Keys)
-                if (!known.Contains(key))
-                    throw new ArgumentException($"feeder '{feeder.Name}': the provenance names element '{key}', which is not in the feeder (keys are bus:, branch:, capacitor:, load: or converter: and an element id).", nameof(feeder));
-        }
 
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, WriterOptions))
@@ -370,7 +352,7 @@ public static class MultiPhaseV2Writer
             if ((x.SourceV is null) != (y.SourceV is null)) return $"bus {x.Id}: source voltage present on one side only";
             if (x.SourceV is not null)
                 for (int p = 0; p < 3; p++)
-                    if (!SameC(x.SourceV[p], y.SourceV![p])) return FormattableString.Invariant($"bus {x.Id}: source voltage phase {"abc"[p]} {x.SourceV[p]} vs {y.SourceV[p]}");
+                    if (!SameC(x.SourceV[p], y.SourceV![p])) return $"bus {x.Id}: source voltage phase {"abc"[p]} {x.SourceV[p]} vs {y.SourceV[p]}";
             if (!Same(a.BaseKvLLByBus[x.Id], b.BaseKvLLByBus[y.Id])) return $"bus {x.Id}: baseKvLL {R(a.BaseKvLLByBus[x.Id])} vs {R(b.BaseKvLLByBus[y.Id])}";
             a.BusNames.TryGetValue(x.Id, out string? na);
             b.BusNames.TryGetValue(y.Id, out string? nb);
@@ -392,7 +374,7 @@ public static class MultiPhaseV2Writer
             if (!Same(x.TransformerRatio, y.TransformerRatio)) return $"{at}: transformer ratio {R(x.TransformerRatio)} vs {R(y.TransformerRatio)}";
             for (int i = 0; i < 3; i++)
             for (int j = 0; j < 3; j++)
-                if (!SameC(x.Z[i, j], y.Z[i, j])) return FormattableString.Invariant($"{at}: Z[{i}][{j}] {x.Z[i, j]} vs {y.Z[i, j]}");
+                if (!SameC(x.Z[i, j], y.Z[i, j])) return $"{at}: Z[{i}][{j}] {x.Z[i, j]} vs {y.Z[i, j]}";
             if ((x.ShuntY is null) != (y.ShuntY is null)) return $"{at}: shunt present on one side only";
             if (x.ShuntY is not null)
                 for (int i = 0; i < 3; i++)
@@ -422,7 +404,7 @@ public static class MultiPhaseV2Writer
             if (!string.Equals(a.LoadIds[k], b.LoadIds[k], StringComparison.Ordinal) || x.Bus != y.Bus || x.Model != y.Model || x.Connection != y.Connection)
                 return $"load {k} ({a.LoadIds[k]}): id, bus, model or connection differs";
             for (int p = 0; p < 3; p++)
-                if (!SameC(x.SPerPhase[p], y.SPerPhase[p])) return FormattableString.Invariant($"load {a.LoadIds[k]}: phase {"abc"[p]} {x.SPerPhase[p]} vs {y.SPerPhase[p]}");
+                if (!SameC(x.SPerPhase[p], y.SPerPhase[p])) return $"load {a.LoadIds[k]}: phase {"abc"[p]} {x.SPerPhase[p]} vs {y.SPerPhase[p]}";
         }
 
         // N360 (CF6): the converter units, bit for bit (a feeder without converters on both sides compares as before).

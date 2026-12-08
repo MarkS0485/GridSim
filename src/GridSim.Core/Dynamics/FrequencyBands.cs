@@ -65,8 +65,8 @@ public sealed class FrequencyBands
         if (!all.All(double.IsFinite) || !(lfddFirstStageHz > 0.0) || !ordered)
             throw new ArgumentException(
                 "FrequencyBands: every edge must be a finite frequency above 0 Hz, in the order LFDD < statutory low < operational low "
-                + FormattableString.Invariant($"< nominal < operational high < statutory high (got LFDD {lfddFirstStageHz:R}, statutory {statutoryLowHz:R} / ")
-                + FormattableString.Invariant($"{statutoryHighHz:R}, operational {operationalLowHz:R} / {operationalHighHz:R}, nominal {nominalHz:R} Hz)."));
+                + $"< nominal < operational high < statutory high (got LFDD {lfddFirstStageHz:R}, statutory {statutoryLowHz:R} / "
+                + $"{statutoryHighHz:R}, operational {operationalLowHz:R} / {operationalHighHz:R}, nominal {nominalHz:R} Hz).");
         NominalHz = nominalHz;
         OperationalLowHz = operationalLowHz;
         OperationalHighHz = operationalHighHz;
@@ -95,7 +95,7 @@ public sealed class FrequencyBands
     {
         if (!double.IsFinite(nominalHz) || !(nominalHz > FrequencyLimits.NominalHz - FrequencyLimits.LfddFirstStageHz))
             throw new ArgumentOutOfRangeException(nameof(nominalHz), nominalHz,
-                FormattableString.Invariant($"A system nominal frequency must be a finite number of Hz above {FrequencyLimits.NominalHz - FrequencyLimits.LfddFirstStageHz:R}."));
+                $"A system nominal frequency must be a finite number of Hz above {FrequencyLimits.NominalHz - FrequencyLimits.LfddFirstStageHz:R}.");
         if (nominalHz == FrequencyLimits.NominalHz) return Gb;
         return new FrequencyBands(nominalHz,
             GbEdgeAbout(FrequencyLimits.OperationalLowHz, nominalHz), GbEdgeAbout(FrequencyLimits.OperationalHighHz, nominalHz),

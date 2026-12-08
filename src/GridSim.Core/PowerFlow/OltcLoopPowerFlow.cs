@@ -62,11 +62,6 @@ public sealed class OltcLoopPowerFlow : IPowerFlowSolver
     /// (see <see cref="SteadyStateSolver.TapsAtLimit"/>); empty when none.</summary>
     internal IReadOnlyList<string> TapsAtLimit => _loop.TapsAtLimit;
 
-    /// <summary>#203: the model the last <see cref="Solve"/> solved, with the taps it settled (see
-    /// <see cref="SteadyStateSolver.RegulatedModel"/>): the model passed in when it has no OLTC or flow control; null
-    /// before the first solve.</summary>
-    internal GridModel? RegulatedModel => _loop.RegulatedModel;
-
     /// <summary>Solve <paramref name="model"/> to its tap-regulated steady state with <paramref name="options"/>.</summary>
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
         => _loop.Solve(model, options, _maxOltcPasses);

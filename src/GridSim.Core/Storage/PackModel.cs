@@ -77,9 +77,6 @@ public sealed class PackModel
             throw new ArgumentOutOfRangeException(nameof(parallelStrings), parallelStrings,
                 string.Create(System.Globalization.CultureInfo.InvariantCulture,
                     $"A pack of {seriesCells} series cells x {parallelStrings} parallel strings has more than {int.MaxValue} cells; the cell count must fit in a 32-bit integer."));
-        // #1028: an explicit rating scales the standby draw and caps the HVAC; a negative one turned both into generation.
-        if (ratedPowerW is double rated && (!double.IsFinite(rated) || rated < 0.0))
-            throw new ArgumentOutOfRangeException(nameof(ratedPowerW), rated, "The pack rated power must be a finite number of W, 0 or above.");
         SeriesCells = seriesCells; ParallelStrings = parallelStrings;
         Cell = new CellModel(chemistry, initialSoc, ambientC);
         AmbientC = ambientC;
@@ -134,13 +131,6 @@ public sealed class PackModel
     /// within the BMS limits. The cell current solves <c>N (E I - R0 I^2) = P</c> at the start-of-step state.</summary>
     public PackStepResult Step(double requestedDcPowerW, double dt)
     {
-        // #538 #651: a non-finite request or step, or a negative step, used to run on and store NaN (or a reversed step)
-        // in the cell's SoC, RC voltages, temperature and ageing. Refused before any state changes. A zero step is left as
-        // it was (the live asset integrators may draw over dt = 0).
-        if (!double.IsFinite(requestedDcPowerW))
-            throw new ArgumentOutOfRangeException(nameof(requestedDcPowerW), requestedDcPowerW, "The requested pack power must be a finite number of W.");
-        if (!double.IsFinite(dt) || dt < 0.0)
-            throw new ArgumentOutOfRangeException(nameof(dt), dt, "The pack step must be a finite number of seconds, 0 or above.");
         ChemistryParameters c = Chemistry;
         double e = Cell.InternalEmf, r = Cell.R0;
         double p = requestedDcPowerW / CellCount;           // per-cell power
@@ -161,10 +151,7 @@ public sealed class PackModel
         // edge caps the step (the BMS tapering into the limit). Discharge uses the Peukert-effective current.
         double chargeRoom = (c.SocMax - Cell.Soc) * 3600.0 * Cell.CapacityAh / dt / Math.Max(c.CoulombicEfficiency, DivisorGuard);
         double dischargeRoom = (Cell.Soc - c.SocMin) * 3600.0 * Cell.CapacityAh / dt;
-        // #193: the Peukert reference current is on the NOMINAL capacity here, as in PeukertInverse and CellModel.Step. The
-        // faded capacity in this test let an aged pack invert an effective current below the reference rate, which gives a
-        // current ABOVE the room and carried the SoC past SocMin within the step. Unaged (no fade): the same test as before.
-        if (c.PeukertExponent > 1.0 && dischargeRoom > c.PeukertReferenceCRate * c.CapacityAh)
+        if (c.PeukertExponent > 1.0 && dischargeRoom > c.PeukertReferenceCRate * Cell.CapacityAh)
             dischargeRoom = PeukertInverse(dischargeRoom);
         iMaxChg = Math.Min(iMaxChg, Math.Max(0.0, chargeRoom));
         iMaxDis = Math.Min(iMaxDis, Math.Max(0.0, dischargeRoom));
@@ -282,13 +269,7 @@ public sealed class PackModel
         if (Ageing is not null)
         {
             if (snapshot.Ageing is not null) Ageing.RestoreFrom(snapshot.Ageing);
-            else
-            {
-                Ageing = new AgeingModel(Chemistry.Ageing);
-                // #986: the fade restarts from zero, as documented, in the cell too; the copied cell kept the snapshot's fade
-                // while the fresh tracker held none, and the next ageing step wrote the zero back (capacity jumped back up).
-                Cell.CapacityFade = 0.0;
-            }
+            else Ageing = new AgeingModel(Chemistry.Ageing);
         }
     }
 
@@ -304,12 +285,6 @@ public sealed class PackModel
     /// </summary>
     public (double DischargeW, double ChargeW) StateOfPower(double horizonSeconds, int substeps = 40)
     {
-        // #650: with no substeps the simulated horizon ran no step and every trial power "sustained", so the bisection
-        // reported its hard upper bound; a non-finite or non-positive horizon has no meaning either.
-        if (!double.IsFinite(horizonSeconds) || !(horizonSeconds > 0.0))
-            throw new ArgumentOutOfRangeException(nameof(horizonSeconds), horizonSeconds, "The state-of-power horizon must be a finite number of seconds above 0.");
-        if (substeps < 1)
-            throw new ArgumentOutOfRangeException(nameof(substeps), substeps, "The state-of-power simulation needs at least one substep.");
         double Search(double sign)
         {
             // (The old expression carried a no-op "/ 1.0", i.e. per one hour; x / 1.0 == x exactly in IEEE 754,

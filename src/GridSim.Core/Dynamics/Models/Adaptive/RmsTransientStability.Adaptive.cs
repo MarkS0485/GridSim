@@ -89,7 +89,7 @@ public static partial class RmsTransientStability
                     $"events[{i}] ({ev.Describe()}): the time must be finite and after t = 0.");
             if (ev.AtSeconds > durationSeconds)
                 throw new ArgumentOutOfRangeException(nameof(events), ev.AtSeconds,
-                    FormattableString.Invariant($"events[{i}] ({ev.Describe()}) is after the end of the run ({durationSeconds} s); it would never happen."));
+                    $"events[{i}] ({ev.Describe()}) is after the end of the run ({durationSeconds} s); it would never happen.");
         }
 
         SubtransientInit.Prepared p = SubtransientInit.FromSolvedCase(model, result, data);

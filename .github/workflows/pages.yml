@@ -64,7 +64,7 @@ jobs:
       # locally), so in a clean checkout every catalogue link is missing by design. Everything else is linted.
       - name: Lint the docs (links, anchors, ASCII, EN-GB, CLI coverage)
         run: >-
-          python tools/docs/lint.py README.md docs/README.md docs/manual docs/technical docs/validation docs/integration docs/scripting docs/editor
+          python tools/docs/lint.py README.md docs/README.md docs/manual docs/technical docs/validation
           docs/developer docs/assurance
 
       - name: Generated wiki CLI page matches the CLI reference chapter

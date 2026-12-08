@@ -143,17 +143,9 @@ public sealed record TransferPlanningStudy(string Id, TransferStudyRequest Reque
 {
     public const string ModeName = "transfer";
     public override string Mode => ModeName;
-    /// <summary>GPT #1266: the characters the canonical text uses as delimiters; an interface name holding one could make
-    /// two different interface sets serialise (and so fingerprint) alike, so such a name is refused.</summary>
-    public static readonly char[] InterfaceNameDelimiters = ['=', '<', ',', ';', '\t', '\n', '\r'];
-
     public override string Canonical()
     {
         TransferStudyRequest r = Request;
-        if (r.Interfaces is not null)
-            foreach (TransferInterface itf in r.Interfaces)
-                if (itf?.Name is { } nm && nm.IndexOfAny(InterfaceNameDelimiters) >= 0)
-                    throw new ArgumentException($"Interface name '{nm}' holds a character the study fingerprint uses as a delimiter (= < , ; tab or a line break).");
         static string P(IEnumerable<TransferParticipant> ps) =>
             string.Join(";", ps.Select(p => $"{PlanningCanonical.I(p.Index)}@{PlanningCanonical.I(p.Bus)}x{PlanningCanonical.N(p.Weight)}"));
         return string.Join("\n",

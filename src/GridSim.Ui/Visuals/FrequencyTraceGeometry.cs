@@ -93,7 +93,7 @@ public sealed class FrequencyTraceScene
 ///
 /// <para>This is the arithmetic of the WPF <c>Visuals/FrequencyTrace.cs</c>, moved here operation for operation (same
 /// expressions, same order; the label texts are the same format strings), so the WPF control and the Avalonia control
-/// draw the same numbers. <c>UiVisualsParityTests</c> (retired with WPF, 2026-12-01) pinned it against a verbatim copy of the old WPF code, bit for bit
+/// draw the same numbers. <c>UiVisualsParityTests</c> pins it against a verbatim copy of the old WPF code, bit for bit
 /// and string for string.</para>
 /// </summary>
 public static class FrequencyTraceGeometry

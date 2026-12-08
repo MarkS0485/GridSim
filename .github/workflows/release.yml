@@ -21,8 +21,8 @@ name: Release
 # What ships on the Release page (F25, Ruling R1, 2026-10-04), and nothing else:
 #   * the command line tool `gridsim` as self-contained single-file binaries for win-x64, linux-x64 and osx-arm64
 #     (attached to the GitHub Release);
-#   * GA-5 (owner decision, 2026-11-01, amended 2026-11-30 when the WPF app was dropped): the Avalonia desktop app
-#     (GridSim.App.Desktop) for win-x64 and linux-x64, with its own SBOM (job desktop);
+#   * GA-5 (owner decision, 2026-11-01): the desktop apps as RC-1 shipped them, the WPF app (GridSim.Wpf) for win-x64
+#     and the Avalonia app (GridSim.App.Desktop) for win-x64 and linux-x64, each with its own SBOM (job desktop);
 #   * the CycloneDX SBOMs, including those of the web image and of GridSim.Core, which describe the roadmap artefacts
 #     above (the web app's replay-only container image ghcr.io/<owner>/gridsim-web:<version> and the NuGet package).
 # Not shipped: a macOS desktop build; GridSim.Gda and the GDA data are not release
@@ -338,12 +338,12 @@ jobs:
           if-no-files-found: error
 
   # ------------------------------------------------------------------------------------ desktop apps ---
-  # GA-5 (owner decision, 2026-11-01; the WPF app was dropped on 2026-11-30): the Avalonia desktop app ships from this
-  # workflow for Windows x64 and Linux x64. Each build is a self-contained single
-  # file with its bundled data beside it, built with the SHA-256 of ITS OWN SBOM injected (job sbom:
+  # GA-5 (owner decision, 2026-11-01): the two desktop apps ship from this workflow, matching what RC-1 shipped:
+  # the WPF app for Windows x64 and the Avalonia app for Windows x64 and Linux x64. Each is a self-contained single
+  # file with its bundled data beside it, built with the SHA-256 of ITS OWN SBOM injected (job sbom: wpf_sha256 and
   # app_desktop_sha256), Authenticode-signed on Windows with the pinned certificate (the same step as the CLI), and
   # archived as a release-* artefact, so the Release job checks it against the exact file list and attests it.
-  # Not here: a macOS desktop build (no Mac to test it on, as for RC-1), and a smoke run (the app needs a display);
+  # Not here: a macOS desktop build (no Mac to test it on, as for RC-1), and a smoke run (both apps need a display);
   # the release-build stamp is checked by finding the injected SBOM hash in the published bundle instead (below).
   desktop:
     name: Desktop ${{ matrix.app }} ${{ matrix.rid }}
@@ -352,6 +352,7 @@ jobs:
       fail-fast: true
       matrix:
         include:
+          - { app: wpf, rid: win-x64,   os: windows-latest, project: src/GridSim.Wpf,         exe: GridSim.Wpf.exe,         sbom: wpf }
           - { app: app, rid: win-x64,   os: windows-latest, project: src/GridSim.App.Desktop, exe: GridSim.App.Desktop.exe, sbom: app_desktop }
           - { app: app, rid: linux-x64, os: ubuntu-latest,  project: src/GridSim.App.Desktop, exe: GridSim.App.Desktop,     sbom: app_desktop }
     runs-on: ${{ matrix.os }}
@@ -366,7 +367,7 @@ jobs:
       - name: Publish the desktop app (self-contained single file)
         shell: bash
         env:
-          SBOM_SHA256: ${{ needs.sbom.outputs.app_desktop_sha256 }}
+          SBOM_SHA256: ${{ matrix.sbom == 'wpf' && needs.sbom.outputs.wpf_sha256 || needs.sbom.outputs.app_desktop_sha256 }}
           PROJECT: ${{ matrix.project }}
           RID: ${{ matrix.rid }}
           OUT: artifacts/publish/gridsim-${{ matrix.app }}-${{ matrix.rid }}
@@ -651,8 +652,9 @@ jobs:
       web_sha256: ${{ steps.hash.outputs.web }}
       # B5 (CAF-11 / NIS-8): the NuGet package's own SBOM (GridSim.Core alone), shipped on the Release page.
       core_sha256: ${{ steps.hash.outputs.core }}
-      # B5 / GA-5: the desktop app's SBOM, stamped into the app by job desktop and put on the Release page.
+      # B5 / GA-5: the two desktop apps' SBOMs, each stamped into its app by job desktop and put on the Release page.
       app_desktop_sha256: ${{ steps.hash.outputs.app_desktop }}
+      wpf_sha256: ${{ steps.hash.outputs.wpf }}
       # The exact CycloneDX tool version that wrote the SBOMs, recorded with the run (GR-436).
       cyclonedx_version: ${{ steps.sbomgen.outputs.cyclonedx_version }}
     steps:
@@ -679,11 +681,12 @@ jobs:
           dotnet-CycloneDX src/GridSim.Web/GridSim.Web.csproj --output artifacts/sbom --filename "gridsim-web-$VERSION.sbom.json" --output-format Json --set-version "$VERSION"
           # B5: the NuGet package is GridSim.Core alone, so it gets an SBOM of exactly that project.
           dotnet-CycloneDX src/GridSim.Core/GridSim.Core.csproj --output artifacts/sbom --filename "gridsim-core-$VERSION.sbom.json" --output-format Json --set-version "$VERSION"
-          # B5 / GA-5: the desktop app (Avalonia), released with the app it describes.
+          # B5 / GA-5: the desktop apps (Avalonia and WPF), released with the apps they describe.
           dotnet-CycloneDX src/GridSim.App.Desktop/GridSim.App.Desktop.csproj --output artifacts/sbom --filename "gridsim-app-$VERSION.sbom.json" --output-format Json --set-version "$VERSION"
+          dotnet-CycloneDX src/GridSim.Wpf/GridSim.Wpf.csproj --output artifacts/sbom --filename "gridsim-wpf-$VERSION.sbom.json" --output-format Json --set-version "$VERSION"
 
-      # GR-439: the CLI and the desktop app are self-contained, so each carries the .NET runtime inside it, which a
-      # project-file SBOM does not list. The runtime version is the one the
+      # GR-439: the CLI and the two desktop apps are self-contained, so each carries the .NET runtime (and the WPF app the
+      # Windows Desktop runtime) inside it, which a project-file SBOM does not list. The runtime version is the one the
       # pinned SDK (global.json) bundles, read from this runner; it is added as a framework component BEFORE the SBOMs
       # are hashed, so the hash stamped into each binary covers it.
       - name: Add the bundled .NET runtime to the self-contained apps' SBOMs
@@ -705,6 +708,7 @@ jobs:
           for project, rid, filename in [
               ("GridSim.Cli", "linux-x64", "gridsim"),
               ("GridSim.App.Desktop", "linux-x64", "gridsim-app"),
+              ("GridSim.Wpf", "win-x64", "gridsim-wpf"),
           ]:
               graph = subprocess.check_output([
                   "dotnet", "msbuild", f"src/{project}/{project}.csproj", "-nologo",
@@ -715,6 +719,8 @@ jobs:
               bom = json.load(open(path))
               comps = bom.setdefault("components", [])
               add = [runtime("Microsoft.NETCore.App", "The bundled .NET runtime", packs, rid)]
+              if project == "GridSim.Wpf":
+                  add.append(runtime("Microsoft.WindowsDesktop.App", "The bundled Windows Desktop runtime", packs, rid))
               for c in add:
                   if any(x.get("bom-ref") == c["bom-ref"] for x in comps):
                       print(f"::error::{path} already lists {c['bom-ref']}"); sys.exit(1)
@@ -733,12 +739,14 @@ jobs:
           web="$(sha256sum "artifacts/sbom/gridsim-web-$VERSION.sbom.json" | cut -d' ' -f1)"
           core="$(sha256sum "artifacts/sbom/gridsim-core-$VERSION.sbom.json" | cut -d' ' -f1)"
           app_desktop="$(sha256sum "artifacts/sbom/gridsim-app-$VERSION.sbom.json" | cut -d' ' -f1)"
+          wpf="$(sha256sum "artifacts/sbom/gridsim-wpf-$VERSION.sbom.json" | cut -d' ' -f1)"
           echo "cli=$cli" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "core=$core" >> "$GITHUB_OUTPUT"
           echo "app_desktop=$app_desktop" >> "$GITHUB_OUTPUT"
+          echo "wpf=$wpf" >> "$GITHUB_OUTPUT"
           echo "CLI SBOM sha256 $cli; web SBOM sha256 $web; Core (NuGet) SBOM sha256 $core"
-          echo "desktop (Avalonia) SBOM sha256 $app_desktop"
+          echo "desktop (Avalonia) SBOM sha256 $app_desktop; WPF SBOM sha256 $wpf"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: release-sbom
@@ -823,9 +831,9 @@ jobs:
           pattern: release-*
           merge-multiple: true
 
-      # F25 / GA-5: the Release page carries the three CLI archives, the two desktop archives (Avalonia
-      # win-x64 and linux-x64) and the SBOMs (CLI, web, the NuGet package's GridSim.Core, the
-      # web container image and the desktop app), plus SHA256SUMS.txt made below, and nothing else: no web zip, no GDA package or data. Any other file
+      # F25 / GA-5: the Release page carries the three CLI archives, the three desktop archives (WPF win-x64, Avalonia
+      # win-x64 and linux-x64) and the five SBOMs (CLI, web image, the NuGet package's GridSim.Core, and the two desktop
+      # apps), plus SHA256SUMS.txt made below, and nothing else: no web zip, no GDA package or data. Any other file
       # stops the release.
       - name: Release holds exactly the shipped files
         shell: bash
@@ -834,8 +842,8 @@ jobs:
         run: |
           set -euo pipefail
           expected="$(printf '%s\n' "gridsim-$VERSION-linux-x64.tar.gz" "gridsim-$VERSION-osx-arm64.tar.gz" \
-            "gridsim-$VERSION-win-x64.zip" "gridsim-$VERSION.sbom.json" "gridsim-web-$VERSION.sbom.json"             "gridsim-core-$VERSION.sbom.json" "gridsim-app-$VERSION.sbom.json" \
-            "gridsim-app-$VERSION-win-x64.zip" "gridsim-app-$VERSION-linux-x64.tar.gz" \
+            "gridsim-$VERSION-win-x64.zip" "gridsim-$VERSION.sbom.json" "gridsim-web-$VERSION.sbom.json"             "gridsim-core-$VERSION.sbom.json" "gridsim-app-$VERSION.sbom.json" "gridsim-wpf-$VERSION.sbom.json" \
+            "gridsim-wpf-$VERSION-win-x64.zip" "gridsim-app-$VERSION-win-x64.zip" "gridsim-app-$VERSION-linux-x64.tar.gz" \
             "gridsim-web-image-$VERSION.sbom.json" | sort)"
           actual="$(ls dist | sort)"
           if [[ "$actual" != "$expected" ]]; then

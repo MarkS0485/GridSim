@@ -93,8 +93,6 @@ public sealed class BridgeReconnectSupervisor : IAsyncDisposable
     private Task _outage = Task.CompletedTask;         // the current (or last) outage's background task
     private bool _attemptInFlight;                     // true while the host's reconnect function is running
     private Exception? _lostDuringAttempt;             // a loss reported while that attempt was running
-    private bool _successPending;                      // GR-485: an attempt succeeded and the state is not yet Connected
-    private Exception? _lostAfterSuccess;              // GR-485: a loss reported in that window
     private BridgeReconnectGiveUp? _lastGiveUp;
     private Exception? _supervisorFailure;
 
@@ -208,9 +206,6 @@ public sealed class BridgeReconnectSupervisor : IAsyncDisposable
                     // One outage at a time. A loss while an attempt is running means the client that attempt is
                     // building has already lost its connection: that attempt is failed when it returns.
                     if (_attemptInFlight) _lostDuringAttempt ??= cause;
-                    // GR-485: the attempt has returned but the state is not Connected yet (AttemptCompleted is being
-                    // raised): the reconnected client has lost its connection, so it must not be reported as connected.
-                    else if (_successPending) _lostAfterSuccess ??= cause;
                     return false;
             }
 
@@ -310,8 +305,6 @@ public sealed class BridgeReconnectSupervisor : IAsyncDisposable
                     if (generation != _generation) return;   // stopped during the wait: no further attempt
                     _attemptInFlight = true;
                     _lostDuringAttempt = null;
-                    _successPending = false;
-                    _lostAfterSuccess = null;
                 }
                 try
                 {
@@ -339,7 +332,6 @@ public sealed class BridgeReconnectSupervisor : IAsyncDisposable
                             _attemptInFlight = false;
                             failure ??= _lostDuringAttempt;   // the new connection was lost before the attempt finished
                             _lostDuringAttempt = null;
-                            _successPending = failure is null;   // GR-485: until the state is Connected
                         }
                     }
                 }
@@ -347,26 +339,13 @@ public sealed class BridgeReconnectSupervisor : IAsyncDisposable
                 Raise(generation, AttemptCompleted, new BridgeReconnectAttempt(attempt, wait, failure));
                 if (failure is null)
                 {
-                    Exception? lostAgain;
                     lock (_lock)
                     {
                         if (generation != _generation) return;
                         _attempt = 0;   // success resets the count, so the next outage starts the schedule from the top
-                        _successPending = false;
-                        lostAgain = _lostAfterSuccess;
-                        _lostAfterSuccess = null;
-                        if (lostAgain is null) _state = BridgeReconnectState.Connected;
+                        _state = BridgeReconnectState.Connected;
                     }
-                    if (lostAgain is null) return;
-                    // GR-485: the reconnected client lost its connection before the state became Connected: that is a
-                    // new outage, worked through the schedule from the top (a horizon rejection is still never retried).
-                    last = lostAgain;
-                    if (lostAgain is ForwardInferenceException)
-                    {
-                        ReportGiveUp(generation, 0, lostAgain, HorizonReason(lostAgain));
-                        return;
-                    }
-                    continue;
+                    return;
                 }
 
                 last = failure;
@@ -438,8 +417,6 @@ public sealed class BridgeReconnectSupervisor : IAsyncDisposable
         _attempt = 0;
         _attemptInFlight = false;
         _lostDuringAttempt = null;
-        _successPending = false;
-        _lostAfterSuccess = null;
         CancellationTokenSource? cts = _outageCts;
         _outageCts = null;
         return cts;

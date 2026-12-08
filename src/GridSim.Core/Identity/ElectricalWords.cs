@@ -32,10 +32,6 @@ namespace GridSim.Core.Identity;
 //   - no alarm states (alarm, warning, fault, critical, normal, alert): they are states, not names;
 //   - no words with an everyday electrical meaning that would mislead (current, charge, real, argument, factor, gear,
 //     governor) and no confusable pairs (lead / led).
-//   - two accepted exceptions (corerest-022, #195): 'hydrogen' (byte 102) is also a GridSim fuel kind and 'rectifier'
-//     (byte 192) a named model element (an LCC link's rectifier end). The list was frozen and its SHA-256 pinned before
-//     the rules were cross-checked against the model vocabulary, so both stay (changing a word would change every
-//     reference that holds its byte). Read in a reference they are words of the list, never a plant or asset class.
 // =====================================================================================================================
 
 /// <summary>
@@ -94,12 +90,7 @@ public static class ElectricalWords
     private static readonly Dictionary<string, byte> Index = BuildIndex();
 
     /// <summary>The words in contract order: <c>Words[b]</c> is the word for byte <c>b</c>.</summary>
-    public static IReadOnlyList<string> Words => ReadOnlyWords;
-
-    // #532: Words handed out the list array itself, so a caller could cast it back to string[] and replace a word; WordOf
-    // would then emit the new word while Index still decoded the old one. A read-only view of the same array, in the same
-    // order (no word or byte changes).
-    private static readonly System.Collections.ObjectModel.ReadOnlyCollection<string> ReadOnlyWords = Array.AsReadOnly(List);
+    public static IReadOnlyList<string> Words => List;
 
     /// <summary>The word for byte <paramref name="value"/>.</summary>
     public static string WordOf(byte value) => List[value];

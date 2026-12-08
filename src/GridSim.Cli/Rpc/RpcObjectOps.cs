@@ -30,8 +30,7 @@ namespace GridSim.Cli;
 /// the held model's, doubles bit for bit, and (b) the two writes are byte-identical (write-read-write is idempotent);
 /// otherwise the study is refused naming what differs. (a) covers every value an edit can change; (b) shows the writer and
 /// reader agree with each other. Neither proves that a field outside the object model survives the JSON v2 writer.</item>
-/// <item><c>save</c> {handle, path, format}: write the case as PSS/E RAW 33, 34, 35 or 36, PSS/E RAWX or a JSON v2 case
-/// (format raw33, raw34, raw35, raw36, rawx or v2: <see cref="RpcProtocol.SaveFormats"/>), never over a
+/// <item><c>save</c> {handle, path, format}: write the case as PSS/E RAW 33, 34 or 35 or a JSON v2 case, never over a
 /// file with different content. Over <c>--listen</c> every file written (for v2, the manifest and its sibling
 /// <c>.network.json</c>) must lie inside the host's working folder (<see cref="GridSim.Scripting.PathConfinement"/>) and
 /// must not be a link, and network and device paths are refused. A file is only ever created new (an existing name, a
@@ -65,23 +64,11 @@ internal static partial class RpcCommand
             IReadOnlyList<ElementKeys.MachineId>? machines = null;
             IReadOnlyList<ElementKeys.BranchId>? branches = null;
             // A PSS/E case keeps its native identities (bus and machine id; from, to and circuit): read from the same file.
-            // #940: only when the load recorded the file's own hash (identity "file"); without it the bytes read now cannot be
-            // shown to be the loaded ones, so the model's own names are used rather than keys bound by position on trust.
-            if ((held.Arg.EndsWith(".raw", StringComparison.OrdinalIgnoreCase) || held.Arg.EndsWith(".rawx", StringComparison.OrdinalIgnoreCase))
-                && held.Identity == "file" && File.Exists(held.Arg))
+            if ((held.Arg.EndsWith(".raw", StringComparison.OrdinalIgnoreCase) || held.Arg.EndsWith(".rawx", StringComparison.OrdinalIgnoreCase)) && File.Exists(held.Arg))
             {
                 try
                 {
-                    // #940: the keys are bound by position to the HELD model, so they must come from the bytes that were loaded.
-                    // The file is read once, its hash checked against the identity recorded at load, and those same bytes parsed
-                    // (exactly as ParseFile reads them); a file replaced since the load is refused, never bound to the old model.
-                    byte[] rawBytes = GridSim.Core.IO.InputFile.ReadAllBytes(held.Arg);
-                    if (held.Identity == "file" && !string.Equals(CaseIdentity.Hash(rawBytes), held.Sha, StringComparison.Ordinal))
-                        throw new RpcError("refused", $"the case file '{held.Arg}' has changed since it was loaded, so its PSS/E keys cannot be bound to the held case; load it again.", CliExit.InputError, held.Sha);
-                    string rawText;
-                    using (var reader = new StreamReader(new MemoryStream(rawBytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
-                        rawText = reader.ReadToEnd();
-                    PsseParseResult raw = PsseRawParser.ParseWithDiagnostics(rawText, Path.GetFileNameWithoutExtension(held.Arg), new PsseReadOptions());
+                    PsseParseResult raw = PsseRawParser.ParseFile(held.Arg, new PsseReadOptions());
                     if (raw.MachineKeys.Count == held.Model.AllGenerators.Count) machines = raw.MachineKeys.Select(k => new ElementKeys.MachineId(k.Bus, k.Id)).ToList();
                     if (raw.BranchKeys.Count == held.Model.Branches.Count)
                         branches = raw.BranchKeys.Select(k => new ElementKeys.BranchId(k.FromBus, k.ToBus, k.ThirdBus, k.Circuit, k.Winding)).ToList();
@@ -158,12 +145,7 @@ internal static partial class RpcCommand
                 foreach (JsonElement e in list.EnumerateArray())
                 {
                     if (e.ValueKind != JsonValueKind.String) throw new RpcError("bad-argument", "\"attributes\" must be an array of strings.", CliExit.Usage);
-                    string name = e.GetString()!;
-                    // #660: each name becomes one member of the response's "values" object, so a repeat would emit duplicate
-                    // JSON member names (ambiguous to a strict reader). Refused like any other malformed argument.
-                    if (names.Contains(name, StringComparer.Ordinal))
-                        throw new RpcError("bad-argument", $"\"attributes\" names '{name}' more than once.", CliExit.Usage);
-                    names.Add(name);
+                    names.Add(e.GetString()!);
                 }
             }
             if (names.Count == 0) names.AddRange(ElementAttributes.Of(kind).Select(a => a.Name));
@@ -221,7 +203,6 @@ internal static partial class RpcCommand
         {
             if (held.Flows is { } f && f.Revision == ed.Revision) return f.Result;
             AdmitHeld(held);
-            RefuseUnappliedControls(held);
             PowerFlowResult r;
             try { r = SolverBackend.Select(null).Solver(held.Model).Solve(held.Model, new PowerFlowOptions { MaxIterations = 100, EnforceQLimits = true }); }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { throw new RpcError("solve-failed", ex.Message, CliExit.InputError, held.Sha); }
@@ -376,13 +357,7 @@ internal static partial class RpcCommand
                 throw new RpcError("bad-argument", $"study runs {string.Join(", ", RpcProtocol.StudyVerbs)}; '{verb}' is not one of them (run other verbs with run-verb on a saved case).", CliExit.Usage, held.Sha);
             CaseEditor ed = EditorOf(held);
             if (ed.Revision == 0)
-            {
-                // #655: an unedited case is studied by its path, which the child run reads again; the response carries the
-                // identity recorded at load, so a case changed since then is refused rather than studied under the old one.
-                if (!string.Equals(Identify(held.Arg).Sha, held.Sha, StringComparison.Ordinal))
-                    throw new RpcError("refused", $"the case '{held.Arg}' has changed since it was loaded, so a study by its path would not be a study of the held case; load it again.", CliExit.InputError, held.Sha);
                 return RunVerb(req, id, "study", hostCase: held.Arg, hostCaseFolder: null, sha: held.Sha);
-            }
             AdmitHeld(held);
 
             string work = Path.Combine(Path.GetTempPath(), "gridsim-rpc-case-" + Guid.NewGuid().ToString("N"));
@@ -420,27 +395,6 @@ internal static partial class RpcCommand
 
         // ---- save -----------------------------------------------------------------------------------------------------
 
-        /// <summary>
-        /// #643: whether the existing file <paramref name="path"/> holds exactly <paramref name="bytes"/>. The length is compared
-        /// first and the content streamed in blocks, so a save aimed at a very large existing file is refused without reading
-        /// the whole file into memory. Same answer as comparing the whole file.
-        /// </summary>
-        private static bool SameBytes(string path, byte[] bytes)
-        {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (fs.Length != bytes.Length) return false;
-            var buffer = new byte[81920];
-            int offset = 0;
-            while (offset < bytes.Length)
-            {
-                int n = fs.Read(buffer, 0, Math.Min(buffer.Length, bytes.Length - offset));
-                if (n <= 0) return false;
-                if (!buffer.AsSpan(0, n).SequenceEqual(bytes.AsSpan(offset, n))) return false;
-                offset += n;
-            }
-            return fs.ReadByte() < 0;
-        }
-
         private string SaveOp(JsonElement req, JsonElement? id)
         {
             Allow(req, "save", "handle", "path", "format");
@@ -456,12 +410,6 @@ internal static partial class RpcCommand
             string full = Path.GetFullPath(path, cwd);
             if (OnNetwork && GridSim.Scripting.PathConfinement.Refusal(path, full, cwd) is { } why)
                 throw new RpcError("bad-argument", $"save path \"{path}\" is refused over --listen: {why}.", CliExit.Usage, held.Sha);
-            // #1423: a load switched off (status 0) keeps its setpoint in the editor only; the model holds zero demand there,
-            // and no written format carries an out-of-service load, so the saved case would lose the load and its setpoint.
-            // Refused, naming it, rather than written without it.
-            if (held.Editor is { } editor
-                && editor.Elements(ElementKind.Load).FirstOrDefault(k => editor.Get(ElementKind.Load, k.Key, "status") is double s && s == 0) is { } offLoad)
-                throw new RpcError("refused", $"load {offLoad.Key} is out of service (status 0); a saved case cannot hold an out-of-service load or its setpoint, so it would be lost. Set its status to 1 before saving.", CliExit.InputError, held.Sha);
 
             var files = new List<(string Name, byte[] Bytes)>();
             IReadOnlyList<string> notes;
@@ -512,12 +460,9 @@ internal static partial class RpcCommand
                         throw new RpcError("bad-argument", $"save target \"{n}\" is refused over --listen: {refusal}.", CliExit.Usage, held.Sha);
                 }
                 if (Directory.Exists(target) || new FileInfo(target).LinkTarget is not null
-                    || (File.Exists(target) && !SameBytes(target, bytes)))
+                    || (File.Exists(target) && !File.ReadAllBytes(target).AsSpan().SequenceEqual(bytes)))
                     throw new RpcError("refused", $"\"{n}\" already exists with different content (or is a link); save never overwrites a file (remove it first or name another).", CliExit.Usage, held.Sha);
             }
-            // #826: the files this save created, so a failure part way (a v2 manifest after its network file) removes them again:
-            // an incomplete case is never left behind, and a retry is not refused by its own half-written files.
-            var created = new List<string>();
             try
             {
                 Directory.CreateDirectory(dir);
@@ -527,16 +472,11 @@ internal static partial class RpcCommand
                     if (File.Exists(target)) continue;   // the same bytes, checked above
                     // Create-new only: an existing name (a link placed there after the check included) is never opened.
                     using var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                    created.Add(target);
                     fs.Write(bytes);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                foreach (string c in created)
-                {
-                    try { File.Delete(c); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                }
                 throw new RpcError("write-failed", $"cannot write \"{path}\": {ex.Message}", CliExit.InputError, held.Sha);
             }
             return Respond(id, "save", "ok", 0, held.Sha, w =>

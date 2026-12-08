@@ -111,8 +111,7 @@
 
     private async Task TogglePlay()
     {
-        // #695: pausing a live session drives it too (the /ws/sim pause frame needs Operator); it is gated like play.
-        if (_session.Playing) { if (Allowed("pause")) _session.Pause(); }
+        if (_session.Playing) _session.Pause();
         else if (Allowed("play")) _session.Play();
         await OnChanged.InvokeAsync();
     }

@@ -376,19 +376,6 @@
     private bool _running;
     private int _selectedBusId;
 
-    // #702: the session the study delegates belong to. Delegate equality (same target and method) holds across re-renders of
-    // one session and fails when the dashboard swaps sessions, so a result is shown only under the session that produced it.
-    private Delegate? _boundTo;
-    private Delegate? Bound => (Delegate?)RunStudyWith ?? RunStudy;
-
-    protected override void OnParametersSet()
-    {
-        Delegate? now = Bound;
-        if (Equals(now, _boundTo)) return;
-        _boundTo = now;
-        _result = null;   // the previous session's study is not this session's
-    }
-
     // Chart geometry (fixed viewBox; CSS scales the svg to the card width).
     private const double ChartW = 720, ChartH = 240, PlotL = 46, Pr = 14, PtT = 14, Pb = 28;
     private const double Pt = PtT;
@@ -439,18 +426,13 @@
         if (RunStudy is null || _running) return;
         _running = true;
         _result = null;
-        Delegate? owner = Bound;
         StateHasChanged();
         try
         {
             if (Deny?.Invoke() is { } refusal) { _result = HarmonicsDto.Failure(refusal); return; }
             // Offload the heavy per-order solve from the render/sync context so the UI stays responsive.
             HarmonicSourceChoice choice = _choice;   // the choice at the moment of the press
-            // #702: the delegates are read now, on the press, not later inside the queued work (which could run a newer session's).
-            Func<HarmonicSourceChoice, HarmonicsDto>? chosen = RunStudyWith;
-            Func<HarmonicsDto>? plain = RunStudy;
-            HarmonicsDto dto = await Task.Run(() => chosen is not null ? chosen(choice) : plain!());
-            if (!Equals(owner, Bound)) return;   // the session changed while it ran: not this session's result
+            HarmonicsDto dto = await Task.Run(() => RunStudyWith is not null ? RunStudyWith(choice) : RunStudy!());
             _result = dto;
             if (!dto.HeavyModelsSkipped) _selectedBusId = dto.Indices.WorstBusId;
         }
@@ -460,7 +442,7 @@
             // circuit down) nor leave the button stuck on RUNNING. Show it as a failed study, naming the
             // exception type so it is clearly an error and not a normal "skipped" state. (The expected
             // singular-network case is already turned into a Failure DTO by SimSession.StudyHarmonics.)
-            if (Equals(owner, Bound)) _result = HarmonicsDto.Failure($"{ex.GetType().Name}: {ex.Message}");
+            _result = HarmonicsDto.Failure($"{ex.GetType().Name}: {ex.Message}");
         }
         finally
         {

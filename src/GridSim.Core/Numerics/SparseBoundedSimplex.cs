@@ -84,11 +84,7 @@ public static class SparseBoundedSimplex
         for (int j = 0; j < n; j++)
         {
             if (double.IsNaN(lo[j]) || double.IsNaN(hi[j]) || double.IsPositiveInfinity(lo[j]) || double.IsNegativeInfinity(hi[j]) || lo[j] > hi[j])
-                throw new ArgumentException(FormattableString.Invariant($"Simplex: column {j} has bounds {lo[j]} .. {hi[j]}."), nameof(lp));
-            // #956: two finite bounds whose width overflows (-1e308 .. 1e308) made the ratio test's bound-flip step +inf,
-            // which then read as an unbounded LP although the column is bounded. Refused; every other column is as before.
-            if (double.IsFinite(lo[j]) && double.IsFinite(hi[j]) && !double.IsFinite(hi[j] - lo[j]))
-                throw new ArgumentException(FormattableString.Invariant($"Simplex: column {j} has finite bounds {lo[j]} .. {hi[j]} whose width overflows a double."), nameof(lp));
+                throw new ArgumentException($"Simplex: column {j} has bounds {lo[j]} .. {hi[j]}.", nameof(lp));
             if (!double.IsFinite(lp.C[j])) throw new ArgumentException($"Simplex: c[{j}] is not a finite number.", nameof(lp));
         }
         for (int i = 0; i < m; i++)
@@ -271,10 +267,6 @@ public static class SparseBoundedSimplex
         {
             var v = new double[m];
             for (int q = 0; q < colRows[j].Count; q++) v[colRows[j][q]] = colVals[j][q];
-            // CBH-009 (bug hunt 2026-11-28): with no rows (a bounds-only LP, which the validator accepts) the basis is
-            // empty, Refactor leaves no factors, and B^-1 a_j is the empty vector; the solve used to dereference the
-            // missing factors (NullReferenceException) as soon as a column could improve.
-            if (m == 0) return v;
             v = _lu!.Solve(v);
             foreach ((int pos, double[] alpha) in _etas)
             {
@@ -430,7 +422,7 @@ public static class SparseBoundedSimplex
                 for (int i = 0; i < m; i++) if (i != pos) s -= alpha[i] * v[i];
                 v[pos] = s / alpha[pos];
             }
-            return m == 0 ? v : _luT!.Solve(v);
+            return _luT!.Solve(v);
         }
     }
 }

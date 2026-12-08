@@ -54,8 +54,6 @@ public static class QstsFile
                 ContinuousTolerance = r.Num("continuousTolerance") ?? 1e-7,
                 RecordStates = r.Bool("recordStates") ?? true,
                 GenerationFollowsLoad = r.Bool("generationFollowsLoad") ?? false,
-                // D4 (#1433, rule 6): the result memory cap in MiB (absent = the default; Validate refuses 0 or less).
-                MaxResultBytes = r.Int("maxResultMegabytes") is int mib ? (long)mib * 1024 * 1024 : QstsStudy.DefaultMaxResultBytes,
             };
 
             var profiles = new List<QstsProfile>();
@@ -311,106 +309,41 @@ public static class QstsFile
     /// (<c>2026-01-01 00:00,0.83</c>) read by index lost its first data row without a word and every later sample moved
     /// one step earlier. Errors now name the file line, not the count of rows left after comments.</para></summary>
     public static double[] ReadCsvColumn(string path, JsonElement? column, string where, bool? header = null)
-        => ReadCsvColumn(path, column, where, header, DefaultMaxProfileSamples);
-
-    /// <summary>D4 (#526, rule 6): the default cap on the samples one CSV profile column may hold: 33,554,432, the most a
-    /// file under <see cref="GridSim.Core.Security.SideFile.CsvMaxBytes"/> (64 MiB) can carry (one digit and a newline per
-    /// row), so the default refuses no file the byte limit admits. A caller passes a lower cap to
-    /// <see cref="ReadCsvColumn(string, JsonElement?, string, bool?, long)"/>.</summary>
-    public const long DefaultMaxProfileSamples = GridSim.Core.Security.SideFile.CsvMaxBytes / 2;
-
-    /// <summary>
-    /// <see cref="ReadCsvColumn(string, JsonElement?, string, bool?)"/> with an explicit sample cap
-    /// <paramref name="maxSamples"/> (refused by name above it).
-    /// <para>D4 (#526): the file is STREAMED. It used to be read whole into a string per line, then every kept row was kept
-    /// again as a split string array with its line number, and only then parsed: a 64 MiB file of short rows (tens of
-    /// millions of lines) amplified into gigabytes before a number was read. Now each line is split and its one chosen cell
-    /// parsed as it is read, and only the numbers are kept (8 bytes a sample). The answers and the messages are the same,
-    /// in the same precedence: a line that cannot be split is still reported before a header, column or number problem
-    /// found earlier in the file (the old reader split every line first), so such a problem is held until the whole file
-    /// has been split.</para>
-    /// </summary>
-    public static double[] ReadCsvColumn(string path, JsonElement? column, string where, bool? header, long maxSamples)
     {
-        if (maxSamples < 1) throw new ArgumentOutOfRangeException(nameof(maxSamples), maxSamples, "The profile sample cap must be at least 1.");
-        StreamReader reader;
+        string[] lines;
         // NUM-01: read through the side-file reader (size limit, a stream that stops there); the file's content is never
         // quoted in a message (a column chosen by name that is absent no longer lists the header's fields).
-        try
-        {
-            reader = new StreamReader(GridSim.Core.Security.SideFile.OpenRead(path, GridSim.Core.Security.SideFile.CsvMaxBytes, $"{where}: CSV file {path}"),
-                System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        }
+        try { lines = GridSim.Core.Security.SideFile.ReadAllLines(path, GridSim.Core.Security.SideFile.CsvMaxBytes, $"{where}: CSV file {path}"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { throw new InvalidDataException($"{where}: CSV file {path} cannot be read ({ex.Message})."); }
-        using (reader)
+        // Fields are split by SplitCsvLine, which honours double-quoted fields (a spreadsheet exports a header such as
+        // "load, kW" with quotes); a plain Split(',') cut such a field in two and shifted every later column by one.
+        var rows = new List<string[]>();
+        var fileLines = new List<int>();   // bug #162: the 1-based file line of each kept row, for messages
+        for (int li = 0; li < lines.Length; li++)
         {
-            // Fields are split by SplitCsvLine, which honours double-quoted fields (a spreadsheet exports a header such as
-            // "load, kW" with quotes); a plain Split(',') cut such a field in two and shifted every later column by one.
-            string[]? first = null;          // the first kept row (the header, or the first data row)
-            bool hasHeader = false;
-            int col = 0;
-            InvalidDataException? held = null;   // the first header, column or number problem, raised once every line is split
-            var values = new List<double>();
-            int li = 0;
-            while (true)
-            {
-                string? raw;
-                try { raw = reader.ReadLine(); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                { throw new InvalidDataException($"{where}: CSV file {path} cannot be read ({ex.Message})."); }
-                if (raw is null) break;
-                li++;
-                string l = raw.Trim();
-                if (l.Length == 0 || l.StartsWith('#')) continue;
-                string[] fields = SplitCsvLine(l, $"{where}: CSV file {path}, line {li}");
-                if (held is not null) continue;   // keep splitting: a bad line later in the file is still reported first
-                if (first is null)
-                {
-                    first = fields;
-                    try { (hasHeader, col) = ChooseColumn(first, column, where, path, header); }
-                    catch (InvalidDataException ex) { held = ex; continue; }
-                    if (hasHeader) continue;
-                }
-                if (col >= fields.Length || !double.TryParse(fields[col], NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || !double.IsFinite(v))
-                {
-                    held = new InvalidDataException($"{where}: CSV file {path}, line {li}: column {col} is not a finite number.");
-                    continue;
-                }
-                if (values.Count >= maxSamples)
-                {
-                    held = new InvalidDataException(FormattableString.Invariant(
-                        $"{where}: CSV file {path} has more than {maxSamples} data rows, above the QSTS profile sample cap of {maxSamples} (default QstsFile.DefaultMaxProfileSamples = {DefaultMaxProfileSamples}); split the profile or pass a larger cap."));
-                    continue;
-                }
-                values.Add(v);
-            }
-            if (first is null) throw new InvalidDataException($"{where}: CSV file {path} has no rows.");
-            if (held is not null) throw held;
-            if (values.Count == 0) throw new InvalidDataException($"{where}: CSV file {path} has no data rows.");
-            return values.ToArray();
+            string l = lines[li].Trim();
+            if (l.Length == 0 || l.StartsWith('#')) continue;
+            rows.Add(SplitCsvLine(l, $"{where}: CSV file {path}, line {li + 1}"));
+            fileLines.Add(li + 1);
         }
-    }
-
-    /// <summary>D4 (#526): the header and column decision of <see cref="ReadCsvColumn(string, JsonElement?, string, bool?, long)"/>
-    /// on the first kept row <paramref name="first"/>, exactly the rules (and messages) the whole-file reader applied to its
-    /// first row. Throws <see cref="InvalidDataException"/> for a column that cannot be chosen.</summary>
-    private static (bool HasHeader, int Column) ChooseColumn(string[] first, JsonElement? column, string where, string path, bool? header)
-    {
+        if (rows.Count == 0) throw new InvalidDataException($"{where}: CSV file {path} has no rows.");
         bool? declared = header;
         if (declared == false && column is { ValueKind: JsonValueKind.String })
             throw new InvalidDataException($"{where}: CSV file {path}: a column chosen by name ('{column.Value.GetString()}') needs a header row, but \"header\" is false.");
         bool hasHeader = declared ?? true;   // provisional; settled below once the column index is known
+        string[]? names = null;
         int col;
         if (column is null)
         {
-            if (first.Length != 1) throw new InvalidDataException($"{where}: CSV file {path} has {first.Length} columns; name one with \"column\".");
+            if (rows[0].Length != 1) throw new InvalidDataException($"{where}: CSV file {path} has {rows[0].Length} columns; name one with \"column\".");
             col = 0;
         }
         else if (column.Value.ValueKind == JsonValueKind.String)
         {
-            hasHeader = true;   // a column chosen by name: the first row is the header by definition
-            col = Array.IndexOf(first, column.Value.GetString());
+            names = rows[0];   // a column chosen by name: the first row is the header by definition
+            hasHeader = true;
+            col = Array.IndexOf(names, column.Value.GetString());
             if (col < 0) throw new InvalidDataException($"{where}: CSV file {path} has no column '{column.Value.GetString()}' in its header row.");
         }
         else
@@ -424,8 +357,16 @@ public static class QstsFile
         // Bug #162: with no declaration and a column chosen by index (or the only column), the header is decided by the
         // first row's cell in THAT column.
         if (declared is null && column is not { ValueKind: JsonValueKind.String })
-            hasHeader = col >= first.Length || !double.TryParse(first[col], NumberStyles.Float, CultureInfo.InvariantCulture, out _);
-        return (hasHeader, col);
+            hasHeader = col >= rows[0].Length || !double.TryParse(rows[0][col], NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+        var values = new List<double>();
+        for (int r = hasHeader ? 1 : 0; r < rows.Count; r++)
+        {
+            if (col >= rows[r].Length || !double.TryParse(rows[r][col], NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || !double.IsFinite(v))
+                throw new InvalidDataException($"{where}: CSV file {path}, line {fileLines[r]}: column {col} is not a finite number.");
+            values.Add(v);
+        }
+        if (values.Count == 0) throw new InvalidDataException($"{where}: CSV file {path} has no data rows.");
+        return values.ToArray();
     }
 
     /// <summary>Split one CSV line into trimmed fields, RFC 4180 style: a field may be wrapped in double quotes (and then

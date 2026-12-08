@@ -4,9 +4,8 @@ GridSim's numbers can be driven from programs in three ways that share one rule:
 Python program or any other client asks the same Core entry points the command line uses, and every number comes back as
 the bits GridSim computed. This chapter describes the object model in Core, protocol level 2 of `gridsim rpc`, the Python
 `ModelSession` and `psspy` layer, and the STUDIES extension of the scripting language. User-facing detail is in
-[manual ch. 19](<../manual/0019 CLI reference.md>) (rpc, Python), [manual ch. 35](<../manual/0035 Scripting.md>)
-(scripting) and [The GridSim Scripting Guide](<../scripting/0000 Contents.md>), which walks through all of it with
-worked examples.
+[manual ch. 19](<../manual/0019 CLI reference.md>) (rpc, Python) and [manual ch. 35](<../manual/0035 Scripting.md>)
+(scripting).
 
 ## 41.1 The object model (`GridSim.Core.Api`)
 
@@ -105,7 +104,7 @@ refused as "not issued by this host", so it can never reach another case. Level 
   own case path is taken out of the document's `args` and replaced by `<case>` in the printed text. A model the JSON v2
   writer cannot hold (for example a bus with no positive base voltage, as in case14) is refused for a study after an edit;
   save it as RAW and run the verb on the file.
-- `save` {handle, path, format}: `raw33`, `raw34`, `raw35`, `raw36`, `rawx` or `v2`, never over a file with other content (the same bytes
+- `save` {handle, path, format}: `raw33`, `raw34`, `raw35` or `v2`, never over a file with other content (the same bytes
   are accepted, unchanged), never at a name where a link stands, and always by creating the file new, so nothing is ever
   written through a link. Over `--listen` every file written (for `v2`, the manifest and its sibling `.network.json`) must
   lie inside the host's working folder (the scripting path rule, `PathConfinement`) and must not be a link, and network

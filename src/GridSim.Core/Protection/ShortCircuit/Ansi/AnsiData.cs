@@ -53,12 +53,6 @@ public sealed record AnsiData(IReadOnlyList<AnsiSourceData> Sources, IReadOnlyLi
                     motors.Add(new AnsiMotorData(name, mva, xd, Source(e, w, problems, name)));
                 }
             }
-            // #1336: a generator's row is found by (bus, name); two rows with one key would leave the second unread (the
-            // first is taken), so a duplicate key is refused. Two generators of one name stay allowed in the case itself.
-            var seenKeys = new HashSet<(int, string?)>();
-            for (int j = 0; j < sources.Count; j++)
-                if (!seenKeys.Add((sources[j].Bus, sources[j].Name)))
-                    problems.Add($"sources[{j}]: a second entry for {(sources[j].Name is null ? "the unnamed generator" : $"'{sources[j].Name}'")} at bus {sources[j].Bus}; which one applies would be a guess");
             if (problems.Count > 0) throw new FormatException("ansi data: " + string.Join("; ", problems));
             return new AnsiData(sources, motors);
         }

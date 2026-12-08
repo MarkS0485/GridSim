@@ -124,42 +124,7 @@ public static class HarmonicIndices
             num += ih2 * c.Order * c.Order;
             den += ih2;
         }
-        if (double.IsFinite(num) && double.IsFinite(den)) return den > 0 ? num / den : 1.0;
-        return KFactorOutOfRange(source);
-    }
-
-    /// <summary>
-    /// #1309 / #1310: the K-factor when the plain sums above are not finite (every finite case returns there, bit for bit
-    /// as before). A NaN or infinite current in the source has no K-factor: refused, where it used to fall through to
-    /// the pure-fundamental 1.0. Finite currents whose squares overflowed (above about 1e154 pu) are summed again
-    /// scaled by the largest current, which leaves the ratio unchanged and finite.
-    /// </summary>
-    private static double KFactorOutOfRange(HarmonicSource source)
-    {
-        double scale = Math.Abs(source.FundamentalCurrentPu);
-        if (!double.IsFinite(scale))
-            throw new ArgumentException(FormattableString.Invariant($"Harmonic source at bus {source.Bus}: the fundamental current {source.FundamentalCurrentPu} is not a finite number, so it has no K-factor."), nameof(source));
-        foreach (HarmonicComponent c in source.Spectrum)
-        {
-            if (c.Order == 1) continue;
-            double ih = (c.MagnitudePercent / 100.0) * source.FundamentalCurrentPu;
-            if (!double.IsFinite(ih))
-                throw new ArgumentException(FormattableString.Invariant($"Harmonic source at bus {source.Bus}: order {c.Order} has a current that is not a finite number ({c.MagnitudePercent} %), so it has no K-factor."), nameof(source));
-            scale = Math.Max(scale, Math.Abs(ih));
-        }
-        double i1 = source.FundamentalCurrentPu / scale;
-        double num = i1 * i1, den = i1 * i1;
-        foreach (HarmonicComponent c in source.Spectrum)
-        {
-            if (c.Order == 1) continue;
-            double ih = (c.MagnitudePercent / 100.0) * source.FundamentalCurrentPu / scale;
-            double ih2 = ih * ih;
-            num += ih2 * c.Order * c.Order;
-            den += ih2;
-        }
-        if (!double.IsFinite(num) || !(den > 0))
-            throw new ArgumentException($"Harmonic source at bus {source.Bus}: the spectrum's K-factor is not representable.", nameof(source));
-        return num / den;
+        return den > 0 ? num / den : 1.0;
     }
 
     /// <summary>

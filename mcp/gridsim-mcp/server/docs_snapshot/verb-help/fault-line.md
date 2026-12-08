@@ -7,10 +7,8 @@ splitting the branch (R, X, B, R0, X0 and the length in the ratio d : 1 - d; bot
 fault current comes from the IEC 60909 engine (read only), and every placed device's current and operating time are
 traced; at `d` = 0 or 1 the fault is at the end bus and nothing is inserted. A transformer is refused for an interior
 point (not a line). The line per fraction gives Ik'', the first and second device to operate and the worst pair margin
-against `--cti`. A point at which no pair could be graded prints `NOT EVALUATED (no pair graded)` and leaves `coordinated`
-empty in the result file. Exit 0 when no graded pair fails and at least one point was evaluated; 3 a pair is not
-coordinated, or no point was evaluated (none could be faulted, or none had a graded pair: there is no coordination
-evidence, #628); 1 invalid input; 2 usage (a branch outside the case, a fraction outside 0 to 1, a bad objective).
+against `--cti`. Exit 0 every fraction coordinated; 3 a pair is not coordinated; 1 invalid input; 2 usage (a branch outside
+the case, a fraction outside 0 to 1, a bad objective).
 
 | Flag | Default | Meaning |
 |---|---|---|

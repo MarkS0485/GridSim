@@ -64,14 +64,14 @@
       "gridsim.gda": {
         "type": "Project",
         "dependencies": {
-          "GridSim.Core": "[2.1.176, )",
+          "GridSim.Core": "[2.1.139, )",
           "Parquet.Net": "[6.1.0, )"
         }
       },
       "gridsim.gpu": {
         "type": "Project",
         "dependencies": {
-          "GridSim.Core": "[2.1.176, )",
+          "GridSim.Core": "[2.1.139, )",
           "ILGPU": "[1.5.3, )",
           "ILGPU.Algorithms": "[1.5.3, )"
         }

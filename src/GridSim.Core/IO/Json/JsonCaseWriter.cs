@@ -24,13 +24,12 @@ namespace GridSim.Core.IO.Json;
 public static class JsonCaseWriter
 {
     /// <summary>The files this writer creates (it refuses a folder that already holds any of them).</summary>
-    // GPT #676: a read-only wrapper, so a caller cannot cast it back to the array and drop a file from the no-overwrite check.
-    public static readonly IReadOnlyList<string> CaseFiles = Array.AsReadOnly(new[]
+    public static readonly IReadOnlyList<string> CaseFiles = new[]
     {
         "system.json", "buses.json", "generation.json", "demand.json", "transmission.json", "onloadtapchanger.json", "boundaries.json",
-    });
+    };
 
-    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true, NewLine = "\n" };
+    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
 
     /// <summary>
     /// Write <paramref name="model"/> into <paramref name="dir"/> (created if absent). Never overwrites: a folder that
@@ -62,8 +61,8 @@ public static class JsonCaseWriter
         {
             w.WriteStartObject();
             w.WriteString("name", model.Name);
-            Positive(w, "baseMva", model.BaseMva, "system baseMva");
-            Positive(w, "frequencyHz", model.FrequencyHz, "system frequencyHz");
+            Num(w, "baseMva", model.BaseMva, "system baseMva");
+            Num(w, "frequencyHz", model.FrequencyHz, "system frequencyHz");
             w.WriteBoolean("dispatch", false);   // the written outputs are the operating point (F24)
             w.WriteEndObject();
         });
@@ -92,8 +91,8 @@ public static class JsonCaseWriter
                     Num(w, "aq", z.Aq, at + " zip aq"); Num(w, "bq", z.Bq, at + " zip bq"); Num(w, "cq", z.Cq, at + " zip cq");
                     w.WriteEndObject();
                 }
-                if (b.VminPu is double lo) Positive(w, "vminPu", lo, at + " vminPu");
-                if (b.VmaxPu is double hi) Positive(w, "vmaxPu", hi, at + " vmaxPu");
+                if (b.VminPu is double lo) Num(w, "vminPu", lo, at + " vminPu");
+                if (b.VmaxPu is double hi) Num(w, "vmaxPu", hi, at + " vmaxPu");
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -212,11 +211,6 @@ public static class JsonCaseWriter
                 }
                 w.WriteEndArray();
             });
-        // io-012 (#189): an OLTC's impedance correction table (PSS/E TAB) has no place in the v1 OLTC record; said, not dropped
-        // silently, so a convert whose tap loop then solves with a fixed R/X explains the difference.
-        int lostTables = model.Oltcs.Count(o => o.ImpedanceCorrection is not null);
-        if (lostTables > 0)
-            notes.Add($"{lostTables} OLTC(s) carry an impedance correction table, which JSON v1 cannot hold; the written case's tap loop keeps each transformer's R and X fixed as its tap moves, so it can solve differently.");
 
         if (model.Boundaries.Count > 0)
             Stage(pending, Path.Combine(dir, "boundaries.json"), w =>
@@ -269,11 +263,8 @@ public static class JsonCaseWriter
         {
             foreach ((string path, byte[] bytes) in pending)
             {
-                // #825: recorded as soon as CreateNew has made it (never before: an existing file is not ours to remove), so
-                // a write that fails part-way through this file removes its truncated copy too, not only the earlier files.
-                using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+                using (var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) fs.Write(bytes);
                 written.Add(path);
-                fs.Write(bytes);
             }
         }
         catch
@@ -282,16 +273,6 @@ public static class JsonCaseWriter
                 try { File.Delete(p); } catch (IOException) { /* best effort: the original failure is what is reported */ }
             throw;
         }
-    }
-
-    // #978: a value the loader (and the schema) takes only above 0: the system base, the frequency, a bus voltage limit. A
-    // finite value at or below 0 used to be written, making a case its own loader refuses; a non-finite one is refused by
-    // Num as before.
-    private static void Positive(Utf8JsonWriter w, string name, double value, string what)
-    {
-        if (double.IsFinite(value) && !(value > 0))
-            throw new InvalidDataException($"{what} is {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}; it must be above 0 (the loader refuses it otherwise).");
-        Num(w, name, value, what);
     }
 
     // A number the loader needs finite: refused, naming it, when it is not.

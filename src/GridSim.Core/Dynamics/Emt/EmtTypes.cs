@@ -37,9 +37,8 @@ public readonly record struct EmtPoint(double TSeconds, double[] Probe);
 /// So a trapezoidal run with CDA and k effective events reports 1 + 2k. (D-DOC-184: this said "once + one per
 /// switching event", which was true only without CDA.)</param>
 /// <param name="MaxProbeAbs">Largest absolute probe value seen (a quick transient-magnitude readout).</param>
-/// <remarks>#158 dynamics-017 (2.1.176): no wall-clock time. It was a fourth member (WallMs), so two identical runs never
-/// gave equal results; a caller that wants the time measures the call itself.</remarks>
-public readonly record struct EmtRunStats(long Steps, int Refactorizations, double MaxProbeAbs);
+/// <param name="WallMs">Wall-clock milliseconds spent in the integration loop.</param>
+public readonly record struct EmtRunStats(long Steps, int Refactorizations, double MaxProbeAbs, double WallMs);
 
 /// <summary>The result of an EMT run: the probe names, the full trajectory, and the run statistics. It is a
 /// <b>model trajectory</b>, not a claim about the real grid (see the governing-constraint note on

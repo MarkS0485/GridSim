@@ -39,7 +39,7 @@ OS hardening remains deploying-party.
 ## 3. User access control
 
 **Status: Partially achieved (engine-side), maturing under the assurance effort.** The web host authenticates
-(cookie sign-in), and the production configuration's replay-only gate leaves the solve
+(cookie sign-in and a single sign-on consumer), and the production configuration's replay-only gate leaves the solve
 surface unmapped. A role-based access-control gate (`OperationRole`, `IdentityContext`, `RoleGuard`) is built and tested, and the web host
 enforces it on `POST /api/solve`, every `/ws/sim` control frame and the dashboard's live sessions and actions, writing each denial to its audit log when `Audit:LogPath` is set. It also limits each client
 to 600 requests a minute on `/api` and `/console` by default. Account provisioning, directory services and privileged-account management at the

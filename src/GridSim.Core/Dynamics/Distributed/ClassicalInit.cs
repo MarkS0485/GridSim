@@ -16,8 +16,7 @@ namespace GridSim.Core.Dynamics.Distributed;
 ///      branch to its terminal bus);
 ///   3. Kron-reduce the augmented network to the generator internal nodes -> the reduced admittance Y;
 ///   4. internal EMF <c>E' = V_t + jX'd*I_t</c> gives |E'| and the initial rotor angle delta0;
-///   5. mechanical power set to the electrical output at delta0, formed by the kernel's own arithmetic (#180), so an
-///      undisturbed run is stationary bit for bit (d(omega)/dt is exactly 0 at t = 0).
+///   5. mechanical power set to the electrical output at delta0, so an undisturbed run is stationary.
 /// Everything is placed on the system base: X'd, H convert from the machine base by the MBase/BaseMva
 /// ratio. This is deliberately kept separate from the kernel so the kernel stays validatable against
 /// closed-form references without a solve.
@@ -56,7 +55,7 @@ public static class ClassicalInit
 
     /// <summary>The message <see cref="FromSolvedCase"/> fails with for a machine with no inertia constant.</summary>
     internal static string NoInertiaMessage(Generator gen) =>
-        FormattableString.Invariant($"Generator at bus {gen.Bus} has no inertia constant (H = {gen.H}); the classical stability ") +
+        $"Generator at bus {gen.Bus} has no inertia constant (H = {gen.H}); the classical stability " +
         "model needs H > 0 for every machine. This case carries no per-machine inertia data " +
         "(e.g. a MATPOWER case whose loader defaults H = 0) and cannot be screened.";
 
@@ -178,12 +177,8 @@ public static class ClassicalInit
         // cases are one-machine-per-bus, so the share is 1.0 and each machine gets its exact solved output.
         var schedPByBus = new Dictionary<int, double>();
         var genCountByBus = new Dictionary<int, int>();
-        // D1 (#512, P1): each bus's load is what it consumes at the SOLVED voltage under its ZIP law (LoadAtVoltage), the
-        // load the power flow balanced. Freezing a load as an admittance is the documented approximation, but it must keep
-        // the solved power: with the nominal Pd / Qd a constant-impedance load at 1.05 pu (110.25 MW drawn, 100 nominal)
-        // gave the machine Pm = 100 MW against a 110.25 MW electrical load, so d(omega)/dt != 0 at t = 0. A bus with no
-        // voltage-varying ZIP gets its stored Pd / Qd untouched (bit for bit).
-        Dictionary<int, (double Pd, double Qd)> loadByBus = LoadAtVoltage.AtSolvedVoltage(model, result);
+        var loadByBus = new Dictionary<int, (double Pd, double Qd)>();
+        foreach (Bus bb in model.Buses) loadByBus[bb.Id] = (bb.Pd, bb.Qd);
         foreach (Generator gg in model.Generators)
         {
             schedPByBus[gg.Bus] = schedPByBus.GetValueOrDefault(gg.Bus) + gg.Pg;
@@ -218,11 +213,10 @@ public static class ClassicalInit
         for (int i = 0; i < n; i++)
         {
             Bus bus = model.Buses[i];
-            (double pdV, double qdV) = loadByBus[bus.Id];   // D1 (#512): the load at the solved voltage (Pd, Qd without a varying ZIP)
-            if (pdV == 0 && qdV == 0) continue;
+            if (bus.Pd == 0 && bus.Qd == 0) continue;
             Complex v = vByBus.TryGetValue(bus.Id, out Complex vv) ? vv : Complex.One;
             double v2 = Math.Max(MinVoltageSquaredPu, v.Magnitude * v.Magnitude);
-            Complex sLoadPu = new Complex(pdV, qdV) / baseMva;      // consumed
+            Complex sLoadPu = new Complex(bus.Pd, bus.Qd) / baseMva;      // consumed
             StampAdd(i, i, Complex.Conjugate(sLoadPu) / v2);               // y = conj(S)/|V|^2 (was ya[i, i] += ...)
         }
 
@@ -297,7 +291,7 @@ public static class ClassicalInit
             // anti-physical machine, and the NaN Kron reduction then read as "unstable at zero" (CCT = 0).
             if (!(xdpMachine > 0) || !double.IsFinite(xdpMachine))
                 throw new ArgumentOutOfRangeException(nameof(xdpMachineBase), xdpMachine,
-                    FormattableString.Invariant($"Machine {k} (bus {gen.Bus}) has X'd {xdpMachine} pu; a transient reactance must be a finite number above 0."));
+                    $"Machine {k} (bus {gen.Bus}) has X'd {xdpMachine} pu; a transient reactance must be a finite number above 0.");
             double xdpSys = xdpMachine * baseMva / mBase;
             Complex yGen = Complex.One / new Complex(0.0, xdpSys);        // 1/(jX'd) = -j/X'd
 
@@ -324,17 +318,20 @@ public static class ClassicalInit
         // SparseKronReduction), with the same exception and message when a pivot is near-singular.
         Complex[,] yRed = SparseKronReduction.Reduce(m, ya, keep);
 
-        // Mechanical power = electrical output at delta0, so an undisturbed case is a fixed point. #180 (deferred decision
-        // D2, 2026-12-06): it is now formed by the kernel's own arithmetic (ClassicalMultiMachine.ElectricalPowerAt, the
-        // derivative's operations in the derivative's order), so d(omega)/dt = (Pm - Pe - D * 0) / 2H is exactly 0 at
-        // t = 0 and the undisturbed run is stationary bit for bit. Before, a scalar loop summed
-        //   pe = eq_i^2 G_ii; then pe += eq_i * eq_j * (G_ij cos d_ij + B_ij sin d_ij) for j != i, left to right,
-        // while the kernel sums
-        //   pe = eq_i^2 G_ii + eq_i * (Dot(G_i, eq cos d) + Dot(B_i, eq sin d))
-        // (eq_i factored out, the G and B terms summed separately in four partials, then added), two association orders
-        // of the same real sum that differ in the last bits, so the "fixed point" drifted by about 1e-21 in omega on case9
-        // per step. Pm moves by ulps; PPerformanceTests.R007's bit pin of Pm (the 1.95.225 scalar sum) moves with it.
-        double[] pm = ClassicalMultiMachine.ElectricalPowerAt(eq, delta0, yRed);
+        // Mechanical power = electrical output at delta0, so an undisturbed case is a fixed point.
+        var pm = new double[gm];
+        for (int i = 0; i < gm; i++)
+        {
+            double pe = eq[i] * eq[i] * yRed[i, i].Real;
+            for (int j = 0; j < gm; j++)
+            {
+                if (j == i) continue;
+                double dij = delta0[i] - delta0[j];
+                (double sinD, double cosD) = DetMath.SinCos(dij);
+                pe += eq[i] * eq[j] * (yRed[i, j].Real * cosD + yRed[i, j].Imaginary * sinD);
+            }
+            pm[i] = pe;
+        }
 
         return new Augmented(ybus, ya, m, keep, h, pm, eq, delta0, yRed, genBuses, holdNonMachines ? machineIdx : null);
     }
@@ -538,9 +535,9 @@ public static class ClassicalInit
     /// and <see cref="CctBracket.UnstableSteps"/> is null.</para>
     ///
     /// <para>N048: stability is NOT always monotone in the clearing time. A multi-swing case can have a stable pocket
-    /// above the first loss (WSCC-9 bus 1 under the CLI setup at 60 Hz, on the 2 ms grid: 168 steps holds, 169 is the
-    /// first loss, 175 (350 ms) holds again; D-DOC-191 / #447, measured after the #350 re-base, where bus 2's old pocket is
-    /// gone), and a bisection can land on the pocket's upper edge. The search
+    /// above the first loss (WSCC-9 bus 2 under the CLI setup, on the 2 ms grid: 171 steps holds, 172 to 174 lose
+    /// synchronism, 175 (350 ms) holds again, 176 to 187 lose it; D-DOC-191, measured at 1.95.203), and a bisection can
+    /// land on the pocket's upper edge. The search
     /// is the shared <see cref="CctSearch"/>: the bisection, then a downward verification of
     /// <paramref name="scanSteps"/> steps below the stable end (re-searching lower when one loses synchronism) and an
     /// upward probe of as many above the unstable end, so the reported CCT is the first loss from below and a pocket
@@ -624,7 +621,7 @@ public static class ClassicalInit
         {
             int k = p.MachineIndex[i];
             if (!double.IsFinite(machineDamping[k]))
-                throw new ArgumentException(FormattableString.Invariant($"machineDamping[{k}] is {machineDamping[k]}; damping must be finite."), nameof(machineDamping));
+                throw new ArgumentException($"machineDamping[{k}] is {machineDamping[k]}; damping must be finite.", nameof(machineDamping));
             d[i] = machineDamping[k];
         }
         return d;
@@ -639,9 +636,9 @@ public static class ClassicalInit
     {
         // Pedantic gates: the step grid must exist and hold at least one whole step, or the search is meaningless.
         if (!(stepSeconds > 0.0) || !double.IsFinite(stepSeconds))
-            throw new ArgumentOutOfRangeException(nameof(stepSeconds), FormattableString.Invariant($"The CCT step must be positive and finite (got {stepSeconds})."));
+            throw new ArgumentOutOfRangeException(nameof(stepSeconds), $"The CCT step must be positive and finite (got {stepSeconds}).");
         if (!(maxSeconds > 0.0) || !double.IsFinite(maxSeconds))
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window must be positive and finite (got {maxSeconds})."));
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window must be positive and finite (got {maxSeconds}).");
         if (iterations < 1)
             throw new ArgumentOutOfRangeException(nameof(iterations), $"The CCT bisection needs at least one halving (got {iterations}).");
         if (scanSteps < 0)
@@ -650,14 +647,14 @@ public static class ClassicalInit
         // not positive and finite would judge stability on no swing at all (or never stop), so it is refused.
         if (!(postClearWindowSeconds > 0.0) || !double.IsFinite(postClearWindowSeconds))
             throw new ArgumentOutOfRangeException(nameof(postClearWindowSeconds),
-                FormattableString.Invariant($"The CCT post-clear window must be positive and finite (got {postClearWindowSeconds} s)."));
+                $"The CCT post-clear window must be positive and finite (got {postClearWindowSeconds} s).");
 
         // R238: the nominal frequency is the model's own unless the caller overrides it. Resolved once, here, so every
         // trial of the search integrates at exactly the same synchronous speed.
         ArgumentNullException.ThrowIfNull(model);
         double nominalHz = f0 ?? model.FrequencyHz;
         if (!(nominalHz > 0.0) || !double.IsFinite(nominalHz))
-            throw new ArgumentOutOfRangeException(nameof(f0), FormattableString.Invariant($"The CCT nominal frequency must be positive and finite (got {nominalHz} Hz")
+            throw new ArgumentOutOfRangeException(nameof(f0), $"The CCT nominal frequency must be positive and finite (got {nominalHz} Hz"
                 + (f0 is null ? ", the model's FrequencyHz)." : ")."));
 
         // M = the number of whole steps inside the window. The millionth-of-a-step tolerance (the RMS
@@ -666,11 +663,11 @@ public static class ClassicalInit
         // number of steps keeps its last step.
         double stepsInWindow = maxSeconds / stepSeconds + Models.MultiMachineSubtransient.StageTimeToleranceSteps;
         if (stepsInWindow < 1.0)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s is shorter than ")
-                + FormattableString.Invariant($"one integration step ({stepSeconds} s); there is no clearing time to search."));
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s is shorter than "
+                + $"one integration step ({stepSeconds} s); there is no clearing time to search.");
         if (stepsInWindow > int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s holds more than ")
-                + FormattableString.Invariant($"{int.MaxValue} steps of {stepSeconds} s."));
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s holds more than "
+                + $"{int.MaxValue} steps of {stepSeconds} s.");
         int maxSteps = (int)Math.Floor(stepsInWindow);
 
         Prepared p = prepare();   // FromSolvedCase (or a FaultScreen's ForFault, the same bits)

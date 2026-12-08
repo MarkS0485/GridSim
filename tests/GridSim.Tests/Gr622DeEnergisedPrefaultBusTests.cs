@@ -23,12 +23,6 @@ public class Gr622DeEnergisedPrefaultBusTests
         GridModel c9 = IeeeCases.Case9();
         PowerFlowResult pre = new NewtonRaphsonPowerFlow().Solve(c9);
         Assert.True(pre.Converged);
-        // #738 (D7, P3): this state was solved from case9, and the study pairs it with a different model. A state that
-        // records the model it was solved from is now refused with another model (proof the old pairing was wrong: it
-        // combined case9's voltages with a network that was never solved). The path under test, a prefault state that
-        // lacks a bus of the model, is reached by a state that records no model (read from disk or the bridge), so the
-        // state is made one.
-        pre.SolvedFrom = null;
         Bus dead = new(DeadBus, BusType.Pq, Pd: 20, Qd: 5, BaseKv: c9.Buses[0].BaseKv, Vm: 1.02, VaDeg: 3.0);
         GridModel ext = c9.CopyWith(
             buses: c9.Buses.Append(dead).ToList(),

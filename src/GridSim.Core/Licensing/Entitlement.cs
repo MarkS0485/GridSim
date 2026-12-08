@@ -41,15 +41,7 @@ public sealed record Entitlement(
     public int EffectiveBusLimit => IsUnlimited ? int.MaxValue : BusLimit;
 
     /// <summary>True once today's UTC date is past <see cref="Expires"/>.</summary>
-    /// <remarks>R5 (#421): the clock alone. The gate decides on <see cref="LicenceGate.IsExpired"/>, which also trusts
-    /// the dates in <see cref="LicenceClock"/>, so a clock set back does not revive a lapsed key.</remarks>
-    public bool IsExpired => IsExpiredOn(DateOnly.FromDateTime(DateTime.UtcNow));
-
-    /// <summary>R5 (#421): true when <paramref name="today"/> is past <see cref="Expires"/>.</summary>
-    public bool IsExpiredOn(DateOnly today) => today > Expires;
-
-    /// <summary>R5 (#421): true when <paramref name="today"/> is before <see cref="Issued"/>.</summary>
-    public bool IsNotYetValidOn(DateOnly today) => today < Issued;
+    public bool IsExpired => DateOnly.FromDateTime(DateTime.UtcNow) > Expires;
 
     /// <summary>
     /// D-DOC-086 (October 2026): true while today's UTC date is before <see cref="Issued"/>, the day the licence starts.
@@ -58,7 +50,7 @@ public sealed record Entitlement(
     /// the status line says so (<see cref="LicenceGate.Describe"/>). The issue day itself counts (inclusive, as
     /// <see cref="Expires"/> is). The free default's issue date is the earliest date, so it is never "not yet valid".
     /// </summary>
-    public bool IsNotYetValid => IsNotYetValidOn(DateOnly.FromDateTime(DateTime.UtcNow));
+    public bool IsNotYetValid => DateOnly.FromDateTime(DateTime.UtcNow) < Issued;
 
     /// <summary>
     /// The entitlement used when no key is installed: free Personal tier, 1,500-bus cap, never expires.

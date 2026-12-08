@@ -175,7 +175,6 @@ public static class FullModalAnalysis
     {
         ArgumentNullException.ThrowIfNull(model);
         options ??= new FullModalOptions();
-        CheckThresholds(options);
         FullModalResult r = model.DelegatedToClassical && model.Classical is { } classical && options.ForceMethod == 0
             ? Delegated(classical, model.States, options)
             : AnalyzeMatrix(model.A, model.States, options);
@@ -204,19 +203,8 @@ public static class FullModalAnalysis
         int n = a.GetLength(0);
         if (n != a.GetLength(1) || states.Count != n) throw new ArgumentException("The matrix must be square and match the state labels.", nameof(a));
         if (!(options.ResidualGate > 0)) throw new ArgumentOutOfRangeException(nameof(options), "The residual gate must be above 0.");
-        CheckThresholds(options);
         bool dense = options.ForceMethod == 1 || (options.ForceMethod == 0 && n <= options.DenseOrderLimit);
         return dense ? Dense(a, states, options, n) : Krylov(a, states, options, n);
-    }
-
-    /// <summary>#542 #544: an infinite residual gate passes every finite residual (a false "complete"), and a NaN, infinite or
-    /// negative right-half-plane threshold miscounts the unstable modes; both are refused on every public path.</summary>
-    private static void CheckThresholds(FullModalOptions options)
-    {
-        if (!double.IsFinite(options.ResidualGate))
-            throw new ArgumentOutOfRangeException(nameof(options), options.ResidualGate, "The residual gate must be a finite number.");
-        if (!(options.RhpTolerance >= 0.0) || !double.IsFinite(options.RhpTolerance))
-            throw new ArgumentOutOfRangeException(nameof(options), options.RhpTolerance, "The right-half-plane threshold must be a finite number of 0 or more.");
     }
 
     // ---- the classical swing model: the incumbent's own modal analysis ----------------------------------------------------------

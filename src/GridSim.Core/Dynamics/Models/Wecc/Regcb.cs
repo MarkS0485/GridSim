@@ -420,9 +420,9 @@ public sealed class Regcb
         double u = _p.RateFlag == 1 ? ipcmd * vp : ipcmd;
         double s1 = WeccBlocks.Lag(_s1, u, _p.Tg, dt);
         double rr = _p.Rrpwr * dt;
-        // Memo footnote 4: a rising magnitude is rate limited on either sign (a store charging recovers at -rrpwr), and
-        // across zero the rise beyond zero (#310).
-        _s1 = WeccBlocks.RecoveryRamp(_s1, s1, rr);
+        if (s1 - _s1 > rr && _s1 >= 0.0) s1 = _s1 + rr;          // memo footnote 4: a rising magnitude is rate limited,
+        else if (s1 - _s1 < -rr && _s1 <= 0.0) s1 = _s1 - rr;    // on either sign (a store charging recovers at -rrpwr)
+        _s1 = s1;
 
         double iq = WeccBlocks.Lag(_iq, iqcmd, _p.Tg, dt);
         double rateUp = _limitExportRise ? -_p.Iqrmin : double.PositiveInfinity;

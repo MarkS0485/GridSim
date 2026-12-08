@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- GridSim.Web: a browser clone of the desktop dashboard + a programmatic API.
+  <!-- GridSim.Web: a browser clone of the WPF dashboard + a programmatic API.
        Blazor Server (interactive) front-end plus a minimal-API REST surface and a
        raw-WebSocket streaming endpoint, all reusing GridSim.Core in-process.
        Cross-platform (net10.0, no Windows deps) so it builds and runs on CI/Linux. -->
@@ -25,8 +25,8 @@
     <InternalsVisibleTo Include="GridSim.Tests" />
   </ItemGroup>
 
-  <!-- Ship the same bundled models the desktop app carries, so the web host can load them
-       without a separate data step (mirrors the Avalonia desktop project file). -->
+  <!-- Ship the same bundled models the WPF app carries, so the web host can load them
+       without a separate data step (mirrors GridSim.Wpf.csproj). -->
   <ItemGroup>
     <Content Include="..\..\data\uk\**\*.json" Link="data\uk\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\data\gb-synthetic\**\*.json" Link="data\gb-synthetic\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -64,20 +64,17 @@ internal static class EmtPartitionCommand
     {
         string n = Str(e, key, where);
         if (n.Contains('/', StringComparison.Ordinal)) throw new InputException($"{where}: node '{n}' may not contain '/'.");
-        // #302 cli-c-028: ground is the exact word gnd or ground; 'GND' or 'Ground' became an ordinary floating node.
-        if (!IsGround(n) && (n.Equals("gnd", StringComparison.OrdinalIgnoreCase) || n.Equals("ground", StringComparison.OrdinalIgnoreCase)))
-            throw new InputException($"{where}: node '{n}': ground is written 'gnd' or 'ground' (lower case).");
         return n;
     }
 
-    private static IEnumerable<(JsonElement El, string Where)> Items(JsonElement root, string key, bool required = false, string where = "document")
+    private static IEnumerable<(JsonElement El, string Where)> Items(JsonElement root, string key, bool required = false)
     {
         if (!root.TryGetProperty(key, out JsonElement v))
         {
-            if (required) throw new InputException($"{where}: \"{key}\" is required.");
+            if (required) throw new InputException($"document: \"{key}\" is required.");
             return [];
         }
-        if (v.ValueKind != JsonValueKind.Array) throw new InputException($"{where}: \"{key}\" must be an array.");
+        if (v.ValueKind != JsonValueKind.Array) throw new InputException($"document: \"{key}\" must be an array.");
         int i = 0;
         return v.EnumerateArray().Select(x => (x, $"{key}[{i++}]")).ToList();
     }
@@ -125,7 +122,7 @@ internal static class EmtPartitionCommand
                 closed = c.GetBoolean();
             }
             var events = new List<(double, bool)>();
-            foreach ((JsonElement ev, string ew) in Items(el, "events", where: w))   // #302: names the switch
+            foreach ((JsonElement ev, string ew) in Items(el, "events"))
             {
                 Keys(ev, $"{w}.{ew}", "at_s", "close");
                 if (!ev.TryGetProperty("close", out JsonElement cl) || cl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
@@ -146,8 +143,7 @@ internal static class EmtPartitionCommand
             Keys(el, w, "name", "kind", "target");
             string kind = Str(el, "kind", w);
             if (kind is not ("voltage" or "current")) throw new InputException($"{w}: kind must be \"voltage\" or \"current\" but is \"{kind}\".");
-            // #439: a voltage target is a node, so it is read as one ('GND' is refused like a node 'GND').
-            outputs.Add(new Output(Str(el, "name", w), kind, kind == "voltage" ? NodeName(el, "target", w) : Str(el, "target", w)));
+            outputs.Add(new Output(Str(el, "name", w), kind, Str(el, "target", w)));
         }
         if (outputs.Count == 0) throw new InputException("document: \"outputs\" needs at least one output.");
         return new Study(dt, dur, (int)every, sources, branches, switches, lines, outputs);
@@ -419,28 +415,8 @@ internal static class EmtPartitionCommand
     private static JsonElement ReadJson(string path)
     {
         if (!File.Exists(path)) throw new InputException($"file not found: {path}");
-        using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(path)), new JsonDocumentOptions { AllowTrailingCommas = false });
-        RefuseDuplicateKeys(doc.RootElement, "document");
+        using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(path)), new JsonDocumentOptions { AllowTrailingCommas = false });
         return doc.RootElement.Clone();
-    }
-
-    // #302 cli-c-028: a key given twice in one object was accepted (one copy silently won).
-    private static void RefuseDuplicateKeys(JsonElement e, string where)
-    {
-        if (e.ValueKind == JsonValueKind.Object)
-        {
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (JsonProperty p in e.EnumerateObject())
-            {
-                if (!names.Add(p.Name)) throw new InputException($"{where}: key '{p.Name}' is given more than once.");
-                RefuseDuplicateKeys(p.Value, where + "." + p.Name);
-            }
-        }
-        else if (e.ValueKind == JsonValueKind.Array)
-        {
-            int i = 0;
-            foreach (JsonElement x in e.EnumerateArray()) RefuseDuplicateKeys(x, $"{where}[{i++}]");
-        }
     }
 
     private static string R(double v) => v.ToString("R", Inv);

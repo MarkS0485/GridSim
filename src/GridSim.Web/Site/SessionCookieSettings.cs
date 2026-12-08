@@ -125,8 +125,8 @@ public sealed class SessionCookieSettings
 
     /// <summary>
     /// The cookie handler's <c>OnValidatePrincipal</c> for the absolute cap. A cookie past the cap (or with an unreadable
-    /// stamp) is rejected and signed out. A cookie with no stamp is stamped from its <c>IssuedUtc</c> (so a cookie issued
-    /// before the stamp existed keeps working, the cap counting from that first issue) and re-issued so the stamp sticks; one with no
+    /// stamp) is rejected and signed out. A cookie with no stamp is stamped from its <c>IssuedUtc</c> (so the shared estate
+    /// cookie keeps working, the cap counting from that first issue) and re-issued so the stamp sticks; one with no
     /// <c>IssuedUtc</c> either cannot have its age known and is rejected.
     /// </summary>
     public static async Task ValidateAsync(CookieValidatePrincipalContext context, TimeSpan cap, TimeProvider clock)

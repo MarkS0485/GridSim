@@ -89,11 +89,10 @@ reference, base configuration with the three tie switches open): one 110 kV sour
 two 25 MVA 110/20 kV transformers.
 
 `case9` is the file `data/matpower/lib/case9.m` with one addition: the published WSCC machine data (Anderson and Fouad)
-laid over each unit: the inertia constant `H` and the transient reactances that the source gives on 100 MVA (23.64, 6.40
-and 3.01 s; stored energies 2364, 640 and 301 MW s), converted onto each unit's rating, which stays its `MBase` (247.5,
-192 and 128 MVA). The addition does not enter the power-flow or OPF equations, so `case9` and `case9.m` solve bit for
-bit alike; it feeds the frequency, RoCoF and stability screens. The fault and harmonic studies read `MBase`, the
-rating, so they differ between `case9` (rated machines) and `case9.m` (whose file `mBase` is 100 MVA).
+laid over each unit, the machine rating as `MBase` (247.5, 192 and 128 MVA) and the inertia constant `H` on that base
+(23.64, 6.40 and 3.01 s). The addition does not enter the power-flow or OPF equations, so `case9` and `case9.m` solve
+bit for bit alike; it feeds the frequency, RoCoF and stability screens. Through `MBase` it also sets the machine
+reactances that the fault and harmonic studies synthesise, so those two studies differ between `case9` and `case9.m`.
 It is the only built-in case with generator
 inertia. A MATPOWER file carries no inertia column, so every other built-in case, and every `.m` file you load, has
 `H = 0`.
@@ -296,10 +295,8 @@ and 35 only.
 - **Generators.** PG, QG, the Q and P limits, the set point VS and MBASE. Out-of-service units are kept, marked out of
   service. A unit that regulates a remote bus holds its own bus at VS instead, with a note, as MATPOWER does. The
   machine impedances are not used by a power flow.
-- **Branches and switching devices.** R, X, B and the first three ratings. A branch's LEN is its length, read as
-  kilometres (PSS/E leaves the unit to the user; GridSim's lengths are km): LEN 0, PSS/E's default, is no length given,
-  and a negative LEN is refused. The writer writes a line's length as LEN in km (a transformer record has no length
-  field). The line-end shunts GI, BI, GJ and BJ are added to the end buses. A branch or switching device written with R = X = 0 gets X = 0.0001 pu, PSS/E's
+- **Branches and switching devices.** R, X, B and the first three ratings. The line-end shunts GI, BI, GJ and BJ are
+  added to the end buses. A branch or switching device written with R = X = 0 gets X = 0.0001 pu, PSS/E's
   zero-impedance threshold, with a note.
 - **Transformers.** A two-winding transformer is one branch with ratio w1 / w2, each winding's voltage taken in per
   unit as CW says (pu, kV, or pu of NOMV), and its impedance moved to the system base as CZ says (system base, winding
@@ -824,15 +821,6 @@ as a case-local template, the binding rules, each element's class and the placed
 ## The GB models
 
 GridSim ships three GB models of its own, one alias, and four published reference networks.
-
-**Where the GB model comes from.** The bundled full GB case (3,539 buses) is assembled from published data: the NESO
-transmission network data, the distribution network operators' Long Term Development Statement tables and the NESO
-registers. It is not a copy of anything published. About half its transformers (1,207 of 2,620) are synthesised supergrid
-transformers that join the distribution networks to the transmission network, it has a synthetic balancing unit and
-voltage-control units that exist only to make the power flow solve, and its bus layout positions and tap-changer settings
-are generic. The files do not record which published row each element came from, so GridSim does not claim the model is a
-faithful or public export. It is a pinned reference model: every GB number in the tests and the documentation is computed
-from exactly these files. A separate model, `gb-synthetic`, is built from no data that carries a licence at all.
 
 | Name | Folder or file | Buses | What it is |
 |---|---|---:|---|

@@ -9,7 +9,7 @@ namespace GridSim.Tests;
 
 /// <summary>
 /// Telemetry is provably off in every GridSim app, not only the Avalonia desktop app and the web app
-/// (<see cref="TelemetryGuardTests"/>): the command line tool (gridsim) runs the
+/// (<see cref="TelemetryGuardTests"/>): the command line tool (gridsim) and the Windows dashboard (GridSim.Wpf) run the
 /// same guard first, with the same exit code, and their assemblies carry the build marker. The guard also refuses the
 /// variables and agent assemblies by which an APM product injects itself into a process (a profiler, a startup hook, a
 /// hosting-startup assembly).
@@ -24,13 +24,14 @@ public sealed class TelemetryGuardAllAppsTests
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(Root(), relative)).Replace("\r\n", "\n");
 
-    // The GridSim assemblies of the CLI that TelemetryGuardTests.AppProjects does not already cover:
+    // The GridSim assemblies of the CLI and the WPF app that TelemetryGuardTests.AppProjects does not already cover:
     // (project folder, assembly name, target framework).
     private static readonly (string Project, string Assembly, string Tfm)[] MoreAppAssemblies =
     [
         ("GridSim.Cli", "gridsim", "net10.0"),
         ("GridSim.Gda", "GridSim.Gda", "net10.0"),
         ("GridSim.Gpu", "GridSim.Gpu", "net10.0"),
+        ("GridSim.Wpf", "GridSim.Wpf", "net10.0-windows"),
     ];
 
     private static TelemetryGuardFacts Clean(IReadOnlyList<string>? loaded = null, IEnumerable<KeyValuePair<string, string?>>? env = null) =>
@@ -77,11 +78,38 @@ public sealed class TelemetryGuardAllAppsTests
     }
 
     [Fact]
+    public void The_wpf_app_runs_the_guard_before_wpf_starts()
+    {
+        string csproj = Read("src/GridSim.Wpf/GridSim.Wpf.csproj");
+        Assert.Contains("<StartupObject>GridSim.Wpf.Program</StartupObject>", csproj, StringComparison.Ordinal);
+
+        string src = Read("src/GridSim.Wpf/Program.cs");
+        int main = src.IndexOf("public static void Main()", StringComparison.Ordinal);
+        Assert.True(main > 0, "GridSim.Wpf.Program has no Main()");
+        Assert.Contains("[STAThread]\n    public static void Main()", src, StringComparison.Ordinal);
+        string body = src[(src.IndexOf('{', main) + 1)..];
+        string[] statements = CodeLines(body).Split(';');
+        Assert.Equal("GridSim.Core.Diagnostics.TelemetryGuard.EnforceAtStartup(\"GridSim.Wpf\", AppAssemblies, foreignEntryAllowed: false)", statements[0]);
+        Assert.Equal("Start()", statements[1].Trim());
+        Assert.Contains("internal static readonly string[] AppAssemblies = [\"GridSim.Wpf\", \"GridSim.Ui\", \"GridSim.Core\"];", src, StringComparison.Ordinal);
+        // WPF is reached only through a method the JIT compiles after the guard has run.
+        Assert.Contains("[MethodImpl(MethodImplOptions.NoInlining)]\n    private static void Start() => App.Main();", src, StringComparison.Ordinal);
+
+        // The WPF app's GridSim references are exactly the assemblies it checks.
+        string[] refs = Regex.Matches(csproj, @"<ProjectReference\s+Include=""\.\.\\(GridSim\.[A-Za-z]+)\\")
+            .Select(m => m.Groups[1].Value).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "GridSim.Core", "GridSim.Ui" }, refs);
+        string ui = Read("src/GridSim.Ui/GridSim.Ui.csproj");
+        Assert.Equal(new[] { @"..\GridSim.Core\GridSim.Core.csproj" },
+            Regex.Matches(ui, @"<ProjectReference\s+Include=""([^""]+)""").Select(m => m.Groups[1].Value).ToArray());
+    }
+
+    [Fact]
     public void Every_app_entry_point_calls_the_one_guard()
     {
         // One guard, one exit code: no entry point calls Environment.Exit with its own code for a telemetry refusal.
         Assert.Equal(78, TelemetryGuard.ExitCode);
-        foreach (string entry in new[] { "src/GridSim.Cli/Program.cs", "src/GridSim.App.Desktop/Program.cs", "src/GridSim.Web/Program.cs" })
+        foreach (string entry in new[] { "src/GridSim.Cli/Program.cs", "src/GridSim.Wpf/Program.cs", "src/GridSim.App.Desktop/Program.cs", "src/GridSim.Web/Program.cs" })
             Assert.Contains("TelemetryGuard.EnforceAtStartup(", Read(entry), StringComparison.Ordinal);
     }
 
@@ -91,7 +119,7 @@ public sealed class TelemetryGuardAllAppsTests
         AppContext.BaseDirectory.Replace('\\', '/').Contains("/bin/Release/", StringComparison.Ordinal) ? "Release" : "Debug";
 
     [Fact]
-    public void The_cli_assemblies_carry_the_telemetry_marker()
+    public void The_cli_and_wpf_assemblies_carry_the_telemetry_marker()
     {
         string config = Configuration();
         foreach ((string project, string assembly, string tfm) in MoreAppAssemblies)
@@ -103,7 +131,7 @@ public sealed class TelemetryGuardAllAppsTests
     }
 
     [Fact]
-    public void No_cli_project_or_lock_file_holds_a_telemetry_package()
+    public void No_cli_or_wpf_project_or_lock_file_holds_a_telemetry_package()
     {
         foreach ((string project, _, _) in MoreAppAssemblies)
         {

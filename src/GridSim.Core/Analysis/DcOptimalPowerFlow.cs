@@ -233,7 +233,6 @@ public static class DcOptimalPowerFlow
             throw new ArgumentException(
                 $"DC-OPF: {costPerGen.Length} costs given for {g} generators; the cost vector must align to model.Generators.",
                 nameof(costPerGen));
-        CheckCosts(costPerGen);   // GPT #985
         var cost = costPerGen ?? model.Generators.Select(gen => FuelCostPerMwh(gen.Type)).ToArray();
         CheckGeneratorLimits(model);
         var pmin = model.Generators.Select(gen => gen.Pmin).ToArray();
@@ -366,7 +365,6 @@ public static class DcOptimalPowerFlow
             throw new ArgumentException(
                 $"DC-OPF: {costPerGen.Length} costs given for {g} generators; the cost vector must align to model.Generators.",
                 nameof(costPerGen));
-        CheckCosts(costPerGen);   // GPT #985
         var cost = costPerGen ?? model.Generators.Select(gen => FuelCostPerMwh(gen.Type)).ToArray();
 
         // Bus id -> island number.
@@ -763,8 +761,7 @@ public static class DcOptimalPowerFlow
             double[] flowM = FlowsFrom(model, df, meritPg);
             var over = new List<LineBinding>();
             foreach (int l in rated)
-                if (model.Branches[l].InService   // GPT #1037: an open branch carries no flow and is never reported
-                    && Math.Abs(flowM[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
+                if (Math.Abs(flowM[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
                     over.Add(new LineBinding(l, model.Branches[l].Name ?? "", flowM[l], model.Branches[l].RateAMva));
             // R024: only an Optimal LP is a secure dispatch. An iteration-limit stall or an unbounded LP used to be
             // reported Feasible (the merit-order dispatch with overloaded lines, labelled secure).
@@ -776,8 +773,7 @@ public static class DcOptimalPowerFlow
         double[] flow = FlowsFrom(model, df, pg);
         var binding = new List<LineBinding>();
         for (int l = 0; l < flow.Length; l++)
-            if (model.Branches[l].RateAMva > 0 && model.Branches[l].InService   // GPT #1037: never an open branch
-                && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
+            if (model.Branches[l].RateAMva > 0 && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
                 binding.Add(new LineBinding(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva));
         return (pg, true, binding.Count > 0, binding, LpStatus.Optimal);
     }
@@ -788,8 +784,7 @@ public static class DcOptimalPowerFlow
     {
         var binding = new List<LineBinding>();
         for (int l = 0; l < flow.Length; l++)
-            if (model.Branches[l].RateAMva > 0 && model.Branches[l].InService   // GPT #1037: never an open branch
-                && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
+            if (model.Branches[l].RateAMva > 0 && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
                 binding.Add(new LineBinding(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva));
         return binding;
     }
@@ -829,18 +824,6 @@ public static class DcOptimalPowerFlow
             lines.Add(new LinePrice(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva, shadow));
         }
         return new DcOpfPrices(buses, lines);
-    }
-
-    /// <summary>GPT #985: every caller cost must be a finite number (a NaN cost used to enter the merit order and give a
-    /// feasible dispatch with a NaN total cost).</summary>
-    private static void CheckCosts(double[]? costPerGen)
-    {
-        if (costPerGen is null) return;
-        for (int i = 0; i < costPerGen.Length; i++)
-            if (!double.IsFinite(costPerGen[i]))
-                throw new ArgumentException(
-                    FormattableString.Invariant($"DC-OPF: the cost of generator {i} is {costPerGen[i]}; every cost must be a finite number."),
-                    nameof(costPerGen));
     }
 
     internal static double[] FlowsFrom(GridModel model, DistributionFactors df, double[] pg)

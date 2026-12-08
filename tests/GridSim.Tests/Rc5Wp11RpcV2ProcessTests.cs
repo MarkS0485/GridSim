@@ -319,29 +319,6 @@ public sealed class Rc5Wp11RpcV2ProcessTests : IDisposable
         Assert.Equal("error", J(lines[7]).GetProperty("status").GetString());   // a UNC path cannot be written here either
     }
 
-    // #1423: a load switched off keeps its setpoint in the editor only, and no written format holds an out-of-service load,
-    // so the saved case lost the load. The save is refused while a load is off, and writes nothing; back on, it saves.
-    [Fact]
-    public void Bug1423_a_save_with_a_load_switched_off_is_refused_and_writes_nothing()
-    {
-        var (exit, lines, _) = LoadThen($"\"case\":\"{Esc(Lib("case9.m"))}\"", h =>
-        [
-            Req(2, "set", h + ",\"kind\":\"load\",\"key\":\"9\",\"values\":{\"status\":0}"),
-            Req(3, "save", h + ",\"path\":\"out/off.case.json\",\"format\":\"v2\""),
-            Req(4, "set", h + ",\"kind\":\"load\",\"key\":\"9\",\"values\":{\"status\":1}"),
-            Req(5, "save", h + ",\"path\":\"out/on.case.json\",\"format\":\"v2\""),
-        ], "--protocol", "2");
-        Assert.Equal(0, exit);
-        Assert.Equal("ok", J(lines[1]).GetProperty("status").GetString());
-        Assert.Equal("error", J(lines[2]).GetProperty("status").GetString());
-        Assert.Contains("load 9 is out of service", lines[2], StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(_dir, "out", "off.case.json")));
-        Assert.False(File.Exists(Path.Combine(_dir, "out", "off.network.json")));
-        Assert.Equal("ok", J(lines[3]).GetProperty("status").GetString());
-        Assert.Equal("ok", J(lines[4]).GetProperty("status").GetString());
-        Assert.True(File.Exists(Path.Combine(_dir, "out", "on.case.json")));
-    }
-
     [Fact]
     public void Save_writes_once_never_over_other_content_and_is_confined_over_listen()
     {

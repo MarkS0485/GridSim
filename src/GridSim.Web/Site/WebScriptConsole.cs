@@ -327,7 +327,6 @@ public sealed class WebScriptConsole
     {
         private readonly WebScriptConsole _host;
         private readonly InteractiveConsole _console;
-        private int _running;   // #690: 1 from a line's submission until its worker has finished
 
         internal WebConsoleSession(WebScriptConsole host, IdentityContext who)
         {
@@ -348,35 +347,12 @@ public sealed class WebScriptConsole
         {
             ArgumentNullException.ThrowIfNull(line);
             if (line.Length > MaxScriptBytes) return TooLarge();
-            // #690: the console is not thread-safe, and a statement that passes the solve timeout keeps running on its worker
-            // (the host answers TimedOut; the slot is held to the end). The session stays locked until that worker has
-            // actually finished, so a second line can never run beside it on the same console.
-            if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
-                return new WebScriptResult(ScriptRunStatus.Busy, "The previous statement on this console is still running; try again when it has finished. The line was not run.", "", null, null);
-            int started = 0;
-            SolveRun<ConsoleReply> run;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            try
-            {
-                timeout.CancelAfter(_host._limits.SolveTimeout);
-                _console.Session.Limits = LimitsFor(timeout.Token);
-                run = await _host._limits.RunSolveAsync(() =>
-                {
-                    Volatile.Write(ref started, 1);
-                    try { return _console.Submit(line); }
-                    finally { Volatile.Write(ref _running, 0); }
-                }, cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                if (Volatile.Read(ref started) == 0) Volatile.Write(ref _running, 0);   // the work never started
-                throw;
-            }
+            timeout.CancelAfter(_host._limits.SolveTimeout);
+            _console.Session.Limits = LimitsFor(timeout.Token);
+            SolveRun<ConsoleReply> run = await _host._limits.RunSolveAsync(() => _console.Submit(line), cancellationToken).ConfigureAwait(false);
             if (run.Status == SolveRunStatus.Busy)
-            {
-                Volatile.Write(ref _running, 0);   // no slot: the work was not started
                 return new WebScriptResult(ScriptRunStatus.Busy, "Every solve slot on this host is in use; try again shortly. The line was not run.", "", null, null);
-            }
             if (run.Status == SolveRunStatus.TimedOut)
                 return new WebScriptResult(ScriptRunStatus.TimedOut, "The statement did not finish inside the host's solve timeout.", "", null, null);
             ConsoleReply r = run.Value!;

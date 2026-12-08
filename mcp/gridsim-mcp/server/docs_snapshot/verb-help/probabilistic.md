@@ -31,7 +31,7 @@ logarithm), `weibull` (`scale`, `shape`), `beta` (`alpha`, `beta`, optional `lo`
 `probability`), `two-state` (`capacity`, `availability`) and `empirical` (`values`).
 
 `adequacy` fields: `units` (each `id` with `capacityMw` and `availability`, or `states` of `capacityMw`, `probability`),
-`load` (`hourlyMw`, or `constantMw` with `hours`; at most 876,000 hours, a hundred years) and optionally `stepMw`, the capacity lattice step for convolution
+`load` (`hourlyMw`, or `constantMw` with `hours`) and optionally `stepMw`, the capacity lattice step for convolution
 (default: the greatest common divisor of whole-MW capacities; a capacity off the lattice makes convolution OUT OF SCOPE).
 Results: `lole` in HOURS per period (the sum over hours of the loss-of-load probability, loss when available capacity is
 below the load), `lolp` (the average hourly probability), `eens` in MWh per period. Static adequacy only: no

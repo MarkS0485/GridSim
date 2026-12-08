@@ -27,18 +27,12 @@ public sealed class CycleRunner
     /// <param name="jobs">The analysis job set; null builds the standard set via <see cref="AnalysisJobLibrary.Build"/>.</param>
     /// <param name="holdSteady">Hold loads constant and warm-start (IEEE/test cases), vs the GB day/night curve.</param>
     /// <param name="stepMinutes">Integration timestep each base solve advances.</param>
-    /// <param name="accelerator">experiment/accel-tier: the bulk tier (opt-in; owned by the caller). Its bulk work is
-    /// posted on every frame and its AC verify job joins the Low tier. Null = no bulk tier, the cycle as before.</param>
     public CycleRunner(
         GridModel model, CycleOptions options, IReadOnlyList<AnalysisJob>? jobs = null,
-        bool holdSteady = false, double stepMinutes = 1.0, AcceleratorTier? accelerator = null)
+        bool holdSteady = false, double stepMinutes = 1.0)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
-        // #1427: LiveSim.Step refuses such a step, but only after RunOnce has counted the tick, so a runner built with one
-        // could never run a cycle. Refused here, with LiveSim.Step's rule.
-        if (!double.IsFinite(stepMinutes) || !(stepMinutes > 0.0) || !double.IsFinite(stepMinutes * 60.0))
-            throw new ArgumentOutOfRangeException(nameof(stepMinutes), stepMinutes, "The step must be a finite number of minutes above zero.");
         if (options.PipelineBacklog)
             throw new NotSupportedException(
                 "CycleOptions.PipelineBacklog: the pipelined backlog drain is not implemented; every job runs on the current frame (R096).");
@@ -58,15 +52,8 @@ public sealed class CycleRunner
             _ => () => new NewtonRaphsonPowerFlow(),
         };
 
-        IReadOnlyList<AnalysisJob> all = jobs ?? AnalysisJobLibrary.Build(model, options);
-        Accelerator = accelerator;
-        _scheduler = accelerator is null
-            ? new CycleScheduler(options, all)
-            : new CycleScheduler(options, accelerator.WithVerifyJob(all), lane: accelerator.Lane, bulkWork: accelerator.BulkWork);
+        _scheduler = new CycleScheduler(options, jobs ?? AnalysisJobLibrary.Build(model, options));
     }
-
-    /// <summary>experiment/accel-tier: the bulk tier this runner posts to, or null.</summary>
-    public AcceleratorTier? Accelerator { get; }
 
     /// <summary>The scheduler, for telemetry (backlog depth, cost model).</summary>
     public CycleScheduler Scheduler => _scheduler;
@@ -87,10 +74,6 @@ public sealed class CycleRunner
     public void Run(int cycles, Action<CycleResult>? onCycle = null, CancellationToken ct = default)
     {
         for (int c = 0; c < cycles && !ct.IsCancellationRequested; c++)
-        {
-            // GR-487: onCycle?.Invoke(RunOnce(ct)) skipped the argument, and so the cycle, when no callback was given.
-            CycleResult result = RunOnce(ct);
-            onCycle?.Invoke(result);
-        }
+            onCycle?.Invoke(RunOnce(ct));
     }
 }

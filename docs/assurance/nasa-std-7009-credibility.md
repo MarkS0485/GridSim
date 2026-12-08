@@ -54,7 +54,7 @@ expects.
 
 ## 3. Validation (is the right maths being solved)
 
-**Evidence: strong.** Independent programs and published benchmarks, solving the same equations, give the same numbers. The verification is against independent tools; GridSim is not validated against the real grid.
+**Evidence: strong.** Independent programs and published benchmarks, solving the same equations, give the same numbers. The validation is against independent tools; GridSim is not validated against the real grid.
 
 - The Python cross-validation harnesses under `tools/crossval/` re-solve GridSim's problems in independent tools and
   compare every bus: power flow against pandapower, cases against the MATPOWER library, dynamics against SciPy
@@ -86,13 +86,6 @@ tag only moves down through a computation; no code can check that a `Recorded` t
 a record, and the forward-inference guard checks time stamps only and never reads a tag. Benchmark inputs carry SHA-256 provenance and licence
 records (`data/matpower/README.md`). The forward-inference guard is the input-admissibility control: an undated input
 is refused, not assumed old, and an input newer than the 169-hour horizon is rejected at ingestion.
-
-The pedigree of a network model itself (as distinct from its data series) is the subject of the model passport
-([technical ch. 49](<../technical/0049 Model passports.md>)). It is a hash chain that travels with the model and records
-its origin and every change, with each value's exact bits, the tool and build, and a provenance tag. The model's
-effective provenance is the weakest tag of any change, and replay re-derives the model from its origin bit for bit.
-Status: the Core library and its tests are built (phase 1). No reader, editor or verb writes a passport yet, so this
-factor gains no evidence in the field until phase 2.
 
 ## 5. Results uncertainty (is the uncertainty in the results quantified)
 
@@ -145,11 +138,6 @@ label is carried only in the tag and the release title) governs every assembly, 
 every commit bumps the version and adds a CHANGELOG heading; the tests are constitutional and cannot be loosened to
 pass a change. The qualifier: the git history was reset at RC 1.0 (2026-10-30), so commit-level history before then is
 not in the repository, and the CHANGELOG is the only in-repository record of earlier changes.
-
-Those controls cover the software. Configuration control of the models a study runs on is the model passport's job
-([technical ch. 49](<../technical/0049 Model passports.md>), phase 1 built, not yet wired into the tools). With it, the
-audit log (which runs happened), the run journal (whether a run reproduces on a later build) and the passport (how each
-model came to be) together give the provenance of a result end to end.
 
 ## 9. People qualifications
 

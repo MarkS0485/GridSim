@@ -36,13 +36,11 @@ The command line tool sets no other value. Read the code from `$LASTEXITCODE` in
 | `1` | Input error, for example a file or folder that is missing or unloadable, invalid data in a case, an invalid measurement set, a result file that cannot be written, an `--audit-log` file that cannot be opened or verified. Also a failed check, for example: `physics-check` or `conformance` gate, a right-half-plane eigenvalue in `modal`, a singular harmonic network, `batchsolve` off the CPU reference. | Read the message on standard error; it names the file, flag or check. |
 | `2` | Usage error: an unknown flag or verb, a flag another verb owns, a malformed or missing flag value, an unknown case name (on every verb), a bus id that is not in the case, a case over the licence bus limit, a key that `licence import` rejects, or `REJECTED (forward inference)` for data newer than 169 hours. | Fix the command line, the case name or the data date. |
 | `3` | A finding, for example a power flow that did not converge (on any verb except `convert`, whose result is the round trip: a case that does not converge, converted bit-identically, exits 0), a baseline that is not `Reproduced`, an estimate that is not converged and observable, a `crossval` mismatch, a contingency verdict that is not secure, a failed `gda-replay` step, an EMT numerical failure, a carve that selects no element, an infeasible `dcopf` dispatch, a discarded interposer window, a failed probe in `gpucheck` or `bench`. | The run completed and the answer is a failure. Read the report; do not use its numbers as results. |
-| `5` | Internal fault: a defect in GridSim that the verb caught itself (today `stability --rms`). The crash log is written and its path printed. | Keep the crash log and report it ([Crash logs](#crash-logs)); the input is not at fault. |
 | `77` | `gridsim crossval` only: the check never ran because there is no Python interpreter or no pandapower. | Install Python and `pandapower` (see [ch. 27](<0027 Validation tools.md>)); 77 is a skip, not a pass. |
 | `-532462766` (`0xE0434352`) | An unhandled exception: a defect in GridSim. This is the code the .NET runtime gives a crashed process on Windows, and the desktop app exits with the same code after its crash message. The run is never reported as success. | Keep the crash log and report it ([Crash logs](#crash-logs)). |
 
 On Linux and macOS an unhandled exception ends the process with the runtime's abort status instead, which is a
-non-zero code that is not in this table. A script treats exit 5 and any code outside 0, 1, 2, 3, 4, 5, 77 and 78 as a
-crash (4 is `breaking-change validate`'s review-needed result and 78 the telemetry guard, both in ch. 19).
+non-zero code that is not in this table. A script treats any code outside 0, 1, 2, 3 and 77 as a crash.
 
 The missing-file case is a one-line message and exit 1, not a crash. An unknown case name is exit 2 on every verb,
 and a named case file or folder that is missing or cannot be loaded is exit 1 (see [Loading networks](#loading-networks)).
@@ -70,7 +68,7 @@ error: --ticks expected an integer but got '5O'
 Cause. The desktop app is running, especially under the Visual Studio debugger, and holds its output DLLs open. Any
 rebuild that re-links a downstream assembly of `GridSim.Core` fails to copy over them.
 
-Fix. Stop the debugger, or `taskkill /F /IM GridSim.App.Desktop.exe` (write `//F //IM` in Git Bash), then rebuild. To
+Fix. Stop the debugger, or `taskkill /F /IM GridSim.Wpf.exe` (write `//F //IM` in Git Bash), then rebuild. To
 compile-check without touching the running app, build to a scratch folder with `-p:BaseOutputPath=obj/verifybin/`,
 delete the folder afterwards and never launch what it produces. See
 [ch. 1, The rebuild file-lock gotcha](<0001 Getting started.md#the-rebuild-file-lock-gotcha>).
@@ -489,16 +487,6 @@ site follow the same rule.
 
 Fix. Use a bus id the case prints.
 
-### `error: stability: --rms refused the case: ...` or `... --rms stopped on an internal fault ...`
-
-Cause. `refused the case` (exit 2): the RMS study cannot start or continue on this input, for example a governor or
-exciter whose limits cannot hold the solved operating point, or a scheduled trip that leaves a bus with nothing
-connected. The rest of the line names the machine, the model and the limit. `stopped on an internal fault` (exit 5): a
-defect in GridSim; the lines before it name the exception and the crash log.
-
-Fix. For a refusal, correct the dynamics data (the named limit) or the event list. For an internal fault, keep the crash
-log and report it.
-
 ### `error: --avr and --pss apply to the RMS engine only (add --rms).`
 
 Cause. `--avr` or `--pss` without `--rms`. Exit 2. `--pss` without an exciter exits 2 with
@@ -912,20 +900,24 @@ mapped. `/dashboard/<case>` still opens a live session in that mode, because the
 
 Fix. Set `GridSim__ReplayOnly=false` for a host that should serve the solve API, on a network you control.
 
+### Every visitor is anonymous after enabling sign-on
+
+Cause. The key ring, `Auth__ApplicationName` or the cookie domain differs from the estate's, so the cookie cannot be
+decrypted ([ch. 3](<0003 Configuration.md#web-app-gridsimweb>)).
+
 ### A new run folder does not appear in the web catalogue
 
 Cause. The case catalogue scans for `results/` once per process.
 
 Fix. Restart the host.
 
-### The desktop app does not open on my last model
+### The desktop app opens on the wrong model
 
-Cause. With no model text, the app reopens the model you last used, matched by its saved path and then by its label. A
-last-used replay (a run directory) is not reopened at start-up, so the app opens the first live case instead; a model that
-no longer exists in the picker gives the first entry.
+Cause. The app takes the first token that does not start with `-` as the model text, so a flag's value (`OPERATOR`,
+`zone-ukpn`) given without model text is matched as model text, and when no label contains it the app opens on the first
+discovered source.
 
-Fix. Give the model text on the command line: `GridSim.App.Desktop case118 --tab OPERATOR`. A flag's value is never read
-as model text.
+Fix. Put the model text first: `GridSim.Wpf case118 --tab OPERATOR`.
 
 ### A loaded run shows 50 Hz and 0 RoCoF, or is rejected
 
@@ -937,14 +929,13 @@ with a log line.
 Fix. Keep the CSV beside the `exports/` folder, or re-run the verb that wrote the run
 ([ch. 8, Replaying a run directory](<0008 The desktop app.md#replaying-a-run-directory>)).
 
-### The desktop app shows a launch-arguments message and closes
+### A desktop launch flag has no effect
 
-Cause. The app refuses a command line it cannot honour: a value that matches nothing, a flag with no value, a flag given
-twice or an unknown option. It lists every problem in a small window and, once you dismiss it, exits with code 2. `--back`
-takes one of 9, 12, 14, 21, 30 or 60 (days behind now). `--zone` matches a bridge case by substring, `--bridge-source` takes
-`presolved`, `estimated` or `live`, and `--tab` matches the first tab whose header contains the text.
+Cause. The pre-selection flags ignore a value that matches nothing, without a message. `--back` takes one of 9, 12, 14,
+21, 30 or 60 (days behind now). `--zone` matches a bridge case by substring, `--bridge-source` takes `presolved`,
+`estimated` or `live`, and `--tab` matches the first tab whose header contains the text.
 
-Fix. Use a value from the list ([ch. 3, Desktop app](<0003 Configuration.md#desktop-app-gridsimappdesktop>)).
+Fix. Use a value from the list ([ch. 3, Desktop app](<0003 Configuration.md#desktop-app-gridsimwpf>)).
 
 ### The status lamp reads NOT CONVERGED
 
@@ -956,8 +947,8 @@ Fix. See [Power flow does not converge](#power-flow-does-not-converge).
 
 ### The app closes with `GridSim hit an internal error and has to close`
 
-Cause. An unhandled exception. The desktop app writes a crash log, names it on the error stream, and exits with
-`-532462766`. A background task whose failure nobody awaited writes a log named `GridSim.App-task-crash-...` and does not
+Cause. An unhandled exception. The desktop app writes a crash log, shows a message that names it, and exits with
+`-532462766`. A background task whose failure nobody awaited writes a log named `GridSim.Wpf-task-crash-...` and does not
 close the app. The web host writes no crash log; its exceptions go to the `/Error` page.
 
 Fix. Report the crash log ([Crash logs](#crash-logs)).
@@ -1023,7 +1014,7 @@ The log is one plain-text file. It is written to the first of these folders that
 3. the system temporary folder, under `GridSim/crash`.
 
 The file name is `<app>-crash-<yyyyMMdd-HHmmss>-<process id>.log`, so two crashes never overwrite each other: `gridsim` for
-the command line tool, `GridSim.App` for the desktop app. If no folder can be written, the third line says the log could
+the command line tool, `GridSim.Wpf` for the desktop app. If no folder can be written, the third line says the log could
 not be written and the stack trace on the screen is the only record. The file holds the app, the UTC time, the exact
 build (the `--version` line), the runtime, the operating system, the command-line arguments, and the exception with its
 stack and every inner exception. [ch. 3](<0003 Configuration.md>) lists `GRIDSIM_CRASH_DIR`.

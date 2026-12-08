@@ -22,7 +22,7 @@ public sealed record CgmesShortCircuitResult(GridModel Model, IReadOnlyList<stri
 /// connectionKind (D = Delta, Y = WyeUngrounded, Yn = WyeGrounded), TransformerEnd.grounded (true for Yn) and xground
 /// (ohm) = the neutral reactance x Zbase of that end;</item>
 /// <item>SynchronousMachine satDirectSubtransX = X''d, x2 = X2, r0 / x0 = the zero-sequence impedance (all PU on ratedS =
-/// MBase in CGMES 2.4.15; x2, r0 and x0 in ohm on ratedU^2 / ratedS in 3.0, read back the same way) and earthing (true when the machine has a zero-sequence path; GridSim holds any neutral
+/// MBase in CGMES 2.4.15) and earthing (true when the machine has a zero-sequence path; GridSim holds any neutral
 /// impedance inside it, so earthingStarPointR / X are 0).</item>
 /// </list>
 /// Each ohm value is the double the reader's arithmetic converts back to the model's bits (the CgmesWriter search); the
@@ -175,11 +175,7 @@ public static class CgmesShortCircuitProfile
         ArgumentNullException.ThrowIfNull(bridge);
         ArgumentNullException.ThrowIfNull(documents);
         options ??= new CgmesShortCircuitOptions();
-        List<string> docs = documents.ToList();
-        CgmesObjectSet set = CgmesObjectSet.Parse(docs);
-        // #312: CGMES 3.0 (the CIM100 namespace) holds SynchronousMachine r0 / x0 / r2 / x2 in ohms, as WriteInto writes them;
-        // 2.4.15 holds them in per unit on the machine's rating.
-        bool machineOhms = docs.Any(docText => docText.Contains("http://iec.ch/TC57/CIM100#", StringComparison.Ordinal));
+        CgmesObjectSet set = CgmesObjectSet.Parse(documents);
         GridModel m = bridge.Model;
         double baseMva = m.BaseMva;
         var refused = new List<string>();
@@ -286,22 +282,8 @@ public static class CgmesShortCircuitProfile
             double? r0 = CgmesObjectSet.Double(o, "SynchronousMachine.r0"), x0 = CgmesObjectSet.Double(o, "SynchronousMachine.x0");
             string? earthing = o.Text("SynchronousMachine.earthing");
             if (xpp is null && x2 is null && r2 is null && r0 is null && x0 is null && earthing is null) continue;
-            if (r2 is double rr && rr != 0) Unmapped($"SynchronousMachine '{o.Mrid}' r2 {rr.ToString("R", Inv)} {(machineOhms ? "ohm" : "pu")}");
+            if (r2 is double rr && rr != 0) Unmapped($"SynchronousMachine '{o.Mrid}' r2 {rr.ToString("R", Inv)} pu");
             Generator g = gens[k];
-            if (machineOhms && (x2 is not null || r0 is not null || x0 is not null))
-            {
-                // The inverse of WriteInto: Zbase = ratedU^2 / ratedS with the bus base voltage and the machine's MBase.
-                double kvm = BusKv(g.Bus);
-                if (!(g.MBase > 0) || !(kvm > 0))
-                {
-                    refused.Add($"SynchronousMachine '{o.Mrid}': CGMES 3.0 gives its x2 / r0 / x0 in ohms, and it has no positive rated power and bus base voltage to turn them into per unit.");
-                    continue;
-                }
-                double zm = kvm * kvm / g.MBase;
-                if (x2 is double ox2) x2 = ox2 / zm;
-                if (r0 is double or0) r0 = or0 / zm;
-                if (x0 is double ox0) x0 = ox0 / zm;
-            }
             MachineZeroSequence? z0 = g.ZeroSequenceZPu;
             if (earthing == "true")
             {

@@ -181,11 +181,9 @@ public sealed record RasSet(IReadOnlyList<RasScheme> Schemes, int MaxLevels)
             var actions = new List<RasAction>();
             for (int i = 0; i < s.Actions.Count; i++)
                 actions.Add(s.Actions[i] with { Index = Find(s.Actions[i].Element, s.Actions[i].Key, $"scheme '{s.Name}' action {i + 1}") });
-            // GPT #1348: read-only wrappers over the resolved lists, so a resolved scheme cannot be cast back to a list
-            // and changed after its keys were checked.
-            schemes.Add(s with { Arming = arming.AsReadOnly(), Triggers = triggers.AsReadOnly(), Actions = actions.AsReadOnly() });
+            schemes.Add(s with { Arming = arming, Triggers = triggers, Actions = actions });
         }
-        return new RasSet(schemes.AsReadOnly(), MaxLevels) { Resolved = true };
+        return new RasSet(schemes, MaxLevels) { Resolved = true };
     }
 }
 
@@ -226,7 +224,7 @@ public static class RasFile
     public static RasSet ReadFile(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return Parse(GridSim.Core.IO.InputFileLimits.ReadAllText(path));   // #366 studies-004: the input-size guard
+        return Parse(File.ReadAllText(path));
     }
 
     /// <summary>Read the text of a file.</summary>

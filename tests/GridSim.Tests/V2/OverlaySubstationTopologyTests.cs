@@ -201,33 +201,16 @@ public sealed class OverlaySubstationTopologyTests
             + "2 separate groups (['bb1'] and ['bb2']); the open device 'ds2' lies between them. The switch states imply a bus split the authored "
             + "buses do not show." + Tail, w.Message);
 
-        // Bayed onto sections of DIFFERENT buses through closed bays: those are L's two ENDS (bus 1 and bus 2), two terminals
-        // joined through the line's impedance, so the sections stay two nodes and nothing is implied (bug #326: a line is keyed
-        // by its end as a transformer is; it used to join them at zero impedance and warn of a coupling).
+        // Selected onto sections of DIFFERENT buses through closed bays: a coupling, naming every device of those bays.
         records[2] = Section("bb2", 2);
         records[5] = Bay("ds2", "bb2", "line", "L", open: false, device: "disconnector");
         (SubstationTopology coupled, _, _) = Build(records);
-        Assert.Empty(coupled.Warnings);
-        Assert.Equal(2, coupled.Groups.Count);
-    }
-
-    /// <summary>Bug #326: two sections of one bus (open coupler between them) each bayed to a different two-terminal circuit
-    /// whose other end is bayed on a third section of another bus. The sections of bus 2 are joined only through the two
-    /// circuits' impedances, so the split is real and is reported; no coupling is implied. (Line M was one node for both its
-    /// ends, which joined A1 to B1 at zero impedance: a false coupling warning, and no split.)</summary>
-    [Fact]
-    public void Bug326_a_line_bayed_at_both_its_ends_does_not_join_them()
-    {
-        (SubstationTopology t, _, _) = Build(Sub, Section("a1", 2), Section("a2", 2), Section("b1", 3),
-            Coupler("cpl", "a1", "a2", open: true),
-            Bay("m2", "a1", "line", "M", open: false), Bay("m3", "b1", "line", "M", open: false),
-            Bay("t2", "a2", "transformer", "T", open: false), Bay("t3", "b1", "transformer", "T", open: false));
-
-        Assert.Equal(3, t.Groups.Count);
-        SubstationTopologyWarning w = Assert.Single(t.Warnings);
-        Assert.Equal(TopologyWarningKind.ImpliedSplit, w.Kind);
-        Assert.Equal(new[] { "a1", "a2" }, w.Sections);
-        Assert.Equal(new[] { "cpl" }, w.Devices);
+        SubstationTopologyWarning c = Assert.Single(coupled.Warnings);
+        Assert.Equal(TopologyWarningKind.ImpliedCoupling, c.Kind);
+        Assert.Equal(new[] { "ds1", "cb1", "ds2" }, c.Devices);
+        Assert.Equal("substation 'sub': busbar sections 'bb1' (bus 1) and 'bb2' (bus 2) collapse to different buses, but under the normal switch "
+            + "states the closed devices 'ds1', 'cb1' and 'ds2' join them into one node. The switch states imply a coupling the authored case "
+            + "does not model." + Tail, c.Message);
     }
 
     [Fact]

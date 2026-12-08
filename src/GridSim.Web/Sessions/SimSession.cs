@@ -92,8 +92,6 @@ public sealed class SimSession : IAsyncDisposable
     private readonly Queue<double> _imbalancePriceHist = new();
     private long? _imbalancePricePeriod;   // settlement-period key of the newest sample (null before the first)
     private DateTime? _bridgeTickUtc;      // the current bridge tick's 't' instant (every source; captured in OnBridgeRaw)
-    // #705: the tick instant of the bridge frame last projected and shown (Current); the receive loop can run ahead of it.
-    private DateTime? _shownBridgeTickUtc;
 
     // GR-224: the worker that projects bridge frames off the receive loop (a bounded FIFO, created on the first frame and
     // stopped in DisposeAsync). See OnBridgeState.
@@ -236,13 +234,9 @@ public sealed class SimSession : IAsyncDisposable
         string bridgeSource = "presolved", SessionCycleService? cycle = null,
         ResilienceOptions? bridgeResilience = null, bool bridgeReconnect = false,
         Func<TimeSpan, CancellationToken, Task>? reconnectDelay = null,
-        Action<GridSim.Core.Diagnostics.SecurityEventKind, string>? securityAudit = null,
-        Func<GridModel, GridSim.Core.Licensing.GateResult>? bridgeLicence = null)
+        Action<GridSim.Core.Diagnostics.SecurityEventKind, string>? securityAudit = null)
     {
         _securityAudit = securityAudit;
-        // #1467: the bridge licence gate is in place before the bridge is wired and its connection started below, so a
-        // topology that arrives at once is checked like any other (it used to be set after the constructor returned).
-        _bridgeLicence = bridgeLicence;
         SessionId = sessionId;
         Source = source;
         Topology = topology;
@@ -309,7 +303,7 @@ public sealed class SimSession : IAsyncDisposable
 
     public static SimSession CreateLive(string sessionId, string caseId, string caseLabel, GridModel model,
         bool holdSteady, double stepMinutes = 20, GridSim.Core.Scheduling.CycleOptions? cycleOptions = null,
-        SolverKind solver = SolverKind.Auto, GridSim.Core.Scheduling.AcceleratorTierOptions? accelerator = null)
+        SolverKind solver = SolverKind.Auto)
     {
         // When the case ships an authored asset-dynamics or protections bundle, run the live frequency through the
         // asset-aware integrator so the INVERTER FLEET tab is populated (clearly labelled UnvalidatedAtScale) and the
@@ -321,7 +315,7 @@ public sealed class SimSession : IAsyncDisposable
         TopologyDto topo = FrameProjector.BuildTopology(caseId, caseLabel, model, replay: false, frameCount: 0);
         // The prioritised parallel analysis cycle runs only for live in-process sessions and only when
         // configured (Cycle:Enabled). Bridge/replay feeds don't drive it.
-        SessionCycleService? cycle = cycleOptions is not null ? new SessionCycleService(model, cycleOptions, accelerator) : null;
+        SessionCycleService? cycle = cycleOptions is not null ? new SessionCycleService(model, cycleOptions) : null;
         return new SimSession(sessionId, FeedSource.Live, topo, live, replay: null, stepMinutes, cycle: cycle)
         {
             RequestedSolver = solver,
@@ -384,7 +378,8 @@ public sealed class SimSession : IAsyncDisposable
         var session = new SimSession(sessionId, FeedSource.Bridge, new TopologyDto(), live: null, replay: null,
             stepMinutes: 0, bridge: client, bridgeCase: bridgeCase, bridgeEndpoint: endpoint,
             bridgeSource: bridgeSource, bridgeResilience: resilience, bridgeReconnect: reconnect,
-            reconnectDelay: reconnectDelay, securityAudit: securityAudit, bridgeLicence: licence);
+            reconnectDelay: reconnectDelay, securityAudit: securityAudit);
+        session._bridgeLicence = licence;
         return session;
     }
 
@@ -394,7 +389,7 @@ public sealed class SimSession : IAsyncDisposable
 
     // Bug #172: the licence check a bridge session applies to the topology its server sends (null only for non-bridge
     // sessions), and whether it refused one (no frame of a refused feed is ever shown).
-    private readonly Func<GridModel, GridSim.Core.Licensing.GateResult>? _bridgeLicence;
+    private Func<GridModel, GridSim.Core.Licensing.GateResult>? _bridgeLicence;
     private volatile string? _bridgeLicenceError;
 
     // ---- controls -----------------------------------------------------------
@@ -660,9 +655,7 @@ public sealed class SimSession : IAsyncDisposable
         if (_bridge is null)
             throw new InvalidOperationException("Per-asset GDA data is only available on a bridge session.");
         DateTime? tick;
-        // #705: the instant of the frame on screen, not the newest one received (projection is a FIFO that can lag the
-        // receive loop); before the first frame is shown, the received tick, as before.
-        lock (_gate) tick = _shownBridgeTickUtc ?? _bridgeTickUtc;   // GR-873: a DateTime? is not read atomically
+        lock (_gate) tick = _bridgeTickUtc;   // GR-873: a DateTime? is not read atomically; the receive loop writes it
         DateTime at = tick
             ?? throw new InvalidOperationException("No bridge tick has arrived yet, so there is no instant to query.");
         return _bridge.Query("asset", at, new { busId }, ct);
@@ -828,11 +821,7 @@ public sealed class SimSession : IAsyncDisposable
         try
         {
             FrameEnvelope frame;
-            lock (_gate)
-            {
-                frame = BuildEnvelope(work.Frame, null, work.Op, work.Mk, work.Snapshot);
-                _shownBridgeTickUtc = work.Snapshot.TickUtc ?? _shownBridgeTickUtc;
-            }
+            lock (_gate) frame = BuildEnvelope(work.Frame, null, work.Op, work.Mk, work.Snapshot);
             Current = frame;
             Emit(frame);
         }

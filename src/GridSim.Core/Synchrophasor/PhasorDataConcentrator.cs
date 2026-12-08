@@ -70,10 +70,6 @@ public sealed class PhasorDataConcentrator
     /// <param name="waitWindow">How long to wait past a timestamp for stragglers before emitting it.</param>
     public PhasorDataConcentrator(IEnumerable<int> expectedPmuIds, TimeSpan waitWindow)
     {
-        // #540: a negative window made an instant ready before its own time, so a same-instant straggler from another PMU
-        // was then discarded as late and the first superframe reported a false dropout. Zero (emit at once) is kept.
-        if (waitWindow < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(waitWindow), waitWindow, "The wait window must be zero or longer.");
         var ids = new SortedSet<int>(expectedPmuIds);
         _expected = ids.ToArray();
         _waitWindow = waitWindow;
@@ -84,15 +80,9 @@ public sealed class PhasorDataConcentrator
     /// late: its superframe has gone. It is discarded and counted in <see cref="LateSamples"/>; it used to
     /// recreate the bucket and be emitted again as a second superframe for the same instant, holding only the
     /// straggler and listing every other PMU as dropped (R294). Returns false when the sample was discarded.</summary>
-    /// <remarks>#1022: a sample stamped with a <see cref="DateTimeKind.Local"/> time is converted to UTC before it is
-    /// aligned (its local clock reading used to be taken as if it were UTC); an Unspecified time is taken as UTC, as
-    /// before. #1021: the sample is kept with a copy of its phasor array, so a producer that reuses or edits the array
-    /// after ingesting it cannot change the buffered observation.</remarks>
     public bool Ingest(PmuSample sample)
     {
         ArgumentNullException.ThrowIfNull(sample);
-        if (sample.TimeUtc.Kind == DateTimeKind.Local) sample = sample with { TimeUtc = sample.TimeUtc.ToUniversalTime() };
-        if (sample.Phasors is not null) sample = sample with { Phasors = (Phasor[])sample.Phasors.Clone() };
         long key = sample.TimeUtc.Ticks;
         // GR-806: a sample within one tick of the last emitted instant belongs to that emitted superframe (it would have
         // joined it), so it is late too.
@@ -134,11 +124,9 @@ public sealed class PhasorDataConcentrator
 
     /// <summary>Emit, in time order, every buffered instant that has fallen more than the wait-window behind
     /// <paramref name="watermark"/> (the newest instant seen, or wall time). Emitted instants are removed.</summary>
-    public IReadOnlyList<PdcSuperframe> Flush(DateTime watermark) => FlushThrough(watermark.Ticks - _waitWindow.Ticks);
-
-    // Emit every bucket whose latest tick is at or before 'cutoff' (see Flush).
-    private List<PdcSuperframe> FlushThrough(long cutoff)
+    public IReadOnlyList<PdcSuperframe> Flush(DateTime watermark)
     {
+        long cutoff = watermark.Ticks - _waitWindow.Ticks;
         var ready = new List<PdcSuperframe>();
         var emittedKeys = new List<long>();
 
@@ -163,8 +151,5 @@ public sealed class PhasorDataConcentrator
     }
 
     /// <summary>Emit every remaining buffered instant regardless of the wait-window (end of stream).</summary>
-    /// <remarks>#1392: an unconditional drain. It used to be Flush(DateTime.MaxValue), whose cutoff (the latest DateTime
-    /// less the wait window) fell before every sample for a window as long as TimeSpan.MaxValue, so nothing drained.
-    /// For any shorter window every buffered instant was already at or before that cutoff, so the result is the same.</remarks>
-    public IReadOnlyList<PdcSuperframe> FlushAll() => FlushThrough(long.MaxValue);
+    public IReadOnlyList<PdcSuperframe> FlushAll() => Flush(DateTime.MaxValue);
 }

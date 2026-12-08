@@ -108,7 +108,7 @@ public sealed class D2NominalFrequencyTests
         Assert.Equal(at60.UnstableAtZero, scaled50.UnstableAtZero);
         Assert.Equal(at60.PocketStableSteps, scaled50.PocketStableSteps);
         Assert.Equal(at60.Trials, scaled50.Trials);
-        Assert.Equal((161, (int?)162, (int?)null), (at60.StableSteps, at60.UnstableSteps, at60.PocketStableSteps));
+        Assert.Equal((275, (int?)276, (int?)279), (at60.StableSteps, at60.UnstableSteps, at60.PocketStableSteps));
     }
 
     /// <summary>R238: the RMS study and the RMS CCT default to the model's FrequencyHz, bit for bit the explicit value.</summary>

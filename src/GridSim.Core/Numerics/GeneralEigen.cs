@@ -51,9 +51,6 @@ public static class GeneralEigen
     /// under the old cap of 60 runs exactly the same arithmetic as before.</summary>
     public const int QrMaxIterationsPerEigenvalue = 60;
 
-    /// <summary>CBH-021: the band [2^-500, 2^500] inside which the terminal 2x2 block is solved unscaled.</summary>
-    private static readonly double BandLow = Math.ScaleB(1.0, -500), BandHigh = Math.ScaleB(1.0, 500);
-
     /// <summary>
     /// D1 (October 2026): the hard cap on Francis QR iterations spent on one eigenvalue before the decomposition fails
     /// loud, LAPACK dlahqr's ITMAX = 30 * max(10, n). Beyond <see cref="QrMaxIterationsPerEigenvalue"/> the iteration
@@ -109,44 +106,12 @@ public static class GeneralEigen
         RequireFinite(a, n);
 
         var h = (double[,])a.Clone();
-        // Sweep numerics2-007 / leftovers-006 (CBH-021 for the whole reduction): the Householder norms and the Francis
-        // shift polynomial are plain products, which under- or overflow when the entries are outside [2^-500, 2^500]
-        // (1e-170 skipped a reflector and returned another matrix's eigenvalues; 1e160 turned NaN and failed to converge).
-        // Such a matrix is reduced at the power-of-two scale that brings its largest entry to [1, 2) (exact: eigenvalues
-        // scale exactly) and the eigenvalues are scaled back. Every matrix inside the band is computed as before.
-        int k = OutOfBandExponent(MaxAbs(h, n), BandLow);
-        if (k != 0) ScaleInPlace(h, n, -k);
         Balance(h, n);
         HessenbergByHouseholder(h, n);
         (double[] wr, double[] wi) = Hqr(h, n);
         var e = new Complex[n];
-        for (int i = 0; i < n; i++)
-            e[i] = k == 0 ? new Complex(wr[i], wi[i]) : new Complex(Math.ScaleB(wr[i], k), Math.ScaleB(wi[i], k));
+        for (int i = 0; i < n; i++) e[i] = new Complex(wr[i], wi[i]);
         return e;
-    }
-
-    /// <summary>Sweep leftovers-007: <see cref="Decompose"/> works at a power-of-two scale when the matrix's largest entry
-    /// is below this (2^-20) or above 2^500. Inverse iteration's shift offset has an absolute floor of
-    /// <see cref="ShiftOffsetRelative"/> (the "+ 1" in max(scale, |mu| + 1)); far below unit scale that floor is the size
-    /// of the whole spectrum or more and the iteration cannot converge. Above it the offset is at most 1e-4 of the scale.</summary>
-    private static readonly double DecomposeBandLow = Math.ScaleB(1.0, -20);
-
-    // The exponent that brings max to [1, 2) when it is outside [low, 2^500]; 0 inside (or for 0).
-    private static int OutOfBandExponent(double max, double low)
-        => max > 0.0 && double.IsFinite(max) && (max < low || max > BandHigh) ? Math.ILogB(max) : 0;
-
-    private static double MaxAbs(double[,] a, int n)
-    {
-        double s = 0.0;
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) s = Math.Max(s, Math.Abs(a[i, j]));
-        return s;
-    }
-
-    private static void ScaleInPlace(double[,] a, int n, int exp)
-    {
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) a[i, j] = Math.ScaleB(a[i, j], exp);
     }
 
     /// <summary>Full decomposition: every eigenpair with biorthonormal left/right vectors, sorted by
@@ -177,7 +142,7 @@ public static class GeneralEigen
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++)
                 if (!double.IsFinite(a[i, j]))
-                    throw new InvalidOperationException(FormattableString.Invariant($"Eigenproblem matrix entry [{i},{j}] is {a[i, j]}; every entry must be finite (the Francis QR cannot converge on it)."));
+                    throw new InvalidOperationException($"Eigenproblem matrix entry [{i},{j}] is {a[i, j]}; every entry must be finite (the Francis QR cannot converge on it).");
     }
 
     internal static IReadOnlyList<Eigenpair> DecomposeWith(double[,] a, int inverseIterations, double biorthoTol,
@@ -187,25 +152,6 @@ public static class GeneralEigen
         if (a.GetLength(1) != n) throw new ArgumentException("matrix must be square.", nameof(a));
         if (n == 0) return Array.Empty<Eigenpair>();
         RequireFinite(a, n);
-
-        // Sweep leftovers-007 / numerics2-007: a matrix whose largest entry is outside [2^-20, 2^500] is decomposed at the
-        // power-of-two scale that brings it to [1, 2). The eigenvectors (unit right vectors, the rows of V^-1) do not
-        // depend on that scale; each eigenvalue and residual is scaled back exactly. Inside the band nothing changes.
-        int kd = OutOfBandExponent(MaxAbs(a, n), DecomposeBandLow);
-        if (kd != 0)
-        {
-            var scaled = (double[,])a.Clone();
-            ScaleInPlace(scaled, n, -kd);
-            IReadOnlyList<Eigenpair> inner = DecomposeWith(scaled, inverseIterations, biorthoTol, maxDegreeOfParallelism);
-            var back = new Eigenpair[inner.Count];
-            for (int i = 0; i < back.Length; i++)
-            {
-                Eigenpair q = inner[i];
-                back[i] = new Eigenpair(new Complex(Math.ScaleB(q.Value.Real, kd), Math.ScaleB(q.Value.Imaginary, kd)), q.Right, q.Left)
-                    { Residual = Math.ScaleB(q.Residual, kd) };
-            }
-            return back;
-        }
 
         Complex[] values = Eigenvalues(a);
         FrozenIntroSort.Sort(values, (x, y) =>   // frozen .NET 10 introsort: the tie order cannot move with the runtime
@@ -268,9 +214,9 @@ public static class GeneralEigen
                     double residual = EigenResidual(a, n, values[k], cols[k]);
                     if (!(residual <= NumericTolerances.EigenResidualRelativeTolerance * scale))   // NaN fails too
                         throw new DefectiveEigenproblemException(
-                            FormattableString.Invariant($"eigenvalue {values[k]} is repeated but its eigenspace has too few independent directions: the ") +
-                            FormattableString.Invariant($"deflated eigenvector leaves a residual |A v - lambda v| = {residual:E3}, above the tolerance ") +
-                            FormattableString.Invariant($"{NumericTolerances.EigenResidualRelativeTolerance * scale:E3}. A is defective, so biorthonormal ") +
+                            $"eigenvalue {values[k]} is repeated but its eigenspace has too few independent directions: the " +
+                            $"deflated eigenvector leaves a residual |A v - lambda v| = {residual:E3}, above the tolerance " +
+                            $"{NumericTolerances.EigenResidualRelativeTolerance * scale:E3}. A is defective, so biorthonormal " +
                             "participation is undefined.");
                 }
             }
@@ -282,10 +228,10 @@ public static class GeneralEigen
         for (int k = 0; k < n; k++)
         {
             if (!double.IsFinite(values[k].Real) || !double.IsFinite(values[k].Imaginary))
-                throw new DefectiveEigenproblemException(FormattableString.Invariant($"eigenvalue {k} is not finite ({values[k]}); no eigen-decomposition."));
+                throw new DefectiveEigenproblemException($"eigenvalue {k} is not finite ({values[k]}); no eigen-decomposition.");
             for (int i = 0; i < n; i++)
                 if (!double.IsFinite(v[i, k].Real) || !double.IsFinite(v[i, k].Imaginary))
-                    throw new DefectiveEigenproblemException(FormattableString.Invariant($"the eigenvector of eigenvalue {values[k]} is not finite; no eigen-decomposition."));
+                    throw new DefectiveEigenproblemException($"the eigenvector of eigenvalue {values[k]} is not finite; no eigen-decomposition.");
         }
 
         // GR-033: biorthonormality (checked below) holds for ANY invertible V, so it says nothing about whether inverse
@@ -300,8 +246,8 @@ public static class GeneralEigen
             residuals[k] = EigenResidual(a, n, values[k], cols[k]);
             if (!(residuals[k] <= residualBound))   // written so a NaN fails
                 throw new DefectiveEigenproblemException(
-                    FormattableString.Invariant($"eigenvalue {values[k]}: inverse iteration did not converge to an eigenvector: |A v - lambda v| = ") +
-                    FormattableString.Invariant($"{residuals[k]:E3} exceeds {residualBound:E3} after {inverseIterations} iterations."));
+                    $"eigenvalue {values[k]}: inverse iteration did not converge to an eigenvector: |A v - lambda v| = " +
+                    $"{residuals[k]:E3} exceeds {residualBound:E3} after {inverseIterations} iterations.");
         }
 
         // W = V^-1 (rows are the left eigenvectors, biorthonormal to V's columns). Singular V => defective.
@@ -329,8 +275,8 @@ public static class GeneralEigen
             double biorthoBound = Math.Max(biorthoTol, BiorthonormalitySlack);
             if (!((c - Complex.One).Magnitude <= biorthoBound))   // written so a NaN fails
                 throw new DefectiveEigenproblemException(
-                    FormattableString.Invariant($"eigenvalue {values[k]} failed biorthonormality: |psi^H phi - 1| = {(c - Complex.One).Magnitude:E3} ") +
-                    FormattableString.Invariant($"exceeds {biorthoBound:E3} (|psi^H phi| = {c.Magnitude:E3})."));
+                    $"eigenvalue {values[k]} failed biorthonormality: |psi^H phi - 1| = {(c - Complex.One).Magnitude:E3} " +
+                    $"exceeds {biorthoBound:E3} (|psi^H phi| = {c.Magnitude:E3}).");
             pairs[k] = new Eigenpair(values[k], right, left) { Residual = residuals[k] };   // GR-033
         }
         return pairs;
@@ -604,36 +550,6 @@ public static class GeneralEigen
                     double w = a[nn, nn - 1] * a[nn - 1, nn];
                     if (l == nn - 1)
                     {
-                        // CBH-021 (bug hunt 2026-11-28): w = a10 a01 and p0^2 under- or overflow when the block's entries are
-                        // outside [2^-500, 2^500] although its eigenvalues are representable ([[0, -s], [s, 0]] gave 0, 0 at
-                        // s = 1e-170 and +-inf i at 1e160). Such a block is solved at the power-of-two scale that brings its
-                        // largest entry to [1, 2) (exact) and scaled back; every block inside the band is computed as before.
-                        double blockMax = Math.Max(Math.Max(Math.Abs(x), Math.Abs(y)), Math.Max(Math.Abs(a[nn, nn - 1]), Math.Abs(a[nn - 1, nn])));
-                        int k2 = blockMax > 0.0 && double.IsFinite(blockMax) && (blockMax < BandLow || blockMax > BandHigh) ? Math.ILogB(blockMax) : 0;
-                        if (k2 != 0)
-                        {
-                            double xs = Math.ScaleB(x, -k2), ys = Math.ScaleB(y, -k2);
-                            double ws = Math.ScaleB(a[nn, nn - 1], -k2) * Math.ScaleB(a[nn - 1, nn], -k2);
-                            double ps = 0.5 * (ys - xs);
-                            double qs = ps * ps + ws;
-                            double zs = Math.Sqrt(Math.Abs(qs));
-                            x += t;
-                            if (qs >= 0.0)
-                            {
-                                zs = ps + CopySign(zs, ps);
-                                wr[nn - 1] = wr[nn] = x + Math.ScaleB(zs, k2);
-                                if (zs != 0.0) wr[nn] = x - Math.ScaleB(ws / zs, k2);
-                                wi[nn - 1] = wi[nn] = 0.0;
-                            }
-                            else
-                            {
-                                wr[nn - 1] = wr[nn] = x + Math.ScaleB(ps, k2);
-                                double zi = Math.ScaleB(zs, k2);
-                                wi[nn] = zi; wi[nn - 1] = -zi;
-                            }
-                            nn -= 2;
-                            continue;
-                        }
                         double p0 = 0.5 * (y - x);
                         double q0 = p0 * p0 + w;
                         double z0 = Math.Sqrt(Math.Abs(q0));
@@ -737,12 +653,9 @@ public static class GeneralEigen
     }
 
     // Inverse iteration on (A - mu I) for the right vector (R090: the unused A^T / left-vector branch is removed;
-    // left vectors come from V^-1). Uses the shared dense complex LU. The regularisation is the shift offset below, not
-    // the LU's pivot clamp: at a pivot clamped as near-singular, DenseComplexLu.Solve sets that solution component to
-    // ZERO (the fault-study rule, R285), which removes the very direction inverse iteration wants, rather than dividing by
-    // a perturbed pivot as Wilkinson's treatment does (#226). With the 1e-10 offset a clamped pivot needs a (near-)
-    // defective eigenvalue; the guard is the biorthonormality / residual assertion in Decompose, which fails such a vector
-    // unless a neighbouring direction happens to meet its tolerance (not shown on any case so far).
+    // left vectors come from V^-1). Uses the shared dense complex LU (its near-singular pivot clamp is exactly the
+    // regularisation inverse iteration relies on when mu sits on an eigenvalue); the honest guard is the
+    // biorthonormality assertion in Decompose, not this solve.
     // deflateAgainst (R033): null for the plain iteration (unchanged arithmetic). Otherwise an orthonormal basis
     // of eigenvectors already found for copies of the same repeated eigenvalue; the start vector and every
     // iterate are projected off that basis, so the iteration converges to an eigenvector of the eigenspace

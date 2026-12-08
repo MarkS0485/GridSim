@@ -19,25 +19,20 @@ public sealed class LatticePmf
     /// <summary>Maximum cells of one mass function (refusal above).</summary>
     public const int MaxCells = 4_000_000;
 
-    /// <summary>#637: maximum multiply-adds (cell pairs) of one convolution (refusal above).</summary>
-    public const long MaxConvolutionProducts = 10_000_000_000;
-
     /// <summary>The lattice step (above 0).</summary>
     public double Step { get; }
     /// <summary>The lattice origin: the value of index 0.</summary>
     public double Constant { get; }
     /// <summary>The lattice index of <see cref="Mass"/>[0].</summary>
     public long FirstIndex { get; }
-    private readonly double[] _mass;
-
-    /// <summary>The cell masses, in index order. #634: a read-only view; the validated masses cannot be changed through it.</summary>
-    public ReadOnlySpan<double> Mass => _mass;
+    /// <summary>The cell masses, in index order.</summary>
+    public double[] Mass { get; }
     /// <summary>True while every term was discrete and landed on the lattice: the masses are exact atoms, not cells.</summary>
     public bool AtomsExact { get; }
 
     private LatticePmf(double step, double constant, long first, double[] mass, bool atomsExact)
     {
-        Step = step; Constant = constant; FirstIndex = first; _mass = mass; AtomsExact = atomsExact;
+        Step = step; Constant = constant; FirstIndex = first; Mass = mass; AtomsExact = atomsExact;
     }
 
     /// <summary>A point mass at <paramref name="value"/> (lattice origin at the value).</summary>
@@ -63,7 +58,6 @@ public sealed class LatticePmf
             foreach ((double v, double p) in d.Atoms)
             {
                 double pos = scale * v / step;
-                RequireIndex(pos);
                 long k = (long)Math.Round(pos, MidpointRounding.AwayFromZero);
                 if (Math.Abs(pos - k) > 1e-9) exact = false;
                 cells[k] = cells.GetValueOrDefault(k) + p;
@@ -78,7 +72,6 @@ public sealed class LatticePmf
         double xa = d.Quantile(1e-13), xb = d.Quantile(1.0 - 1e-13);
         double ta = scale * xa, tb = scale * xb;
         double tlo = Math.Min(ta, tb), thi = Math.Max(ta, tb);
-        RequireIndex(tlo / step); RequireIndex(thi / step);
         long kmin = (long)Math.Round(tlo / step, MidpointRounding.AwayFromZero);
         long kmax = (long)Math.Round(thi / step, MidpointRounding.AwayFromZero);
         RequireSize(kmax - kmin + 1);
@@ -94,19 +87,6 @@ public sealed class LatticePmf
         return new LatticePmf(step, 0.0, kmin, m, false);
     }
 
-    /// <summary>CBH-024 (bug hunt 2026-11-28): the largest lattice index, 2^53. Up to it every index is a double exactly, so
-    /// the value Constant + index x step and the mean are formed from the true index. Beyond it the conversion rounded the
-    /// index (a point mass at 1 on a 1e-19 step saturated at long.MaxValue, mean 0.92) and a convolution's index sum could
-    /// wrap; such a lattice is refused (use a coarser step).</summary>
-    internal const double MaxIndex = 9007199254740992.0;
-
-    private static void RequireIndex(double position)
-    {
-        if (!(Math.Abs(position) <= MaxIndex))
-            throw DomainRefusal.Mark(new InvalidOperationException(FormattableString.Invariant(
-                $"The lattice index {position:R} is beyond 2^53, where an index is no longer exact; use a coarser step.")));
-    }
-
     private static void RequireSize(long cells)
     {
         if (cells > MaxCells)
@@ -119,29 +99,20 @@ public sealed class LatticePmf
     {
         ArgumentNullException.ThrowIfNull(other);
         if (other.Step != Step) throw new ArgumentException("The lattices must share one step.");
-        long n = _mass.Length + (long)other._mass.Length - 1;
+        long n = Mass.Length + (long)other.Mass.Length - 1;
         RequireSize(n);
-        // #637: the output size alone does not bound the work: two 2-million-cell inputs make a 4-million-cell output
-        // after 4e12 multiply-adds. The pair count is bounded too (refusal above, as for the size).
-        if ((long)_mass.Length * other._mass.Length > MaxConvolutionProducts)
-            throw DomainRefusal.Mark(new InvalidOperationException(FormattableString.Invariant(
-                $"The convolution of {_mass.Length} by {other._mass.Length} cells exceeds the {MaxConvolutionProducts} multiply-add limit; use a coarser step or fewer cells per standard deviation.")));
-        // CBH-024: each first index is at most 2^53 in size, so the sum and the last index cannot overflow a long here.
-        RequireIndex(FirstIndex + (double)other.FirstIndex);
-        RequireIndex(FirstIndex + (double)other.FirstIndex + (n - 1));
         var r = new double[n];
-        double[] om = other._mass;
-        for (int i = 0; i < _mass.Length; i++)
+        for (int i = 0; i < Mass.Length; i++)
         {
-            double a = _mass[i];
+            double a = Mass[i];
             if (a == 0.0) continue;
-            for (int j = 0; j < om.Length; j++) r[i + j] += a * om[j];
+            for (int j = 0; j < other.Mass.Length; j++) r[i + j] += a * other.Mass[j];
         }
         return new LatticePmf(Step, Constant + other.Constant, FirstIndex + other.FirstIndex, r, AtomsExact && other.AtomsExact);
     }
 
     /// <summary>The same distribution shifted by <paramref name="delta"/> (a constant added to the sum).</summary>
-    public LatticePmf Shift(double delta) => new(Step, Constant + delta, FirstIndex, _mass, AtomsExact);
+    public LatticePmf Shift(double delta) => new(Step, Constant + delta, FirstIndex, Mass, AtomsExact);
 
     /// <summary>The mean.</summary>
     public double Mean
@@ -149,7 +120,7 @@ public sealed class LatticePmf
         get
         {
             double s = 0.0;
-            for (int i = 0; i < _mass.Length; i++) s += _mass[i] * i;
+            for (int i = 0; i < Mass.Length; i++) s += Mass[i] * i;
             return Constant + (FirstIndex + s) * Step;
         }
     }
@@ -160,9 +131,9 @@ public sealed class LatticePmf
         get
         {
             double m = 0.0;
-            for (int i = 0; i < _mass.Length; i++) m += _mass[i] * i;
+            for (int i = 0; i < Mass.Length; i++) m += Mass[i] * i;
             double v = 0.0;
-            for (int i = 0; i < _mass.Length; i++) v += _mass[i] * (i - m) * (i - m);
+            for (int i = 0; i < Mass.Length; i++) v += Mass[i] * (i - m) * (i - m);
             return v * Step * Step;
         }
     }
@@ -180,19 +151,19 @@ public sealed class LatticePmf
         if (AtomsExact)
         {
             double eps = 1e-9 * Step, c = 0.0;
-            for (int i = 0; i < _mass.Length; i++)
+            for (int i = 0; i < Mass.Length; i++)
             {
-                if (ValueAt(FirstIndex + i) <= x + eps) c += _mass[i]; else break;
+                if (ValueAt(FirstIndex + i) <= x + eps) c += Mass[i]; else break;
             }
             return Math.Min(1.0, c);
         }
         double pos = (x - Constant) / Step - FirstIndex + 0.5;   // in cell units: cell i spans [i, i + 1)
         if (pos <= 0.0) return 0.0;
-        if (pos >= _mass.Length) return 1.0;
+        if (pos >= Mass.Length) return 1.0;
         int cell = (int)Math.Floor(pos);
         double cum = 0.0;
-        for (int i = 0; i < cell; i++) cum += _mass[i];
-        return Math.Min(1.0, cum + (pos - cell) * _mass[cell]);
+        for (int i = 0; i < cell; i++) cum += Mass[i];
+        return Math.Min(1.0, cum + (pos - cell) * Mass[cell]);
     }
 
     /// <summary>P(Y &gt; x).</summary>
@@ -206,23 +177,23 @@ public sealed class LatticePmf
         double cum = 0.0;
         if (AtomsExact)
         {
-            for (int i = 0; i < _mass.Length; i++)
+            for (int i = 0; i < Mass.Length; i++)
             {
-                cum += _mass[i];
-                if (cum >= p - 1e-15 && _mass[i] > 0.0) return ValueAt(FirstIndex + i);
+                cum += Mass[i];
+                if (cum >= p - 1e-15 && Mass[i] > 0.0) return ValueAt(FirstIndex + i);
             }
-            return ValueAt(FirstIndex + _mass.Length - 1);
+            return ValueAt(FirstIndex + Mass.Length - 1);
         }
-        for (int i = 0; i < _mass.Length; i++)
+        for (int i = 0; i < Mass.Length; i++)
         {
-            double next = cum + _mass[i];
-            if (next >= p && _mass[i] > 0.0)
+            double next = cum + Mass[i];
+            if (next >= p && Mass[i] > 0.0)
             {
-                double frac = (p - cum) / _mass[i];
+                double frac = (p - cum) / Mass[i];
                 return Constant + (FirstIndex + i - 0.5 + frac) * Step;
             }
             cum = next;
         }
-        return Constant + (FirstIndex + _mass.Length - 0.5) * Step;
+        return Constant + (FirstIndex + Mass.Length - 0.5) * Step;
     }
 }

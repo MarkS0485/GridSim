@@ -14,16 +14,12 @@ public static class DeterministicParallel
 {
     /// <summary>Run <paramref name="body"/> for every index in [0, <paramref name="count"/>) in parallel; rethrow the
     /// exception of the lowest failing index unwrapped, if any failed.</summary>
-    public static void For(int count, Action<int> body) => For(count, new ParallelOptions(), body);
-
-    /// <summary>The same, with <paramref name="options"/> (such as a degree of parallelism) for the loop.</summary>
-    public static void For(int count, ParallelOptions options, Action<int> body)
+    public static void For(int count, Action<int> body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         var errors = new Exception?[count];
-        Parallel.For(0, count, options, i =>
+        Parallel.For(0, count, i =>
         {
             try { body(i); }
             catch (Exception ex) { errors[i] = ex; }

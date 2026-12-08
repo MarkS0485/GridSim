@@ -217,27 +217,17 @@ public class DashboardModel : ObservableModel
             cur.Add("NC");
             if (!_raised.Contains("NC")) AddAlarm("POWER FLOW DID NOT CONVERGE - state not valid", ColourRamps.Loading(1.1));
         }
-        if (converged)
-        {
-            foreach (BoundaryFlow b in boundaries)
-                if (b.Overloaded)
-                {
-                    string k = "BND:" + b.Name;
-                    cur.Add(k);
-                    if (!_raised.Contains(k)) AddAlarm($"{b.Name} OVERLOAD {b.LoadingPercent:F0}%", ColourRamps.Loading(1.1));
-                }
-            if (!inBand)
+        foreach (BoundaryFlow b in boundaries)
+            if (b.Overloaded)
             {
-                cur.Add("V");
-                if (!_raised.Contains("V")) AddAlarm($"VOLTAGE {vmin:F2}-{vmax:F2} pu", ColourRamps.Loading(0.8));
+                string k = "BND:" + b.Name;
+                cur.Add(k);
+                if (!_raised.Contains(k)) AddAlarm($"{b.Name} OVERLOAD {b.LoadingPercent:F0}%", ColourRamps.Loading(1.1));
             }
-        }
-        else
+        if (!inBand)
         {
-            // #907: an unconverged iterate raises no overload or voltage alarm, and the onsets already raised are held as
-            // they were, so the next converged frame judges them afresh against the last valid state.
-            foreach (string k in _raised)
-                if (k != "NC") cur.Add(k);
+            cur.Add("V");
+            if (!_raised.Contains("V")) AddAlarm($"VOLTAGE {vmin:F2}-{vmax:F2} pu", ColourRamps.Loading(0.8));
         }
         _raised = cur;
 
@@ -279,12 +269,7 @@ public class DashboardModel : ObservableModel
         // Demand vs online capacity: how much headroom of dispatchable plant is left.
         double capacityMw = model.Generators.Where(g => g.Pg > 0).Sum(g => g.Pmax);
         double marginMw = capacityMw - f.DemandMw;
-        // #906: an online unit with no upper limit (Pmax = +infinity, the valid "no limit") makes the capacity unbounded:
-        // it is said so, never shown as infinite headroom or a share of "Infinity GW".
-        bool unbounded = double.IsPositiveInfinity(capacityMw);
-        if (unbounded) capacityMw = 0;
-        DemandNote = unbounded ? "online capacity unbounded (a unit has no upper limit)"
-            : capacityMw > 0
+        DemandNote = capacityMw > 0
             ? $"{marginMw / 1000.0:+0.0;-0.0;0.0} GW headroom to {capacityMw / 1000.0:F1} GW online capacity"
             : " - ";
         // SimFrame.GenerationMw is the sum of POSITIVE NET BUS INJECTIONS (Core LiveSim), not the sum of generator

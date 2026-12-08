@@ -43,8 +43,7 @@ public sealed class SessionManager
 
     /// <summary>The bridge sources a <c>bridge:&lt;case&gt;@&lt;source&gt;</c> id may name, in the order the
     /// refusal message lists them. Anything else is refused (D-DOC-077), never replaced by <c>presolved</c>.</summary>
-    /// <remarks>#913: a read-only view; a caller cannot cast it back to an array and widen the accepted sources.</remarks>
-    public static readonly IReadOnlyList<string> BridgeSources = Array.AsReadOnly(new[] { "presolved", "estimated", "live", "solves", "raw" });
+    public static readonly IReadOnlyList<string> BridgeSources = new[] { "presolved", "estimated", "live", "solves", "raw" };
 
     private readonly CaseCatalog _catalog;
     private readonly string? _bridgeEndpoint;
@@ -70,7 +69,6 @@ public sealed class SessionManager
     /// keeps none. Bridge sessions record each reconnect attempt and give-up through it (<c>AvailabilityDegraded</c>).</summary>
     public Action<GridSim.Core.Diagnostics.SecurityEventKind, string>? SecurityAudit { get; set; }
     private readonly CycleOptions? _cycleOptions;
-    private readonly AcceleratorTierOptions? _accelOptions;   // experiment/accel-tier: null = no bulk tier (the default)
     private int _counter;
 
     // D-DOC-076: sessions alive now. Raised by Reserve before a session is built and lowered exactly once when it is
@@ -112,44 +110,8 @@ public sealed class SessionManager
             if (config.GetValue<int?>("Cycle:Workers") is { } wk) o = o with { Workers = Math.Max(1, wk) };
             if (config.GetValue<int?>("Cycle:Shards") is { } sh) o = o with { NMinus1Shards = Math.Max(1, sh) };
             _cycleOptions = o;
-            _accelOptions = ReadAcceleratorTier(config);
         }
     }
-
-    /// <summary>
-    /// experiment/accel-tier: the bulk tier for live sessions, OFF unless <c>Cycle:Accelerator:Enabled=true</c>.
-    /// <c>Cycle:Accelerator:Mode</c> is <c>n2</c> (default) or <c>n11</c>; <c>Cycle:Accelerator:ChunkRows</c> the chunk size.
-    /// The web host references Core only, so the screen runs the CPU reference on the lane thread (one core, below-normal
-    /// priority) unless a host sets <see cref="AcceleratorBackendFactory"/> before sessions start. Each live session gets
-    /// its own tier. A bad value stops the host at start-up rather than silently meaning "off".
-    /// </summary>
-    private static AcceleratorTierOptions? ReadAcceleratorTier(IConfiguration config)
-    {
-        if (!(config.GetValue<bool?>("Cycle:Accelerator:Enabled") ?? false)) return null;
-        string mode = config["Cycle:Accelerator:Mode"] ?? "n2";
-        var o = new AcceleratorTierOptions
-        {
-            Mode = mode.Trim().ToLowerInvariant() switch
-            {
-                "n2" or "n-2" => GridSim.Core.Analysis.Contingency.PairScreenMode.NMinus2,
-                "n11" or "n-1-1" => GridSim.Core.Analysis.Contingency.PairScreenMode.NMinus1Minus1,
-                _ => throw new InvalidOperationException($"Cycle:Accelerator:Mode '{mode}' is not one of n2, n11."),
-            },
-        };
-        if (config.GetValue<int?>("Cycle:Accelerator:ChunkRows") is { } rows)
-            o = rows >= 1 ? o with { ChunkRows = rows }
-                : throw new InvalidOperationException($"Cycle:Accelerator:ChunkRows must be at least 1 (got {rows}).");
-        return o;
-    }
-
-    /// <summary>experiment/accel-tier: a device backend for the bulk tier (e.g. GridSim.Gpu's), set by the host before the
-    /// first session. Null = the CPU reference. Ignored unless <c>Cycle:Accelerator:Enabled</c>.</summary>
-    public Func<GridSim.Core.Analysis.Contingency.IPairScreenBackend>? AcceleratorBackendFactory { get; set; }
-
-    private AcceleratorTierOptions? AcceleratorFor() =>
-        _accelOptions is null ? null
-        : AcceleratorBackendFactory is { } f ? _accelOptions with { BackendFactory = f, BackendLabel = "device" }
-        : _accelOptions;
 
     /// <summary>
     /// Check the bridge endpoint at start-up and build the client settings every bridge session uses. The client
@@ -299,8 +261,7 @@ public sealed class SessionManager
 
     /// <summary>N346: the raw replays a replay-only instance serves when <see cref="ReplayCasesSetting"/> is not set:
     /// gb-full alone, the public replay it was built for (the case <see cref="RawLandingCaseId"/> opens).</summary>
-    /// <remarks>#913: read-only, like <see cref="ReplayCases"/>: the replay-only allow-list cannot be changed after start-up.</remarks>
-    public static readonly IReadOnlyList<string> DefaultReplayCases = Array.AsReadOnly(new[] { "gb-full" });
+    public static readonly IReadOnlyList<string> DefaultReplayCases = new[] { "gb-full" };
 
     /// <summary>N346: the remote cases whose raw replay this instance serves when it is replay-only, in the order
     /// configured (<see cref="ReplayCasesSetting"/>; default <see cref="DefaultReplayCases"/>). The first is where the
@@ -337,7 +298,7 @@ public sealed class SessionManager
                     $"GridSim.Web: configuration setting {ReplayCasesSetting} names '{name}' twice; it is '{raw}'.");
             cases.Add(name);
         }
-        return cases.AsReadOnly();   // #913: not the List itself, which a caller could cast back and change
+        return cases;
     }
 
     /// <summary>
@@ -461,8 +422,7 @@ public sealed class SessionManager
 
         GridModel model = _catalog.LoadModel(caseId);
         bool holdSteady = e.Kind is CaseKind.BuiltIn or CaseKind.Matpower;
-        return SimSession.CreateLive(sid, e.Id, e.Label, model, holdSteady, cycleOptions: _cycleOptions, solver: solver,
-            accelerator: AcceleratorFor());
+        return SimSession.CreateLive(sid, e.Id, e.Label, model, holdSteady, cycleOptions: _cycleOptions, solver: solver);
     }
 
     /// <summary>D-DOC-076: take one session slot, or refuse when the cap is reached. Increment first, then check, so

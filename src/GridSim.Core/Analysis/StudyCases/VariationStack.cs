@@ -25,12 +25,7 @@ public sealed record VariationSet(IReadOnlyList<Variation> Variations, IReadOnly
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (Variation v in Variations)
-        {
             if (!seen.Add(v.Id)) throw new StudyCaseException($"Duplicate variation ID '{v.Id}'.");
-            // #1432: the prefix names the generated scenario projects; a variation under it could take a scenario's ID.
-            if (v.Id.StartsWith(ScenarioExpander.ProjectPrefix, StringComparison.Ordinal))
-                throw new StudyCaseException($"Variation ID '{v.Id}' starts with '{ScenarioExpander.ProjectPrefix}', which is reserved for the scenario projects.");
-        }
         var listed = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in Order)
         {

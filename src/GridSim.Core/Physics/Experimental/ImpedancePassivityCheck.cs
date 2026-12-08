@@ -59,8 +59,8 @@ public static class ImpedancePassivityCheck
             passive ? LawStatus.Constitutive : LawStatus.Violated,
             Math.Max(0.0, -minRe), "pu", tol,
             passive
-                ? FormattableString.Invariant($"driving-point Re(Z) >= {minRe:E2} pu at bus {busId} over the swept band (positive-real){skippedNote}")
-                : FormattableString.Invariant($"NON-PASSIVE driving-point: min Re(Z) = {minRe:E2} pu at {atF:F2} Hz, bus {busId}{skippedNote}"));
+                ? $"driving-point Re(Z) >= {minRe:E2} pu at bus {busId} over the swept band (positive-real){skippedNote}"
+                : $"NON-PASSIVE driving-point: min Re(Z) = {minRe:E2} pu at {atF:F2} Hz, bus {busId}{skippedNote}");
     }
 
     /// <summary>
@@ -71,18 +71,12 @@ public static class ImpedancePassivityCheck
     /// </summary>
     public static LawResult AuditConverterNonPassiveBand(IConverterImpedanceModel conv, IReadOnlyList<double> fHz)
     {
-        // protection-025 (#262): an empty band is NotApplicable (it read "passive over the swept band"), and a NaN real
-        // part wins the minimum as -Infinity, as in AuditGridPassivity (it was skipped by '<').
-        if (fHz.Count == 0)
-            return new LawResult(PhysicsCheckRegistry.ConverterNonPassiveBandLaw, PhysicsCheckRegistry.ExperimentalLaws[PhysicsCheckRegistry.ConverterNonPassiveBandLaw],
-                "a grid-following converter presents Re(Y_conv) < 0 around the PLL bandwidth",
-                LawStatus.NotApplicable, 0.0, "pu", 0.0, "no frequency swept: nothing to judge");
         double minRe = double.PositiveInfinity;
         double atF = double.NaN;
         foreach (double f in fHz)
         {
             Complex y = conv.PositiveSequenceAdmittance(2.0 * Math.PI * f);
-            if (!(y.Real >= minRe)) { minRe = double.IsNaN(y.Real) ? double.NegativeInfinity : y.Real; atF = f; }
+            if (y.Real < minRe) { minRe = y.Real; atF = f; }
         }
         if (double.IsPositiveInfinity(minRe)) minRe = 0.0;
         bool hasBand = minRe < 0.0;
@@ -90,7 +84,7 @@ public static class ImpedancePassivityCheck
             "a grid-following converter presents Re(Y_conv) < 0 around the PLL bandwidth",
             LawStatus.Constitutive, Math.Max(0.0, -minRe), "pu", 0.0,
             hasBand
-                ? FormattableString.Invariant($"non-passive band: min Re(Y_conv) = {minRe:E2} pu at {atF:F2} Hz (adjudicated by the Nyquist test)")
-                : FormattableString.Invariant($"converter is passive over the swept band (min Re(Y_conv) = {minRe:E2} pu)"));
+                ? $"non-passive band: min Re(Y_conv) = {minRe:E2} pu at {atF:F2} Hz (adjudicated by the Nyquist test)"
+                : $"converter is passive over the swept band (min Re(Y_conv) = {minRe:E2} pu)");
     }
 }

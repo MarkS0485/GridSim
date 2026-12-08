@@ -67,7 +67,6 @@ public sealed class AverageValueConverter : NodalElement, IConverterModel
     internal override void Validate(double dt, int nodeCount)
     {
         foreach (int a in _ac) if (a >= nodeCount) throw new ArgumentException("an AC node is out of range");
-        CheckNodes(nodeCount, _p, _n);     // #618: the DC terminals too
     }
 
     internal override void PrepareStep(double t, double dt)

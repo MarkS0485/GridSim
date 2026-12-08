@@ -45,18 +45,8 @@ internal static partial class RpcCommand
     /// <summary>The protocol label carried by every response.</summary>
     public const string Protocol = "gridsim-rpc/1";
 
-    /// <summary>The largest run-verb <c>timeout_s</c>: Process.WaitForExit takes int milliseconds (cli-b-002).</summary>
-    internal const double MaxTimeoutSeconds = int.MaxValue / 1000.0;
-
     /// <summary>The longest request line accepted, in characters.</summary>
     public const int MaxLineChars = 16 * 1024 * 1024;
-
-    /// <summary>
-    /// #1421: the most requests one JSON-RPC batch may hold. The line cap bounds the characters, not the answers: a 16 Mi
-    /// character batch of tiny requests became hundreds of thousands of retained responses. A larger batch is refused whole
-    /// (Invalid Request), before any of its requests runs; send several batches instead.
-    /// </summary>
-    public const int MaxBatchRequests = 1024;
 
     internal static readonly string[] Operations = ["hello", "load", "release", "solve", "stats", "run-verb", "line-constants", "shutdown"];
 
@@ -73,31 +63,6 @@ internal static partial class RpcCommand
         public GridSim.Core.Api.CaseEditor? Editor { get; set; }
         /// <summary>Protocol level 2: the pf solve of the current revision, for the branch flow attributes.</summary>
         public (int Revision, PowerFlowResult Result)? Flows { get; set; }
-        /// <summary>cli-b-021 (#211): the RAW controls the host's switches kept for this case at load (switched shunts, area
-        /// interchange, remote voltage control), which pf applies and the rpc solve does not; null when there are none.</summary>
-        public string? UnappliedControls { get; init; }
-    }
-
-    /// <summary>cli-b-021 (#211): what <see cref="Gated"/> kept for <paramref name="model"/> under --shunt-control,
-    /// --area-control or --remote-vreg, in words; null when it kept nothing.</summary>
-    private static string? RawControlsOf(GridModel model)
-    {
-        var parts = new List<string>();
-        if (Gated.ShuntsOf(model) is { Count: > 0 }) parts.Add("regulating switched shunts (--shunt-control)");
-        if (Gated.AreasOf(model) is { Areas.Count: > 0 }) parts.Add("area interchange control (--area-control)");
-        if (Gated.RemoteControlsOf(model) is { Count: > 0 }) parts.Add("remote voltage controls (--remote-vreg)");
-        return parts.Count == 0 ? null : string.Join(", ", parts);
-    }
-
-    /// <summary>cli-b-021 (#211): the rpc solve is the bare engine (the pf default options); pf wraps it in the control
-    /// loops of these RAW controls, so a solve here would give other numbers (and exit 0 where pf says 3). Refused, naming
-    /// them, rather than answered as 'the pf solve'.</summary>
-    private static void RefuseUnappliedControls(HeldCase held)
-    {
-        if (held.UnappliedControls is string what)
-            throw new RpcError("not-supported",
-                $"the case carries {what}, which pf applies and the rpc solve does not, so its numbers would not be pf's; "
-                + "start the host without that switch, or run pf through run-verb.", CliExit.Usage, held.Sha);
     }
 
     /// <summary>An operation failed: <see cref="Exit"/> is the CLI exit-code equivalent.</summary>
@@ -125,11 +90,10 @@ internal static partial class RpcCommand
             {
                 case "--protocol":
                     // RC5 WP11: protocol level 2 (the object model) is opt-in; 1 (the default) is gridsim-rpc/1, byte for byte.
-                    // #443: "jsonrpc" is the JSON-RPC 2.0 framing of the level 2 operations (RpcJsonRpc.cs), opt-in too.
-                    if (i + 1 >= a.Count || a[i + 1].StartsWith("--", StringComparison.Ordinal)) return Usage("--protocol expected 1, 2 or jsonrpc but none was given");
+                    if (i + 1 >= a.Count || a[i + 1].StartsWith("--", StringComparison.Ordinal)) return Usage("--protocol expected 1 or 2 but none was given");
                     if (level != 0) return Usage("--protocol was given twice");
-                    level = a[++i] switch { "1" => 1, "2" => 2, "jsonrpc" => RpcProtocol.LevelJsonRpc, _ => -1 };
-                    if (level < 0) return Usage($"--protocol expected 1, 2 or jsonrpc but got '{a[i]}'");
+                    level = a[++i] switch { "1" => 1, "2" => 2, _ => -1 };
+                    if (level < 0) return Usage($"--protocol expected 1 or 2 but got '{a[i]}'");
                     break;
                 case "--listen":
                     if (i + 1 >= a.Count || a[i + 1].StartsWith("--", StringComparison.Ordinal)) return Usage("--listen expected host:port but none was given");
@@ -163,7 +127,7 @@ internal static partial class RpcCommand
         if (listen is null)
         {
             using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
-            new Session(baseDir, load, level: RpcProtocol.OperationLevel(level), jsonRpc: level == RpcProtocol.LevelJsonRpc).Serve(input, protocolOut);
+            new Session(baseDir, load, level: level).Serve(input, protocolOut);
             return CliExit.Ok;
         }
 
@@ -174,17 +138,6 @@ internal static partial class RpcCommand
         if (address is null) return Usage($"--listen host '{host}' is not an IP address or localhost");
         if (!IPAddress.IsLoopback(address))
         {
-            // #277 (owner's ruling 2026-11-30): GridSim's endpoint is local only. Beyond loopback it listens only on a private
-            // IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), and only with --allow-non-loopback; never on a public
-            // address or on every interface (0.0.0.0, ::). Exposure beyond that is the user's own set-up (a proxy), which
-            // GridSim does not support or secure.
-            if (!IsPrivateIPv4(address))
-            {
-                Console.Error.WriteLine($"error: rpc: refusing to listen on {host}: it is not a loopback address (127.0.0.0/8, ::1) or a private " +
-                    "IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, with --allow-non-loopback). GridSim's endpoint is local only; any " +
-                    "wider exposure (a proxy) is your own set-up, which GridSim does not support or secure.");
-                return CliExit.Usage;
-            }
             if (!allowRemote)
             {
                 Console.Error.WriteLine($"error: rpc: refusing to listen on {host}: it is not a loopback address, and the endpoint's token and data travel unencrypted. " +
@@ -215,11 +168,10 @@ internal static partial class RpcCommand
         using var onTerminate = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM, _ => RemoveTokenFile());
         using var onHangUp = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGHUP, _ => RemoveTokenFile());
         AppDomain.CurrentDomain.ProcessExit += (_, _) => RemoveTokenFile();
-        // R1-07: a connection must present its first request within RpcListenLimits.FirstRequestSeconds (so an idle peer
-        // cannot hold the single accept loop without the token), then may stay silent for --idle-seconds (default 120; 0
-        // never times out).
+        // R1-07: a connection must present its first request within FirstRequestSeconds (so an idle peer cannot hold the
+        // single accept loop without the token), then may stay silent for --idle-seconds (default 120; 0 never times out).
         int idleMs = (idleSeconds ?? DefaultIdleSeconds) * 1000;
-        int firstMs = RpcListenLimits.FirstRequestMs(idleMs);
+        int firstMs = idleMs == 0 ? FirstRequestSeconds * 1000 : Math.Min(FirstRequestSeconds * 1000, idleMs);
 
         try
         {
@@ -267,8 +219,8 @@ internal static partial class RpcCommand
                     void Idle() { if (authed) watch.Change(idleMs == 0 ? Timeout.Infinite : idleMs, Timeout.Infinite); }
                     try
                     {
-                        stop = new Session(baseDir, load, network: true, level: RpcProtocol.OperationLevel(level), token: token, onAuthenticated: Authenticated,
-                            onBusy: Busy, onIdle: Idle, jsonRpc: level == RpcProtocol.LevelJsonRpc).Serve(reader, writer);
+                        stop = new Session(baseDir, load, network: true, level: level, token: token, onAuthenticated: Authenticated,
+                            onBusy: Busy, onIdle: Idle).Serve(reader, writer);
                     }
                     catch (Exception ex) when (ex is IOException or ObjectDisposedException)
                     { /* the client went away, or its time ran out: the next connection gets a fresh session */ }
@@ -285,6 +237,9 @@ internal static partial class RpcCommand
 
     /// <summary>R1-07: the default of <c>--idle-seconds</c>, as <c>interpose</c> uses.</summary>
     internal const int DefaultIdleSeconds = 120;
+
+    /// <summary>R1-07: the time a new connection has to send its first (authenticating) request.</summary>
+    internal const int FirstRequestSeconds = 10;
 
     /// <summary>CLI-03: the folder of the <c>rpc --listen</c> token files, <c>GridSim/rpc</c> in the per-user local
     /// application-data folder (<c>%LOCALAPPDATA%</c> on Windows, whose permissions admit only the user; created 0700
@@ -313,29 +268,15 @@ internal static partial class RpcCommand
         // process id means nothing on another machine.
         string host = RpcTokenFiles.HostName(Environment.MachineName);
         // R4-06: also the 2.1.156-2.1.158 shape rpc-<pid>.token, which has no machine part (best effort: a process of that
-        // id that is not running here is taken as gone; #1420: and only once the file is past its time to live and owned by
-        // this user).
+        // id that is not running here is taken as gone).
         foreach (string old in Directory.EnumerateFiles(dir, "rpc-*.token"))
         {
             string fileName = Path.GetFileName(old);
-            int? current = RpcTokenFiles.Pid(fileName, host);
-            if ((current ?? RpcTokenFiles.MidShapePid(fileName, Environment.MachineName) ?? RpcTokenFiles.OldShapePid(fileName)) is not int pid || pid == Environment.ProcessId) continue;
+            if ((RpcTokenFiles.Pid(fileName, host) ?? RpcTokenFiles.MidShapePid(fileName, Environment.MachineName) ?? RpcTokenFiles.OldShapePid(fileName)) is not int pid || pid == Environment.ProcessId) continue;
             bool alive;
             try { using Process p = Process.GetProcessById(pid); alive = !p.HasExited; }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { alive = false; }
-            if (alive) continue;
-            // #1420: a legacy-shape file (no machine hash) may belong to a live host on another machine of a shared home:
-            // it is swept only when it is also past its time to live and owned by this user (RpcTokenFiles.LegacySweepable).
-            if (current is null)
-            {
-                DateTime written;
-                try { written = File.GetLastWriteTimeUtc(old); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-                if (!RpcTokenFiles.LegacySweepable(written, DateTime.UtcNow, GridSim.Core.IO.FileIdentity.StatusOf(old)?.OwnerUserId,
-                        GridSim.Core.IO.FileIdentity.CurrentUserId(), OperatingSystem.IsWindows()))
-                    continue;
-            }
-            try { File.Delete(old); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            if (!alive) { try { File.Delete(old); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
         }
         // R2-04: the machine, the process and a random part, so two hosts never share a name (the same process id on two
         // machines of a cluster, or a process id reused after a crash).
@@ -352,33 +293,6 @@ internal static partial class RpcCommand
         Console.Error.WriteLine("error: rpc: " + message);
         return CliExit.Usage;
     }
-
-    /// <summary>#277: a private IPv4 address (RFC 1918: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), also written as an
-    /// IPv4-mapped IPv6 address. 0.0.0.0, public addresses and every other IPv6 address are not.</summary>
-    internal static bool IsPrivateIPv4(IPAddress address)
-    {
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
-        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
-        byte[] b = address.GetAddressBytes();
-        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
-    }
-
-    /// <summary>#277 (owner's ruling 2026-11-30): the verbs run-verb (and a level 2 study) may run over --listen: an explicit
-    /// allow-list of the batch study verbs that read a case and write one result document. Anything not named here is refused
-    /// over --listen (it used to be a deny-list: every verb but interpose, licence, rpc and serve). Over stdio the caller is the
-    /// local user's own process and the list does not apply.</summary>
-    internal static readonly IReadOnlySet<string> ListenVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "pf", "dcpf", "dcopf", "acopf", "acopf-full", "acopf-opt", "acscopf", "cpf", "taps", "ptdf", "lodf", "losses", "zonal",
-        "nminus1", "n-1", "nminus2", "n-2", "n-1-1", "nminus1minus1", "sensitivity", "qv-curve", "pv-contingency", "dc-contingency",
-        "iec60909", "g74", "ansi-sc", "sc-dc", "sc-61363", "fault", "fault-line", "fault-series", "fault-simultaneous", "fault-level-n1", "sc-trace",
-        "protection-check", "protection-audit", "protection-eval", "protection-grade", "grade", "devices-check",
-        "modal-full", "freq", "cycle", "domains", "dist3ph", "dist3ph-mesh", "emt", "emt3", "line-constants",
-        "scuc", "scopf", "inertia-placement", "qsts", "hosting", "restore", "reconfig", "reduce", "substation-state",
-        "physics-check", "experimental", "validate", "convert", "pmu-ingest", "pmu-estimate",
-        "probabilistic", "reliability-network", "flicker", "filter-design", "harmonic-assess", "connection-assess", "grid-code",
-        "cgmes-export", "cgmes-conform", "cgmes-shacl", "study-case", "case-diff", "result-diff", "report",
-    };
 
     /// <summary>host:port, [IPv6]:port or a bare port (host 127.0.0.1); the port 0 to 65535 (0 lets the system choose).</summary>
     internal static bool TryParseListen(string text, out string host, out int port)
@@ -413,20 +327,12 @@ internal static partial class RpcCommand
     /// (R2-03: only a matching token authenticates; any other first frame ends the connection).</param>
     /// <param name="onBusy">Over <c>--listen</c>, called when a whole request line has been read (the idle watch stops).</param>
     /// <param name="onIdle">Over <c>--listen</c>, called when its response has been written (the idle watch starts).</param>
-    /// <param name="jsonRpc">#443: the JSON-RPC 2.0 framing (<c>--protocol jsonrpc</c>; RpcJsonRpc.cs) of the operations of
-    /// <paramref name="level"/> (2): each line is translated to a level 2 request and its answer rewritten.</param>
     private sealed partial class Session(string baseDir, Func<string, GridModel> load, bool network = false, int level = 1, string? token = null,
-        Action? onAuthenticated = null, Action? onBusy = null, Action? onIdle = null, bool jsonRpc = false)
+        Action? onAuthenticated = null, Action? onBusy = null, Action? onIdle = null)
     {
         private bool _authenticated;
 
-        private string ProtocolLabel => jsonRpc ? RpcProtocol.LabelJsonRpc : RpcProtocol.Label(level);
-
-        /// <summary>Over <c>--listen</c>, the first request that carries the token authenticates the connection (once).</summary>
-        private void MarkAuthenticated()
-        {
-            if (network && !_authenticated) { _authenticated = true; onAuthenticated?.Invoke(); }
-        }
+        private string ProtocolLabel => RpcProtocol.Label(level);
         private int Level => level;
         private string BaseDir => baseDir;
         private bool OnNetwork => network;
@@ -455,13 +361,9 @@ internal static partial class RpcCommand
                 if (line is null) return false;
                 if (!overLong && line.Trim().Length == 0) continue;   // a blank line is not a request
                 if (network) onBusy?.Invoke();
-                bool shutdown, fatal;
-                string? response = jsonRpc ? HandleJsonRpc(line, overLong, out shutdown, out fatal) : Handle(line, overLong, out shutdown, out fatal);
-                if (response is not null)   // #443: a JSON-RPC line of notifications only gets no answer
-                {
-                    output.WriteLine(response);
-                    output.Flush();
-                }
+                string response = Handle(line, overLong, out bool shutdown, out bool fatal);
+                output.WriteLine(response);
+                output.Flush();
                 if (network && !fatal) onIdle?.Invoke();
                 if (shutdown) return true;
                 if (network && fatal) return false;   // not this protocol: the connection ends here
@@ -531,7 +433,7 @@ internal static partial class RpcCommand
                         fatal = true;
                         throw new RpcError("unauthorised", "a request over --listen must carry the host's token as \"token\" (read it from the file that \"token_file\" names on the host's first output line).", CliExit.Usage);
                     }
-                    if (network) MarkAuthenticated();
+                    if (network && !_authenticated) { _authenticated = true; onAuthenticated?.Invoke(); }
                     if (req.TryGetProperty("id", out JsonElement idv))
                     {
                         if (idv.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.Null))
@@ -605,14 +507,10 @@ internal static partial class RpcCommand
 
         /// <summary>The values an argument may name a file by: the argument itself (or the value of <c>--flag=value</c>; a bare
         /// flag names none), split at commas, each trimmed.</summary>
-        /// <remarks>Sweep cli-b-001: only a <c>--</c> token is a flag. A single-dash token is a value to the CLI (FlagString
-        /// takes one, and the global check refuses only a dash followed by a letter), so "-../../x" names a path and is
-        /// confined like any other; it used to be skipped as a flag, and "-.." (an ordinary folder name) climbed out of the
-        /// working folder. A negative number or other value still resolves inside the folder and passes.</remarks>
         private static IEnumerable<string> Pieces(string arg)
         {
             string v;
-            if (arg.StartsWith("--", StringComparison.Ordinal))
+            if (arg.StartsWith('-'))
             {
                 if (arg.IndexOf('=') is > 0 and int eq) v = arg[(eq + 1)..];
                 else yield break;
@@ -698,9 +596,6 @@ internal static partial class RpcCommand
             // CLI-03: over --listen a case file must lie inside the host's working folder (a built-in name passes).
             if (network && ListenPathRefusal(arg) is { } outside)
                 throw new RpcError("bad-argument", $"the case is refused over --listen: {outside}; a case must lie inside the host's working folder.", CliExit.Usage);
-            // #635: the identity is taken before AND after the load, so the response never names bytes other than the ones the
-            // loader read: a case (or one of its files) replaced in between is refused. A stable case answers exactly as before.
-            string shaBefore = Identify(arg).Sha;
             GridModel model;
             try { model = load(arg); }
             catch (GateRefusedException ex)
@@ -714,10 +609,8 @@ internal static partial class RpcCommand
                 throw new RpcError("case-load-failed", $"error loading case '{arg}': {ex.Message}", CliExit.CaseLoadFailure(ex));
             }
             (string sha, string identity) = Identify(arg);
-            if (!string.Equals(sha, shaBefore, StringComparison.Ordinal))
-                throw new RpcError("case-load-failed", $"error loading case '{arg}': the case changed while it was being loaded; load it again.", CliExit.InputError);
             string handle = HandleFor(_nextHandle++);
-            _cases[handle] = new HeldCase(arg, model, sha, identity) { UnappliedControls = RawControlsOf(model) };
+            _cases[handle] = new HeldCase(arg, model, sha, identity);
             _loads++;
             return Respond(id, "load", "ok", 0, sha, w =>
             {
@@ -777,7 +670,6 @@ internal static partial class RpcCommand
             Allow(req, "solve", "handle");
             HeldCase held = Held(req, out _);
             AdmitHeld(held);
-            RefuseUnappliedControls(held);
             PowerFlowResult r;
             try
             {
@@ -848,41 +740,15 @@ internal static partial class RpcCommand
             {
                 if (tv.ValueKind != JsonValueKind.Number || !tv.TryGetDouble(out timeoutS) || !(timeoutS > 0) || !double.IsFinite(timeoutS))
                     throw new RpcError("bad-argument", "\"timeout_s\" must be a number above 0.", CliExit.Usage);
-                // cli-b-002 (#86): Process.WaitForExit takes whole milliseconds as an int, so a timeout above int.MaxValue ms
-                // (about 24.8 days) threw after the child had started, skipping the kill and leaving it running. Refused
-                // before anything starts.
-                if (timeoutS > MaxTimeoutSeconds)
-                    throw new RpcError("bad-argument", string.Create(CultureInfo.InvariantCulture,
-                        $"\"timeout_s\" must be at most {MaxTimeoutSeconds:R} s (about 24.8 days); omit it for no limit."), CliExit.Usage);
             }
             string lowered = verb.ToLowerInvariant();
             if (lowered is "rpc" or "serve")
                 throw new RpcError("bad-argument", $"'{verb}' cannot be run through rpc (it is a resident process of its own).", CliExit.Usage);
             if (verb.StartsWith('-') || verb.Length == 0)
                 throw new RpcError("bad-argument", "\"verb\" must be a verb name.", CliExit.Usage);
-            // Sweep cli-c-015: over --listen a client must not turn the host into a network endpoint or change it beyond the
-            // working folder: interpose (a listener of its own), pmu-ingest --live (a connection out to any address the host
-            // can reach), licence and --importLicence anywhere in the arguments (the host's installed licence). Each was run
-            // with the host's identity. Matched without regard to case, as the plug-in refusal above is.
-            if (network)
-            {
-                static bool Named(string arg, string flag) => arg.Equals(flag, StringComparison.OrdinalIgnoreCase) || arg.StartsWith(flag + "=", StringComparison.OrdinalIgnoreCase);
-                if (lowered is "interpose" or "licence")
-                    throw new RpcError("bad-argument", $"'{verb}' is not run over --listen (it opens a network endpoint or changes the host's licence).", CliExit.Usage);
-                if (lowered == "pmu-ingest" && args.Any(arg => Named(arg, "--live")))
-                    throw new RpcError("bad-argument", "pmu-ingest --live is not run over --listen (it connects out from the host); ingest a recorded capture instead.", CliExit.Usage);
-                if (args.Prepend(verb).Any(arg => Named(arg, "--importLicence")))
-                    throw new RpcError("bad-argument", "--importLicence is not accepted over --listen (it changes the host's installed licence).", CliExit.Usage);
-                // #277 (owner's ruling 2026-11-30): over --listen only the allow-listed batch study verbs run; the named
-                // refusals above keep their own reasons.
-                if (!ListenVerbs.Contains(verb))
-                    throw new RpcError("bad-argument", $"'{verb}' is not run over --listen: only the batch study verbs on the endpoint's allow-list are (see the rpc chapter of the manual).", CliExit.Usage);
-            }
             bool writer = CliOutput.WriterVerbs.Contains(verb);
             foreach (string flag in new[] { "--json", "--csv", "--out" })
-                // cli-b-003 (#87): the '=' form (--json=mine.json) is split into the spaced form by the child's normaliser, so
-                // it is refused here as the spaced form is.
-                if (writer && args.Any(a => a == flag || a.StartsWith(flag + "=", StringComparison.Ordinal)) && !(flag == "--out" && CliOutput.VerbsWithoutOut.Contains(verb) && !verb.Equals("convert", StringComparison.OrdinalIgnoreCase)))
+                if (writer && args.Contains(flag) && !(flag == "--out" && CliOutput.VerbsWithoutOut.Contains(verb) && !verb.Equals("convert", StringComparison.OrdinalIgnoreCase)))
                     throw new RpcError("bad-argument", $"{flag} is the endpoint's to give: it writes the result to a temporary file and returns the document.", CliExit.Usage);
 
             string work = Path.Combine(Path.GetTempPath(), "gridsim-rpc-" + Guid.NewGuid().ToString("N"));

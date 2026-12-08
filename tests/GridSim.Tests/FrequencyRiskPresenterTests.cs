@@ -290,10 +290,14 @@ public sealed class FrequencyRiskPresenterTests
         Assert.Equal(StatusLampRules.IdleInterconnectorMw, PresentationLimits.IdleInterconnectorMw);
     }
 
-    // ======================= the desktop models call the same Core rules (read from source) =======================
+    // ======================= the WPF twin calls the same Core rules (read from source) =======================
 
-    /// <summary>The platform-neutral dashboard the desktop view-models derive from (UI programme 0.2).</summary>
+    private static string Wpf(string file) => PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", file);
+
+    /// <summary>The platform-neutral dashboard the WPF view-model now derives from (UI programme 0.2).</summary>
     private static string UiDashboard() => PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Dashboard", "DashboardModel.cs");
+
+    private static double WpfLiteral(string file, string name) => Literal(Wpf(file), file, name);
 
     private static double Literal(string src, string file, string name)
     {
@@ -303,29 +307,42 @@ public sealed class FrequencyRiskPresenterTests
     }
 
     [Fact]
-    public void Desktop_literal_mirrors_equal_the_core_values()
+    public void Wpf_literal_mirrors_equal_the_core_values()
     {
-        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs: the RP1 mirrors are still literals, equal to the Core values (and
-        // the ladder line below).
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/NesoRp1Vm.cs moved to
+        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs; the RP1 assertions are unchanged (still literals, still equal to
+        // the Core values, and the ladder line below), and strengthened: the WPF view-model must not declare a second
+        // copy of any of them.
         Assert.Equal(FrequencyRiskPresenter.GradeNormalS, Literal(Rp1Model(), Rp1ModelFile, "PurchasedTimeGreenS"));
         Assert.Equal(FrequencyRiskPresenter.GradeAdvisoryS, Literal(Rp1Model(), Rp1ModelFile, "PurchasedTimeAmberS"));
         Assert.Equal(FrequencyRiskPresenter.PurchasedTimeDisplayCapS, Literal(Rp1Model(), Rp1ModelFile, "PurchasedTimeDisplayCapS"));
         Assert.Equal(FrequencyRiskPresenter.TighteningDeltaS, Literal(Rp1Model(), Rp1ModelFile, "TighteningDeltaS"));
-        // The dashboard's FrequencyEventBandHz mirror is in src/GridSim.Ui/Dashboard/DashboardModel.cs (still a literal,
-        // still equal to the Core value).
+        foreach (string moved in new[] { "PurchasedTimeGreenS", "PurchasedTimeAmberS", "PurchasedTimeDisplayCapS", "TighteningDeltaS", "LfddNormalS" })
+            Assert.DoesNotMatch(@"const\s+double\s+" + moved, Wpf("Views/NesoRp1Vm.cs"));
+        // Test retargeted 2026-10-20 (UI programme 0.2): the dashboard's FrequencyEventBandHz mirror moved to
+        // src/GridSim.Ui/Dashboard/DashboardModel.cs; assertion unchanged (still a literal, still equal to the Core
+        // value), and strengthened: the WPF view-model must not declare a second copy.
         Assert.Equal(StatusLampRules.FrequencyEventBandHz, Literal(UiDashboard(), "Dashboard/DashboardModel.cs", "FrequencyEventBandHz"));
+        Assert.DoesNotMatch(@"const\s+double\s+FrequencyEventBandHz", Wpf("DashboardViewModel.cs"));
         Assert.Contains("LfddNormalS = 5.0, LfddWatchS = 3.0, LfddAdvisoryS = 2.0;", Rp1Model());
     }
 
-    /// <summary>UI programme 1.6: the NESO RP1 logic the desktop tab shows.</summary>
+    /// <summary>UI programme 1.6: the NESO RP1 logic the WPF NesoRp1Vm now derives from.</summary>
     private const string Rp1ModelFile = "Tabs/NesoRp1/NesoRp1Model.cs";
 
     private static string Rp1Model() => PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "NesoRp1", "NesoRp1Model.cs");
 
     [Fact]
-    public void Desktop_rp1_and_operator_call_the_core_presenter_and_no_longer_take_the_group_as_the_loss()
+    public void Wpf_rp1_and_operator_call_the_core_presenter_and_no_longer_take_the_group_as_the_loss()
     {
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/NesoRp1Vm.cs moved to
+        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs; the RP1 assertions are unchanged, and strengthened: the WPF
+        // view-model must derive from that model and may not grade or take the credible loss itself.
         string rp1 = Rp1Model();
+        string rp1Adapter = Wpf("Views/NesoRp1Vm.cs");
+        Assert.Contains("public sealed class NesoRp1Vm : NesoRp1Model", rp1Adapter);
+        Assert.DoesNotContain("FrequencyRiskPresenter.", rp1Adapter);
+        Assert.DoesNotContain("Math.Max(_largestUnitMw, grp.Mw)", rp1Adapter);
         Assert.Contains("FrequencyRiskPresenter.LargestSecuredUnit(f.Model.Generators)", rp1);
         Assert.Contains("FrequencyRiskPresenter.CredibleLoss(_largestUnitMw, _largestUnitName, grp)", rp1);
         Assert.Contains("double liveLoss = loss.SecuredLossMw;", rp1);
@@ -333,13 +350,21 @@ public sealed class FrequencyRiskPresenterTests
         Assert.Contains("SetLfdd(tLive, _trace.IsTightening);", rp1);
         Assert.DoesNotContain("Math.Max(_largestUnitMw, grp.Mw)", rp1);
 
+        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/OperatorVm.cs moved to
+        // src/GridSim.Ui/Tabs/Operator/OperatorModel.cs; assertion unchanged, and strengthened: the WPF view-model must
+        // derive from that model and may not set the credible loss itself.
         Assert.Contains("FrequencyRiskPresenter.LargestSecuredUnit(m.Generators)",
             PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "Operator", "OperatorModel.cs"));
+        Assert.Contains("public sealed class OperatorVm : OperatorModel", Wpf("Views/OperatorVm.cs"));
+        Assert.DoesNotContain("LargestLoss =", Wpf("Views/OperatorVm.cs"));
     }
 
     [Fact]
-    public void Desktop_dashboard_calls_the_shared_lamp_and_idle_rules()
+    public void Wpf_dashboard_calls_the_shared_lamp_and_idle_rules()
     {
+        // Test retargeted 2026-10-20 (UI programme 0.2): the dashboard lamp and import links moved to
+        // src/GridSim.Ui/Dashboard/DashboardModel.cs; assertions unchanged, and strengthened: the IdleLinkMw comparison is
+        // refused in the WPF view-model too.
         string dash = UiDashboard();
         // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: NEW-FINDINGS N273, the live loop,
         // web and desktop take the nominal frequency and bands from the model): the WPF lamp still calls the shared rule, now
@@ -350,6 +375,7 @@ public sealed class FrequencyRiskPresenterTests
         Assert.Contains("StatusLampRules.IsIdleInterconnector(g.Pg)", dash);
         // No comparison against the removed WPF 5 MW constant survives (a comment may still name it).
         Assert.DoesNotMatch(@"[<>]=?\s*-?IdleLinkMw", dash);
+        Assert.DoesNotMatch(@"[<>]=?\s*-?IdleLinkMw", Wpf("DashboardViewModel.cs"));
     }
 
     // ======================= R200: GDA infeed sized per island =======================

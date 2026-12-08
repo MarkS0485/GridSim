@@ -276,7 +276,7 @@ public static class SmallSignalAssembler
 
     /// <summary>The inverter class a generator is bound to, or null when it binds no grid-forming/following
     /// class. A binding that names a class missing from the library fails loud (Library.Get throws).</summary>
-    internal static AssetClass? BoundInverterClass(AssetDynamicsModel spec, Generator gen)
+    private static AssetClass? BoundInverterClass(AssetDynamicsModel spec, Generator gen)
     {
         string? className = spec.Bindings.Resolve(gen.DynamicsClass, gen.Type);
         if (className is null) return null;
@@ -315,22 +315,7 @@ public static class SmallSignalAssembler
     public static SmallSignalModel BuildSwingFromCoupling(double[] h, double[,] kOffDiag, IReadOnlyList<int> buses,
         double f0, double[]? d = null)
     {
-        ArgumentNullException.ThrowIfNull(h);
-        ArgumentNullException.ThrowIfNull(kOffDiag);
-        ArgumentNullException.ThrowIfNull(buses);
         int g = h.Length;
-        // #1401: this builder bypasses the solved-case checks, so it makes them itself: aligned shapes, a finite positive
-        // inertia and frequency, finite coupling and damping (a zero H gave 0/0 entries, a negative one reversed the swing).
-        if (kOffDiag.GetLength(0) != g || kOffDiag.GetLength(1) != g || buses.Count != g || (d is not null && d.Length != g))
-            throw new ArgumentException($"h, kOffDiag, buses and d must all describe the same {g} machine(s).", nameof(kOffDiag));
-        if (!(f0 > 0.0) || !double.IsFinite(f0)) throw new ArgumentOutOfRangeException(nameof(f0), f0, "The nominal frequency must be a finite number above 0.");
-        for (int i = 0; i < g; i++)
-        {
-            if (!(h[i] > 0.0) || !double.IsFinite(h[i])) throw new ArgumentException($"h[{i}] is {h[i]}; inertia must be a finite number above 0.", nameof(h));
-            if (d is not null && !double.IsFinite(d[i])) throw new ArgumentException($"d[{i}] is {d[i]}; damping must be finite.", nameof(d));
-            for (int j = 0; j < g; j++)
-                if (i != j && !double.IsFinite(kOffDiag[i, j])) throw new ArgumentException($"kOffDiag[{i},{j}] is {kOffDiag[i, j]}; coupling must be finite.", nameof(kOffDiag));
-        }
         double ws = 2.0 * Math.PI * f0;
         var kl = new double[g, g];
         for (int i = 0; i < g; i++)

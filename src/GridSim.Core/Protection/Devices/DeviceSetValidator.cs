@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using GridSim.Core.Model;
 using GridSim.Core.Protection.Coordination;
-using GridSim.Core.Protection.ShortCircuit;
 
 namespace GridSim.Core.Protection.Devices;
 
@@ -29,17 +28,11 @@ public static class DeviceSetValidator
     public static BoundDeviceSet Bind(DeviceSet set, GridModel model, CurveLibrary library)
     {
         ArgumentNullException.ThrowIfNull(set); ArgumentNullException.ThrowIfNull(model); ArgumentNullException.ThrowIfNull(library);
-        // #715: the set is copied (its device list and every list a device's settings carry) before it is checked, and
-        // the read-only copy is what is bound, so a caller that changes its own lists afterwards cannot put unchecked
-        // devices or settings behind the validation. The settings records themselves are immutable.
-        set = Snapshot(set);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (PlacedDevice d in set.Devices)
         {
             string at = $"Device '{d.Id}'";
             if (!ids.Add(d.Id)) throw new DeviceSetException($"Duplicate device ID '{d.Id}'.");
-            // #850: a device type outside the enum (a cast value on the public record) is refused, not run as a relay.
-            if (!Enum.IsDefined(d.Type)) throw new DeviceSetException($"{at}: the device type {(int)d.Type} is not relay, fuse, recloser or breaker.");
             DeviceLocation l = d.Location;
             if (l.BranchIndex < 0 || l.BranchIndex >= model.Branches.Count)
                 throw new DeviceSetException($"{at}: branch index {l.BranchIndex} is outside the case (0..{model.Branches.Count - 1}).");
@@ -87,10 +80,6 @@ public static class DeviceSetValidator
                     if (d.Rating is null) throw new DeviceSetException($"{at}: a breaker needs a rating.");
                     break;
             }
-            // #1004 #1017: a rating (any device may carry one) has finite nameplate values above 0, so an infinite rating
-            // cannot read adequate and a zero or NaN rated duration cannot skip the thermal referral.
-            if (d.Rating is { } rt && !Iec60909.RatingValuesValid(rt))
-                throw new DeviceSetException($"{at}: the rating's voltage, making, breaking and short-time values and its short-time duration must be finite and > 0.");
         }
         foreach (PlacedDevice d in set.Devices)
             if (d.Distance is { } ds) CheckDistanceExtensions($"Device '{d.Id}'", d, ds, set, model);
@@ -98,11 +87,7 @@ public static class DeviceSetValidator
         foreach (PlacedDevice d in set.Devices)
         {
             if (d.TransformerDifferential is { } td) Placed.TransformerDifferential.Check($"Device '{d.Id}'", d, td, model);
-            if (d.BusDifferential is { } bd)
-            {
-                if (!Enum.IsDefined(bd.Bias)) throw new DeviceSetException($"Device '{d.Id}': the busbar differential bias {(int)bd.Bias} is not sum or max.");   // #1019
-                Placed.BusDifferential.Check($"Device '{d.Id}'", bd, model);
-            }
+            if (d.BusDifferential is { } bd) Placed.BusDifferential.Check($"Device '{d.Id}'", bd, model);
         }
         return new BoundDeviceSet(model, set, library);
     }
@@ -132,7 +117,6 @@ public static class DeviceSetValidator
         int forward = ds.Zones.Count(z => !z.Reverse);
         if (ds.Scheme is { } sc)
         {
-            if (!Enum.IsDefined(sc.Type)) throw new DeviceSetException($"{at}: the scheme type {(int)sc.Type} is not DUTT, PUTT, POTT or DCB.");   // #1019
             if (!(sc.ChannelS >= 0.0) || !Fin(sc.ChannelS) || !(sc.CoordinationS >= 0.0) || !Fin(sc.CoordinationS))
                 throw new DeviceSetException($"{at}: the scheme's channelS and coordinationS must be finite and >= 0 s.");
             PlacedDevice? remote = set.Devices.FirstOrDefault(x => x.Id == sc.RemoteId);
@@ -170,7 +154,6 @@ public static class DeviceSetValidator
         }
         if (ds.Sotf is { } so)
         {
-            if (!Enum.IsDefined(so.Mode)) throw new DeviceSetException($"{at}: the switch-onto-fault mode {(int)so.Mode} is not Z2 or nondirectional.");   // #1019
             if (!(so.WindowS > 0.0) || !Fin(so.WindowS)) throw new DeviceSetException($"{at}: the switch-onto-fault windowS must be finite and > 0 s.");
             if (so.Mode == SotfMode.Z2 && forward < 2) throw new DeviceSetException($"{at}: switch-onto-fault mode Z2 needs a zone 2.");
         }
@@ -223,9 +206,6 @@ public static class DeviceSetValidator
             }
             else if (forward is < 1 or > 3 || ds.Zones.Count - forward > 1)
                 throw new DeviceSetException($"{at}: a distance element has 1 to 3 forward zones and at most one reverse zone, not {forward} and {ds.Zones.Count - forward}.");
-            // #1019: the characteristic and the loops are named enum values (a cast value used to run as quad, or as both loops).
-            if (!Enum.IsDefined(ds.Characteristic)) throw new DeviceSetException($"{at}: the distance characteristic {(int)ds.Characteristic} is not mho or quad.");
-            if (!Enum.IsDefined(ds.Loops)) throw new DeviceSetException($"{at}: the distance loops {(int)ds.Loops} are not phase, earth or both.");
             for (int z = 0; z < ds.Zones.Count; z++)
                 if (ds.Zones[z].Reverse && z < forward) throw new DeviceSetException($"{at}: zone {z + 1} is reverse; reverse zones follow the forward zones.");
             if (ds.K0 is { } k && (!Fin(k.Magnitude) || !(k.Magnitude >= 0.0) || !Fin(k.AngleDeg)))
@@ -256,8 +236,6 @@ public static class DeviceSetValidator
         }
         if (d.Directional is { } dr)
         {
-            // #1019: an undefined polarisation used to fall to the negative-sequence branch.
-            if (!Enum.IsDefined(dr.Polarisation)) throw new DeviceSetException($"{at}: the polarisation {(int)dr.Polarisation} is not quadrature, zero-sequence or negative-sequence.");
             if (!Fin(dr.CharacteristicAngleDeg) || !(dr.CharacteristicAngleDeg >= -180.0 && dr.CharacteristicAngleDeg <= 180.0))
                 throw new DeviceSetException($"{at}: the characteristic angle must be within -180..180 degrees.");
             if (!(dr.MinPolarisingVPu >= 0.0) || !Fin(dr.MinPolarisingVPu)) throw new DeviceSetException($"{at}: minPolarisingV must be finite and >= 0 pu.");
@@ -270,33 +248,6 @@ public static class DeviceSetValidator
             if (!(df.RemoteCtPrimaryA > 0.0) || !(df.RemoteCtSecondaryA > 0.0) || !Fin(df.RemoteCtPrimaryA) || !Fin(df.RemoteCtSecondaryA))
                 throw new DeviceSetException($"{at}: the remote CT primary and secondary amps must be finite and > 0.");
         }
-    }
-
-    /// <summary>#715: a read-only copy of the set: the device list and every list a device carries (shots, reclose
-    /// intervals, distance zones, power-swing block zones, busbar zone, check zone and CTs). A null list is kept null, so
-    /// the checks refuse it exactly as before.</summary>
-    private static DeviceSet Snapshot(DeviceSet set)
-    {
-        static IReadOnlyList<T> Ro<T>(IReadOnlyList<T> list) => list is null ? list! : Array.AsReadOnly(list.ToArray());
-        if (set.Devices is null) return set;
-        var devices = new PlacedDevice[set.Devices.Count];
-        for (int i = 0; i < devices.Length; i++)
-        {
-            PlacedDevice d = set.Devices[i];
-            if (d is null) throw new DeviceSetException($"Device {i} is null.");
-            devices[i] = d with
-            {
-                Shots = Ro(d.Shots),
-                RecloseIntervalsSeconds = Ro(d.RecloseIntervalsSeconds),
-                Distance = d.Distance is { } ds
-                    ? ds with { Zones = Ro(ds.Zones), PowerSwing = ds.PowerSwing is { } ps ? ps with { BlockZones = Ro(ps.BlockZones) } : null }
-                    : null,
-                BusDifferential = d.BusDifferential is { } bd
-                    ? bd with { Zone = Ro(bd.Zone), Cts = Ro(bd.Cts), CheckZone = bd.CheckZone is { } cz ? Ro(cz) : null }
-                    : null,
-            };
-        }
-        return set with { Devices = Array.AsReadOnly(devices) };
     }
 
     private static void CheckShot(string at, ShotSetting s, CurveLibrary lib)

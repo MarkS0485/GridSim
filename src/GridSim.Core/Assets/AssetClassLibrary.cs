@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using GridSim.Core.Diagnostics;
 
 namespace GridSim.Core.Assets;
@@ -23,34 +22,6 @@ public sealed record AssetClass(
     IReadOnlyDictionary<string, double> Params,
     IReadOnlyDictionary<string, AssetClassProvenance> Provenance)
 {
-    // #896: the parameter and provenance maps are copied (same keys, same order, same key comparer) into read-only maps
-    // when the class is built or re-set with 'with', so a library that checked a class holds exactly the values it
-    // checked: the caller's dictionary, edited later, changes neither.
-    private readonly IReadOnlyDictionary<string, double> _params = Snapshot(Params);
-    private readonly IReadOnlyDictionary<string, AssetClassProvenance> _provenance = Snapshot(Provenance);
-
-    /// <summary>The authored parameters (a read-only copy taken at construction).</summary>
-    public IReadOnlyDictionary<string, double> Params { get => _params; init => _params = Snapshot(value); }
-
-    /// <summary>The per-parameter provenance (a read-only copy taken at construction).</summary>
-    public IReadOnlyDictionary<string, AssetClassProvenance> Provenance { get => _provenance; init => _provenance = Snapshot(value); }
-
-    /// <summary>#896: a read-only copy of <paramref name="source"/>, keeping its key comparer when it has one (a
-    /// <see cref="Dictionary{TKey,TValue}"/> or an earlier copy) and ordinal otherwise. An earlier copy is already
-    /// immutable and is shared, not copied again.</summary>
-    private static IReadOnlyDictionary<string, T> Snapshot<T>(IReadOnlyDictionary<string, T> source)
-    {
-        if (source is null) return null!;
-        if (source is FrozenMap<T>) return source;
-        IEqualityComparer<string> comparer = source is Dictionary<string, T> d ? d.Comparer : StringComparer.Ordinal;
-        var copy = new Dictionary<string, T>(source.Count, comparer);
-        foreach (KeyValuePair<string, T> kv in source) copy.Add(kv.Key, kv.Value);
-        return new FrozenMap<T>(copy);
-    }
-
-    /// <summary>The read-only map type <c>Snapshot</c> builds; its backing dictionary is never exposed.</summary>
-    private sealed class FrozenMap<T>(Dictionary<string, T> map) : ReadOnlyDictionary<string, T>(map);
-
     /// <summary>Read a parameter, or <paramref name="fallback"/> if the class does not set it.</summary>
     public double Param(string key, double fallback)
         => Params.TryGetValue(key, out double v) ? v : fallback;
@@ -75,11 +46,7 @@ public sealed record AssetClass(
     {
         var errs = new List<string>();
         foreach ((string key, AssetClassProvenance prov) in Provenance)
-            // #1440: an output tag (Counterfactual, UnvalidatedAtScale) labels a result and is never a model input; the
-            // case editor's save gate refused it, but the loaders (which run this check) let it through.
-            if (ProvenanceTrust.IsOutputOnly(prov.Tag))
-                errs.Add(FormattableString.Invariant($"asset class '{Name}' parameter '{key}' is tagged {prov.Tag}, an output tag: it labels a result and cannot be an input."));
-            else if (prov.Tag == ProvenanceTag.CuratedPlaceholder && !(prov.Note?.Contains("[VERIFY]") ?? false))
+            if (prov.Tag == ProvenanceTag.CuratedPlaceholder && !(prov.Note?.Contains("[VERIFY]") ?? false))
                 errs.Add(FormattableString.Invariant($"asset class '{Name}' parameter '{key}' is CuratedPlaceholder but its note lacks the literal [VERIFY] token."));
         return errs;
     }
@@ -156,8 +123,7 @@ public static class AssetClassSupport
     /// not a unit control limit (technical manual chapter 13, asset-dynamics data grounding, records them; D-DOC-173: this
     /// used to cite the bare chapter number as a path, which is no file). <c>minOutputFraction</c>: declared, never read.
     /// </summary>
-    /// <remarks>#666: a read-only wrapper over a private dictionary, so the refusals cannot be edited through this view.</remarks>
-    public static readonly IReadOnlyDictionary<string, string> RefusedKeys = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, string> RefusedKeys = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [AssetParams.DispatchRampMwPerMin] =
             "no controller reads it: the inverter controllers model the frequency response about a fixed dispatch, so " +
@@ -166,7 +132,7 @@ public static class AssetClassSupport
             "data grounding, docs/technical/0013 Asset-dynamics data grounding.md). Remove the key.",
         [AssetParams.MinOutputFraction] =
             "no controller reads it (no controller models a minimum stable output). Remove the key.",
-    });
+    };
 
     // Keys read by the grid-following controller, its DC source, and the small-signal / impedance screens.
     private static readonly string[] GridFollowingKeys =
@@ -231,17 +197,14 @@ public static class AssetClassSupport
     };
 
     /// <summary>True when GridSim has a controller for <paramref name="kind"/>.</summary>
-    /// <remarks>#1295: a value outside <see cref="AssetKind"/> is not supported either (no controller is built for it, so
-    /// a generator bound to it stayed passive without a word).</remarks>
-    public static bool IsSupportedKind(AssetKind kind) => kind != AssetKind.SynchronousMachine && Enum.IsDefined(kind);
+    public static bool IsSupportedKind(AssetKind kind) => kind != AssetKind.SynchronousMachine;
 
-    // #666: read-only wrappers over private sets, so a caller of AcceptedKeys cannot add or remove an accepted key.
-    private static readonly IReadOnlySet<string> Gfl = new ReadOnlySet<string>(new HashSet<string>(GridFollowingKeys, StringComparer.Ordinal));
-    private static readonly IReadOnlySet<string> Gfm = new ReadOnlySet<string>(new HashSet<string>(GridFormingKeys, StringComparer.Ordinal));
-    private static readonly IReadOnlySet<string> Prot = new ReadOnlySet<string>(new HashSet<string>(ProtectionKeys, StringComparer.Ordinal));
-    private static readonly IReadOnlySet<string> Tx = new ReadOnlySet<string>(new HashSet<string>(TransformerKeys, StringComparer.Ordinal));
-    private static readonly IReadOnlySet<string> Ln = new ReadOnlySet<string>(new HashSet<string>(LineKeys, StringComparer.Ordinal));
-    private static readonly IReadOnlySet<string> None = new ReadOnlySet<string>(new HashSet<string>(StringComparer.Ordinal));
+    private static readonly IReadOnlySet<string> Gfl = new HashSet<string>(GridFollowingKeys, StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> Gfm = new HashSet<string>(GridFormingKeys, StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> Prot = new HashSet<string>(ProtectionKeys, StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> Tx = new HashSet<string>(TransformerKeys, StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> Ln = new HashSet<string>(LineKeys, StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>
     /// Every reason <paramref name="cls"/> cannot be simulated as written: an unsupported kind, a refused key, or a
@@ -270,29 +233,6 @@ public static class AssetClassSupport
         // N304 / N318: a protection frequency setting on the wrong side of, or implausibly far from, the nominal it is
         // written for.
         if (cls.Kind == AssetKind.Protection) problems.AddRange(ProtectionFrequencyProblems(cls));
-        // final-011 (#398): the inverter headroom and state-of-charge fractions are fractions: a negative headroom forced a
-        // standing injection inside the deadband (or made Math.Clamp throw mid-run), and socMin above socMax froze the store.
-        foreach (string key in new[] { AssetParams.HeadroomUpFraction, AssetParams.HeadroomDownFraction, AssetParams.SocInit, AssetParams.SocMin, AssetParams.SocMax })
-            if (cls.Params.TryGetValue(key, out double f) && !(f >= 0.0 && f <= 1.0))
-                problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets '{key}' to {f:R}; it is a fraction from 0 to 1."));
-        // #602: the grid-forming synthetic inertia and damping are gains of 0 or more (the v2 kind schema's minimum 0): a
-        // negative one turned the damping into positive feedback, or reversed the RoCoF response.
-        if (cls.Kind == AssetKind.GridFormingInverter)
-            foreach (string key in new[] { AssetParams.SynInertiaMwsPerHz, AssetParams.DampingMwPerHz })
-                if (cls.Params.TryGetValue(key, out double g) && !(g >= 0.0 && double.IsFinite(g)))
-                    problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets '{key}' to {g:R}; it must be a finite number, 0 or more."));
-        // #1357: NaN is no value for any parameter (it passed every check above, every comparison with it being false,
-        // and a NaN actuateTauS made the controller's output NaN). An infinite value is left alone: an infinite threshold
-        // is the documented way to switch a stage off (an envelope sweep uses it).
-        foreach ((string key, double v) in cls.Params.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-            if (double.IsNaN(v))
-                problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets '{key}' to NaN, which is not a number."));
-        // #768: capacityMwh 0 (or absent) is the documented "no finite store" (an unbounded inverter); a negative capacity
-        // was read the same way, giving an energy-limited unit unlimited energy.
-        if (cls.Params.TryGetValue(AssetParams.CapacityMwh, out double capacity) && capacity < 0.0)
-            problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets '{AssetParams.CapacityMwh}' to {capacity:R}; it must be 0 (no finite store) or more."));
-        if (cls.Params.TryGetValue(AssetParams.SocMin, out double socMin) &&cls.Params.TryGetValue(AssetParams.SocMax, out double socMax) && socMin > socMax)
-            problems.Add(FormattableString.Invariant($"asset class '{cls.Name}' sets socMin {socMin:R} above socMax {socMax:R}; the store would never move."));
         return problems;
     }
 

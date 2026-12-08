@@ -155,8 +155,7 @@ public static class BatteryChemistryLibrary
             "sodium-ion" or "naion" or "na-ion" or "sib" => SodiumIon,
             "flow" or "vanadium" or "vrfb" => VanadiumFlow,
             "lead" or "lead-acid" or "vrla" => LeadAcid,
-            // #392 final-005: the trimmed name, as the alias switch above uses (' LFP' was refused, ' lead-acid ' accepted).
-            _ => All.FirstOrDefault(c => c.Name.Equals(n, StringComparison.OrdinalIgnoreCase))
+            _ => All.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                  ?? throw new ArgumentException($"unknown chemistry '{name}' (lfp, nmc, lto, na-ion, vrfb, lead-acid)", nameof(name)),
         };
     }

@@ -76,7 +76,7 @@ internal static class RasCli
         int failing = PostTable(ordered, int.MaxValue);
         Report(model.Name, typesDefault ? "every branch" : $"every {kinds}", ras, report, ordered,
             typesDefault && rating == PostFaultRating.RateA ? null : rating.ToString());
-        return Verdict(report.BaseCase, failing + report.ExcludedSingleOutages.Count, report.Results.Count);
+        return Verdict(report.BaseCase, failing + report.ExcludedSingleOutages.Count);
     }
 
     /// <summary>nminus2 with schemes. Returns the exit code.</summary>
@@ -100,7 +100,7 @@ internal static class RasCli
         }
         int failing = PostTable(report.Results, top);
         Report(model.Name, scope, ras, report, report.Results, rating == PostFaultRating.RateA ? null : rating.ToString());
-        return Verdict(report.BaseCase, failing + report.ExcludedSingleOutages.Count, report.Results.Count);
+        return Verdict(report.BaseCase, failing + report.ExcludedSingleOutages.Count);
     }
 
     private static void Header(RasSet ras, PostFaultRating rating)
@@ -203,15 +203,8 @@ internal static class RasCli
         return rows.Count - counts[(int)RasStatus.SecureAfterRas];
     }
 
-    private static int Verdict(ContingencyResult b, int failing, int screened)
+    private static int Verdict(ContingencyResult b, int failing)
     {
-        // #814 (P2, a verdict needs evidence): when no outage or pair was screened (too few branches, or a pruned N-2 whose
-        // candidates form no pair) nothing was assessed, so the screen is NOT EVALUATED, exit 3, never SECURE.
-        if (b.Violations.Count == 0 && failing == 0 && screened == 0)
-        {
-            Console.WriteLine("Verdict: NOT EVALUATED, no outage was screened (exit 3).");
-            return CliExit.Verdict;
-        }
         if (b.Violations.Count == 0 && failing == 0)
         {
             Console.WriteLine("Verdict: SECURE after remedial action schemes (exit 0).");
@@ -231,7 +224,6 @@ internal static class RasCli
     // The status words of the contingency tables (as the screen prints them).
     private static string Status(ContingencyResult c) =>
         !c.Converged ? (c.Islanded ? "ISLANDED" : "NO SOLUTION")
-        : c.TapsUnsettled && c.Violations.Count == 0 ? "UNSETTLED"   // #1043: taps not settled, not a secure state
         : !c.Secure ? string.Create(Inv, $"VIOLATIONx{c.Violations.Count}")
         : c.PreExistingViolations.Count > 0 ? "base only"
         : "secure";
@@ -260,7 +252,7 @@ internal static class RasCli
             .Set("violations_after_ras", rows.Count(r => r.Status == RasStatus.ViolationsAfterRas))
             .Set("not_converged_after_ras", rows.Count(r => r.Status == RasStatus.NotConvergedAfterRas))
             .Set("ras_loop", rows.Count(r => r.Status == RasStatus.RasLoop))
-            .Set("verdict", b.Violations.Count == 0 && failing == 0 ? (pre.Count == 0 ? "NOT EVALUATED" : "SECURE") : "NOT SECURE");   // #814
+            .Set("verdict", b.Violations.Count == 0 && failing == 0 ? "SECURE" : "NOT SECURE");
         CliResultTable outages = rep.Table("outages", "outage", "status", "converged", "max_loading_pct", "worst_boundary_pct", "vmin_pu", "vmax_pu",
             "new_violations", "violations", "pre_existing_violations",
             "ras_fired", "ras_level", "post_ras_status", "post_ras_max_loading_pct", "post_ras_vmin_pu", "post_ras_vmax_pu", "post_ras_violations");

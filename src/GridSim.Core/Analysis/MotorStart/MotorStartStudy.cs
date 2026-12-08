@@ -110,11 +110,7 @@ public sealed record MotorStartPreStart(bool Passed, string SolverStatus, double
 
 /// <summary>RC3 P8: one reported instant of the start. Voltages: the bus in pu of its base, the motor terminal in pu of
 /// the motor's rated voltage. Current in pu of the motor's rated current and in kA. P and Q drawn by the motor (MW,
-/// MVAr, Q positive absorbed). Torques in pu of the motor torque base; accelerating = electrical - load.
-/// <para>GPT #1350: with a starter, P and Q are drawn at the motor's network connection, the feeder side of the starter:
-/// a reactor start includes the reactor's own losses and reactive draw, and a drive
-/// start reports the line-side P (motor input over the drive efficiency) with Q = 0 (a unity displacement front end).
-/// They are not the motor terminal quantities.</para></summary>
+/// MVAr, Q positive absorbed). Torques in pu of the motor torque base; accelerating = electrical - load.</summary>
 public sealed record MotorStartSample(double TimeSeconds, double SpeedPu, double Slip, double BusVoltagePu, double TerminalVoltagePu,
     double CurrentPu, double CurrentKa, double PMw, double QMvar, double ElectricalTorquePu, double LoadTorquePu, double AcceleratingTorquePu,
     double MinBusVoltagePu, int MinVoltageBus);

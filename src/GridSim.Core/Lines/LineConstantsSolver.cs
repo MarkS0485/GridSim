@@ -69,32 +69,11 @@ public static class LineConstantsSolver
                 seq = new SequenceConstants(z1, z0, c1, c0);
             }
         }
-        // #1456: every input is finite and positive, but extreme magnitudes (a height near 1e308, say) overflow the squares and
-        // sums above; the non-finite constants used to be published as a result. Refused instead. Read-only: a finite
-        // result is returned exactly as before.
-        if (!AllFinite(z) || !AllFinite(p) || !AllFinite(zPhase) || !AllFinite(cPhase) || !AllFinite(zT) || !AllFinite(cT)
-            || (seq is not null && !(IsFinite(seq.Z1) && IsFinite(seq.Z0) && double.IsFinite(seq.C1FaradPerKm) && double.IsFinite(seq.C0FaradPerKm))))
-            throw GridSim.Core.Diagnostics.DomainRefusal.Mark(new ArgumentException(
-                "Line constants: the geometry's dimensions are too large for the calculation (a derived constant is not finite)."));
         return new LineConstantsResult(
             g.Method == EarthReturnMethod.PerfectGround ? "perfect-ground" : "earth-integral",
             Schema, g.FrequencyHz, g.EarthResistivityOhmM,
             g.Conductors.Select(c => c.Name).ToArray(), phases.Select(i => g.Conductors[i].Name).ToArray(),
             z, p, zPhase, cPhase, zT, cT, seq, note,
             g.Method == EarthReturnMethod.EarthIntegral ? EarthReturn.TailBound : 0.0);
-    }
-
-    private static bool IsFinite(Complex c) => double.IsFinite(c.Real) && double.IsFinite(c.Imaginary);
-
-    private static bool AllFinite(Complex[,] m)
-    {
-        foreach (Complex c in m) if (!IsFinite(c)) return false;
-        return true;
-    }
-
-    private static bool AllFinite(double[,] m)
-    {
-        foreach (double v in m) if (!double.IsFinite(v)) return false;
-        return true;
     }
 }

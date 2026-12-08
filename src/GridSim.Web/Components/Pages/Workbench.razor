@@ -189,17 +189,6 @@
         // A private id (results/ or gda-out/) is decided on the interactive pass only, as the dashboard does.
         if (AccessControl.MustWaitForInteractive(Catalog.IsPrivate(CaseId), RendererInfo.IsInteractive)) return;
         _loadedCaseId = CaseId;
-        // #697: the route's state is the new case's alone: an error (or a project, result or report) left by the previous
-        // case id no longer stays on screen over a valid case.
-        _error = null;
-        _project = null;
-        _groups = null;
-        _tree = null;
-        _table = null;
-        _result = null;
-        _report = "";
-        _folder = null;
-        _filterError = null;
         try
         {
             CaseEntry? entry = Catalog.Find(CaseId);
@@ -308,18 +297,13 @@
         {
             WorkbenchProject p = _project;
             SolveRun<WorkbenchResult> run = await Limits.RunSolveAsync(() => p.Run(id));
-            // #698: the page moved to another case (or another project) while the study ran: its result is not this page's.
-            if (!ReferenceEquals(_project, p)) return;
-            _tree = WorkbenchNodeDto.From(p.Tree());
-            // #1416: another study was selected while this one ran: keep showing that one (this result is kept in the
-            // project and shown when its study is selected), so the page and its report stay the same study.
-            if (!string.Equals(_studyId, id, StringComparison.Ordinal)) return;
             _result = run.Status switch
             {
                 SolveRunStatus.Completed => WorkbenchResultDto.From(run.Value!),
                 SolveRunStatus.Busy => new WorkbenchResultDto(id, "", "BUSY", "Busy", "Every solve slot on this host is in use; try again shortly.", [], []),
                 _ => new WorkbenchResultDto(id, "", "TIMED OUT", "TimedOut", "The study did not finish inside the host's solve timeout.", [], []),
             };
+            _tree = WorkbenchNodeDto.From(_project.Tree());
         }
         finally
         {
@@ -330,8 +314,6 @@
     private void MakeReport()
     {
         if (_project is null || _studyId is null || !_project.Results.ContainsKey(_studyId)) return;
-        // #1416: the report is of the study whose result is on screen, never another one's.
-        if (_result is null || !string.Equals(_result.StudyId, _studyId, StringComparison.Ordinal)) return;
         byte[] result = System.Text.Encoding.UTF8.GetBytes(_project.ResultJson(_studyId));
         byte[] template = System.Text.Encoding.UTF8.GetBytes(ReportTemplate.DefaultJson(result));
         ReportDocument doc = ReportRenderer.Build(template, result);

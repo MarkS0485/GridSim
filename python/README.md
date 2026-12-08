@@ -54,21 +54,6 @@ are unaffected. `run_verb` makes the same flag check as `GridSim.run`. A `CaseHa
 it and to that session's host instance: another session, or the same session after `close()` and `start()`, refuses it
 before anything is sent, and releases nothing. See manual chapter 19, "rpc".
 
-## The compute service
-
-`gridsim.Compute` drives a compute server through `gridsim compute` (manual ch. 41). Every call runs the CLI, so the
-protocol, the TLS and digest checks, and the files `fetch` writes are the CLI's own. The module opens no network
-connection itself.
-
-```python
-import gridsim
-c = gridsim.Compute(server="http://127.0.0.1:8470", token_file="data/user.token")   # https needs ca="ca.pem"
-job = c.submit("northern-2030.study.json", verify="full", priority="high")
-status = c.wait(job)                      # ComputeStatus: state, batch_sha256, fields
-batch = c.fetch(job, "results/northern-2030")
-new_job, reproduced = c.replay(job)       # the same contract again: the same batch hash?
-```
-
 ## Finding the CLI
 
 In order: `GridSim(cli=...)` (a path, or a list such as `["dotnet", "path/to/gridsim.dll"]`); the `GRIDSIM_CLI`

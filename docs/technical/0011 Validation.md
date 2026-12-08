@@ -56,9 +56,8 @@ the published value after rounding to 3 decimals and every angle after rounding 
 MW to 1 decimal, total real loss is 4.641 MW to 2 decimals, and the solve converges to a mismatch below `1e-8` pu in at
 most 6 iterations. On the reference run (`gridsim gpucheck`, see ch. 27) the dense and the sparse engine both take 4
 iterations to a mismatch of 1.6e-14 pu. The dynamic data is the published Anderson and Fouad WSCC set: H of 23.64, 6.40
-and 3.01 s on the 100 MVA base on which the source gives them, carried on each machine's rating (MBase 247.5 / 192 / 128 MVA, H x 100 / rating), so the stored energies are the published
-2364, 640 and 301 MW s and the system total is 3.305 GVA s (`Case9InertiaTests`, which also pins the MATPOWER branch
-`rateA` ratings). Inertia does not
+and 3.01 s on machine bases of 247.5, 192 and 128 MVA, so the stored energies are 5850.9, 1228.8 and 385.28 MW s and the
+system total is 7.465 GVA s (`Case9InertiaTests`, which also pins the MATPOWER branch `rateA` ratings). Inertia does not
 enter the load flow; the pin protects the frequency work.
 
 ### The independent residual check (power flow)
@@ -351,7 +350,7 @@ a set variable that is not a folder exits 2 naming the variable).
 
 `gridsim bench` sweeps the corpus against every available engine. Two classes of non-convergence are properties of the input and not solver defects: PGLib-OPF operating points (optimisation solutions that a flat-start power
 flow does not reach, while their non-OPF twins solve) and radial distribution feeders (backward and forward sweep
-territory). `gridsim conformance` lists the three PGLib cases that do not converge as `allowed` (they are on its explicit allowance list) and exits 0 for the shipped corpus; with `--no-allowances` the same three make it exit 3
+territory). `gridsim conformance` lists the three PGLib cases that do not converge and exits 3 for them
 ([ch. 16](<0016 Physics conformance and the constrained estimator.md>)). `OOM` is a dense-path memory ceiling recorded only when the allocation
 throws. Benchmarking is covered in [user manual ch. 28, Benchmarking and GPU](<../manual/0028 Benchmarking and GPU.md>).
 

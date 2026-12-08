@@ -26,22 +26,15 @@ internal static class ReportCommand
         try
         {
             string full = Path.GetFullPath(outPath!);
-            // #837: the shared --json / --csv result is written after the report and replaces its file, so an --out naming the
-            // same file lost the report to the generic result document. A usage error, before anything is written.
-            if (CliOutput.SharedTargetAt(full) is string sharedClash)
-            {
-                Console.Error.WriteLine($"report: --out '{outPath}' names the same file as the result file '{sharedClash}'; name another file.");
-                return CliExit.Usage;
-            }
             if (File.Exists(full) || Directory.Exists(full)) throw new IOException("--out names an existing path; a report is written only to a new file.");
             string text;
             if (templateFor is not null)
-                text = ReportTemplate.DefaultJson(GridSim.Core.IO.InputFile.ReadAllBytes(Path.GetFullPath(templateFor)));
+                text = ReportTemplate.DefaultJson(File.ReadAllBytes(Path.GetFullPath(templateFor)));
             else
             {
                 string fmt = format ?? FormatOf(outPath!) ?? throw new ArgumentException("Cannot tell the format from the --out extension; give --format md, html or csv.");
                 string version = typeof(ReportCommand).Assembly.GetName().Version?.ToString(3) ?? "";
-                ReportDocument doc = ReportRenderer.Build(GridSim.Core.IO.InputFile.ReadAllBytes(Path.GetFullPath(template!)), GridSim.Core.IO.InputFile.ReadAllBytes(Path.GetFullPath(result!)),
+                ReportDocument doc = ReportRenderer.Build(File.ReadAllBytes(Path.GetFullPath(template!)), File.ReadAllBytes(Path.GetFullPath(result!)),
                     version.Length > 0 ? version : null);
                 text = fmt switch
                 {
@@ -99,9 +92,6 @@ internal static class ReportCommand
                 default: return false;
             }
         }
-        // #1371: a template is always JSON; --format chooses how a REPORT is rendered, so with --template-for it was accepted
-        // and silently ignored. Refused as a usage error.
-        if (templateFor is not null && format is not null) return false;
         return outPath is not null && (template is not null || templateFor is not null) && !(template is not null && templateFor is not null);
     }
 }

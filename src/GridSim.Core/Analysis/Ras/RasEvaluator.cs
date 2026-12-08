@@ -120,12 +120,6 @@ public static partial class ContingencyAnalysis
             IReadOnlyList<ContingencyResult> single = ScreenBranchesParallel(model, solverFactory, options, maxDegreeOfParallelism, null);
             candidates = RankCandidates(single, candidateCount, k, out excluded).Select(i => live[i]).ToArray();
         }
-        // #210 analysis-016: the ANA-18 limit of ScreenNMinusKReport, counted before any subset is built.
-        double comboCount = 1.0;
-        for (int c = 0; c < k; c++) comboCount = comboCount * (candidates.Length - c) / (c + 1);
-        if (comboCount > MaxCombinations)
-            throw new ArgumentException(FormattableString.Invariant(
-                $"N-{k}: {candidates.Length} candidate branches give about {comboCount:G4} outage combinations, more than the {MaxCombinations} one screen takes; screen fewer candidates (a candidate count) or a smaller k."), nameof(k));
         var combos = new List<int[]>();
         Combinations(candidates, k, combos);
 
@@ -435,9 +429,6 @@ public static partial class ContingencyAnalysis
             }
             _position = position;
             GridModel m = _model.CopyWith(buses: buses, generators: _fleet.ToArray(), branches: branches, generatorsAreWholeFleet: true);
-            // #209 (ANA-11, as ScreenElementOutage): the DC links, FACTS devices, SVCs, induction machines and OLTC records on
-            // (or controlling) a removed bus go with it. A state with no bus out is built exactly as before.
-            foreach (int i in _outBuses) _ = DropDevicesOnBus(ref m, _bus[i].Id);
             return (m, original.ToArray());
         }
 

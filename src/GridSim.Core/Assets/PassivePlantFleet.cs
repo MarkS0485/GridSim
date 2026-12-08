@@ -250,13 +250,6 @@ public sealed class PassivePlantFleet
         foreach (BranchPlantState u in updates)
         {
             if (string.IsNullOrEmpty(u.BranchName)) continue;
-            // #1298: Math.Clamp passes NaN through, so a NaN derate became a NaN rating, which the overload paths read as
-            // unrated. A hand-built state must carry a finite derate and, when given, a finite positive tap (the fleet's
-            // own states always do: SEC-29 holds the thermal state on a non-finite loading).
-            if (!double.IsFinite(u.Update.RatingDerateFraction))
-                throw new ArgumentException($"Passive plant update for branch '{u.BranchName}': the rating derate must be a finite number.", nameof(updates));
-            if (u.Update.TapRatio is double tr && !(tr > 0.0 && double.IsFinite(tr)))
-                throw new ArgumentException($"Passive plant update for branch '{u.BranchName}': the tap ratio must be a finite number above 0.", nameof(updates));
             if (u.FromBus is { } f && u.ToBus is { } t) byKey[new BranchKey(u.BranchName, f, t, u.Ordinal)] = u;
             else byName[u.BranchName] = u;
         }
@@ -326,19 +319,6 @@ public sealed class PassivePlantFleet
             throw new InvalidOperationException(
                 $"PassivePlantFleet.Advance: the result has {result.LineFlows.Count} line flows but the solved model has " +
                 $"{solved.Branches.Count} branches. Pass the model the result was solved on (they must index-align).");
-        // #1443: the count alone let a same-sized result with its branches in another order through, pairing each flow
-        // with another branch's controller. Each flow must join the same two buses as the branch it is read for (either
-        // way round: a radial solve may report a branch from its downstream end). Checked before any plant moves.
-        for (int i = 0; i < solved.Branches.Count; i++)
-        {
-            Branch br = solved.Branches[i];
-            LineFlow f = result.LineFlows[i];
-            bool same = (f.From == br.From && f.To == br.To) || (f.From == br.To && f.To == br.From);
-            if (!same)
-                throw new InvalidOperationException(
-                    $"PassivePlantFleet.Advance: line flow {i} of the result joins buses {f.From} and {f.To}, but branch {i} of the solved " +
-                    $"model joins {br.From} and {br.To}. Pass the model the result was solved on (they must index-align).");
-        }
 
         // Apparent power at the more heavily loaded end of every keyed branch, MVA.
         BranchKey?[] keys = KeysOf(solved.Branches);
@@ -353,8 +333,7 @@ public sealed class PassivePlantFleet
         }
 
         var vmOf = new Dictionary<int, double>(result.BusIds.Count);
-        // #215 corerest-026: a bus id appearing twice takes its FIRST occurrence (TryAdd), as the bus-type lookup below says.
-        for (int i = 0; i < result.BusIds.Count && i < result.Vm.Length; i++) vmOf.TryAdd(result.BusIds[i], result.Vm[i]);
+        for (int i = 0; i < result.BusIds.Count && i < result.Vm.Length; i++) vmOf[result.BusIds[i]] = result.Vm[i];
 
         // N110 (the N071 rule): the bus type each bus ENDED the solve with. Both Newton engines report it; a solver that
         // does not falls back to the solved model's stored types (the pre-N110 rule). A bus id appearing twice takes its

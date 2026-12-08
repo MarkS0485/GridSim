@@ -25,9 +25,7 @@ public sealed class CsvTable : IDisposable
     {
         _reader = reader;
         _ownsReader = ownsReader;
-        // #1419: a read-only snapshot, not the parser's list: the lookup index below is built once from these names, so
-        // a caller that cast the list back and changed it saw a schema the cell lookups no longer followed.
-        Headers = Array.AsReadOnly(headers.ToArray());
+        Headers = headers;
         _index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         _ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < headers.Count; i++)
@@ -141,7 +139,6 @@ public sealed class CsvTable : IDisposable
         var fields = new List<string>(24);
         var sb = new StringBuilder(64);
         bool inQuotes = false;
-        bool afterQuote = false;   // #1047: a quoted field has closed; only spaces / tabs may follow before the delimiter
         bool any = false;
 
         int ci;
@@ -154,18 +151,12 @@ public sealed class CsvTable : IDisposable
                 if (c == '"')
                 {
                     if (reader.Peek() == '"') { reader.Read(); sb.Append('"'); } // escaped quote
-                    else { inQuotes = false; afterQuote = true; }
+                    else inQuotes = false;
                 }
                 else sb.Append(c);
             }
             else
             {
-                // #1047: text after a closing quote ('"1"2') used to join the field silently ('12'). Spaces and tabs
-                // around a quoted field stay allowed (the cell reader trims them); anything else is refused.
-                if (afterQuote && c is not (',' or '\r' or '\n' or ' ' or '\t'))
-                    throw new InvalidDataException(
-                        $"CSV: unexpected character '{c}' after the closing quote of a quoted field (text must not follow it before the comma).");
-                if (c is ',' or '\n') afterQuote = false;
                 switch (c)
                 {
                     // A quote opens a quoted field only at the start of a field (RFC 4180; spaces before it are allowed

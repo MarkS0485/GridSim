@@ -50,7 +50,7 @@ internal static class ConnectionAssessCommand
             if (outFull is not null && (File.Exists(outFull) || Directory.Exists(outFull)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
             string studyPath = Path.GetFullPath(input);
-            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(studyPath);
+            byte[] bytes = File.ReadAllBytes(studyPath);
             using (JsonDocument d = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes))) TransmissionSecurityCommand.CheckDuplicates(d.RootElement);
             Study s = JsonSerializer.Deserialize<Study>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, TransmissionSecurityCommand.Json) ?? throw new InvalidDataException("Study is null.");
             if (s.SchemaVersion != 1) throw new InvalidDataException("schemaVersion must be 1.");
@@ -62,37 +62,32 @@ internal static class ConnectionAssessCommand
                 if (string.IsNullOrWhiteSpace(k) || !double.IsFinite(v)) throw new InvalidDataException("every quantity needs a name and a finite value.");
                 q[k] = v;
             }
-            string? harmonicAssessSha = null;
             if (s.HarmonicAssess is string ha)
-                foreach ((string k, double v) in ImportHarmonicAssess(GridSim.Core.Security.SideFile.Resolve(ha, Path.GetDirectoryName(studyPath)!, "harmonicAssess"), out harmonicAssessSha))
+                foreach ((string k, double v) in ImportHarmonicAssess(Path.GetFullPath(ha, Path.GetDirectoryName(studyPath)!)))
                     if (!q.TryAdd(k, v)) throw new InvalidDataException($"quantity '{k}' is given both in the study and by the harmonic-assess result.");
 
             ConnectionRuleSet set;
             string rulesSource;
             if (rules.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || rules.Contains('/') || rules.Contains('\\'))
             {
-                byte[] rb = GridSim.Core.IO.InputFile.ReadAllBytes(Path.GetFullPath(rules));
+                byte[] rb = File.ReadAllBytes(Path.GetFullPath(rules));
                 try { set = ConnectionRuleSet.Parse(Encoding.UTF8.GetString(rb).TrimStart('\uFEFF')); } catch (FormatException ex) { throw new InvalidDataException(ex.Message); }
                 rulesSource = "file sha256 " + SpecialistStudyCli.Hash(rb);
             }
             else { set = ConnectionRuleSets.Load(rules); rulesSource = "built in"; }
 
             RuleSetResult result = RuleSetEngine.Evaluate(set, s.PccVoltageKv, q);
-            // #371 studies-009: the harmonic-assess result the THD quantities came from is bound by its SHA-256 (the member
-            // is written only when the study names one, so every other result is byte-for-byte as before).
-            var provenance = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["studySha256"] = SpecialistStudyCli.Hash(bytes), ["engine"] = GridSim.Core.BuildInfo.InformationalVersion, ["rules"] = rulesSource,
-                ["ruleProvenance"] = set.Provenance, ["scope"] = set.Scope,
-                ["note"] = "rule structure from public summaries; limit values AWAITING STANDARD TEXT unless the owner filled them; not verified against the standards",
-            };
-            if (harmonicAssessSha is not null) provenance["harmonicAssessSha256"] = harmonicAssessSha;
             string json = JsonSerializer.Serialize(new
             {
                 schemaVersion = 1,
                 study = Verb,
                 label = s.Label,
-                provenance,
+                provenance = new
+                {
+                    studySha256 = SpecialistStudyCli.Hash(bytes), engine = GridSim.Core.BuildInfo.InformationalVersion, rules = rulesSource,
+                    ruleProvenance = set.Provenance, scope = set.Scope,
+                    note = "rule structure from public summaries; limit values AWAITING STANDARD TEXT unless the owner filled them; not verified against the standards",
+                },
                 result,
             }, TransmissionSecurityCommand.Json);
             if (outFull is not null)
@@ -120,39 +115,25 @@ internal static class ConnectionAssessCommand
 
     /// <summary>The THD figures of a <c>harmonic-assess</c> result file (<c>result.thdPlanningLevelPct</c>, <c>result.stage2C.thdPredictedPct</c> and
     /// <c>thdIncrementalPct</c>), under the quantity names of <see cref="Quantities.FromAssessment"/>.</summary>
-    private static IEnumerable<KeyValuePair<string, double>> ImportHarmonicAssess(string path, out string sha256)
+    private static IEnumerable<KeyValuePair<string, double>> ImportHarmonicAssess(string path)
     {
-        byte[] raw = GridSim.Core.Security.SideFile.ReadAllBytes(path, GridSim.Core.Security.SideFile.DocumentMaxBytes, "harmonicAssess");
-        sha256 = SpecialistStudyCli.Hash(raw);
-        using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(raw));
-        JsonElement result = Child(doc.RootElement, "result", path) ?? throw new InvalidDataException($"{path}: no 'result' object (is it a harmonic-assess result file?)");
+        using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(path)));
+        JsonElement result = Child(doc.RootElement, "result") ?? throw new InvalidDataException($"{path}: no 'result' object (is it a harmonic-assess result file?)");
         var d = new SortedDictionary<string, double>(StringComparer.Ordinal);
-        if (Child(result, "thdPlanningLevelPct", path) is JsonElement p && p.ValueKind == JsonValueKind.Number) d["harmonic.thd_planning_level_pct"] = Number(p, path, "result.thdPlanningLevelPct");
+        if (Child(result, "thdPlanningLevelPct") is JsonElement p && p.ValueKind == JsonValueKind.Number) d["harmonic.thd_planning_level_pct"] = p.GetDouble();
         else throw new InvalidDataException($"{path}: result.thdPlanningLevelPct is missing");
-        if (Child(result, "stage2C", path) is JsonElement s && s.ValueKind == JsonValueKind.Object)
+        if (Child(result, "stage2C") is JsonElement s && s.ValueKind == JsonValueKind.Object)
         {
-            if (Child(s, "thdPredictedPct", path) is JsonElement a && a.ValueKind == JsonValueKind.Number) d["harmonic.thd_predicted_pct"] = Number(a, path, "result.stage2C.thdPredictedPct");
-            if (Child(s, "thdIncrementalPct", path) is JsonElement b && b.ValueKind == JsonValueKind.Number) d["harmonic.thd_incremental_pct"] = Number(b, path, "result.stage2C.thdIncrementalPct");
+            if (Child(s, "thdPredictedPct") is JsonElement a && a.ValueKind == JsonValueKind.Number) d["harmonic.thd_predicted_pct"] = a.GetDouble();
+            if (Child(s, "thdIncrementalPct") is JsonElement b && b.ValueKind == JsonValueKind.Number) d["harmonic.thd_incremental_pct"] = b.GetDouble();
         }
         return d;
     }
 
-    // #371 studies-009: a number outside the double range (1e400) threw an uncaught FormatException.
-    private static double Number(JsonElement e, string path, string what)
-        => e.TryGetDouble(out double v) && double.IsFinite(v) ? v : throw new InvalidDataException($"{path}: {what} must be a finite number.");
-
-    // #371 studies-009: the member names are GridSim's own, matched exactly; a member given twice is refused (the lookup
-    // was case-insensitive and took the first match).
-    private static JsonElement? Child(JsonElement e, string name, string path)
+    private static JsonElement? Child(JsonElement e, string name)
     {
         if (e.ValueKind != JsonValueKind.Object) return null;
-        JsonElement? found = null;
-        foreach (JsonProperty p in e.EnumerateObject())
-        {
-            if (!string.Equals(p.Name, name, StringComparison.Ordinal)) continue;
-            if (found is not null) throw new InvalidDataException($"{path}: '{name}' is given more than once.");
-            found = p.Value;
-        }
-        return found;
+        foreach (JsonProperty p in e.EnumerateObject()) if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) return p.Value;
+        return null;
     }
 }

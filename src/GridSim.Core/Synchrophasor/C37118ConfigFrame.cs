@@ -167,7 +167,6 @@ public static class C37118ConfigParser
         int numPmu = BinaryPrimitives.ReadUInt16BigEndian(body[off..]); off += 2;
 
         var pmus = new List<PmuConfig>(Math.Min(numPmu, 1024));   // capacity capped: numPmu is untrusted until read
-        var idCodes = new HashSet<int>();   // #689: each PMU block's IDCODE once
         for (int k = 0; k < numPmu; k++)
         {
             // The fixed part of the PMU block: STN (16), IDCODE, FORMAT, PHNMR, ANNMR, DGNMR (2 each).
@@ -178,11 +177,6 @@ public static class C37118ConfigParser
             int phnmr = BinaryPrimitives.ReadUInt16BigEndian(body[off..]); off += 2;
             int annmr = BinaryPrimitives.ReadUInt16BigEndian(body[off..]); off += 2;
             int dgnmr = BinaryPrimitives.ReadUInt16BigEndian(body[off..]); off += 2;
-            // #689: a DATA sample is keyed by its PMU's IDCODE downstream (the concentrator, the channel map), so two
-            // blocks with one IDCODE would lose one PMU's data silently. Such a CONFIG frame is refused.
-            if (!idCodes.Add(idCode))
-                throw new C37118FrameException(
-                    $"C37.118 CONFIG frame lists IDCODE {idCode} twice (PMU block {k + 1} of {numPmu}); each PMU block must have its own IDCODE.");
 
             // The variable part: CHNAM (16 bytes per phasor and analogue name, 16 names of 16 bytes per digital word),
             // PHUNIT / ANUNIT / DIGUNIT (4 bytes each), then FNOM and CFGCNT (2 each). The largest possible value
@@ -207,9 +201,7 @@ public static class C37118ConfigParser
             // from this value, so the decoder needs it too (R293).
             int fnom = BinaryPrimitives.ReadUInt16BigEndian(body[off..]); off += 2;
             int cfgCnt = BinaryPrimitives.ReadUInt16BigEndian(body[off..]); off += 2;
-            // #699: the unit table and (below) the PMU list are handed out read-only, so a parsed configuration cannot be
-            // edited after it was read (the decoder sizes and scales every DATA frame from them).
-            pmus.Add(new PmuConfig(stn, idCode, format, phnmr, annmr, dgnmr, (fnom & 1) != 0, cfgCnt, Array.AsReadOnly(phunit)));
+            pmus.Add(new PmuConfig(stn, idCode, format, phnmr, annmr, dgnmr, (fnom & 1) != 0, cfgCnt, phunit));
         }
 
         if (body.Length - off < 2)
@@ -217,7 +209,7 @@ public static class C37118ConfigParser
                 $"C37.118 CONFIG frame is truncated: DATA_RATE (2 bytes) is due at byte {off} but the frame ends (CHK starts) " +
                 $"at byte {body.Length}, after {numPmu} PMU block(s).");
         int dataRate = BinaryPrimitives.ReadInt16BigEndian(body[off..]);
-        return new C37118ConfigFrame(timeBase, dataRate, pmus.AsReadOnly(), h.IdCode, h.FrameType == C37118FrameType.Config1);
+        return new C37118ConfigFrame(timeBase, dataRate, pmus, h.IdCode, h.FrameType == C37118FrameType.Config1);
     }
 
     // Refuse, naming the field and the PMU, when 'count' bytes from 'off' would run past the end of the frame body

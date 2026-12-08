@@ -73,9 +73,8 @@ public sealed class AuthorNode : ObservableModel
         Kind = kind;
         Role = role;
         Record = record;
-        Collections = Array.AsReadOnly(collections.ToArray());   // #989: a snapshot; the caller's list is not kept
+        Collections = collections;
         Parent = parent;
-        Children = ChildList.AsReadOnly();
     }
 
     /// <summary>A stable id ("home", "class:buses", "rec:2:/buses:7"): the selection and the expansion are kept by it when
@@ -103,11 +102,8 @@ public sealed class AuthorNode : ObservableModel
     /// <summary>The parent node (null for a top-level node).</summary>
     public AuthorNode? Parent { get; }
 
-    /// <summary>The children (records under a class node). #989: read-only; the tree is built by the model alone, so it
-    /// cannot be reordered or given a cycle from outside.</summary>
-    public IReadOnlyList<AuthorNode> Children { get; }
-
-    internal List<AuthorNode> ChildList { get; } = new();
+    /// <summary>The children (records under a class node).</summary>
+    public List<AuthorNode> Children { get; } = new();
 
     /// <summary>Whether the node is open in the tree.</summary>
     public bool IsExpanded
@@ -374,7 +370,7 @@ public sealed class AssetAuthorModel : ObservableModel
                 {
                     string d = manyFiles ? r.Detail : r.Ref.Display;
                     var node = new AuthorNode(IdOf(r.Ref), r.Label, d, AuthorNodeKind.Record, role.Key, r.Ref, Array.Empty<AuthoringRecordSet>(), cls, anchor);
-                    cls.ChildList.Add(node);
+                    cls.Children.Add(node);
                     byId[node.Id] = node;
                 }
         }
@@ -432,7 +428,7 @@ public sealed class AssetAuthorModel : ObservableModel
             string detail = kind + (manyFiles ? "  " + r.Ref.FileName : "");
             var node = new AuthorNode(IdOf(r.Ref), id ?? r.Label, detail, AuthorNodeKind.Record, CaseRoles.Overlay, r.Ref, Array.Empty<AuthoringRecordSet>(), parentNode,
                 starTransformer: kind == StarTransformerKind);
-            parentNode.ChildList.Add(node);
+            parentNode.Children.Add(node);
             byId[node.Id] = node;
             if (id is not null && childrenOf.TryGetValue(id, out List<int>? kids))
                 foreach (int k in kids) Place(k, node);
@@ -461,13 +457,13 @@ public sealed class AssetAuthorModel : ObservableModel
             if (byId.ContainsKey(id)) continue;   // a library template imported twice: one node (the loader imports it once)
             var node = new AuthorNode(id, info.Ref, info.Kind + (info.IsLocal ? "  local" : "  library, read only") + (info.IsPlaceholder ? "  placeholder" : ""),
                 AuthorNodeKind.Template, TemplateRole, info.Record, Array.Empty<AuthoringRecordSet>(), cls) { TemplateRef = info.Ref };
-            cls.ChildList.Add(node);
+            cls.Children.Add(node);
             byId[node.Id] = node;
             foreach (TemplateOverrideRow o in TemplatePages.OverridesOf(t, info.Ref))
             {
                 var on = new AuthorNode(o.NodeId, "override " + o.Param, o.Text, AuthorNodeKind.TemplateOverride, TemplateRole, info.Record,
                     Array.Empty<AuthoringRecordSet>(), node) { TemplateRef = info.Ref, OverrideParam = o.Param };
-                if (byId.TryAdd(on.Id, on)) node.ChildList.Add(on);
+                if (byId.TryAdd(on.Id, on)) node.Children.Add(on);
             }
         }
     }
@@ -1269,13 +1265,6 @@ public sealed class AssetAuthorModel : ObservableModel
     {
         ArgumentNullException.ThrowIfNull(classNode);
         ArgumentNullException.ThrowIfNull(values);
-        // #989: the add goes to THIS tree's class of that id (a node kept from before a rebuild, or from another case, carries
-        // collection coordinates of a session that is not this one's now); a class this case does not have is refused.
-        if (classNode.Kind == AuthorNodeKind.Class && !ReferenceEquals(_byId.GetValueOrDefault(classNode.Id), classNode))
-        {
-            if (_byId.GetValueOrDefault(classNode.Id) is { Kind: AuthorNodeKind.Class } current) classNode = current;
-            else return Show(AuthoringResult.Refused(classNode.Label + " is not a class of this case's Author tree; nothing was added."));
-        }
         return Show(RecordActions.Add(Authoring, CollectionOf(classNode), values));
     }
 

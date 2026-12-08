@@ -14,16 +14,8 @@ public static class PathConfinement
         ArgumentNullException.ThrowIfNull(written);
         ArgumentNullException.ThrowIfNull(full);
         ArgumentNullException.ThrowIfNull(baseDirectory);
-        // corerest-008 (#104): the device test is SideFile's (the UNC and device prefixes, and a reserved Windows device
-        // name such as NUL.txt or COM1, or /dev, /proc and /sys elsewhere); this class's own test missed the reserved
-        // names, so a NUL.txt inside the base passed and was opened as the device.
-        if (SideFile.IsNetworkOrDevice(written) || SideFile.IsNetworkOrDevice(full)) return "a network or device path";
+        if (IsNetworkOrDevice(written) || IsNetworkOrDevice(full)) return "a network or device path";
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDirectory));
-        // #891: the walk below starts UNDER the base, so a base folder that is itself a link or junction (or a network or
-        // device path) redirected every confined path unseen. The base itself is checked here; its ancestors are not (a
-        // system link above it, such as macOS's /var -> /private/var, does not let a path escape the folder named).
-        if (SideFile.IsNetworkOrDevice(root)) return "the base folder is a network or device path";
-        if (new DirectoryInfo(root) is { Exists: true, LinkTarget: not null }) return "the base folder is a symbolic link or junction";
         string rel = Path.GetRelativePath(root, full);
         if (Path.IsPathRooted(rel) || rel == ".." || rel.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || rel.StartsWith("../", StringComparison.Ordinal))

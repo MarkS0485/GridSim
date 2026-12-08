@@ -18,7 +18,6 @@ public static class EffectivenessFactors
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(engine);
-        engine.RequireModel(model, "Effectiveness factors");   // #1267 (P3): the labels come from the engine's own model
         double[] y = engine.Adjoint(targetBusId);
         var rows = new List<EffectivenessRow>();
         for (int i = 0; i < model.BusCount; i++)

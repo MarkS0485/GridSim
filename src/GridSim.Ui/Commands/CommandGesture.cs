@@ -21,15 +21,14 @@ namespace GridSim.Ui.Commands;
 public static class CommandGesture
 {
     /// <summary>The modifiers, in the order a normalised gesture writes them.</summary>
-    /// <remarks>#685: read-only wrappers, so a caller cannot cast them back to arrays and rewrite the gesture grammar.</remarks>
-    public static IReadOnlyList<string> Modifiers { get; } = Array.AsReadOnly(new[] { "Ctrl", "Shift", "Alt" });
+    public static IReadOnlyList<string> Modifiers { get; } = new[] { "Ctrl", "Shift", "Alt" };
 
     /// <summary>The non-letter, non-digit, non-function keys a gesture may name.</summary>
-    public static IReadOnlyList<string> NamedKeys { get; } = Array.AsReadOnly(new[]
+    public static IReadOnlyList<string> NamedKeys { get; } = new[]
     {
         "Enter", "Escape", "Space", "Tab", "Back", "Delete", "Insert", "Home", "End", "PageUp", "PageDown",
         "Up", "Down", "Left", "Right", "Plus", "Minus", "Comma", "Period",
-    });
+    };
 
     /// <summary>
     /// The normalised form of <paramref name="gesture"/>. Throws <see cref="FormatException"/> naming the problem when

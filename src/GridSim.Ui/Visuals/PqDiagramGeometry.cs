@@ -85,7 +85,7 @@ public sealed class PqDiagramScene
 ///
 /// <para>This is the arithmetic of the WPF <c>Visuals/PqDiagram.cs</c> <c>OnRender</c>, moved here operation for
 /// operation (same expressions, same order), so the WPF control and the Avalonia control draw the same numbers.
-/// <c>UiVisualsParityTests</c> (retired with WPF, 2026-12-01) pinned it against a verbatim copy of the old WPF code, bit for bit.</para>
+/// <c>UiVisualsParityTests</c> pins it against a verbatim copy of the old WPF code, bit for bit.</para>
 /// </summary>
 public static class PqDiagramGeometry
 {

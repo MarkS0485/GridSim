@@ -45,8 +45,8 @@ public static class DistrustedSourceSetting
     /// <c>removal-backfill-prior</c> (a pseudo-row the bad-data loop writes in place of a removed row). Naming one is
     /// refused: it would claim a containment that contains nothing.
     /// </summary>
-    public static IReadOnlyList<string> ReservedSources { get; } =   // #551: read-only, so the refusal list cannot be edited
-        Array.AsReadOnly(new[] { MeasuredInjectionPrior.SolvedPriorSource, WlsStateEstimator.BackfillSource });
+    public static IReadOnlyList<string> ReservedSources { get; } =
+        new[] { MeasuredInjectionPrior.SolvedPriorSource, WlsStateEstimator.BackfillSource };
 
     /// <summary>
     /// Read a comma-separated list of distrusted source tags, as the operator wrote it, validating every name.

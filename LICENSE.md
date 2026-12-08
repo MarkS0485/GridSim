@@ -1,7 +1,6 @@
 # GridSim & GDA Licence
 
-**Licence version 1.1 - 29 November 2026** (1.1 makes the free default explicit: free for everyone up to
-1,500 Buses, with attribution)
+**Licence version 1.0 - 24 July 2026**
 
 Copyright (C) 2026 Mark Shirley (MarkS0485). All rights reserved.
 
@@ -20,14 +19,13 @@ point or per study.
 
 | Use | Bus limit |
 |---|---|
-| Free Licence (the default, no key needed): personal, academic and commercial use, including embedding in your own applications and services; results attributed to GridSim | 1,500 |
+| Personal, non-commercial | 1,500 |
 | Academic research & teaching (attribution required in publications) | 1,500 - larger on request |
 | Commercial: Code Licence | None |
 | Commercial: Deployment Licence | None |
 | TSO / ESO / DNO (site-wide, subject to regulatory approval) | None |
 
-Above 1,500 Buses per network model, Commercial and Network Operator terms are available on application (see
-Contact).
+Commercial and Network Operator terms are available on application (see Contact).
 
 ## 1. Definitions
 
@@ -49,20 +47,12 @@ demand points, lines, transformers, storage, study runs, scenarios or compute.
 Where a tier carries a Bus limit, You may not technically circumvent it (for
 example by patching the Software to misreport or ignore bus counts).
 
-## 3. Free Licence
+## 3. Personal Licence
 
-The Free Licence (shown by the Software as the "Personal" tier) is the default: it applies whenever no licence key is installed, and nothing needs to be
-requested. Anyone - individuals, academic and research institutions, and businesses - may use, build and modify
-the Software, and incorporate GridSim.Core into their own applications and services (including commercial and
-hosted use) and distribute it in compiled form as part of them, with network models of up to **1,500 Buses**.
-Conditions:
-
-- Results, reports and other outputs produced with the Software must be attributed to GridSim (section 8).
-- You may not redistribute or resell the Software's source code itself, nor ship a substantially unmodified copy
-  of the Software as a competing standalone product.
-- Above 1,500 Buses per network model You need a Commercial Code Licence (section 5), a Commercial Deployment
-  Licence (section 6) or a Network Operator licence (section 7); academic institutions may request a larger limit
-  (section 4).
+Individuals may use, build and modify the Software for personal, non-commercial
+purposes, with network models of up to **1,500 Buses**. You may not redistribute
+the Software or modified versions of it, and may not use it to provide services,
+paid or unpaid, to third parties.
 
 ## 4. Academic Licence
 
@@ -70,9 +60,8 @@ Recognised academic and research institutions may use, build and modify the
 Software for research and teaching, with network models of up to **1,500 Buses**.
 Larger limits are available on request - contact the Licensor (see Contact) and
 access will be arranged case by case. Any published research produced with the
-Software must carry attribution (section 8). A larger limit granted under this tier does not extend to
-commercial consultancy, even when performed within an academic institution; at up to 1,500 Buses such work is
-covered by the Free Licence (section 3).
+Software must carry attribution (section 8). Commercial consultancy is not covered by
+this tier, even when performed within an academic institution.
 
 ## 5. Commercial Code Licence
 
@@ -104,8 +93,6 @@ contingency analysis are unified. Contact the Licensor to arrange.
 
 ## 8. Attribution
 
-- **Free Licence:** results, reports, publications and other outputs produced with the Software must be
-  attributed to it by name ("GridSim" and/or "GDA"); publications must also give the version and project URL.
 - **Academic:** publications reporting results produced with the Software must
   cite it by name ("GridSim" and/or "GDA"), with version and project URL.
 - **Commercial Code Licence:** manuals and user documentation of products
@@ -121,8 +108,8 @@ new release is offered under the GPL.
 
 ## 10. General restrictions
 
-Except as a tier expressly allows (including the incorporation, hosting and compiled distribution that section 3
-allows), You may not redistribute, sublicense, rent, sell or host the Software for third parties. You may not misrepresent its origin
+Except as a tier expressly allows, You may not redistribute, sublicense, rent,
+sell or host the Software for third parties. You may not misrepresent its origin
 or use the Licensor's names or marks to endorse derived work without permission.
 
 ## 11. Third-party components
@@ -162,7 +149,7 @@ the breach within 30 days of notice. Sections 9 and 11-16 survive termination.
 
 ## 16. General
 
-This document is the entire agreement for the Free and Academic tiers; Commercial
+This document is the entire agreement for the Personal and Academic tiers; Commercial
 Deployment Licences are governed by their signed agreements, which prevail on conflict. If a
 provision is unenforceable, the remainder stands. This licence is governed by the
 law of England and Wales, under the exclusive jurisdiction of its courts.

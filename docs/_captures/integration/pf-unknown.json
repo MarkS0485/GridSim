@@ -1,7 +1,0 @@
-{
-  "type": "https://gridsim.example/problems/unknown-case",
-  "title": "Unknown case.",
-  "status": 404,
-  "detail": "No case 'nope' is loaded for this caller.",
-  "traceId": "00-6e58959a69ca7e55c2367a02490c012d-f70d16ec6c1d0f52-00"
-}

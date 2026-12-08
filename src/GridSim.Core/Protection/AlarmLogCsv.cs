@@ -23,12 +23,11 @@ public static class AlarmLogCsv
     /// <summary>The required header line.</summary>
     public const string Header = "at_s,device,from,to,description";
 
-    /// <summary>Read an alarm log file. A missing file throws <see cref="FileNotFoundException"/>. #1410: the read is held
-    /// to the shared input-file limit (<see cref="IO.InputFile.MaxBytes"/>); a longer file throws <see cref="IOException"/>.</summary>
+    /// <summary>Read an alarm log file. A missing file throws <see cref="FileNotFoundException"/>.</summary>
     public static IReadOnlyList<AlarmEvent> Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        using var reader = new StringReader(IO.InputFile.ReadAllText(path));
+        using var reader = new StreamReader(path);
         return Parse(reader, path);
     }
 

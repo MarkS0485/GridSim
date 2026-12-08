@@ -460,14 +460,14 @@ public sealed class Rc5Wp23Iec61400Tests
             var d = new SubtransientInit.MachineData(Math.Max(g.H, 1.0), 0.0, x, x, x, x, x, x, 8.0, 0.03, 0.4, 0.05);
             return g.Bus == 3 ? d with { Renewable = new WeccPlant(reg, reec) } : d;
         }).ToList();
-        Assert.Equal("9620C3E76B1D398874CECDDF9FB18F71CE00AD169DB7297A7D611F4CFD1A5E24",
+        Assert.Equal("FD122763FE365F3BF4C69BF07D2564BC7D8D0D14D75BAC6BD65BAE966B1AFC85",
             Digest(RmsTransientStability.Study(m9, pf9, wecc, 3, 0.1, 0.1, stepSeconds: 0.005, durationSeconds: 2.0)));
         var machines = m9.Generators.Select(g =>
         {
             double x = xdp[g.Bus];
             return new SubtransientInit.MachineData(Math.Max(g.H, 1.0), 0.0, x, x, x, x, x, x, 8.0, 0.03, 0.4, 0.05);
         }).ToList();
-        Assert.Equal("AB0125C7A39344CE003F9D28ED9B04455B45ACE4362F14217CDE2CD6794B2FF6",
+        Assert.Equal("48F98150F5A883CE24EA66911A7E31D540C10E48AD29457A2B08EE755C25C034",
             Digest(RmsTransientStability.Study(m9, pf9, machines, 3, 0.1, 0.1, stepSeconds: 0.005, durationSeconds: 2.0)));
 
         DynamicsStudyResult res = DynamicsStudyRunner.Run(BitIdentityRequest());

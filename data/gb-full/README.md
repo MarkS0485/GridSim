@@ -1,14 +1,5 @@
 # gb-full: the full GB transmission model (3,539 buses, 5,918 branches)
 
-**Where the GB model comes from.** The bundled full GB case (3,539 buses) is assembled from published data: the NESO
-transmission network data, the distribution network operators' Long Term Development Statement tables and the NESO
-registers. It is not a copy of anything published. About half its transformers (1,207 of 2,620) are synthesised supergrid
-transformers that join the distribution networks to the transmission network, it has a synthetic balancing unit and
-voltage-control units that exist only to make the power flow solve, and its bus layout positions and tap-changer settings
-are generic. The files do not record which published row each element came from, so GridSim does not claim the model is a
-faithful or public export. It is a pinned reference model: every GB number in the tests and the documentation is computed
-from exactly these files. A separate model, `gb-synthetic`, is built from no data that carries a licence at all.
-
 A standard GridSim case directory (`system`, `buses`, `generation`, `demand`, `transmission`, `transformer`,
 `onloadtapchanger`, `boundaries` and the asset-dynamics files). It was assembled from published data (the NESO transmission spine,
 the DNO LTDS tables and the NESO registers) plus synthesised elements, and is committed here as a pinned reference model: every gb-full number in

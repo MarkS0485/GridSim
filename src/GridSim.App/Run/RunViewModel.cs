@@ -150,13 +150,6 @@ public sealed class RunViewModel : ObservableObject, IRunActions
     public event EventHandler<GridModel>? ModelLoaded;
 
     /// <summary>
-    /// #997: raised on the UI thread when a bridge source is chosen, before its connect is awaited (with the source). The
-    /// previous model is gone from the run by then (<see cref="LoadedModel"/> is null); <see cref="ModelLoaded"/> follows
-    /// only when the bridge's topology arrives, so a failed connect raises this alone.
-    /// </summary>
-    public event EventHandler<ModelSource>? BridgeSourceChosen;
-
-    /// <summary>
     /// Raised on the UI thread with each frame as it is put on screen, just before <see cref="FrameShown"/>: the
     /// moment the WPF window pushes the frame's state into the map (SetState, SetBoundaries). Anything a handler throws
     /// takes the WPF render-fault path (the frame is reported in the error area, the loop goes on).
@@ -314,7 +307,6 @@ public sealed class RunViewModel : ObservableObject, IRunActions
         HasRun = true;
         LoadedModel = null;
         IsBridge = true;   // before the connect: the pickers and the disabled controls show while CONNECTING, as WPF
-        BridgeSourceChosen?.Invoke(this, s);   // #997: the ASSETS tab drops the previous case before the connect is awaited
         await bridge.ConnectAsync(s).ConfigureAwait(true);
         // The status bar carries the event-log line the connect wrote: "Connected to bridge ..." or "Bridge connect failed:
         // ...". A failed connect leaves the transport bar in bridge mode with no client, as WPF leaves it, until another

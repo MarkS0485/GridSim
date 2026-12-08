@@ -14,9 +14,6 @@ public enum NodalStatus
     NewtonNotConverged,
     /// <summary>The nodal matrix was singular (a floating node or an unsolvable network); the run stops at that step.</summary>
     SingularMatrix,
-    /// <summary>#126: a node voltage of the step's solve is not a finite number (a diverged element or control loop); the
-    /// run stops at that step, which is not accepted or recorded.</summary>
-    NonFinite,
 }
 
 /// <summary>What the solver does at a switching event. An event is applied at the first step boundary at or after the event

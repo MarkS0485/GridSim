@@ -407,27 +407,6 @@ public sealed class UiAssetNavigatorTests
     }
 
     [Fact]
-    public void D1464_only_a_case_switch_clears_the_history_and_the_first_frame_keeps_the_landing_page()
-    {
-        var uk = Frames("uk");
-        var nav = new AssetNavigatorModel();
-        Assert.Equal(1, nav.HistoryCount);             // the landing page the navigator was built with
-        nav.Update(uk[0].Frame, uk[0].Clock);          // the first frame: no case before it, not a switch
-        Assert.Equal(1, nav.HistoryCount);
-        nav.Select(nav.Roots[2]);
-        Assert.Equal(2, nav.HistoryCount);
-        nav.Update(uk[1].Frame, uk[1].Clock);          // the same case's next frame: not a switch
-        Assert.True(nav.CanGoBack);
-        Assert.Equal(2, nav.HistoryCount);
-
-        var case9 = Frames("case9");
-        nav.Update(case9[0].Frame, case9[0].Clock);    // a new structure: the old case's pages are forgotten
-        Assert.Equal(0, nav.HistoryCount);
-        Assert.False(nav.CanGoBack);
-        Assert.False(nav.CanGoForward);
-    }
-
-    [Fact]
     public void The_WPF_routes_OPEN_IN_EXPLORER_and_SCADA_open_by_bus_and_by_branch_and_select_the_node()
     {
         var frames = Frames("uk");

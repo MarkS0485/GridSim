@@ -66,35 +66,23 @@ public static class WaveField
         ContinuumWaveModel.WaveModes? modes, int? sourceBusId = null)
     {
         int n = model.Buses.Count;
-        // final-016 (#403): an empty model is refused by name (it used to end in a KeyNotFoundException at idx[source]).
-        if (n == 0) throw new ArgumentException("WaveField: the model has no buses, so there is no wave to draw.", nameof(model));
         var idx = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) idx[model.Buses[i].Id] = i;
 
         double freq = NominalWaveHz;
         if (modes is not null) { double f = modes.DominantInterAreaHz; if (f > MinModalHz) freq = f; }
 
-        // final-016 (#403): a requested source that is not a bus of the model is refused (it used to become bus[0]
-        // silently, so the ripple was drawn from a bus nobody asked for).
-        if (sourceBusId is int requested && !idx.ContainsKey(requested))
-            throw new ArgumentException($"WaveField: source bus {requested} is not a bus of the model.", nameof(sourceBusId));
-        int source = sourceBusId ?? LargestGeneratorBus(model, result, idx);
+        int source = sourceBusId ?? LargestGeneratorBus(model, result);
+        if (!idx.ContainsKey(source)) source = model.Buses.Count > 0 ? model.Buses[0].Id : 0;
 
         double[] distKm = DistancesKm(model, idx, source);
-        // #1271: an unreachable bus is at +infinity (DistancesKm); the e-folding length is set by the reached buses only.
-        double maxDist = 1.0;
-        foreach (double d in distKm) if (double.IsFinite(d) && d > maxDist) maxDist = d;
+        double maxDist = distKm.Length > 0 ? Math.Max(1.0, distKm.Max()) : 1.0;
         double lambda = maxDist / 2.0; // amplitude e-folding length
         double omega = 2.0 * Math.PI * freq;
 
         var nodes = new List<NodeWave>(n);
         for (int i = 0; i < n; i++)
         {
-            if (!double.IsFinite(distKm[i]))
-            {
-                nodes.Add(new NodeWave(model.Buses[i].Id, 0.0, 0.0));   // #1271: no path from the source, no wave
-                continue;
-            }
             double amp = DetMath.Exp(-distKm[i] / lambda);
             double phase = omega * (distKm[i] / WaveSpeedKmPerS); // time-of-flight phase delay
             nodes.Add(new NodeWave(model.Buses[i].Id, amp, phase));
@@ -102,28 +90,15 @@ public static class WaveField
         return new WaveFieldResult(freq, source, WaveSpeedKmPerS, nodes);
     }
 
-    /// <summary>
-    /// The bus of the largest generator by its own output (final-016, #403): a unit's dispatch <see cref="Generator.Pg"/>,
-    /// except at a slack bus, whose units deliver what the solve balanced there, so the bus's solved generation (net
-    /// injection plus its constant-power demand) stands for them. It used to compare the NET bus injection of every unit,
-    /// so a large unit at a load bus lost to a smaller unit at a pure generation bus. Ties keep the first unit; a unit
-    /// whose bus is not in the model is passed over; with no usable unit the first bus is the source.
-    /// </summary>
-    private static int LargestGeneratorBus(GridModel model, PowerFlowResult result, Dictionary<int, int> idx)
+    private static int LargestGeneratorBus(GridModel model, PowerFlowResult result)
     {
         var busIdx = new Dictionary<int, int>();
         for (int i = 0; i < result.BusIds.Count; i++) busIdx[result.BusIds[i]] = i;
-        int best = model.Buses[0].Id;
+        int best = model.Buses.Count > 0 ? model.Buses[0].Id : 0;
         double bestMw = double.NegativeInfinity;
         foreach (Generator g in model.Generators)
         {
-            if (!g.InService || !idx.TryGetValue(g.Bus, out int b)) continue;
-            Bus bus = model.Buses[b];
-            double mw = g.Pg;
-            // #801: the demand the slack bus actually draws at its solved voltage (a ZIP load is not its nominal Pd);
-            // a constant-power bus gives its Pd untouched, so its ranking is as before.
-            if (bus.Type == BusType.Slack && busIdx.TryGetValue(g.Bus, out int i) && i < result.PInjMw.Length)
-                mw = result.PInjMw[i] + (i < result.Vm.Length ? LoadAtVoltage.Mw(bus, result.Vm[i]).PMw : bus.Pd);
+            double mw = busIdx.TryGetValue(g.Bus, out int i) ? result.PInjMw[i] : g.Pg;
             if (mw > bestMw) { bestMw = mw; best = g.Bus; }
         }
         return best;
@@ -167,9 +142,7 @@ public static class WaveField
             int u = queue.Dequeue();
             foreach (int v in adj[u]) if (hops[v] < 0) { hops[v] = hops[u] + 1; queue.Enqueue(v); }
         }
-        // #1271: a bus the search cannot reach has no path for the wave; it used to be put AT the source (distance 0, full
-        // amplitude, no delay). It is now infinitely far: the caller draws no wave there. Reached buses are unchanged.
-        for (int i = 0; i < n; i++) hops[i] = hops[i] < 0 ? double.PositiveInfinity : hops[i] * HopKm;
+        for (int i = 0; i < n; i++) hops[i] = (hops[i] < 0 ? 0 : hops[i]) * HopKm; // unreachable -> at source
         return hops;
     }
 }

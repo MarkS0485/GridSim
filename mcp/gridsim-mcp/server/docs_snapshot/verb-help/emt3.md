@@ -25,8 +25,7 @@ at each switching event), `newton` (`max_iterations` 100, `voltage_abs_tol` 1e-9
   `[volts, amps]`);
 - `switches`: `name`, `from`, `to` (omit for a switch to ground), `phases`, `ron_ohm`, `roff_ohm`, `closed`, `events`
   (`at_s`, `close`);
-- `faults`: `name`, `bus`, `phases`, `r_ohm`, `to_ground` (default true), `at_s`, `clear_s`; a fault with `to_ground`
-  false joins its phases at an isolated star point, so it needs at least two phases (one phase alone is refused, exit 1);
+- `faults`: `name`, `bus`, `phases`, `r_ohm`, `to_ground` (default true), `at_s`, `clear_s`;
 - `machines`, `dc_buses`, `converters` and `hvdc` (optional, see below);
 - `outputs`: `name`, `kind` (`voltage` of a bus, `current` of an element, `flux` of a saturable device, for a machine `speed`,
   `torque`, `rotor-angle` and `field-current`, for a DC bus `dc-voltage-positive` and `dc-voltage-negative`, for an average converter

@@ -122,18 +122,6 @@ public abstract class NodalElement
     /// <summary>The number of current channels the element offers.</summary>
     internal virtual int CurrentChannels => 1;
 
-    /// <summary>#842: false for an element with no state variable (its <see cref="ProbeStateAt"/> reads NaN), so the
-    /// solver refuses an ElementState probe on it instead of recording a NaN series.</summary>
-    internal virtual bool HasStateProbe => true;
-
-    /// <summary>#618: refuse a node id beyond the network (ground and the -2 "no node" sentinel are not checked here:
-    /// the stamper ignores every negative id).</summary>
-    internal static void CheckNodes(int nodeCount, params int[] nodes)
-    {
-        foreach (int x in nodes)
-            if (x >= nodeCount) throw new ArgumentException(FormattableString.Invariant($"node id {x} is out of range (the network has {nodeCount} nodes)"));
-    }
-
     /// <summary>Largest source or branch current seen at this element (for the Newton residual scale), amps.</summary>
     internal virtual double CurrentScale => 0.0;
 
@@ -218,9 +206,6 @@ public sealed class NodalBranch : NodalElement
         _hist = 0.0;
     }
 
-    internal override bool HasStateProbe => false;
-    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _a, _b);
-
     internal override void StampMatrix(NodalStamper s) => s.AddConductance(_a, _b, _comp.Geq);
 
     internal override void StampSources(double t, NodalStamper s)
@@ -272,9 +257,6 @@ public sealed class NodalCoupledRl : NodalElement
             }
         for (int i = 0; i < _n; i++)
             if (!(l[i, i] > 0)) throw new ArgumentException($"{name}: the self inductance of every phase must be positive.");
-        // #860: one finite initial current per phase (a short vector threw from Array.Copy, a long one was cut on reset).
-        if (i0 is not null && (i0.Length != _n || i0.Any(x => !double.IsFinite(x))))
-            throw new ArgumentException($"{name}: the initial current vector needs exactly {_n} finite values.");
         _a = (int[])a.Clone(); _b = (int[])b.Clone();
         _r = (double[,])r.Clone(); _l = (double[,])l.Clone();
         _g = new double[_n, _n]; _hv = new double[_n, _n]; _hi = new double[_n, _n];
@@ -284,8 +266,6 @@ public sealed class NodalCoupledRl : NodalElement
     }
 
     internal override int CurrentChannels => _n;
-    internal override bool HasStateProbe => false;
-    internal override void Validate(double dt, int nodeCount) { CheckNodes(nodeCount, _a); CheckNodes(nodeCount, _b); }
 
     internal override void Configure(double dt, IntegrationRule rule)
     {
@@ -401,8 +381,6 @@ public sealed class NodalSwitch : NodalElement
     /// <summary>The present state.</summary>
     public bool Closed { get; internal set; }
 
-    internal override bool HasStateProbe => false;
-    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _a, _b);
     internal override void Configure(double dt, IntegrationRule rule) { }
     internal override void Reset() { Closed = InitiallyClosed; _vb = 0.0; }
     internal override void StampMatrix(NodalStamper s) => s.AddConductance(_a, _b, 1.0 / (Closed ? Ron : Roff));
@@ -430,10 +408,6 @@ public sealed class NodalVoltageSource : NodalElement
     public double Rs { get; }
 
     internal override int FixedNode => Rs == 0.0 ? _node : -2;
-    // #842: an ideal source's current is not measured (NaN), so it offers no current channel to a probe.
-    internal override int CurrentChannels => Rs > 0.0 ? 1 : 0;
-    internal override bool HasStateProbe => false;
-    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _node);
     internal override void Configure(double dt, IntegrationRule rule) { }
     internal override void Reset() { _eNow = 0.0; _vNode = 0.0; }
     internal override void StampMatrix(NodalStamper s) { if (Rs > 0.0) s.Add(_node, _node, 1.0 / Rs); }
@@ -465,8 +439,6 @@ public sealed class NodalCurrentSource : NodalElement
         _node = node; _inj = inj ?? throw new ArgumentNullException(nameof(inj));
     }
 
-    internal override bool HasStateProbe => false;
-    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _node);
     internal override void Configure(double dt, IntegrationRule rule) { }
     internal override void Reset() => _iNow = 0.0;
     internal override void StampSources(double t, NodalStamper s) { _iNow = _inj(t); s.AddCurrentInto(_node, _iNow); }

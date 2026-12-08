@@ -40,7 +40,7 @@ public static class FrequencyDependentYBus
     public static ComplexCsr BuildSequence(GridModel model, double h, HarmonicSequenceKind sequence, HarmonicModelOptions? options = null)
     {
         if (!(h > 0.0) || !double.IsFinite(h))
-            throw new ArgumentException(FormattableString.Invariant($"Sequence-network Y(h) needs a positive finite frequency multiple; got h = {h:R}."), nameof(h));
+            throw new ArgumentException($"Sequence-network Y(h) needs a positive finite frequency multiple; got h = {h:R}.", nameof(h));
         double shiftSign = sequence switch
         {
             HarmonicSequenceKind.Positive => 1.0,
@@ -191,10 +191,10 @@ public static class FrequencyDependentYBus
     {
         if (!double.IsFinite(reactancePu) || !(reactancePu > 0.0))
             throw new ArgumentException(
-                FormattableString.Invariant($"Active-front-end converter reactance must be finite and above 0 pu (on the unit's rating); got {reactancePu:R}."), nameof(reactancePu));
+                $"Active-front-end converter reactance must be finite and above 0 pu (on the unit's rating); got {reactancePu:R}.", nameof(reactancePu));
         if (!double.IsFinite(resistancePu) || resistancePu < 0.0)
             throw new ArgumentException(
-                FormattableString.Invariant($"Active-front-end converter resistance must be finite and not negative (pu on the unit's rating); got {resistancePu:R}."), nameof(resistancePu));
+                $"Active-front-end converter resistance must be finite and not negative (pu on the unit's rating); got {resistancePu:R}.", nameof(resistancePu));
     }
 
     /// <summary>N149: one active-front-end unit's internal impedance converted from its rating (MBase) to the system base,
@@ -204,7 +204,7 @@ public static class FrequencyDependentYBus
     {
         if (!double.IsFinite(g.MBase) || !(g.MBase > 0.0))
             throw new InvalidOperationException(
-                FormattableString.Invariant($"Converter '{g.Name ?? "(unnamed)"}' at bus {g.Bus} has rating MBase = {g.MBase:R} MVA; its active-front-end ") +
+                $"Converter '{g.Name ?? "(unnamed)"}' at bus {g.Bus} has rating MBase = {g.MBase:R} MVA; its active-front-end " +
                 "impedance is given on its rating, so the rating must be finite and positive.");
         double scale = baseMva / g.MBase;
         return (resistancePu * scale, reactancePu * scale);
@@ -220,7 +220,7 @@ public static class FrequencyDependentYBus
         if (!opt.BalancedHarmonicSequences) return 1.0;
         if (!(h >= 1.0) || h != Math.Floor(h) || h > int.MaxValue)
             throw new ArgumentException(
-                FormattableString.Invariant($"Balanced-harmonic Y(h) needs a whole harmonic order >= 1; got h = {h:R}. A sequence is defined ") +
+                $"Balanced-harmonic Y(h) needs a whole harmonic order >= 1; got h = {h:R}. A sequence is defined " +
                 "only for integer orders (use the plain positive-sequence builder for a frequency sweep).", nameof(h));
         return HarmonicSequence.Of((int)h) switch
         {
@@ -254,7 +254,7 @@ public static class FrequencyDependentYBus
         double xSys = g.FaultSourceNegativeSeqReactancePu(fallbackXdPu) * baseMva / mBase;
         if (!(xSys > 0.0) || !double.IsFinite(xSys))
             throw new InvalidOperationException(
-                FormattableString.Invariant($"Generator '{g.Name ?? "(unnamed)"}' at bus {g.Bus} has harmonic source reactance {xSys:R} pu ") +
+                $"Generator '{g.Name ?? "(unnamed)"}' at bus {g.Bus} has harmonic source reactance {xSys:R} pu " +
                 "(system base); it must be positive and finite. Check its X''d/X2, unit transformer and MBase.");
         return xSys;
     }

@@ -72,15 +72,7 @@ public static class ResultDiff
         }
         if (a.ValueKind == JsonValueKind.Number && b.ValueKind == JsonValueKind.Number)
         {
-            // #227: a number beyond the double range (1e400) has no double; it compares by its text. TryGetDouble reads it as
-            // infinity on .NET 10 (so 1e400 and 2e400 compared equal), and JSON has no infinity literal, so a non-finite
-            // read is always such an overflow.
-            if (!a.TryGetDouble(out double x) || !b.TryGetDouble(out double y) || !double.IsFinite(x) || !double.IsFinite(y))
-            {
-                if (!string.Equals(a.GetRawText(), b.GetRawText(), StringComparison.Ordinal))
-                    add(new(ResultDiffKind.Changed, path, a.GetRawText(), b.GetRawText(), null, null));
-                return;
-            }
+            double x = a.GetDouble(), y = b.GetDouble();
             if (BitConverter.DoubleToInt64Bits(x) == BitConverter.DoubleToInt64Bits(y)) return;
             add(new(ResultDiffKind.Changed, path, a.GetRawText(), b.GetRawText(), Ulps(x, y), Math.Abs(y - x)));
             return;

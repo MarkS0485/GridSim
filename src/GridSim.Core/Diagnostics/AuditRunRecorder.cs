@@ -40,7 +40,7 @@ public sealed class AuditRunRecorder
         SignaturePath = signaturePath;
         Actor = actor;
         Action = action;
-        _provenance = provenance;
+        Provenance = provenance;
         AnchorPath = anchorPath;
         AnchorWasMissing = anchorWasMissing;
     }
@@ -105,30 +105,8 @@ public sealed class AuditRunRecorder
     /// <summary>What was run, for example <c>estimate</c>.</summary>
     public string Action { get; }
 
-    /// <summary>The trust class of what the run produces. #808: it may only move down after
-    /// <see cref="Start(string, string, string, ProvenanceTag, string?)"/> (trust only moves down, technical ch. 8): to an
-    /// output tag, or to a weaker input tag; a stronger or undefined tag is refused with <see cref="ArgumentOutOfRangeException"/>.</summary>
-    public ProvenanceTag Provenance
-    {
-        get { lock (_gate) return _provenance; }
-        set
-        {
-            lock (_gate)
-            {
-                if (value == _provenance) return;
-                if (!Enum.IsDefined(value))
-                    throw new ArgumentOutOfRangeException(nameof(value), value, "Not a defined ProvenanceTag value.");
-                bool down = ProvenanceTrust.IsOutputOnly(value)
-                    || (!ProvenanceTrust.IsOutputOnly(_provenance) && ProvenanceTrust.Rank(value) < ProvenanceTrust.Rank(_provenance));
-                if (!down)
-                    throw new ArgumentOutOfRangeException(nameof(value), value,
-                        $"The run started as {_provenance}; its provenance may only move down (to an output tag or a weaker input tag), never to {value}.");
-                _provenance = value;
-            }
-        }
-    }
-
-    private ProvenanceTag _provenance;
+    /// <summary>The trust class of what the run produces.</summary>
+    public ProvenanceTag Provenance { get; set; }
 
     /// <summary>The full path of the open log.</summary>
     public string FilePath => _log.FilePath;
@@ -200,13 +178,6 @@ public sealed class AuditRunRecorder
             if (!SignedAuditAnchor.Verify(expected, sig, verifier, out string why))
                 throw new AuditLogTamperException(Path.GetFullPath(path), expected.Count, why);
         }
-        // corerest-011: with a verification key, a signature file with no anchor beside it means a signed log whose anchor
-        // was removed: emptying or deleting the log and deleting the anchor would otherwise pass as a brand-new log (both
-        // checks above need an anchor, and the entries-but-no-anchor refusal below needs entries), and the next signed
-        // anchor would replace the old signature. It is refused before the log is opened, as a missing signature is.
-        if (options.AnchorVerificationKey is not null && expected is null && SignedAuditAnchor.ReadIfExists(signaturePath) is not null)
-            throw new AuditLogTamperException(Path.GetFullPath(path), 0,
-                $"the anchor file '{anchorFile}' is missing but its signature '{signaturePath}' is present, and a verification key is configured: the log and its anchor may have been removed together");
         AuditLogWriter log = AuditLogWriter.Open(path, expected, options.Sinks);
         // GR-374: a v2 signature also binds the log's first entry and its signing time. The first entry is known only once
         // the log is open, so the strict check runs here, on the signature already checked above for count and head.
@@ -335,7 +306,7 @@ public sealed class AuditRunRecorder
         {
             if (_finished)
                 throw new InvalidOperationException("The run has already been recorded and the log closed.");
-            AuditLogEntry entry = AuditEvent.Record(_log, Actor, Action, _inputs.ToArray(), WithAnchorMarker(outcome), _provenance, _stateTimeUtc);
+            AuditLogEntry entry = AuditEvent.Record(_log, Actor, Action, _inputs.ToArray(), WithAnchorMarker(outcome), Provenance, _stateTimeUtc);
             WriteAnchor();   // D-DOC-062
             return entry;
         }
@@ -359,7 +330,7 @@ public sealed class AuditRunRecorder
             if (_finished)
                 throw new InvalidOperationException("The run has already been recorded and the log closed.");
             SecuritySeverity sev = severity ?? Incident.IncidentPolicy.Classify(kind).Severity;
-            AuditLogEntry entry = SecurityAudit.Record(_log, Actor, kind, sev, OneLine(reason), _provenance);
+            AuditLogEntry entry = SecurityAudit.Record(_log, Actor, kind, sev, OneLine(reason), Provenance);
             _securityEvents++;
             WriteAnchor();
             return entry;
@@ -454,7 +425,7 @@ public sealed class AuditRunRecorder
             {
                 string outcome = string.Create(CultureInfo.InvariantCulture, $"exit={exitCode}")
                     + (_outcome is null ? "" : " " + _outcome);
-                AuditEvent.Record(_log, Actor, Action, _inputs.ToArray(), WithAnchorMarker(outcome), _provenance, _stateTimeUtc);
+                AuditEvent.Record(_log, Actor, Action, _inputs.ToArray(), WithAnchorMarker(outcome), Provenance, _stateTimeUtc);
                 FinalAnchor = _log.Anchor;
                 WriteAnchor();   // D-DOC-062: the next run opens the log against this anchor
                 return FinalAnchor;

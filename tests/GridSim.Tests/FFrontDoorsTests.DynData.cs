@@ -20,35 +20,10 @@ public sealed partial class FFrontDoorsTests
 
     private static string DynSchemas => Path.Combine(CliProcess.Root(), "schemas", "v2");
 
-    /// <summary>
-    /// The fixture with bus 2's and bus 3's H set to case9's own (2026-12-01, #350: case9 carries its machine data on each
-    /// rating, H = 640 / 192 and 301 / 128 s, the published 6.40 and 3.01 s on 100 MVA). The shared fixture keeps 6.4 and
-    /// 3.01 (other test classes pin runs with them), so the tests here that need "a file whose H values are the case's"
-    /// use this copy, under the fixture's own file name (the run metadata names the file).
-    /// </summary>
-    private static string CaseEqualText() => File.ReadAllText(DynFixture)
-        .Replace("\"inertiaH\": 6.4,", "\"inertiaH\": 3.3333333333333335,", StringComparison.Ordinal)
-        .Replace("\"inertiaH\": { \"v\": 3.01,", "\"inertiaH\": { \"v\": 2.3515625,", StringComparison.Ordinal);
-
-    private static readonly Lazy<string> CaseEqualPath = new(() =>
-    {
-        string d = TestTemp.Under("gridsim-ffront-caseequal-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(d);
-        string p = Path.Combine(d, "wscc9-genrou.dynamics.json");
-        string text = CaseEqualText();
-        Assert.Contains("\"inertiaH\": 3.3333333333333335,", text, StringComparison.Ordinal);
-        Assert.Contains("\"inertiaH\": { \"v\": 2.3515625,", text, StringComparison.Ordinal);
-        File.WriteAllText(p, text);
-        return p;
-    });
-
-    /// <summary>The case-equal fixture (see <see cref="CaseEqualText"/>).</summary>
-    private static string CaseEqualFixture => CaseEqualPath.Value;
-
-    /// <summary>The case-equal fixture with one exact text replacement, written into <paramref name="dir"/>.</summary>
+    /// <summary>The fixture with one exact text replacement, written into <paramref name="dir"/>.</summary>
     private static string DynVariant(string dir, string find, string replace)
     {
-        string text = CaseEqualText();
+        string text = File.ReadAllText(DynFixture);
         Assert.Contains(find, text, StringComparison.Ordinal);
         string path = Path.Combine(dir, "variant.dynamics.json");
         File.WriteAllText(path, text.Replace(find, replace, StringComparison.Ordinal));
@@ -64,10 +39,10 @@ public sealed partial class FFrontDoorsTests
         string dir = TempDir();
         try
         {
-            // Bus 2's template says H = 8.5 instead of the case's 640 / 192 s. #350 (MBase = rating, 2026-12-01): machine-base copies of the published WSCC-9 data are H x 100 / rating and X'd x rating / 100, as IeeeCases.Case9 carries them.
-            MachineDynamicsSet set = MachineDynamicsLoader.Load(DynVariant(dir, "\"inertiaH\": 3.3333333333333335,", "\"inertiaH\": 8.5,"), DynSchemas, model);
+            // Bus 2's template says H = 8.5 instead of the case's 6.4.
+            MachineDynamicsSet set = MachineDynamicsLoader.Load(DynVariant(dir, "\"inertiaH\": 6.4,", "\"inertiaH\": 8.5,"), DynSchemas, model);
             GridModel copy = DynDataCli.WithFileInertia(model, set);
-            Assert.Equal(new[] { 2364.0 / 247.5, 8.5, 301.0 / 128.0 }, copy.Generators.Select(g => g.H).ToArray());
+            Assert.Equal(new[] { 23.64, 8.5, 3.01 }, copy.Generators.Select(g => g.H).ToArray());
             for (int i = 0; i < model.Generators.Count; i++)
                 Assert.Equal(model.Generators[i] with { H = copy.Generators[i].H }, copy.Generators[i]);   // nothing else moves
             Assert.Equal(1, DynDataCli.InertiaChangedCount(model, set));
@@ -78,7 +53,7 @@ public sealed partial class FFrontDoorsTests
         finally { Clean(dir); }
 
         // The fixture's own H values are the case's: the copy carries the very same numbers.
-        MachineDynamicsSet same = MachineDynamicsLoader.Load(CaseEqualFixture, DynSchemas, model);
+        MachineDynamicsSet same = MachineDynamicsLoader.Load(DynFixture, DynSchemas, model);
         Assert.Equal(0, DynDataCli.InertiaChangedCount(model, same));
         Assert.Equal(model.Generators.ToArray(), DynDataCli.WithFileInertia(model, same).Generators.ToArray());
     }
@@ -88,18 +63,11 @@ public sealed partial class FFrontDoorsTests
     {
         GridModel model = IeeeCases.Case9();
         MachineDynamicsSet set = MachineDynamicsLoader.Load(DynFixture, DynSchemas, model);
-        // Every case9 machine is bound: the fixture's X'd (0.30, 0.30, 0.18) and damping (0, 0.5, 0).
-        // Changed 2026-12 (#523, deferred decision D8): the damping was asserted as the file's raw 0.5 "whatever the base".
-        // Proof that was wrong: the file's D is per unit on the MACHINE base (PSS/E: D in pu on MBASE; schemas/schemaNotes.md
-        // "All on the machine base"; the DYR reader and SubtransientInit read it so), while the classical and small-signal
-        // swing (Pm - Pe - D omega) / 2H has Pm, Pe and H on the system base, so the torque D omega must be carried there
-        // with MBase / BaseMva, the factor H takes. Bus 2's unit is rated 192 MVA on case9's 100 MVA base (#350), so the
-        // raw 0.5 gave it 1.92 times too little damping torque. X'd and the --damping values are unchanged.
-        double bus2D = 0.5 * (192.0 / 100.0);
+        // Every case9 machine is bound: the fixture's X'd (0.30, 0.30, 0.18) and damping (0, 0.5, 0) whatever the base.
         Assert.Equal(new[] { 0.30, 0.30, 0.18 }, DynDataCli.TransientReactance(model, new[] { 9.0, 9.0, 9.0 }, set));
         Assert.Equal(new[] { 0.30, 0.30, 0.18 }, DynDataCli.TransientReactance(model, null, set));
-        Assert.Equal(new[] { 0.0, bus2D, 0.0 }, DynDataCli.Damping(model, new[] { 2.0, 2.0, 2.0 }, set));
-        Assert.Equal(new[] { 0.0, bus2D, 0.0 }, DynDataCli.Damping(model, null, set));
+        Assert.Equal(new[] { 0.0, 0.5, 0.0 }, DynDataCli.Damping(model, new[] { 2.0, 2.0, 2.0 }, set));
+        Assert.Equal(new[] { 0.0, 0.5, 0.0 }, DynDataCli.Damping(model, null, set));
 
         // Only bus 2 bound: the others keep the base map (or the classical default / zero damping when there is none).
         string dir = TempDir();
@@ -114,8 +82,8 @@ public sealed partial class FFrontDoorsTests
             Assert.Equal(new[] { 9.0, 0.30, 7.0 }, DynDataCli.TransientReactance(model, new[] { 9.0, 8.0, 7.0 }, one));
             double dflt = GridSim.Core.Dynamics.Distributed.ClassicalInit.DefaultTransientReactancePu;
             Assert.Equal(new[] { dflt, 0.30, dflt }, DynDataCli.TransientReactance(model, null, one));
-            Assert.Equal(new[] { 1.5, bus2D, 1.5 }, DynDataCli.Damping(model, new[] { 1.5, 1.5, 1.5 }, one));   // #523: was 0.5
-            Assert.Equal(new[] { 0.0, bus2D, 0.0 }, DynDataCli.Damping(model, null, one));
+            Assert.Equal(new[] { 1.5, 0.5, 1.5 }, DynDataCli.Damping(model, new[] { 1.5, 1.5, 1.5 }, one));
+            Assert.Equal(new[] { 0.0, 0.5, 0.0 }, DynDataCli.Damping(model, null, one));
         }
         finally { Clean(dir); }
     }
@@ -127,7 +95,7 @@ public sealed partial class FFrontDoorsTests
     public void DynData_trip_with_the_cases_own_inertia_is_the_same_trip_plus_one_line()
     {
         CliProcess.Result plain = CliProcess.RunBuilt("trip", "case9");
-        CliProcess.Result dyn = CliProcess.RunBuilt("trip", "case9", "--dyn-data", CaseEqualFixture);
+        CliProcess.Result dyn = CliProcess.RunBuilt("trip", "case9", "--dyn-data", DynFixture);
         Assert.True(plain.ExitCode == 0, plain.ToString());
         Assert.True(dyn.ExitCode == 0, dyn.ToString());
         string[] dynLines = dyn.StdOut.Split('\n');
@@ -143,11 +111,11 @@ public sealed partial class FFrontDoorsTests
         string dir = TempDir();
         try
         {
-            string path = DynVariant(dir, "\"inertiaH\": 3.3333333333333335,", "\"inertiaH\": 8.5,");
+            string path = DynVariant(dir, "\"inertiaH\": 6.4,", "\"inertiaH\": 8.5,");
             CliProcess.Result r = CliProcess.RunBuilt("trip", "case9", "--dyn-data", path);
             Assert.True(r.ExitCode == 0, r.ToString());
             Assert.Contains("(1 differ from the case)", r.StdOut, StringComparison.Ordinal);
-            // The system inertia line is the file's: 2364 + 8.5 x 192 + 301 MW.s (bus 1 and 3 at the case's H).
+            // The system inertia line is the file's: 23.64 x 247.5 + 8.5 x 192 + 3.01 x 128 MW.s.
             GridModel model = IeeeCases.Case9();
             GridModel copy = DynDataCli.WithFileInertia(model, MachineDynamicsLoader.Load(path, DynSchemas, model));
             double total = copy.Generators.Sum(g => g.H * g.MBase);
@@ -194,7 +162,7 @@ public sealed partial class FFrontDoorsTests
             string plainOut = Path.Combine(dir, "plain"), dynOut = Path.Combine(dir, "dyn");
             string[] common = { "transient", "case9", "--minutes", "0.01", "--trip", "50", "--trip-at", "0.2", "--trip-window", "0.01" };
             CliProcess.Result plain = CliProcess.RunBuilt(common.Concat(new[] { "--out", plainOut }).ToArray());
-            CliProcess.Result dyn = CliProcess.RunBuilt(common.Concat(new[] { "--out", dynOut, "--dyn-data", CaseEqualFixture }).ToArray());
+            CliProcess.Result dyn = CliProcess.RunBuilt(common.Concat(new[] { "--out", dynOut, "--dyn-data", DynFixture }).ToArray());
             Assert.True(plain.ExitCode == 0, plain.ToString());
             Assert.True(dyn.ExitCode == 0, dyn.ToString());
             Assert.Contains("Machine data:   'WSCC 9-bus GENROU test machines'", dyn.StdErr, StringComparison.Ordinal);

@@ -61,9 +61,6 @@ are being written.
 | 7 | [The evidence engine](<0007 The evidence engine.md>) | Events, replay, scenarios and the dossier. |
 | 9 | [GDA integration](<0009 GDA integration.md>) | The bridge protocol, LTDS assembly and lake products. |
 | 11 | [Validation](<0011 Validation.md>) | Cross-checks against MATPOWER, pandapower and scipy, and the tolerance summary. |
-| 49 | [Model passports](<0049 Model passports.md>) | The hash-chained record that travels with a model: the model digest (`gridsim-model-digest/1`) and its drift guard, the `gridsim-passport/1` entry and chain rules, verification, recording through the object model, the single writer, bit-exact replay and effective provenance. |
-| 50 | [Compute job contract and batch hash](<0050 Compute job contract and batch hash.md>) | The compute service, phases 0 and 1: canonical JSON, the `gridsim-job/1` contract and its id, the partition cut, the `gridsim-batch/1` batch hash, `study-case --range`, `--partition`, `--dry-run` and `batch.json`; GridSim.Compute.Server, GridSim.Compute.Client and `gridsim compute` (wire protocol, two token planes, leases and attempts, first result wins, storage and recovery, what fetch writes); the LAN pool (address rules, site PKI and TLS, enrolment, host register, audit log); trust in the pool (verification policies, the keyed sample, votes and majority, suspect hosts, evidence, commissioning and bit-identity classes); workstation policies (windows, presence, yielding with finished jobs handed back). |
-| 51 | [Integrity checking](<0051 Integrity checking.md>) | `gridsim integrity` (compute service phase 3): the workload sets, the canonical output, reference sets, the execution contract and its reason codes, outcomes and verdict, the `ChainedJsonl` journal and its verification, export, and the differences from the concept design. |
 
 ## Integration and operations
 
@@ -74,8 +71,8 @@ are being written.
 | 31 | [Audit log and diagnostics](<0031 Audit log and diagnostics.md>) | `gridsim-audit/1` and its hash chain, SolveTrace, the forward-inference guard and its seams, provenance, restriction review. |
 | 32 | [CIM/CGMES import and export](<0032 CIM and CGMES import and export.md>) | RDF/XML import, merge by mRID, the bridge to `GridModel` with three-winding star points, the exporter, the DL, GL, SC and DY profiles and the SHACL checker. |
 | 33 | [C37.118 synchrophasor ingest](<0033 C37.118 synchrophasor ingest.md>) | Frame, CRC, CONFIG and DATA decoding, the phasor data concentrator, the measurement mapper, the linear PMU estimator and the `pmu-ingest` verb. |
-| 34 | [Web host, REST/WebSocket and sessions](<0034 Web host, REST, WebSocket and sessions.md>) | `GridSim.Web`: start-up, routes, the REST status contract, the `/ws/sim` protocol, sessions and the replay-only gate. |
-| 35 | [Deployment and security](<0035 Deployment and security.md>) | Docker, compose, nginx, the web host, sessions, CI and release workflows, assurance claims against the code. |
+| 34 | [Web host, REST/WebSocket, SSO and sessions](<0034 Web host, REST and WebSocket, SSO and sessions.md>) | `GridSim.Web`: start-up, routes, the REST status contract, the `/ws/sim` protocol, sessions and the replay-only gate. |
+| 35 | [Deployment and security](<0035 Deployment and security.md>) | Docker, compose, nginx, the web host, SSO, sessions, CI and release workflows, assurance claims against the code. |
 | 36 | [Known limitations and design decisions](<0036 Known limitations and design decisions.md>) | Behaviour kept on purpose after the October 2026 review, why it stays, and where it lives. |
 | 37 | [Quasi-static time series and hosting capacity](<0037 Quasi-static time series and hosting capacity.md>) | The QSTS engine, its time model and controllers (OLTC, banks, IEEE 1547 inverters, storage), the OpenDSS cross-check, and the hosting-capacity bisection. |
 | 38 | [Deterministic mathematics](<0038 Deterministic mathematics.md>) | Why platform maths is not bit-reproducible, the FDLIBM port (`DetMath`), the canonical NaN, the fixed-order SIMD kernels, the FMA policy, parallel loops, the frozen sort, the tolerances register, and how the IL analyser and the CI tier matrix enforce bit-identity across CPUs and operating systems. |
@@ -84,9 +81,8 @@ are being written.
 | 43 | [Long-term dynamics](<0043 Long-term dynamics.md>) | Quasi-steady-state simulation (one system frequency, AGC, tap changer timers, recovering loads), and the step schedule and error-controlled step of the full RMS model. |
 | 44 | [Geomagnetically induced currents](<0044 Geomagnetically induced currents.md>) | GIC for a uniform field: the DC network, distances, effective GIC, reactive losses, and the check against the NERC guide's example. |
 | 45 | [IEC 61850 SCL substation import](<0045 IEC 61850 SCL substation import.md>) | The substation section of an SCL file into the node-breaker model: what is mapped and refused, the params file, switch states, and safe XML reading. |
-| 46 | [Determinism: specification and evidence](<0046 Determinism - specification and evidence.md>) | The determinism contract by axis (runs, threads, CPU tiers, FMA, operating system, culture, toolchain, versions), the mechanism and the test that pins each, the stated exceptions, and the author's platform observations. |
 | 47 | [MCP server design](<0047 MCP server design.md>) | The MCP server over `gridsim rpc`: the tool contract (annotations, structured content, the evidence block), the verb allowlist and the no-case refusal, the `gridsim-mcp-record/1` hash chain and replay, build status, environment cleaning, telemetry and the network guard, determinism and its limits, tests. |
-| 48 | [Precision tiers](<0048 Precision tiers.md>) | The accelerator precision tiers A to D (bit-identical FP64, bounded FP64, guarded FP32 screen, ML inference): what each guarantees, how a solver declares one, which workloads may use which, the FP32 pair pre-screen and FP32-factor refinement references, and why FP16/BF16 factorisation is excluded. |
+| 46 | [Determinism: specification and evidence](<0046 Determinism - specification and evidence.md>) | The determinism contract by axis (runs, threads, CPU tiers, FMA, operating system, culture, toolchain, versions), the mechanism and the test that pins each, the stated exceptions, and the author's platform observations. |
 
 ## Design records
 
@@ -100,11 +96,6 @@ the chapters above document current behaviour.
 | [Robust GM estimation and leverage](design/robust-gm-leverage.md) | 6, 18 |
 | [Three-phase distribution state estimation](design/three-phase-dsse.md) | 18 |
 | [EMT time domain](design/emt-time-domain.md) | 21 |
-| [Origin verifier](design/origin-verifier.md) | none: not built |
-| [Withdrawal record](design/withdrawal-record.md) | none: not built |
-| [Framework shim: an x64 host for 32-bit callers](design/framework-shim.md) | none: not built |
-| [Model passport](design/model-passport.md) | 49 (phase 1 of 5 built) |
-| [Compute service](design/compute-service.md) | 50, 51 (phases 0 to 5 built, and the decision-free part of 6) |
 
 The per-asset dynamics framework is documented in ch. 5 (the `pAssetFleet` term) and authored through
 [user manual ch. 29](<../manual/0029 Extending GridSim.md>); ch. 13-15 cover its data grounding, validation and the

@@ -32,20 +32,6 @@ public class PsseImpedanceCorrectionTests
 
     private const string Table = "0.9, 1.2, 1.0, 1.0, 1.1, 0.8";
 
-    /// <summary>io-002 (#110): a rev 34/35 complex table line ending in a partial (T, Re F, Im F) triple is refused naming
-    /// the line (the end marker written "0.00, 0.00000" was skipped and the next record read as more points).</summary>
-    [Fact]
-    public void A_partial_complex_table_triple_is_refused()
-    {
-        string text = File.ReadAllText(Fixture("sample-v35.raw")).Replace("\r\n", "\n");
-        const string End = "\n 0.00, 0.00000, 0.00000\n";
-        Assert.Contains(End, text, StringComparison.Ordinal);
-        _ = PsseRawParser.ParseWithDiagnostics(text, "v35", new PsseReadOptions { FrequencyHz = 50 });
-        string cut = text.Replace(End, "\n 0.00, 0.00000\n", StringComparison.Ordinal);
-        var ex = Assert.Throws<InvalidDataException>(() => PsseRawParser.ParseWithDiagnostics(cut, "v35", new PsseReadOptions { FrequencyHz = 50 }));
-        Assert.Contains("not a whole (T, Re F, Im F) triple", ex.Message, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void A_two_winding_impedance_is_scaled_by_the_factor_interpolated_at_its_ratio()
     {

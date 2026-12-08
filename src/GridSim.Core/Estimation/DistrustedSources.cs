@@ -46,10 +46,7 @@ public sealed class DistrustedSources
     }
 
     /// <summary>The distrusted source names, as given.</summary>
-    /// <remarks>#551: a read-only wrapper over the set (same contents, same order), so the policy cannot be edited through
-    /// this view after it was recorded.</remarks>
-    public IReadOnlyCollection<string> Sources => _sourcesView ??= new System.Collections.ObjectModel.ReadOnlySet<string>(_sources);
-    private System.Collections.ObjectModel.ReadOnlySet<string>? _sourcesView;
+    public IReadOnlyCollection<string> Sources => _sources;
 
     /// <summary>The factor a distrusted row's sigma is multiplied by (greater than 1; read by the audit reason text,
     /// CAF-9 / gap B2).</summary>

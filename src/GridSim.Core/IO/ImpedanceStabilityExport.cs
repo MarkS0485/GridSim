@@ -27,7 +27,7 @@ public static class ImpedanceStabilityExport
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly ImpedanceStabilityExportJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     });

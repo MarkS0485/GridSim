@@ -8,7 +8,7 @@ namespace GridSim.Web.Site;
 /// <summary>
 /// D-DOC-064: encryption at rest of the data-protection key ring (the folder <c>Auth:KeysDirectory</c> names).
 /// <para>
-/// The key ring holds the master keys that protect the sign-in cookie and the antiforgery tokens.
+/// The key ring holds the master keys that protect the sign-in cookie, the antiforgery tokens and the SSO tickets.
 /// Before D-DOC-064 the host persisted it with <c>PersistKeysToFileSystem</c> and no key encryptor, so every key sat in
 /// the folder as plain XML: anyone who could read the folder (a backup, a mis-set volume permission, another container
 /// on the same mount) could forge a signed-in cookie. ASP.NET Core encrypts a key ring only when told how, and the right
@@ -39,8 +39,8 @@ namespace GridSim.Web.Site;
 /// <c>Auth:KeyPreviousCertificatePassword</c>) name a second PKCS#12 file whose certificate is used ONLY to decrypt keys
 /// written before the rotation; nothing new is ever encrypted to it. To rotate: put the new certificate in
 /// <c>Auth:KeyCertificatePath</c>, the old one in <c>Auth:KeyPreviousCertificatePath</c>, and restart every app sharing
-/// the ring. New keys are encrypted to the new certificate and the old keys still read, so no signed-in cookie is
-/// lost. Remove the previous setting (and the old certificate) once every key encrypted to it has expired
+/// the ring. New keys are encrypted to the new certificate and the old keys still read, so no signed-in cookie or SSO
+/// ticket is lost. Remove the previous setting (and the old certificate) once every key encrypted to it has expired
 /// (90 days after the rotation by default, or when those key files are deleted). The previous certificate must carry
 /// its private key and differ from the current one; anything else stops start-up naming the setting. It is honoured in
 /// every mode, so a ring moved from a certificate to DPAPI (or to none) keeps reading its old keys.
@@ -227,52 +227,6 @@ internal static class KeyRingProtection
                 $"GridSim.Web: the certificate in {pathSetting} has no private key, so keys encrypted to it could never be read back; export it with its private key.");
         }
         return cert;
-    }
-
-    /// <summary>The mode bits that let an account other than the owner into a folder.</summary>
-    private const UnixFileMode GroupOrOther =
-        UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
-        | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
-
-    /// <summary>
-    /// R5 (#422): the start-up warning for an UNENCRYPTED key ring in a folder whose <paramref name="mode"/> lets other
-    /// accounts in, or null when there is nothing to say (an encrypted ring, or an owner-only folder). The host never
-    /// changes an existing folder's mode itself, because an estate ring may be shared with other apps on purpose.
-    /// </summary>
-    public static string? FolderAccessWarning(string folder, UnixFileMode mode, Protector protector)
-    {
-        if (protector != Protector.None || (mode & GroupOrOther) == 0) return null;
-        string octal = Convert.ToString((int)(mode & (UnixFileMode)0x1FF), 8).PadLeft(3, '0');
-        return $"GridSim.Web: WARNING: the data-protection key folder '{folder}' holds unencrypted keys and other accounts can "
-             + $"enter it (mode {octal}). Anyone who can read it can forge a sign-in. Run chmod 700 on it, or set "
-             + $"{CertificatePathSetting} to encrypt the keys (a ring shared with other estate apps: share it through a "
-             + "group only those apps are in, or encrypt it).";
-    }
-
-    /// <summary>
-    /// R5 (#422): create the key folder when it does not exist. Off Windows a folder created here is owner-only (0700),
-    /// so keys written into it are unreadable by other accounts whatever their file mode. An existing folder is left as
-    /// it is (an existing deployment, or a shared estate ring, keeps working). On Windows the folder inherits its ACL.
-    /// </summary>
-    public static void EnsureKeysDirectory(string folder)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(folder);
-            return;
-        }
-        if (Directory.Exists(folder)) return;
-        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
-
-    /// <summary>R5 (#422): the folder warning for this host's real key folder (off Windows only), or null.</summary>
-    public static string? FolderAccessWarningFor(string folder, Plan plan)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        if (OperatingSystem.IsWindows()) return null;
-        if (!Directory.Exists(folder)) return null;
-        return FolderAccessWarning(folder, File.GetUnixFileMode(folder), plan.Protector);
     }
 
     /// <summary>Apply the plan to the data-protection builder. Call once, after <c>PersistKeysToFileSystem</c>.</summary>

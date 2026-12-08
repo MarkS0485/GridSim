@@ -16,7 +16,7 @@ namespace GridSim.Tests.Ui;
 /// The ASSETS quirk fixes (ASSETS plan section 4.3, decided in section 8 decision 4: "copied as is for parity, then each
 /// fixed as its own slice in both apps with its exact number change recorded"). The page models are shared by the WPF
 /// ASSETS tab (thin adapters) and the Avalonia one, so each fix is tested here once on the shared model, on every
-/// bundled case. The retired WPF parity test (2026-12-01) pinned every other value against the verbatim old WPF code, with one named
+/// bundled case. UiAssetPagesParityTests still pins every other value against the verbatim old WPF code, with one named
 /// exception per fix.
 ///
 /// <para>The frames here carry the bundled model and an unsolved, empty result: what is tested (the kV chips, the OLTC
@@ -346,7 +346,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
             page.Refresh(f);
 
             // The generator-bus spread, worked out independently of both pages (the parity test's own copy of the rule).
-            double? genSpread = UiAssetPageRules.GeneratorBusSpread(f.Model, f.Result);
+            double? genSpread = UiAssetPagesParityTests.GeneratorBusSpread(f.Model, f.Result);
             double allSpread = AllBusSpread(f.Result);
             output.WriteLine($"{name}: before (all {f.Result.VaDeg.Length} buses) {allSpread:R} deg -> \"{CardText(allSpread)}\"; " +
                 $"after (generator buses) {(genSpread is double g ? g.ToString("R", CultureInfo.InvariantCulture) : "none")} deg -> \"{CardText(genSpread ?? 0)}\"; " +
@@ -406,15 +406,15 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
         GridModel m = Load(name);
         List<(int Index, double Kv)> circuits = Enumerable.Range(0, m.Branches.Count)
             .Where(i => !m.Branches[i].IsTransformer)
-            .Select(i => (i, UiAssetPageRules.CircuitKv(m, m.Branches[i])))
+            .Select(i => (i, UiAssetPagesParityTests.CircuitKv(m, m.Branches[i])))
             .ToList();
         Assert.NotEmpty(circuits);
 
         // Every circuit, before and after: the page's rule (CircuitInfo.Band) is the new rule worked out independently.
-        var oldBands = circuits.Select(c => UiAssetPageRules.OldCircuitBand(c.Kv)).ToList();
-        var newBands = circuits.Select(c => UiAssetPageRules.NewCircuitBand(c.Kv)).ToList();
+        var oldBands = circuits.Select(c => UiAssetPagesParityTests.OldCircuitBand(c.Kv)).ToList();
+        var newBands = circuits.Select(c => UiAssetPagesParityTests.NewCircuitBand(c.Kv)).ToList();
         foreach ((int index, double kv) in circuits)
-            Assert.True(CircuitInfo.Band(kv) == UiAssetPageRules.NewCircuitBand(kv), $"{name}: circuit {index} at {kv:R} kV banded {CircuitInfo.Band(kv)}");
+            Assert.True(CircuitInfo.Band(kv) == UiAssetPagesParityTests.NewCircuitBand(kv), $"{name}: circuit {index} at {kv:R} kV banded {CircuitInfo.Band(kv)}");
         int moved = Enumerable.Range(0, circuits.Count).Count(k => oldBands[k] != newBands[k]);
         output.WriteLine($"{name}: {circuits.Count} circuits, {moved} change band; before {Counts(oldBands)}; after {Counts(newBands)}");
         Assert.Equal(before, Counts(oldBands));
@@ -432,7 +432,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
         Assert.NotEmpty(page.Circuits);
         foreach (CircuitFleetRowModel row in page.Circuits)
         {
-            int want = UiAssetPageRules.NewCircuitBand(UiAssetPageRules.CircuitKv(m, m.Branches[row.BranchIndex]));
+            int want = UiAssetPagesParityTests.NewCircuitBand(UiAssetPagesParityTests.CircuitKv(m, m.Branches[row.BranchIndex]));
             Assert.Equal(want, row.Band);
             Assert.Equal($"{want} kV", row.BandLabel);
         }
@@ -442,7 +442,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
         Branch b0 = m.Branches[first];
         var detail = new CircuitDetailModel<CircuitStatusRowModel>(first, b0.From, b0.To, b0.Name, new AssetExplorerModel());
         detail.Refresh(FrameOf(m));
-        Assert.EndsWith($"  {UiAssetPageRules.NewCircuitBand(firstKv)} kV", detail.Sub, StringComparison.Ordinal);
+        Assert.EndsWith($"  {UiAssetPagesParityTests.NewCircuitBand(firstKv)} kV", detail.Sub, StringComparison.Ordinal);
 
         // The ASSETS tree groups its circuits by the same band, labelled as the chips.
         AssetTree tree = AssetTree.Build(m);
@@ -480,7 +480,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
         Assert.Equal(1, CircuitInfo.Band(0.5));
         // The test's own copies of both rules agree with the page at every one of these values.
         foreach (double kv in new[] { 400, 399.9, 400.49, 131.6, 11, 132.5, 399.5, 398.6, 220, 300, 345, 380, 500, 750, 6.6, 0, 0.4, -5, double.NaN, 0.5, 22, 25 })
-            Assert.Equal(UiAssetPageRules.NewCircuitBand(kv), CircuitInfo.Band(kv));
+            Assert.Equal(UiAssetPagesParityTests.NewCircuitBand(kv), CircuitInfo.Band(kv));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -491,7 +491,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
     /// Every bundled case: the bus ids that appear more than once (the only place the substation fleet's old last-wins
     /// voltage table and the shared first-wins table can differ), listed and pinned: none on any bundled case. The
     /// model's bus list is what the solved result's BusIds are built from, so a case with no repeated model bus id has no
-    /// repeated result id either; the retired WPF parity walk checks the solved results of case9, uk and
+    /// repeated result id either; the parity walk (UiAssetPagesParityTests) checks the solved results of case9, uk and
     /// gb-synthetic too (its S3 exception never applied there). With an unsolved frame the page shows no voltages, so the
     /// table's rule cannot show there; what is checked on every case is that both rules build the same table from the
     /// model's own ids, so nothing displayed can change.
@@ -501,7 +501,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
     public void S3_no_bundled_case_has_a_repeated_bus_id(string name)
     {
         GridModel m = Load(name);
-        List<int> repeated = UiAssetPageRules.RepeatedIds(m.Buses.Select(b => b.Id));
+        List<int> repeated = UiAssetPagesParityTests.RepeatedIds(m.Buses.Select(b => b.Id));
         output.WriteLine($"{name}: {m.Buses.Count} buses, repeated bus ids: {(repeated.Count == 0 ? "none" : string.Join(", ", repeated))}");
         Assert.Empty(repeated);
 
@@ -516,7 +516,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
             LineFlows = Array.Empty<LineFlow>(),
         };
         Dictionary<int, double> shared = FrameLookup.ByBusId(r.BusIds, r.Vm);
-        Dictionary<int, double> last = UiAssetPageRules.LastWinsVm(r);
+        Dictionary<int, double> last = UiAssetPagesParityTests.LastWinsVm(r);
         Assert.Equal(last.Count, shared.Count);
         foreach ((int id, double v) in last)
             Assert.True(BitConverter.DoubleToInt64Bits(v) == BitConverter.DoubleToInt64Bits(shared[id]), $"{name}: bus {id}");
@@ -573,17 +573,17 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-            SimFrame f = UiAssetPageRules.RepeatedBusIdFrame();
-            Assert.Equal(new[] { 2 }, UiAssetPageRules.RepeatedIds(f.Model.Buses.Select(b => b.Id)));
-            Assert.Equal(new[] { 2 }, UiAssetPageRules.RepeatedIds(f.Result.BusIds));
+            SimFrame f = UiAssetPagesParityTests.RepeatedBusIdFrame();
+            Assert.Equal(new[] { 2 }, UiAssetPagesParityTests.RepeatedIds(f.Model.Buses.Select(b => b.Id)));
+            Assert.Equal(new[] { 2 }, UiAssetPagesParityTests.RepeatedIds(f.Result.BusIds));
 
             // Before (the old rule, worked out here) and after (the page).
-            Dictionary<int, double> last = UiAssetPageRules.LastWinsVm(f.Result);
-            Dictionary<int, double> first = UiAssetPageRules.FirstWinsVm(f.Result);
+            Dictionary<int, double> last = UiAssetPagesParityTests.LastWinsVm(f.Result);
+            Dictionary<int, double> first = UiAssetPagesParityTests.FirstWinsVm(f.Result);
             Assert.Equal(0.90, last[2]);
             Assert.Equal(1.02, first[2]);
-            Assert.Equal(2, UiAssetPageRules.OutOfBandBy(f.Model, last));
-            Assert.Equal(0, UiAssetPageRules.OutOfBandBy(f.Model, first));
+            Assert.Equal(2, UiAssetPagesParityTests.OutOfBandBy(f.Model, last));
+            Assert.Equal(0, UiAssetPagesParityTests.OutOfBandBy(f.Model, first));
 
             var page = NewSubstationFleet();
             page.Refresh(f);
@@ -621,7 +621,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
     private static void AssertDemoPanel(TransformerDetailModel<TransformerReadingModel, TransformerEventModel> page, string at)
     {
         Assert.True(page.ProtectionIsDemo, $"{at}: the STATIC DEMO tag flag is off on the demo panel");
-        Assert.Equal(UiAssetPageRules.DemoProtectionRows.ToList(), RowsOf(page.Protection));
+        Assert.Equal(UiAssetPagesParityTests.DemoProtectionRows.ToList(), RowsOf(page.Protection));
         Assert.All(page.Protection, r => Assert.Equal(ColourRamps.Loading(0.0), r.ChipColour));
     }
 
@@ -634,13 +634,13 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
     {
         var accepted = GridSim.Core.Assets.AssetClassSupport.AcceptedKeys(GridSim.Core.Assets.AssetKind.Protection);
         Assert.Equal(accepted.OrderBy(k => k, StringComparer.Ordinal), TransformerProtection.Units.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        Assert.Equal(UiAssetPageRules.ProtectionUnits.OrderBy(kv => kv.Key, StringComparer.Ordinal),
+        Assert.Equal(UiAssetPagesParityTests.ProtectionUnits.OrderBy(kv => kv.Key, StringComparer.Ordinal),
             TransformerProtection.Units.OrderBy(kv => kv.Key, StringComparer.Ordinal));
     }
 
     /// <summary>
     /// Every bundled case, every transformer: where the case has protection settings for the transformer the PROTECTION
-    /// panel lists exactly them (the test's own rule, UiAssetPageRules.ExpectedProtectionRows) with the STATIC DEMO
+    /// panel lists exactly them (the test's own rule, UiAssetPagesParityTests.ExpectedProtectionRows) with the STATIC DEMO
     /// tag off; everywhere else it is the five demo rows exactly as before, tag on. Only gb-synthetic carries protections
     /// (two devices, both monitoring bus 1), and exactly one of its transformers ("NSC GSP 2 SGT", bus 1 to bus 96) is
     /// linked to them; every other transformer of every bundled case keeps the demo panel byte for byte.
@@ -668,7 +668,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
             transformers++;
             var page = TransformerPage(m, i);
             page.Refresh(f);
-            var want = UiAssetPageRules.ExpectedProtectionRows(m, m.Branches[i], page.HvBusId, page.LvBusId);
+            var want = UiAssetPagesParityTests.ExpectedProtectionRows(m, m.Branches[i], page.HvBusId, page.LvBusId);
             if (want.Count == 0)
             {
                 AssertDemoPanel(page, $"{name} transformer {i}");
@@ -797,7 +797,7 @@ public sealed class UiAssetFixesTests(ITestOutputHelper output)
             ("Capacity", "1.5 MW", "AUTHORED"),
             ("Class", "no-such-class is not in the class library", "MISSING"),
         };
-        Assert.Equal(want, UiAssetPageRules.ExpectedProtectionRows(prot, b, hv, lv));
+        Assert.Equal(want, UiAssetPagesParityTests.ExpectedProtectionRows(prot, b, hv, lv));
 
         var page = TransformerPage(prot, tx);
         page.Refresh(FrameOf(prot));

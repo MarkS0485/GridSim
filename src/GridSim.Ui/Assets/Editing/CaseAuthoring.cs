@@ -250,12 +250,7 @@ public sealed class CaseAuthoring
     {
         try
         {
-            // B-licence-warn: the editor needs no licence (the case editor's rule, CaseLicenceRule.Warn); a user case over the
-            // free tier's bus cap opens and saves with a WARNING (LicenceWarning, and the save report's note). Running it is
-            // still gated where it runs.
-            return format == AuthoringFormat.V1Folder
-                ? CaseSession.OpenV1(path, licence, CaseLicenceRule.Warn)
-                : CaseSession.OpenV2(path, licence, CaseLicenceRule.Warn);
+            return format == AuthoringFormat.V1Folder ? CaseSession.OpenV1(path, licence) : CaseSession.OpenV2(path, licence);
         }
         catch (Exception ex) when (ex is CaseLicenceDeniedException or InvalidDataException or IOException
                                        or UnauthorizedAccessException or JsonException)
@@ -272,13 +267,6 @@ public sealed class CaseAuthoring
 
     /// <summary>The case folder (v1) or the folder of the v2 manifest.</summary>
     public string RootPath => _s.RootPath;
-
-    /// <summary>
-    /// The licence warning for the case as it stands, or null: a user case over the free tier's bus cap gets the case
-    /// editor's words ("WARNING: This case has N buses. GridSim needs a licence to run cases over 1,500 buses (the case
-    /// editor does not)."); a bundled network or a case within the cap gets none. Authoring never refuses on the licence.
-    /// </summary>
-    public string? LicenceWarning => SaveGate.LicenceWarning(_s.BusCount, _s.IsBundled);
 
     /// <summary>The v2 manifest's full path (v2 case), or the v1 folder.</summary>
     public string CasePath => Format == AuthoringFormat.V1Folder ? _s.RootPath : _s.Documents[0].Path;
@@ -312,7 +300,7 @@ public sealed class CaseAuthoring
     public IReadOnlyList<AuthoringFile> Files => _s.Documents.Select(d => new AuthoringFile(d.FileName, d.Exists, d.IsDirty)).ToList();
 
     /// <summary>Files in a v1 folder the loader does not read (listed, never written; Save As copies them unchanged).</summary>
-    public IReadOnlyList<string> OtherFiles => [.. _s.OtherFiles];   // #605: a copy; the session's own list is never handed out
+    public IReadOnlyList<string> OtherFiles => _s.OtherFiles;
 
     /// <summary>The number of buses (the licence counts these).</summary>
     public int BusCount => _s.BusCount;
@@ -834,16 +822,7 @@ public sealed class CaseAuthoring
             }
             foreach (string other in _s.OtherFiles)
             {
-                // #605: an "other file" is a file directly in the case folder (the open scans the top level only); anything
-                // else (a path, a traversal) is never read or copied.
-                string source = Path.GetFullPath(Path.Combine(_s.RootPath, other));
-                if (other.Length == 0 || Path.GetFileName(other) != other
-                    || !string.Equals(Path.GetDirectoryName(source), Path.TrimEndingDirectorySeparator(Path.GetFullPath(_s.RootPath)), StringComparison.Ordinal))
-                {
-                    notes.Add(other + " is not a file of the case folder; not copied.");
-                    continue;
-                }
-                WriteVerified(Path.Combine(target, other), File.ReadAllBytes(source), written);
+                WriteVerified(Path.Combine(target, other), File.ReadAllBytes(Path.Combine(_s.RootPath, other)), written);
                 notes.Add(other + " is not read by the loader; copied unchanged.");
             }
             // Post-RC3 audit APP-22: a v2 case keeps no "other files" listing, but the map reads geography.json beside
@@ -869,9 +848,7 @@ public sealed class CaseAuthoring
         CaseSession copy;
         try
         {
-            copy = Format == AuthoringFormat.V1Folder
-                ? CaseSession.OpenV1(reopen, _gate, CaseLicenceRule.Warn)
-                : CaseSession.OpenV2(reopen, _gate, CaseLicenceRule.Warn);
+            copy = Format == AuthoringFormat.V1Folder ? CaseSession.OpenV1(reopen, _gate) : CaseSession.OpenV2(reopen, _gate);
         }
         catch (Exception ex) when (ex is CaseLicenceDeniedException or InvalidDataException or IOException
                                        or UnauthorizedAccessException or JsonException)

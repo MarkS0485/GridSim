@@ -116,10 +116,6 @@ public static class FdiaScreen
                 : "FDIA screen: this estimate's chi-square is not a verdict (a robust M-estimate or LAV: J at it is not chi-square distributed), so the measurement-consistency half of the screen has nothing to read.");
         if (!(significanceSigmas >= 0) || !double.IsFinite(significanceSigmas))
             throw new ArgumentOutOfRangeException(nameof(significanceSigmas), significanceSigmas, "the significance factor must be a finite number >= 0.");
-        // #971: an infinite tolerance passed every hard-law residual (so an impossible state read as physical), and a NaN
-        // or negative one gave verdicts that meant nothing.
-        if (physicsTolMva is double givenTol && (!(givenTol >= 0) || !double.IsFinite(givenTol)))
-            throw new ArgumentOutOfRangeException(nameof(physicsTolMva), givenTol, "the physical-law tolerance must be a finite number of MVA >= 0.");
         FeasibilityConstraints feas = constraints ?? new FeasibilityConstraints();
         PowerFlowResult projected = result.ToPowerFlowResult(model);
 
@@ -159,10 +155,10 @@ public static class FdiaScreen
         bool suspected = consistent && (impossible || significant.Count > 0 || anchorInconsistent);
 
         string noiseNote = withinNoise > 0
-            ? FormattableString.Invariant($" {withinNoise} limit breach(es) lie within {significanceSigmas:G3} sigma of the estimate's uncertainty and are not counted.")
+            ? $" {withinNoise} limit breach(es) lie within {significanceSigmas:G3} sigma of the estimate's uncertainty and are not counted."
             : "";
         string anchorNote = anchorInconsistent
-            ? FormattableString.Invariant($" The state disagrees with {anchorViolations.Count} protected anchor(s) beyond {significanceSigmas:G3} sigma.")
+            ? $" The state disagrees with {anchorViolations.Count} protected anchor(s) beyond {significanceSigmas:G3} sigma."
             : "";
         string reason = impossible
             ? "physically impossible"
@@ -211,7 +207,7 @@ public static class FdiaScreen
             Measurement m = anchors[a];
             if (!double.IsFinite(m.Value) || !(m.Sigma > 0) || !double.IsFinite(m.Sigma))
                 throw new ArgumentException(
-                    FormattableString.Invariant($"Protected anchor #{a} ({m.Kind} @ {m.Describe()}) has value {m.Value} and sigma {m.Sigma}; an anchor needs a finite value and a finite sigma above 0."),
+                    $"Protected anchor #{a} ({m.Kind} @ {m.Describe()}) has value {m.Value} and sigma {m.Sigma}; an anchor needs a finite value and a finite sigma above 0.",
                     nameof(anchors));
         }
         var anchorSet = new MeasurementSet { BaseMva = model.BaseMva, Measurements = anchors };

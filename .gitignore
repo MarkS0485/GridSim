@@ -33,7 +33,7 @@ gda-out/
 viz/gridviz.json
 
 
-# local screenshot output (shots/)
+# local screenshot output from tools/AssetSmoke
 shots/
 
 # CLI run outputs (transient / gda-replay / crossval / scenario / evidence) — regenerable, local only
@@ -91,10 +91,3 @@ review-progress/
 *.pem
 *.key
 *.snk
-
-# tools/tests/run-shards.py results (trx and per-shard run settings)
-TestResults-shards/
-TestResults-slices/
-
-# Build box test-run logs stay private (kept with the build box logs, not in the repo)
-buildbox/

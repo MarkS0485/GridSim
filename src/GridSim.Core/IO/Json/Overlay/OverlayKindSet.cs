@@ -146,8 +146,7 @@ public sealed partial class OverlayKindSet
                 if (target != AssetRefTarget.Record && role.Value.TryGetProperty("recordKinds", out _))
                     errors.Add($"{rat}: only a record target may list recordKinds (this role points at a {TargetWord(target)}).");
                 CheckKindList(recordKinds, rat + "/recordKinds", known, errors);
-                // #976: the stored policy is read-only (a cast back to List or Dictionary could change what a later check allows).
-                var spec = new OverlayRefSpec(role.Name, target, role.Value.GetProperty("required").GetBoolean(), recordKinds.AsReadOnly(),
+                var spec = new OverlayRefSpec(role.Name, target, role.Value.GetProperty("required").GetBoolean(), recordKinds,
                     role.Value.GetProperty("description").GetString()!);
                 if (!refs.TryAdd(role.Name, spec))
                     errors.Add($"{rat}: role '{role.Name}' is declared more than once.");
@@ -159,7 +158,7 @@ public sealed partial class OverlayKindSet
             if (parentRequired && parentKinds.Count == 0)
                 errors.Add($"{at}/parentRequired: a kind with no parentKinds sits at the top level, so it cannot require a parent.");
 
-            kinds[kind] = new OverlayKindSpec(kind, refs.AsReadOnly(), parentKinds.AsReadOnly(), parentRequired);
+            kinds[kind] = new OverlayKindSpec(kind, refs, parentKinds, parentRequired);
         }
 
         if (errors.Count > 0)

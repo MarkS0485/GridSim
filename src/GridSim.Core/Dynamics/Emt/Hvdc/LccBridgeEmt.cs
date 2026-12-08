@@ -23,8 +23,6 @@ public sealed class NodalFloatingVoltageSource : NodalElement
         _a = a; _b = b; _rs = rs; _emf = emf ?? throw new ArgumentNullException(nameof(emf));
     }
 
-    internal override bool HasStateProbe => false;
-    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _a, _b);
     internal override void Configure(double dt, IntegrationRule rule) { }
     internal override void Reset() { _eNow = 0.0; _vab = 0.0; }
     internal override void StampMatrix(NodalStamper s) => s.AddConductance(_a, _b, 1.0 / _rs);
@@ -109,23 +107,9 @@ public sealed class LccBridgeEmt : IConverterModel
         ArgumentNullException.ThrowIfNull(alpha);
         static Exception Refuse(string m) => DomainRefusal.Mark(new ArgumentException(m));
         if (s.Pulses is not (6 or 12)) throw Refuse($"{name}: a bridge group has 6 or 12 pulses.");
-        // #157 dynamics-016: the source resistance must be above 0, as the floating source it builds requires (0 passed here
-        // and then failed there as an unmarked ArgumentException).
-        if (!(s.LineToLineRmsVolts > 0) || !(s.FrequencyHz > 0) || !(s.CommutationLHenry > 0) || !(s.SourceROhm > 0)
-            || !double.IsFinite(s.LineToLineRmsVolts) || !double.IsFinite(s.FrequencyHz) || !double.IsFinite(s.CommutationLHenry) || !double.IsFinite(s.SourceROhm))
-            throw Refuse($"{name}: voltage, frequency, commutation inductance and source resistance must be finite and above 0.");
+        if (!(s.LineToLineRmsVolts > 0) || !(s.FrequencyHz > 0) || !(s.CommutationLHenry > 0) || !(s.SourceROhm >= 0))
+            throw Refuse($"{name}: voltage, frequency and commutation inductance must be positive and the source resistance not negative.");
         if (dcPositive == dcNegative) throw Refuse($"{name}: the DC terminals must differ.");
-        // #859: every value the build consumes is checked before the first node is added, so a refused group leaves the
-        // caller's network untouched. #625: a negative or NaN pulse width blocked every valve at every step.
-        if (!(s.NeutralReferenceOhm > 0) || !double.IsFinite(s.NeutralReferenceOhm))
-            throw Refuse($"{name}: the neutral reference resistance must be finite and above 0.");
-        if (!(s.PulseWidthRad > 0) || !(s.PulseWidthRad <= 2.0 * Math.PI))
-            throw Refuse($"{name}: the gate pulse width must be above 0 and at most one period (2 pi rad).");
-        if (!double.IsFinite(s.Phi0Rad)) throw Refuse($"{name}: the source phase must be finite.");
-        ArgumentNullException.ThrowIfNull(s.Valve);
-        if (TwoLevelBridge.ValveProblem(s.Valve) is { } valveProblem) throw Refuse($"{name}: {valveProblem}");
-        if (s.Valve.SnubberF < 0 || s.Valve.SnubberOhm < 0 || (s.Valve.SnubberF > 0 && !(s.Valve.SnubberOhm > 0)))
-            throw Refuse($"{name}: a snubber needs a positive resistance and a non-negative capacitance.");
         var g = new LccBridgeEmt(name, s);
         double w = 2.0 * Math.PI * s.FrequencyHz, vm = s.LineToLineRmsVolts * Math.Sqrt(2.0) / Math.Sqrt(3.0), twoPi = 2.0 * Math.PI;
         int bridges = s.Pulses / 6;

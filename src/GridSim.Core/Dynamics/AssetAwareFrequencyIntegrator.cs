@@ -96,26 +96,6 @@ public sealed class AssetAwareFrequencyIntegrator : IFrequencyIntegrator
         _loadingOf = loadingOf;
     }
 
-    /// <summary>D4 (#1288 / #1293): the integrator's whole state (frequency, RoCoF, phase, clock, network state, restoration,
-    /// the responders' lags and every fleet asset), for a caller that must put a rejected step back
-    /// (<see cref="RestoreState"/>). A fleet asset throwing part way through <see cref="Step"/> (GR-620: a detection latency
-    /// longer than its history) leaves the responders and the earlier assets advanced and the clock not; restoring the
-    /// captured state makes a retry start from exactly the state before the failed step.</summary>
-    internal object CaptureState() =>
-        (FrequencyHz, RocofHzPerS, NetFleetMw, TrippedDeficitMw, _phaseDeg, _clockS, _restoredMw, _voltageOf, _loadingOf,
-            _resp.CaptureState(), _fleet.CaptureState());
-
-    /// <summary>D4: put a state captured by <see cref="CaptureState"/> back.</summary>
-    internal void RestoreState(object state)
-    {
-        var s = ((double F, double Rocof, double Net, double Tripped, double Phase, double Clock, double Restored,
-            Func<int, double>? VoltageOf, Func<int, double>? LoadingOf, (double, double, double, double[]) Resp, object Fleet))state;
-        FrequencyHz = s.F; RocofHzPerS = s.Rocof; NetFleetMw = s.Net; TrippedDeficitMw = s.Tripped;
-        _phaseDeg = s.Phase; _clockS = s.Clock; _restoredMw = s.Restored; _voltageOf = s.VoltageOf; _loadingOf = s.LoadingOf;
-        _resp.RestoreState(s.Resp);
-        _fleet.RestoreState(s.Fleet);
-    }
-
     /// <summary>Advance the frequency by <paramref name="dtSeconds"/> under net imbalance <paramref name="eventMw"/> (negative = deficit).</summary>
     public void Step(double dtSeconds, double eventMw)
     {

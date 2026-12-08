@@ -213,20 +213,6 @@ public static class SubtransientInit
         public IReadOnlyList<(int Index, Complex Y)>? DynamicLoadStamps { get; init; }
     }
 
-    /// <summary>#993: refuse a solved result whose bus set is not the model's (a missing bus, an extra bus, or a bus id
-    /// repeated), naming the first difference, with <see cref="ArgumentException"/> on <c>result</c>.</summary>
-    private static void RequireSameBusSet(GridModel model, PowerFlowResult result, Dictionary<int, Complex> vByBus)
-    {
-        int n = model.BusCount;
-        if (vByBus.Count != result.BusIds.Count)
-            throw new ArgumentException($"The solved result lists a bus id more than once ({result.BusIds.Count} entries, {vByBus.Count} distinct buses); it is not a solve of this model.", nameof(result));
-        for (int i = 0; i < n; i++)
-            if (!vByBus.ContainsKey(model.Buses[i].Id))
-                throw new ArgumentException($"Model bus {model.Buses[i].Id.ToString(System.Globalization.CultureInfo.InvariantCulture)} is not in the solved result; the result is not a solve of this model (its buses must be exactly the model's).", nameof(result));
-        if (result.BusIds.Count != n)
-            throw new ArgumentException($"The solved result has {result.BusIds.Count} buses but the model has {n}; the result is not a solve of this model.", nameof(result));
-    }
-
     /// <summary>Prepare the fixed point from a solved <paramref name="result"/> and per-machine
     /// <paramref name="data"/> (machine base, aligned to <c>model.Generators</c>). When
     /// <paramref name="faultBusId"/> is given, a bolted three-phase fault at that bus is also reduced to the
@@ -253,9 +239,6 @@ public static class SubtransientInit
         YBus? ybus = sparse ? null : YBus.Build(model);
         var busIndex = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) busIndex[model.Buses[i].Id] = i;
-        // #250 dynamics2-005: a fault bus that is not in the model escaped later as a raw KeyNotFoundException.
-        if (faultBusId is int fbCheck && !busIndex.ContainsKey(fbCheck))
-            throw new ArgumentException($"The fault bus {fbCheck.ToString(System.Globalization.CultureInfo.InvariantCulture)} is not a bus of the model.", nameof(faultBusId));
 
         var vByBus = new Dictionary<int, Complex>(result.BusIds.Count);
         var pInjByBus = new Dictionary<int, double>(result.BusIds.Count);
@@ -266,10 +249,6 @@ public static class SubtransientInit
             pInjByBus[result.BusIds[i]] = result.PInjMw[i];
             qInjByBus[result.BusIds[i]] = result.QInjMvar[i];
         }
-        // #993 (deferred decision D2, P3): a converged result of a DIFFERENT network used to pass, and every model bus it
-        // lacked took 1 pu at 0 degrees and zero injection through the TryGetValue fallbacks below, so the run started from
-        // fabricated initial conditions. The result must hold exactly the model's buses, each once.
-        RequireSameBusSet(model, result, vByBus);
 
         // WP3b (RC5): dynamic loads (RmsLoadedMachineData). Null when there are none, and then every line below is the
         // historical one: the bus loads are stamped from Bus.Pd and Bus.Qd exactly as before.
@@ -317,12 +296,8 @@ public static class SubtransientInit
 
         var schedPByBus = new Dictionary<int, double>();
         var genCountByBus = new Dictionary<int, int>();
-        // D1 (#512, P1): each bus's load is what it consumes at the SOLVED voltage under its ZIP law (LoadAtVoltage), the
-        // load the power flow balanced. Freezing a load as an admittance is the documented approximation, but it must keep
-        // the solved power: with the nominal Pd / Qd a constant-impedance load at 1.05 pu (110.25 MW drawn, 100 nominal)
-        // gave the machine Pm = 100 MW against a 110.25 MW electrical load, so d(omega)/dt != 0 at t = 0. A bus with no
-        // voltage-varying ZIP gets its stored Pd / Qd untouched (bit for bit).
-        Dictionary<int, (double Pd, double Qd)> loadByBus = LoadAtVoltage.AtSolvedVoltage(model, result);
+        var loadByBus = new Dictionary<int, (double Pd, double Qd)>();
+        foreach (Bus bb in model.Buses) loadByBus[bb.Id] = (bb.Pd, bb.Qd);
         foreach (Generator gg in model.Generators)
         {
             schedPByBus[gg.Bus] = schedPByBus.GetValueOrDefault(gg.Bus) + gg.Pg;
@@ -436,7 +411,7 @@ public static class SubtransientInit
         for (int i = 0; i < n; i++)
         {
             Bus bus = model.Buses[i];
-            (double pd, double qd) = loadByBus[bus.Id];   // D1 (#512): the load at the solved voltage (Pd, Qd without a varying ZIP)
+            double pd = bus.Pd, qd = bus.Qd;
             // WP3b: the part a dynamic load takes is not a constant admittance (never true without dynamic loads).
             if (dynamicByBus is not null && dynamicByBus.TryGetValue(bus.Id, out (double P, double Q) taken)) { pd -= taken.P; qd -= taken.Q; }
             if (pd == 0 && qd == 0) continue;
@@ -486,11 +461,6 @@ public static class SubtransientInit
             double schedP = schedPByBus.GetValueOrDefault(gen.Bus);
             int count = genCountByBus.GetValueOrDefault(gen.Bus, 1);
             double share = Math.Abs(schedP) > MinScheduledPowerMw ? gen.Pg / schedP : 1.0 / Math.Max(1, count);
-            // #994: the weights are finite one by one, but their sum at a bus can overflow (two MBase near 1e308), which made
-            // every share 0 and dropped the bus's MVAr. Refused; every representable sum is used exactly as before.
-            if (count > 1 && !double.IsFinite(qWeightByBus[gen.Bus]))
-                throw new ArgumentException(FormattableString.Invariant(
-                    $"The reactive-share weights of the generators at bus {gen.Bus} (Qmax - Qmin, else MBase) do not sum to a finite number; check their limits and MBase."));
             double qShare = count <= 1 ? share : QWeight(gen) / qWeightByBus[gen.Bus];
             double pOut = count > 1 && SubtransientInit.MixedSignSlackBusP(model, gen, busGenP, schedP) is double mixed ? mixed : busGenP * share;   // DP-23
             return (vt, pOut / baseMva, busGenQ * qShare / baseMva);
@@ -519,16 +489,6 @@ public static class SubtransientInit
                 if (!(md.Xdpp > 0.0) || !double.IsFinite(md.Xdpp) || !(md.Xqpp > 0.0) || !double.IsFinite(md.Xqpp))
                     throw new ArgumentException(FormattableString.Invariant(
                         $"Generator {machineIdx[mi]} at bus {gen.Bus}: X''d = {md.Xdpp} and X''q = {md.Xqpp}; each must be a finite reactance above 0 pu."), nameof(data));
-                // dynamics2-008 (#261): the reactance order and a finite inertia and damping, as the SMIB model's Parameters
-                // refuses them (D-DOC-056). A reversed order flips the sign of a flux-decay driver (an unphysical, possibly
-                // self-exciting machine), a NaN damping makes every speed NaN and an infinite H freezes the rotor.
-                if (!(md.Xd >= md.Xdp && md.Xdp >= md.Xdpp && md.Xq >= md.Xqp && md.Xqp >= md.Xqpp)
-                    || !double.IsFinite(md.Xd) || !double.IsFinite(md.Xq))
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"Generator {machineIdx[mi]} at bus {gen.Bus}: the reactances must be finite and ordered Xd >= X'd >= X''d and Xq >= X'q >= X''q (got Xd {md.Xd}, X'd {md.Xdp}, X''d {md.Xdpp}, Xq {md.Xq}, X'q {md.Xqp}, X''q {md.Xqpp} pu)."), nameof(data));
-                if (!double.IsFinite(md.H) || !double.IsFinite(md.Damping))
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"Generator {machineIdx[mi]} at bus {gen.Bus}: H = {md.H} s and damping = {md.Damping} pu must be finite."), nameof(data));
                 double xppScale = Math.Max(Math.Abs(md.Xdpp), Math.Abs(md.Xqpp));
                 if (!(Math.Abs(md.Xdpp - md.Xqpp) <= SubtransientSaliencyRelativeTolerance * xppScale))
                     throw new ArgumentException(
@@ -572,7 +532,7 @@ public static class SubtransientInit
             double? satScale = md.Saturation is null ? null
                 : SubtransientMachine.QAxisSaturationRatio(md.Xd, md.Xq, md.Xdpp, md.Xl);
             if (!double.IsFinite(md.SaturationKis))
-                throw new ArgumentException(FormattableString.Invariant($"Generator {k} at bus {gen.Bus}: the GENTPJ saturation term Kis must be finite (got {md.SaturationKis})."), nameof(data));
+                throw new ArgumentException($"Generator {k} at bus {gen.Bus}: the GENTPJ saturation term Kis must be finite (got {md.SaturationKis}).", nameof(data));
             double kisSys = md.SaturationKis * toSys;   // WP3a: Kis |It| is a flux, so Kis converts like a reactance
             machines[k] = new MultiMachineSubtransient.Machine(
                 xd, xdp, xdpp, xq, xqp, xqpp, md.Tdop, md.Tdopp, md.Tqop, md.Tqopp, md.Saturation, satScale)

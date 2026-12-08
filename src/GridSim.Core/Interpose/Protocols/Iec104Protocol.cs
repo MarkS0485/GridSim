@@ -90,17 +90,15 @@ public sealed class Iec104Protocol : IRtuProtocol, IRtuSessionState
 
     /// <summary>GR-306: true when <paramref name="ioa"/> has (now or before, on this link) arrived with a common address
     /// other than <paramref name="casdu"/>; the first such arrival is recorded and named.</summary>
-    private bool Collides(int casdu, int ioa, out bool untracked)
+    private bool Collides(int casdu, int ioa)
     {
-        untracked = false;
         lock (_addressLock)
         {
             if (!_casduByIoa.TryGetValue(ioa, out int first))
             {
                 // SEC-21: the table is bounded. An IOA is 24 bits, so a peer sweeping the range grew it to 16.7 million
                 // entries in one session; past the cap a new IOA is not tracked for collisions and is counted.
-                // #1008: such a point cannot be checked for a second common address, so the caller marks it invalid.
-                if (_casduByIoa.Count >= MaxTrackedIoas) { _untrackedIoas++; untracked = true; return _collidedIoas.Contains(ioa); }
+                if (_casduByIoa.Count >= MaxTrackedIoas) { _untrackedIoas++; return _collidedIoas.Contains(ioa); }
                 _casduByIoa[ioa] = casdu;
                 return _collidedIoas.Contains(ioa);
             }
@@ -124,9 +122,7 @@ public sealed class Iec104Protocol : IRtuProtocol, IRtuSessionState
         bool timedType = Iec104Asdu.IsTimedType(asdu.TypeId);
         // GR-798: an outstation's negative confirmation, or its "unknown ..." answer (COT 44 to 47), may echo objects;
         // they are not live values, so they are marked invalid like a test ASDU (only the T bit used to be read).
-        // #1438: a cause the standard does not define (0, unused; 14 to 19 and 42 to 43, reserved) is not a live value
-        // either; the private range 48 to 63 stays (a station may use it).
-        bool refusedCause = asdu.Negative || asdu.Cause is (>= 44 and <= 47) or 0 or (>= 14 and <= 19) or 42 or 43;
+        bool refusedCause = asdu.Negative || asdu.Cause is >= 44 and <= 47;
         var points = new List<RtuPoint>(asdu.Objects.Count);
         foreach (Iec104InfoObject o in asdu.Objects)
         {
@@ -152,10 +148,7 @@ public sealed class Iec104Protocol : IRtuProtocol, IRtuSessionState
             else
             {
                 // GR-306: by IOA alone two stations on one link would feed one crosswalk point; a collided IOA is invalid.
-                if (Collides(asdu.CommonAddress, o.Ioa, out bool untracked)) { q |= RtuQuality.Invalid; Interlocked.Increment(ref _casduCollisions); }
-                // #1008: past the collision table's cap an IOA's station cannot be told apart, so the point is not
-                // passed on as good (it used to keep its own quality); key the link by CASDU/IOA to read such a link.
-                else if (untracked) q |= RtuQuality.Invalid;
+                if (Collides(asdu.CommonAddress, o.Ioa)) { q |= RtuQuality.Invalid; Interlocked.Increment(ref _casduCollisions); }
                 address = $"IOA:{o.Ioa}";
             }
             points.Add(new RtuPoint(address, o.Type, o.Value, q, o.TimeUtc));

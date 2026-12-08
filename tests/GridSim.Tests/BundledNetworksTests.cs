@@ -96,8 +96,11 @@ public class BundledNetworksTests
     [Fact]
     public void No_front_end_keeps_its_own_bundled_folder_list()
     {
-        // Anti-drift: the CLI, desktop and Web bundled checks must delegate to BundledNetworks, not list folders again.
+        // Anti-drift: the CLI, WPF and Web bundled checks must delegate to BundledNetworks, not list folders again.
         string root = RepoRoot();
+        // Test retargeted 2026-10-20 (UI programme 0.2): the desktop's bundled check (IsBundledSource) moved from
+        // src/GridSim.Wpf/MainWindow.xaml.cs to src/GridSim.Ui/Hosting/SimHost.cs; the loop reads it there, unchanged.
+        // Strengthened: the window is still checked for a folder list of its own (below), so neither file may keep one.
         foreach (string rel in new[] { "src/GridSim.Cli/Gated.cs", "src/GridSim.Ui/Hosting/SimHost.cs", "src/GridSim.Web/Model/CaseCatalog.cs" })
         {
             string src = File.ReadAllText(Path.Combine(root, rel));
@@ -105,5 +108,9 @@ public class BundledNetworksTests
             Assert.DoesNotContain("\"/data/gb-", src);
             Assert.DoesNotContain("\"/data/matpower/\"", src);
         }
+        string window = File.ReadAllText(Path.Combine(root, "src/GridSim.Wpf/MainWindow.xaml.cs"));
+        Assert.DoesNotContain("\"/data/gb-", window);
+        Assert.DoesNotContain("\"/data/matpower/\"", window);
+        Assert.DoesNotContain("IsBundledPath(", window);   // the window asks the host, which asks BundledNetworks
     }
 }

@@ -189,7 +189,7 @@ gridsim case9 --once --enableExport=results/exports-docs/solve-export.json
 
 ```
 $ gridsim case9 --once --enableExport=results/exports-docs/solve-export.json
-[export] dense-newton: converged=True iters=4 maxMis=1.64E-014  ->  results\exports-docs\solve-export.json
+[export] dense-newton: converged=True iters=4 maxMis=1.65E-014  ->  results\exports-docs\solve-export.json
 [exit 0]
 ```
 
@@ -959,7 +959,7 @@ t_seconds,v:1,i:1->2
 ```
 
 `summary.md` records the step count and timestep, the source, the number of matrix refactorisations (one for the
-initial matrix plus one per switching event), the peak absolute probe value, the integration rule and whether critical damping
+initial matrix plus one per switching event), the peak absolute probe value, the wall time, the integration rule and whether critical damping
 adjustment was on. Its last line says the run is a forward model trajectory and not a claim about the real grid.
 
 ```
@@ -970,6 +970,7 @@ $ cat results/exports-docs/emt/summary.md
 - source: bus 1, amp 1 pu, 50 Hz
 - refactorizations: 3
 - peak |probe|: 6.90333
+- wall: 15.3 ms (163,564 steps/s)
 - rule: Trapezoidal, CDA: on
 
 A forward model trajectory, not a claim about the real grid.

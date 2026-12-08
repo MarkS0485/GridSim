@@ -117,8 +117,8 @@ public static class ReportRenderer
             case JsonValueKind.False: return "no";
             case JsonValueKind.Number:
                 {
-                    // #401: a number beyond the double range (1e400) is shown as the gap, as NaN and infinity are.
-                    if (!e.TryGetDouble(out double d) || !double.IsFinite(d)) return GapText;
+                    double d = e.GetDouble();
+                    if (!double.IsFinite(d)) return GapText;
                     if (decimals is int n) return WorkbenchText.Show(d, n);
                     if (d == Math.Floor(d) && Math.Abs(d) < 1e15) return WorkbenchText.Show(d, 0);
                     return WorkbenchText.Show(d, 4);
@@ -178,11 +178,9 @@ public static class ReportRenderer
         foreach (JsonElement e in xe.EnumerateArray())
         {
             if (e.ValueKind != JsonValueKind.Number) return new ReportOutPlot(pb.Title, null, "An x value is missing, so the point cannot be placed.");
-            // #401: GetDouble throws for a number beyond the double range (1e400); such an x cannot be placed either.
-            if (!e.TryGetDouble(out double xv)) return new ReportOutPlot(pb.Title, null, "An x value is beyond the range of a double, so the point cannot be placed.");
-            x.Add(xv);
+            x.Add(e.GetDouble());
         }
-        foreach (JsonElement e in ye.EnumerateArray()) y.Add(e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out double yv) ? yv : double.NaN);
+        foreach (JsonElement e in ye.EnumerateArray()) y.Add(e.ValueKind == JsonValueKind.Number ? e.GetDouble() : double.NaN);
         try
         {
             PlotSpec spec = pb.Kind switch

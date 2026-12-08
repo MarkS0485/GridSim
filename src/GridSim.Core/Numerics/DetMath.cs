@@ -145,8 +145,7 @@ public static class DetMath
     /// <see cref="Complex.Tanh"/> evaluates, through the deterministic real functions. It returns the exact limit rather
     /// than inf / inf (GR-453: this is not a refusal): when |2a| is so large that cosh 2a overflows (|a| above about 355),
     /// the identity gives inf / inf, and the exact limit is used instead, tanh -> sign(a) + i 0 (the imaginary part is sin 2b / cosh 2a, which
-    /// underflows to a zero carrying the sign of sin 2b). Near a pole, where cosh 2a + cos 2b cancels, the denominator is
-    /// the equal, cancellation-free 2 (sinh^2 a + cos^2 b) (CBH-003).
+    /// underflows to a zero carrying the sign of sin 2b).
     /// </summary>
     public static Complex Tanh(Complex z)
     {
@@ -157,19 +156,6 @@ public static class DetMath
         if (double.IsInfinity(coshX) && double.IsFinite(y))
             return new Complex(Math.CopySign(1.0, x), Math.CopySign(0.0, sinY));
         double d = coshX + cosY;
-        // CBH-003 (bug hunt 2026-11-28): near a pole (a ~ 0, b ~ pi/2 + k pi) cosh 2a ~ 1 and cos 2b ~ -1 cancel, and the
-        // sum keeps only the rounding errors of its two terms (at a = 1e-10, b = pi/2 it is exactly 0 and the result was
-        // inf + i inf for a finite tanh). The same denominator without the cancellation is 2 (sinh^2 a + cos^2 b), from the
-        // same Fdlibm functions; it is used only where the plain sum has lost 20 or more of its bits, so every other
-        // argument keeps the formula above bit for bit.
-        if (d < CancelledDenominator * coshX)
-        {
-            double sa = Fdlibm.Sinh(z.Real), cb = Fdlibm.Cos(z.Imaginary);
-            d = 2.0 * (sa * sa + cb * cb);
-        }
         return new Complex(Fdlibm.Sinh(x) / d, sinY / d);
     }
-
-    /// <summary>CBH-003: below this fraction of cosh 2a the tanh denominator cosh 2a + cos 2b has cancelled away 20 bits.</summary>
-    private static readonly double CancelledDenominator = Math.ScaleB(1.0, -20);
 }

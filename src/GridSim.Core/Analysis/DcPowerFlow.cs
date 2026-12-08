@@ -160,22 +160,6 @@ public static class DcPowerFlow
         // number of models; families, members and batches are exactly those of a pairwise scan in model order.
         var bPrimes = new CsrMatrix?[count];
         for (int i = 0; i < count; i++) bPrimes[i] = prepared[i]?.BPrime;
-        // #508: a model whose islands are all single buses has a B' of order zero (nothing to factor); it is solved here,
-        // exactly as Solve solves it, and joins no family.
-        for (int i = 0; i < count; i++)
-        {
-            DistributionFactors.Prepared? p0 = prepared[i];
-            if (p0 is null || p0.Nr != 0) continue;
-            bPrimes[i] = null;
-            try
-            {
-                DistributionFactors df0 = DistributionFactors.FromPrepared(p0, null);
-                Dictionary<int, double> net0 = NetInjections(models[i]);
-                (double[] theta0, double[] flows0) = df0.DcSolve(net0, models[i].BaseMva);
-                results[i] = Assemble(models[i], df0, net0, theta0, flows0);
-            }
-            catch (Exception ex) { errors[i] = ex; }
-        }
         int[] familyOf = FamilyAssignments(bPrimes, out int familyCount);
         var familyMembers = new List<int>?[familyCount];
         for (int i = 0; i < count; i++)

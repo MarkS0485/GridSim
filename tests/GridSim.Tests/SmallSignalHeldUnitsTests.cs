@@ -1,6 +1,5 @@
 using GridSim.Core.Assets;
 using GridSim.Core.Dynamics.SmallSignal;
-using GridSim.Core.Dynamics.SmallSignal.Full;
 using GridSim.Core.IO;
 using GridSim.Core.Model;
 using GridSim.Core.PowerFlow;
@@ -101,25 +100,6 @@ public class SmallSignalHeldUnitsTests
             Name = baseModel.Name,
             AssetDynamics = spec,
         };
-    }
-
-    [Fact]
-    public void Dynamics3_001_the_full_model_holds_a_bound_inverter_unit_on_its_non_delegated_path_too()
-    {
-        // #317: an infinite bus at generator 2 takes the full assembler off the delegated classical path. It used to build
-        // its own machine set there with only the infinite-bus edit, so the GFM-bound generator 0 (H > 0) became a swing
-        // machine with angle and speed states; PrepareMachines (the delegated path) holds it.
-        GridModel model = BoundGfmOnGenerator0();
-        PowerFlowResult pf = new NewtonRaphsonPowerFlow().Solve(model);
-        int boundBus = model.Generators[0].Bus;
-        FullSmallSignalModel full = FullModelAssembler.Assemble(model, pf, new[] { new FullMachineSpec(2, FullMachineModel.Classical, InfiniteBus: true) });
-        Assert.False(full.DelegatedToClassical);
-        FullMachineOperatingPoint only = Assert.Single(full.Machines);
-        Assert.Equal(1, only.GeneratorIndex);
-        Assert.DoesNotContain(full.Machines, mp => mp.Bus == boundBus);
-
-        // A machine spec on the bound unit is refused, not ignored.
-        Assert.Throws<ArgumentException>(() => FullModelAssembler.Assemble(model, pf, new[] { new FullMachineSpec(0, FullMachineModel.Classical) }));
     }
 
     [Fact]

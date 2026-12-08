@@ -64,7 +64,7 @@ internal static class GicCommand
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
             Console.Error.WriteLine("error: gic: " + ex.Message);
-            return CliExit.CaseLoadFailure(ex);   // #367: an unknown case name is a usage error (exit 2)
+            return CliExit.InputError;
         }
 
         Console.WriteLine($"GIC - {model.Name}: {net.Substations.Count.ToString(Inv)} substation(s), {net.Lines.Count.ToString(Inv)} line(s), {net.Units.Count.ToString(Inv)} transformer(s); gic file sha256 {net.FileSha256}");

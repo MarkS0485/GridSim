@@ -102,14 +102,11 @@ public sealed class AuthorMap
 
     internal AuthorMap(GridModel model, IReadOnlyList<AuthorMapBus> buses, IReadOnlyList<AuthorMapBranch> branches, bool autoLayout, IReadOnlyList<string> notDrawn)
     {
-        // #607: the lists are snapshots behind read-only wrappers, so the indices below always describe what is published.
-        buses = Array.AsReadOnly(buses.ToArray());
-        branches = Array.AsReadOnly(branches.ToArray());
         Model = model;
         Buses = buses;
         Branches = branches;
         AutoLayout = autoLayout;
-        NotDrawn = Array.AsReadOnly(notDrawn.ToArray());
+        NotDrawn = notDrawn;
         // A duplicated bus id (a case Check reports) is drawn twice; the map's own id index keeps the LAST bus of an id
         // (SchematicView.Load: IdToIndex[b.Id] = ...), so this index keeps the last too: a click names the bus drawn on top.
         _busById = new Dictionary<int, int>();
@@ -440,7 +437,6 @@ public static class MapEditing
     public static AuthoringRecordSet? BranchCollection(CaseAuthoring authoring, MapBranchKind kind, int fromBus)
     {
         ArgumentNullException.ThrowIfNull(authoring);
-        CheckKind(kind);
         string role = kind == MapBranchKind.Line ? CaseRoles.Lines : CaseRoles.Transformers;
         List<AuthoringRecordSet> sets = authoring.Collections().Where(c => c.Role == role).ToList();
         int? doc = Build(authoring).Bus(fromBus)?.Record.Document;
@@ -458,18 +454,7 @@ public static class MapEditing
     }
 
     /// <summary>"line" or "transformer".</summary>
-    public static string KindText(MapBranchKind kind)
-    {
-        CheckKind(kind);
-        return kind == MapBranchKind.Line ? "line" : "transformer";
-    }
-
-    /// <summary>#917 #947: only the two defined kinds; an undefined value (a cast) is never taken as a transformer.</summary>
-    private static void CheckKind(MapBranchKind kind)
-    {
-        if (kind is not (MapBranchKind.Line or MapBranchKind.Transformer))
-            throw new ArgumentOutOfRangeException(nameof(kind), kind, "A map branch is a Line or a Transformer.");
-    }
+    public static string KindText(MapBranchKind kind) => kind == MapBranchKind.Line ? "line" : "transformer";
 
     /// <summary>
     /// Connect bus <paramref name="fromBus"/> to bus <paramref name="toBus"/> with a new <paramref name="kind"/>: one Add
@@ -481,8 +466,6 @@ public static class MapEditing
     {
         ArgumentNullException.ThrowIfNull(authoring);
         ArgumentNullException.ThrowIfNull(values);
-        if (kind is not (MapBranchKind.Line or MapBranchKind.Transformer))
-            return AuthoringResult.Refused("Connect refused: a map branch is a line or a transformer; kind " + ((int)kind).ToString(Inv) + " is neither.");
         if (fromBus == toBus)
             return AuthoringResult.Refused("Connect refused: a " + KindText(kind) + " joins two different buses; both clicks were on bus " + fromBus.ToString(Inv) + ".");
         AuthorMap map = Build(authoring);

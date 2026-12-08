@@ -280,52 +280,9 @@ public sealed class SchemaValidator
         _ => false,   // unreachable: type names are checked at load
     };
 
-    /// <summary>A number with no fractional part (1 and 1.0 both count, as in JSON Schema). #515: judged on the literal as
-    /// written too, so a fraction that rounds onto a whole double (1.00000000000000001, 0.99999999999999999) is not an integer.</summary>
+    /// <summary>A number with no fractional part (1 and 1.0 both count, as in JSON Schema).</summary>
     internal static bool IsIntegral(JsonElement number)
-        => number.TryGetDouble(out double d) && double.IsFinite(d) && Math.Floor(d) == d && LiteralIsWhole(number.GetRawText());
-
-    /// <summary>True when the JSON number literal <paramref name="raw"/> has no non-zero digit after its decimal point once its
-    /// exponent is applied (1.0, 1.50e1 and 2e3 are whole; 1.5 and 15e-1 are not). Exact: no rounding is involved.</summary>
-    internal static bool LiteralIsWhole(string raw)
-    {
-        ArgumentNullException.ThrowIfNull(raw);
-        int i = 0, n = raw.Length;
-        if (i < n && raw[i] == '-') i++;
-        int intStart = i;
-        while (i < n && char.IsAsciiDigit(raw[i])) i++;
-        int intLen = i - intStart;
-        int fracStart = i, fracLen = 0;
-        if (i < n && raw[i] == '.')
-        {
-            fracStart = ++i;
-            while (i < n && char.IsAsciiDigit(raw[i])) i++;
-            fracLen = i - fracStart;
-        }
-        long exp = 0;
-        if (i < n && (raw[i] == 'e' || raw[i] == 'E'))
-        {
-            i++;
-            bool negative = i < n && raw[i] == '-';
-            if (i < n && (raw[i] == '-' || raw[i] == '+')) i++;
-            while (i < n && char.IsAsciiDigit(raw[i]))
-            {
-                if (exp < 1_000_000) exp = exp * 10 + (raw[i] - '0');
-                i++;
-            }
-            if (negative) exp = -exp;
-        }
-        // The digits (integer part, then fraction) with the decimal point after intLen + exp of them: every digit at or
-        // past the point must be 0.
-        long point = intLen + exp;
-        for (int k = 0; k < intLen + fracLen; k++)
-        {
-            if (k < point) continue;
-            char c = k < intLen ? raw[intStart + k] : raw[fracStart + k - intLen];
-            if (c != '0') return false;
-        }
-        return true;
-    }
+        => number.TryGetDouble(out double d) && double.IsFinite(d) && Math.Floor(d) == d;
 
     private static string KindOf(JsonElement inst) => inst.ValueKind switch
     {

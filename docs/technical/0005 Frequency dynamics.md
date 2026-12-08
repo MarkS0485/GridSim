@@ -13,7 +13,7 @@ The code is under `src/GridSim.Core/Dynamics/`, `src/GridSim.Core/Frequency/` an
 The user-facing verbs (`freq`, `replay`, `trip`, `transient`, `domains`) are in
 [manual ch. 14, Frequency studies](<../manual/0014 Frequency studies.md>). Where the inertia numbers of a real fleet come
 from is in [ch. 13, Asset-dynamics data grounding](<0013 Asset-dynamics data grounding.md>); how the cascade model
-was tested blind is in [ch. 14, Blind cross-event validation of the asset-dynamics cascade](<0014 Cascade validation and blind prediction.md>);
+was blind-validated is in [ch. 14, Blind cross-event validation of the asset-dynamics cascade](<0014 Cascade validation and blind prediction.md>);
 the detailed machine, governor and exciter models are in
 [ch. 24, Standard dynamic-model library](<0024 Standard dynamic-model library.md>). None of those is repeated here.
 

@@ -1,12 +1,5 @@
 # Performance optimisations: a catalogue
 
-This is the list of every deliberate speed-up in GridSim, kept so that each can be audited. For each one it says what it
-does, what it makes faster, and what it promises about producing the same answer as the plain version, and whether a test
-enforces that promise or only a comment does. The last section lists the claims of bit-identical results. Where a promise
-rests on a comment, it says so: entries labelled **[comment only]** are known gaps, not tested guarantees. They are the
-reuse of a sparse ordering (3.4 and the estimator, 4.1), the equivalence of the sparse and dense Y-bus builds (section 12),
-and the display layout (section 12). The label records the state of the guard; no product code was changed to write it.
-
 Purpose: an audit inventory of every **deliberate** performance optimisation currently in `src/`.
 Optimisations are where errors hide - a cached value that should have been invalidated, a "bit-identical"
 claim that quietly stopped being true, a fast path that diverges from the reference. Each entry therefore
@@ -73,7 +66,7 @@ The public seams are the important optimisation:
 - **Speeds up:** any loop that re-solves the same structure - the NR iteration, the estimator's per-pass
   refactorisation, the residual-covariance multi-RHS path.
 - **Claim/guard:** "bit-identical to `Factor` because RCM is a pure function of the structure" - a comment-level
-  claim [comment only], true only while callers correctly detect structure changes (see section 3.4). CSR->CSC drops explicit zeros
+  claim, true only while callers correctly detect structure changes (see section 3.4). CSR->CSC drops explicit zeros
   ([SparseLu.cs:50-57](../../src/GridSim.Core/Numerics/SparseLu.cs)), documented as matching the old solver's semantics.
 - **Audit note:** the BFS inside RCM allocates one comparer and one neighbour buffer per call, not per visited
   node, and sorts with a frozen introsort so a runtime that retunes its own sort cannot change the ordering.
@@ -163,7 +156,7 @@ vector loads), then runs elimination with
 [`SimdKernels.SubtractScaledRow`](../../src/GridSim.Core/Numerics/SimdKernels.cs). Pivot search, swaps, and back-substitution keep scalar order.
 - **Speeds up:** dense solves outside the CPU Newton step (the CPU dense Newton engine takes the shared sparse
   step instead, and every CPU power flow routes sparse by default).
-- **Claim/guard:** "bit-for-bit identical to the textbook version" - this solver is the **verified
+- **Claim/guard:** "bit-for-bit identical to the textbook version" - this solver is the **validated
   reference** that residual/pandapower/GPU checks diff against, so it deliberately refuses FMA
   ([SimdKernels.cs](../../src/GridSim.Core/Numerics/SimdKernels.cs)). Relative near-singular floor
   `aNorm*1e-12`.
@@ -250,7 +243,7 @@ the CSC structure of the gain matrix `G = H^T W H`, per-measurement-row column l
 refills numeric values and calls `SparseLu.FactorPrepared` (lines 263, 273).
 - **Speeds up:** gb-full-scale estimation - comment: "removes the per-iteration CSR rebuild + re-sort +
   re-ordering the first implementation paid."
-- **Claim/guard:** [comment only] valid only while the measurement structure is genuinely fixed across the pass; the
+- **Claim/guard:** valid only while the measurement structure is genuinely fixed across the pass; the
   structure/value split is by construction, not checked at runtime (contrast section 3.4's by-content guard).
 - The dense H^T W H accumulation path uses `SimdKernels.AddScaledRow(..., fastFma: false)`, so the dense gain is
   bit-identical at every tier. A plain WLS or robust estimate on the CPU is solved by the sparse step at every
@@ -381,14 +374,10 @@ forced to degree 1 (one device); `SemaphoreSlim` gates limit concurrent 3k-8k-bu
 
 ---
 
-## 9. WPF rendering (`src/GridSim.Wpf/`, removed 2026-11-30)
-
-The WPF app was removed from the repository on 2026-11-30; the Avalonia app replaces it. This section records what it did,
-and the file names below are those of the removed project (they are in the git history before the removal). The
-Avalonia map keeps the same bucketing and level-of-detail constants (`LoadingBuckets = 12`, `ShowAllCeiling = 800`).
+## 9. WPF rendering (`src/GridSim.Wpf/`)
 
 ### 9.1 FastSchematic: retained batched geometry instead of per-element Shapes
-`FastSchematic.cs` - the ~6,000-bus/~8,000-branch renderer:
+[FastSchematic.cs](../../src/GridSim.Wpf/Visuals/FastSchematic.cs) - the ~6,000-bus/~8,000-branch renderer:
 - One `OnRender` pass over a handful of batched frozen `StreamGeometry` objects; replaces one `Shape` per
   element ("hopeless at thousands").
 - Dirty-flag retained geometry (`_staticDirty`): corridors/roundels rebuilt only on zoom/pan/state change,
@@ -401,16 +390,16 @@ Avalonia map keeps the same bucketing and level-of-detail constants (`LoadingBuc
 
 ### 9.2 Frozen freezables everywhere
 Static pens/brushes/geometries built once and `.Freeze()`d (render-thread-shareable, no change tracking):
-`Palette.cs:86` (`Palette.Frozen` helper),
-`DashboardViewModel.cs:431-441` (colour-ramp brushes),
+[Palette.cs:86](../../src/GridSim.Wpf/Visuals/Palette.cs) (`Palette.Frozen` helper),
+[DashboardViewModel.cs:431-441](../../src/GridSim.Wpf/DashboardViewModel.cs) (colour-ramp brushes),
 Sparkline, Gauge, Phasor, PqDiagram, FrequencyTrace.
 
 ### 9.3 Off-screen and per-frame work skipping
-`AssetPages.cs:53-66` - `Active` flag: off-screen tabs skip their
-per-frame `Refresh` entirely and catch up on show. `ScadaVm.cs:256` - refresh
+[AssetPages.cs:53-66](../../src/GridSim.Wpf/Views/Assets/AssetPages.cs) - `Active` flag: off-screen tabs skip their
+per-frame `Refresh` entirely and catch up on show. [ScadaVm.cs:256](../../src/GridSim.Wpf/Views/ScadaVm.cs) - refresh
 touches only live columns. Several VMs (Substation/Operator/Market/NesoRp1/Circuit pages) reuse values the
 dashboard already computed instead of recomputing per frame. Playback advances on a fixed `DispatcherTimer`
-cadence (`MainWindow.xaml.cs:126`).
+cadence ([MainWindow.xaml.cs:126](../../src/GridSim.Wpf/MainWindow.xaml.cs)).
 
 ---
 
@@ -482,8 +471,8 @@ flags as an audit surface.
   read-only-by-convention treatment is enforced only by the test, not by the type.
 - `ResidentCycleService` is the host-agnostic driver: a UI hands each solved frame to `Offer(frame, baseMs)`,
   it runs the scheduler **off** the caller's thread, **coalesces to the newest frame**, publishes the latest
-  `CycleResult` + rolling shard coverage, and raises `Updated` on completion. Both the Blazor web and Avalonia
-  control rooms wrap it, so engine and telemetry are shared with **no desktop<->web copy-drift**.
+  `CycleResult` + rolling shard coverage, and raises `Updated` on completion. Both the Blazor web and WPF
+  control rooms wrap it, so engine and telemetry are shared with **no WPF<->web copy-drift**.
 
 ### 11.2 Pipelined backlog - filling the cores idle during the serial base solve **[opt-in / scaffolded]**
 `CycleOptions.PipelineBacklog`.
@@ -526,7 +515,7 @@ flags as an audit surface.
   of hundreds of individually-locked single solves. (Batching a full AC N-1 across divergent NR iterations, and
   memory-chunking large batches, is future work.)
 - **Claim/guard:** `CpuBatchedLuSolver` - which just loops `DenseLuSolver` across the batch in parallel - is the
-  **ground truth** the GPU path is verified against; `GpuBatchedDenseSolver` **falls back to it when no device
+  **ground truth** the GPU path is validated against; `GpuBatchedDenseSolver` **falls back to it when no device
   is present** (always safe to construct), and ROCm, which has no native batched entry point yet, uses the CPU
   batched reference. `BatchedSolverTests` pins CPU-batched == per-system LU, singular isolation, and
   GPU-vs-CPU agreement.
@@ -541,14 +530,14 @@ pinning, because a violation is silent by construction:
 | Claim | Where | Enforced by |
 |---|---|---|
 | SIMD dense LU == scalar textbook LU at every width | `SimdKernels.cs:21-31`, `DenseLuSolver.cs:14-20` | kernel design (no FMA); reference diffs (residual/pandapower/GPU) |
-| RCM ordering reuse == recomputing | `CpuSparseLuSolver.cs:12-17`, `SparseLu.cs:36-43` | by-content pattern compare (CpuSparseLuSolver); **[comment only]** (WlsStep) |
-| `YBus.BuildSparse` cells == dense build cells | `YBus.cs:64-110` | identical loop order, **[comment only]** |
+| RCM ordering reuse == recomputing | `CpuSparseLuSolver.cs:12-17`, `SparseLu.cs:36-43` | by-content pattern compare (CpuSparseLuSolver); comment only (WlsStep) |
+| `YBus.BuildSparse` cells == dense build cells | `YBus.cs:64-110` | identical loop order, comment only |
 | `AdmittanceStamp` at h=1 == historical inline stamp | `AdmittanceStamp.cs:19-23` | x1.0 exactness argument; power-flow regression suite |
 | Island pre-pass no-op on connected models | `IslandPartition.cs:22-25` | fast-path returns input unchanged |
 | `RevertQLimits=false` preserves pinned published solutions | `PowerFlowOptions.cs:21-28` | pinned regression tests |
 | Batch `SinCos` and `Dot` bit-identical at every tier | `SimdKernels.cs` | `D1CrossTierTests`; `DeterministicMathGuardTests` |
 | Complex solver trio agreement | `ComplexLinearSolvers.cs` | `ComplexSolverCrossValidationTests.cs` |
-| Layout determinism (display-only, seeded) | `GraphLayout.cs:16-19` | code inspection; **[comment only]**, no runtime check |
+| Layout determinism (display-only, seeded) | `GraphLayout.cs:16-19` | code inspection; no runtime check |
 | GPU dense LU preserves CPU singular contract | `GpuDenseLinearSolver.cs` | device-side flag mirrors CPU floor |
 | `PowerFlowOptions.Cancellation` default `None` == no-token solve | `PowerFlowOptions.cs`, NR engines | `SolverCancellationTests` exact `Vm`/`VaDeg` equality; 73 solver-regression tests |
 | Cycle jobs never mutate the shared solved frame; `Low` rotation never starves | `src/GridSim.Core/Scheduling/` | `CycleSchedulerTests` (no-frame-mutation, rotation coverage, worker-count-independent) |

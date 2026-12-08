@@ -34,8 +34,7 @@ public static class BuildStatus
     public static string Of(ComplianceAttestation attestation)
     {
         ArgumentNullException.ThrowIfNull(attestation);
-        // #142: the one release rule, the attestation's own (the compliance report and verdict read the same property).
-        return attestation.IsExactRelease ? Release : Unsupported;
+        return attestation.IsReleaseBuild && IsFullCommit(attestation.Commit) ? Release : Unsupported;
     }
 
     /// <summary>True when <paramref name="commit"/> is a full git object name: 40 hexadecimal digits (SHA-1) or 64

@@ -258,8 +258,6 @@ public sealed class SubstationModel
                 if (sw.Bay is not null && !s.Bays.Any(b => b.Id == sw.Bay)) p.Add($"switch '{sw.Id}' names unknown bay '{sw.Bay}'.");
                 if (!own.Contains(sw.FromNode)) { p.Add($"switch '{sw.Id}' joins unknown node '{sw.FromNode}' (a switch joins nodes of its own substation '{s.Id}')."); continue; }
                 degree[sw.FromNode] = degree.GetValueOrDefault(sw.FromNode) + 1;
-                // #1274: only the four declared kinds; any other value was projected as an ordinary closed bus tie.
-                if (!Enum.IsDefined(sw.Kind)) { p.Add($"switch '{sw.Id}' has kind {((int)sw.Kind).ToString(Inv)}, which is not Breaker, Disconnector, EarthSwitch or LoadBreak."); continue; }
                 if (sw.Kind == SwitchKind.EarthSwitch)
                 {
                     if (sw.ToNode is not null) p.Add($"earth switch '{sw.Id}' must not name a second node (it joins '{sw.FromNode}' to earth).");
@@ -284,32 +282,15 @@ public sealed class SubstationModel
             if (nodeKv.TryGetValue(l.NodeA, out double a) && nodeKv.TryGetValue(l.NodeB, out double b) && a != b)
                 p.Add($"line '{l.Id}' joins nodes of different nominal voltage ({a.ToString("R", Inv)} kV at '{l.NodeA}', {b.ToString("R", Inv)} kV at '{l.NodeB}'); use a transformer.");
             if (l.NodeA == l.NodeB) p.Add($"line '{l.Id}' has both ends on node '{l.NodeA}'.");
-            // #1057 / #1275: a passive line's resistance is not negative, and 0 is the "no rating" value (a negative rating
-            // was a second, silent "unlimited": every thermal check takes a rating only when it is above 0).
-            if (l.R < 0) p.Add($"line '{l.Id}' has a negative resistance ({l.R.ToString("R", Inv)} pu).");
-            if (l.RateAMva < 0) p.Add($"line '{l.Id}' has a negative rating ({l.RateAMva.ToString("R", Inv)} MVA; use 0 for no rating).");
         }
         foreach (NbTransformer x in Transformers)
         {
             Id("transformer", x.Id); Node($"transformer '{x.Id}'", x.NodeHv); Node($"transformer '{x.Id}'", x.NodeLv);
             Finite($"transformer '{x.Id}'", x.R, x.X, x.B, x.TapRatio, x.PhaseShiftDeg, x.RateAMva);
-            // corerest-018 (#170): a negative ratio is no transformer; it passed here and failed in the first solve's admittance stamp.
-            if (double.IsFinite(x.TapRatio) && x.TapRatio < 0) p.Add($"transformer '{x.Id}' has a negative tap ratio ({x.TapRatio.ToString("R", Inv)}).");
-            // #723: 0 is the bus-branch model's "a line, ratio 1" sentinel, so a transformer with tap 0 was projected as unity.
-            else if (x.TapRatio == 0) p.Add($"transformer '{x.Id}' has a tap ratio of 0; a transformer's ratio must be above 0 (1 for nominal).");
-            // #1057 / #1275: as for a line.
-            if (x.R < 0) p.Add($"transformer '{x.Id}' has a negative resistance ({x.R.ToString("R", Inv)} pu).");
-            if (x.RateAMva < 0) p.Add($"transformer '{x.Id}' has a negative rating ({x.RateAMva.ToString("R", Inv)} MVA; use 0 for no rating).");
             if (x.NodeHv == x.NodeLv) p.Add($"transformer '{x.Id}' has both windings on node '{x.NodeHv}'.");
         }
         foreach (NbLoad x in Loads) { Id("load", x.Id); Node($"load '{x.Id}'", x.Node); Finite($"load '{x.Id}'", x.Pd, x.Qd); }
-        foreach (NbGenerator x in Generators)
-        {
-            Id("generator", x.Id); Node($"generator '{x.Id}'", x.Node); Finite($"generator '{x.Id}'", x.Pg, x.Vg, x.Qg);
-            // corerest-018 (#170): a limit may be +/-Infinity (no limit) but not NaN, which makes every limit test false.
-            if (double.IsNaN(x.Qmin) || double.IsNaN(x.Qmax) || double.IsNaN(x.Pmin) || double.IsNaN(x.Pmax))
-                p.Add($"generator '{x.Id}' has a NaN limit (use +/-Infinity, or leave it out, for no limit).");
-        }
+        foreach (NbGenerator x in Generators) { Id("generator", x.Id); Node($"generator '{x.Id}'", x.Node); Finite($"generator '{x.Id}'", x.Pg, x.Vg, x.Qg); }
         foreach (NbShunt x in Shunts) { Id("shunt", x.Id); Node($"shunt '{x.Id}'", x.Node); Finite($"shunt '{x.Id}'", x.Gs, x.Bs); }
         foreach (NbTransformer3W x in Transformers3W)
         {
@@ -325,10 +306,7 @@ public sealed class SubstationModel
             }
             if (x.Ratio is { Count: 3 } ratios && ratios.Any(r => !(r > 0))) p.Add($"{w}: every winding ratio must be above 0.");
             var s = x.Star();
-            // #870: finite pair impedances can still overflow in the star sums (1.2e308 + 1.2e308); such a leg is refused.
-            if (new[] { x.R12, x.X12, x.R13, x.X13, x.R23, x.X23 }.All(double.IsFinite) && !(double.IsFinite(s.R1) && double.IsFinite(s.R2) && double.IsFinite(s.R3) && double.IsFinite(s.X1) && double.IsFinite(s.X2) && double.IsFinite(s.X3)))
-                p.Add($"{w}: a winding's star impedance is not a finite number (the pair impedances overflow when they are combined).");
-            else if ((s.R1 == 0 && s.X1 == 0) || (s.R2 == 0 && s.X2 == 0) || (s.R3 == 0 && s.X3 == 0))
+            if ((s.R1 == 0 && s.X1 == 0) || (s.R2 == 0 && s.X2 == 0) || (s.R3 == 0 && s.X3 == 0))
                 p.Add($"{w}: a winding's star impedance is 0 (the pair impedances cancel); not a transformer GridSim can represent.");
         }
 
@@ -343,8 +321,6 @@ public sealed class SubstationModel
                 p.Add($"connectivity node '{n.Id}' is dangling: it is held by one switch only and carries no equipment terminal.");
         }
         if (!double.IsFinite(BaseMva) || BaseMva <= 0) p.Add("the system base must be a finite MVA above 0.");
-        // #728: the projected GridModel refuses the same (GridModel.Validate step 0).
-        if (!double.IsFinite(FrequencyHz) || FrequencyHz <= 0) p.Add($"the nominal frequency must be a finite frequency above 0 Hz (got {FrequencyHz.ToString("R", Inv)}).");
         return p;
     }
 

@@ -48,8 +48,7 @@ public sealed record RemoteVoltageOutcome(int GeneratorBus, int RegulatedBus, do
 /// <para>A controlling bus that the reactive-limit loop turned PQ, at the limit in the direction the target asks for,
 /// is AT Q LIMIT and its set point is frozen. A frozen control is looked at again after every solve, because another
 /// control's step can bring its unit off the limit: it is released (and starts its secant afresh) as soon as its bus is
-/// back on voltage control or the target asks to move away from the limit. A control AT SET-POINT LIMIT is re-checked
-/// the same way and released when its target asks for a set point back inside the range (#204). PSS/E solves the remote voltage inside the Newton step instead; when no
+/// back on voltage control or the target asks to move away from the limit. PSS/E solves the remote voltage inside the Newton step instead; when no
 /// limit binds both methods meet the same equations, so they reach the same state.</para>
 ///
 /// <para>Refused by name: two controlling buses for one regulated bus (PSS/E RMPCT sharing is not modelled); a
@@ -116,9 +115,6 @@ public sealed class RemoteVoltagePowerFlow : IPowerFlowSolver
 
     /// <summary>Solve <paramref name="model"/> with the remote voltage controls.</summary>
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
-        => SolveUnstamped(model, options).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
-
-    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options)
     {
         ArgumentNullException.ThrowIfNull(model);
         LastNote = null;
@@ -175,15 +171,8 @@ public sealed class RemoteVoltagePowerFlow : IPowerFlowSolver
             {
                 RemoteVoltageControl rc = _controls[c];
                 vreg[c] = r.Vm[at[rc.RegulatedBus]];
+                if (status[c] is RemoteVoltageStatus.AtSetPointLimit) continue;
                 double e = rc.TargetVpu - vreg[c];
-                if (status[c] is RemoteVoltageStatus.AtSetPointLimit)
-                {
-                    // #204: re-checked after every solve, like AT Q LIMIT: frozen while the target pushes against the limit
-                    // it is at; released (its secant starting afresh) once another control's step makes it ask to move back.
-                    bool atMaxSet = vset[c] >= MaxSetPointPu;
-                    if ((atMaxSet && e > 0) || (!atMaxSet && e < 0)) continue;
-                    hasPrev[c] = false;
-                }
                 int gi = at[rc.GeneratorBus];
                 bool wasAtQLimit = status[c] == RemoteVoltageStatus.AtQLimit;
                 if (r.SolvedBusTypes is { } types && types[gi] == BusType.Pq)
@@ -262,7 +251,7 @@ public sealed class RemoteVoltagePowerFlow : IPowerFlowSolver
     }
 
     /// <summary>An island label per model bus (buses joined by in-service branches), by position.</summary>
-    internal static int[] Islands(GridModel model)
+    private static int[] Islands(GridModel model)
     {
         int nb = model.Buses.Count;
         var pos = new Dictionary<int, int>(nb);

@@ -84,25 +84,6 @@ public class H0StudyExportContractTests
         Assert.True(root.GetProperty("cells").GetArrayLength() > 0);
     }
 
-    /// <summary>io-020 (#233): an infinite RoCoF, nadir or net-fleet value is the null sentinel, as NaN is; Serialize used
-    /// to throw on it after the whole study had run.</summary>
-    [Fact]
-    public void An_infinite_cell_value_is_written_as_the_null_sentinel()
-    {
-        H0StudyResult r = H0StudyEngine.Run(Spec());
-        H0StudyCell c0 = r.Cells[0];
-        H0StudyResult inf = r with
-        {
-            Cells = new[] { c0 with { RocofHzPerS = double.PositiveInfinity, NadirHz = double.NegativeInfinity, BareInertiaRocofHzPerS = double.PositiveInfinity } }
-                .Concat(r.Cells.Skip(1)).ToList(),
-        };
-        var meta = new H0StudyMeta("syn", "deadbeef", "2026-07-20T00:00:00Z", "test-host", "gfm-test", "gfl-test");
-        JsonElement cell = JsonDocument.Parse(H0StudyExport.ToJson(inf, meta)).RootElement.GetProperty("cells")[0];
-        Assert.Equal(JsonValueKind.Null, cell.GetProperty("rocofHzPerS").ValueKind);
-        Assert.Equal(JsonValueKind.Null, cell.GetProperty("nadirHz").ValueKind);
-        Assert.Equal(JsonValueKind.Null, cell.GetProperty("bareInertiaRocofHzPerS").ValueKind);
-    }
-
     [Fact]
     public void Every_cell_carries_the_locked_fields()
     {

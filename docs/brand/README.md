@@ -1,7 +1,7 @@
 # GridSim brand kit - v1
 
 Social / visual identity for GridSim, drawn from the product's own control-room
-palette (`src/GridSim.App/Theme/Palette.axaml`) - **not** the TSGB red/white/blue.
+palette (`src/GridSim.Wpf/Visuals/Palette.cs`) - **not** the TSGB red/white/blue.
 
 Open **`brand-kit.html`** in a browser for the full board (avatars, header, wordmark,
 palette, specs).

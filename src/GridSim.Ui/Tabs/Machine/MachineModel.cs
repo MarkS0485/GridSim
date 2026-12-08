@@ -14,7 +14,7 @@ namespace GridSim.Ui.Tabs.Machine;
 // changes are at the framework boundary: each WPF Brush is a neutral colour token (UiColour, the same four bytes; for
 // example DivBrush is now DivColour), and the rows are made through overridable factories so the WPF adapter (which
 // derives from this class and keeps the old brush property names) puts its own rows, with their brushes, in the lists.
-// UiTabsBatch2ParityTests (retired with WPF, 2026-12-01) compared every display property, frame for frame, with a verbatim copy of the old WPF code.
+// UiTabsBatch2ParityTests compares every display property, frame for frame, with a verbatim copy of the old WPF code.
 
 /// <summary>One energy stream in or out of the machine (a fuel feeding it, or a region drawing from it).</summary>
 public class StreamRowModel : ObservableModel
@@ -458,12 +458,6 @@ public class MachineModel : ObservableModel
         double offSum = 0, errSum = 0, ratioMin = double.PositiveInfinity, ratioMax = double.NegativeInfinity;
         int atLimit = 0, count = 0;
         double deadband = m.Oltcs.Count > 0 ? m.Oltcs[0].DeadbandPu : DefaultOltcDeadbandPu;
-        // #981: every controller's error is measured against its OWN deadband. A fleet with one deadband keeps the fleet
-        // average over it (the same numbers as before); a mixed fleet averages each error over its own deadband, over the
-        // controllers that have one (a zero deadband has no "x deadband").
-        bool uniformDeadband = m.Oltcs.All(o => o.DeadbandPu.Equals(deadband));
-        double errDbSum = 0;
-        int dbCount = 0;
         var seen = new HashSet<int>();
 
         for (int k = 0; k < m.Oltcs.Count; k++)
@@ -475,14 +469,12 @@ public class MachineModel : ObservableModel
             double ratio = br.TapRatio, offPct = (ratio - 1.0) * 100.0;
             int step = (int)Math.Round((ratio - 1.0) / o.StepPu);
             int maxStep = (int)Math.Round((o.MaxTap - 1.0) / o.StepPu);
-            int minStep = (int)Math.Round((1.0 - o.MinTap) / o.StepPu);   // #980: the travel below nominal, which may differ
             bool limit = ratio <= o.MinTap + o.StepPu * TapAtLimitStepFraction || ratio >= o.MaxTap - o.StepPu * TapAtLimitStepFraction;
             double v = vmByBus.GetValueOrDefault(o.ControlsBus, o.TargetVpu);
             double errPu = v - o.TargetVpu;
             double ctrlKv = v * (busById.TryGetValue(o.ControlsBus, out Bus? cb) ? cb.BaseKv : 0);
 
             offSum += offPct; errSum += Math.Abs(errPu); if (limit) atLimit++;
-            if (o.DeadbandPu > 0) { errDbSum += Math.Abs(errPu) / o.DeadbandPu; dbCount++; }
             ratioMin = Math.Min(ratioMin, ratio); ratioMax = Math.Max(ratioMax, ratio);
 
             // One row per OLTC record (its index), not per transformer name: two OLTCs on a shared name keep two rows.
@@ -493,7 +485,7 @@ public class MachineModel : ObservableModel
             }
             if (row is null) { row = CreateTapRow(k, o.Transformer); _tapByOltc[k] = row; Taps.Add(row); }
             row.OffNom = $"{offPct:+0.0;-0.0;0.0}% off nominal";
-            row.Step = minStep == maxStep ? $"tap {step:+0;-0;0} of +/-{maxStep}" : $"tap {step:+0;-0;0} of +{maxStep}/-{minStep}";
+            row.Step = $"tap {step:+0;-0;0} of +/-{maxStep}";
             row.Err = $"holds {ctrlKv:F0} kV  {errPu * 100:+0.0;-0.0;0.0}% vs target";
             row.AtLimit = limit;
             row.Colour = limit ? ColourRamps.Loading(1.05) : ColourRamps.Voltage(1.0 + offPct / 100.0);
@@ -512,12 +504,7 @@ public class MachineModel : ObservableModel
         double avgOff = offSum / count, avgErr = errSum / count;
         TapAvg = $"{avgOff:+0.0;-0.0;0.0}% off nominal on average";
         TapLimits = $"{atLimit} of {count} at travel limit";
-        double? errInDeadbands = uniformDeadband
-            ? (deadband > 0 ? avgErr / deadband : null)
-            : (dbCount > 0 ? errDbSum / dbCount : null);
-        TapRegErr = errInDeadbands is { } xDb
-            ? $"avg {avgErr * 100:F1}% from target ({xDb:F1}x deadband)"
-            : $"avg {avgErr * 100:F1}% from target (no deadband)";
+        TapRegErr = $"avg {avgErr * 100:F1}% from target ({avgErr / deadband:F1}x deadband)";
         TapSummary = $"{count} OLTCs  ratios {ratioMin:F3}-{ratioMax:F3}"
             // N054 (October 2026): say when the solve's tap changer loop did not finish (SimFrame.TapsSettled).
             + (f.TapsSettled ? "" : (f.TapsAtLimit?.Count ?? 0) > 0
@@ -527,7 +514,7 @@ public class MachineModel : ObservableModel
         TapPosText = $"{avgOff:+0.0;-0.0;0.0}%";
 
         double limitFrac = (double)atLimit / count;
-        double errStress = errInDeadbands ?? 0;          // 1.0 = at deadband edge on average
+        double errStress = deadband > 0 ? avgErr / deadband : 0;          // 1.0 = at deadband edge on average
         RegStressPct = Math.Clamp(Math.Max(limitFrac, Math.Min(1.0, errStress / 2.0)) * 100.0, 0, 100);
         RegStressText = $"{RegStressPct:F0}%";
     }

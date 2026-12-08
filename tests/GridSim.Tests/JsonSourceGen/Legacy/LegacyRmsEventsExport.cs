@@ -32,7 +32,7 @@ internal static class LegacyRmsEventsExport
     /// <summary>The converters CSV column header.</summary>
     public const string ConvertersHeader = "t_s,converter,name,bus,v_pu,p_pu,q_pu,ip_pu,iq_pu,in_dip_mode";
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, NewLine = "\n" };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private static string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 

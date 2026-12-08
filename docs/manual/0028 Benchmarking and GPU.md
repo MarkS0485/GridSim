@@ -318,13 +318,8 @@ A singular system returns NaN for its own segment and does not fail the batch; a
 the backend's solves per second. The command exits 1 if the largest difference exceeds `1e-6`
 (`CliDefaults.BatchedSolveAgreementTolerance`) or the NaN pattern differs, and 2 if `count x n x n` exceeds the
 single-dispatch limit of 2,147,483,647 elements. With `--gpu` on a CUDA or OpenCL device the batch is factored on
-the device under one lock and one host synchronisation, which spreads the launch cost over the batch. On ROCm
-(`--gpu=rocm`, or `--gpu` on an AMD box) the batch goes to rocSOLVER's strided-batched LU
-(`rocsolver_dgetrf_strided_batched` and `rocsolver_dgetrs_strided_batched`, backend `batched-dense-lu (gpu/rocm)`), also
-under one lock and one host synchronisation; the factors come back with the solutions so that each system gets the same
-near-singular check as a single ROCm solve. If rocSOLVER is missing, a `note: batchsolve:` line on stderr says so and the
-CPU reference runs. A device result agrees with the CPU reference to rounding, not to the bit; the `1e-6` bar above is the
-pass mark for every device. On a machine without a device the CPU reference runs:
+the device under one lock and one host synchronisation, which spreads the launch cost over the batch. On a
+machine without a device, and on ROCm (which has no batched entry point), the CPU reference runs:
 
 ```
 $ gridsim batchsolve --count 10 --n 32 --runs 2 --gpu
@@ -426,11 +421,8 @@ segfaulted (a P/Invoke signature mismatch) - send that last line and I'll fix th
 `gpucheck` probes the CPU, ROCm, OpenCL and CUDA in that order. For each it prints the backend description and, for
 the three GPU backends, a `raw probe` line with the device name or the reason none was found. On every backend that
 answers it then builds a dense and a sparse Newton solver, solves case9 and prints `PASS` with the iteration count, the
-time and the final mismatch. When ROCm answers it also solves 8 small systems with the ROCm batched LU and compares
-them with the CPU batched reference (PASS, or FAIL, which fails the preflight), and builds the hipRTC pair-screen
-kernel of the accelerator tier, printing `built:` with the hipRTC version, target and options, or NOT BUILT with the
-compiler log; a kernel that does not build is reported, not failed. Every line is flushed before the next call starts,
-so a crash names the call that caused it. The solve time on a GPU `PASS` line includes the first-call kernel compilation (see
+time and the final mismatch. Every line is flushed before the next call starts, so a crash names the call that caused
+it. The solve time on a GPU `PASS` line includes the first-call kernel compilation (see
 [First-call kernel compilation](#first-call-kernel-compilation)). The `[gpu]` lines are the selector's fallback
 messages on the error stream; on a terminal they appear before the backend they describe. The verb takes no flags. It
 ends with `gpucheck: OK - every probe that ran passed` and exit 0, or with the failed probes listed on standard error
@@ -574,7 +566,7 @@ and `error: --gpu=<vendor> was asked for but no usable device of that kind was f
 |---|---|---|
 | Dense LU | Gaussian elimination with partial pivoting on an augmented matrix, the pivot search done on the device, two host synchronisations per solve. A pivot at or below `1e-12` times the largest matrix entry raises an error, as on the CPU. | hipSOLVER `getrf` and `getrs`, with the same near-singular check applied to the factored matrix. |
 | Sparse | Jacobi-preconditioned BiCGSTAB with a CSR matrix-vector product and on-device dot products, tolerance `1e-10` relative residual. | The same iteration, fully device-resident, on rocSPARSE `csrmv` and rocBLAS vector kernels. |
-| Batched dense | The dense elimination with a batch index, one lock and one synchronisation for the whole batch (`batchsolve` only). | rocSOLVER strided-batched `getrf` and `getrs`, one lock and one synchronisation for the whole batch, then the near-singular check per system on the host. Used by `batchsolve` and by `nminus1 --batched-lanes` up to 200 buses. |
+| Batched dense | The dense elimination with a batch index, one lock and one synchronisation for the whole batch (`batchsolve` only). | No entry point. The CPU reference runs. |
 
 Everything else stays on the CPU: the mismatch, the Jacobian assembly, the voltage update, the generator reactive-limit
 passes and the tap-changer loop. A GPU sparse solve that breaks down or stagnates returns nothing, and the Newton step
@@ -617,11 +609,6 @@ and sparse engines. These are outside it:
   `docs/developer/benchmarks/history/server-results-2026-07/a100-results.md` says that exported converged voltages from the A100 match the CPU's; that is
   prose, with no export file in the repository, and its heading "bit-for-bit" is not supported by any test. A GPU
   result is correct to the solver tolerance, not identical to the last bit.
-  The ROCm batched LU (rocSOLVER) is no exception: it agrees with the CPU batched LU to rounding (`RocmBatchedSeamTests`
-  without a device, `RocmBatchedDeviceTests` on one). The ROCm pair-screen kernel (`RocmPairScreenBackend`, AccelBench
-  `--backend rocm`) is held, like every pair-screen backend, to the machine-epsilon bound of `PairScreenMath`; it repeats
-  the CPU's operations in the CPU's order with FP contraction off, so it is designed to give the CPU's bits, and
-  `RocmPairScreenDeviceTests` assert exactly that on a device.
 - **The opt-in diagonal-preference pivot rule.** `DcPowerFlow.Solve(model, diagonalPreference)`, `SolveBatch` with a
   `diagonalPreference` and `FixedPatternSparseLuSolver` agree with the default solve to rounding, not to the bit (see
   [Many models of one network](#many-models-of-one-network-multi-case-lanes)). They are deterministic across runs and
@@ -821,7 +808,7 @@ cp tools/gpu-bench.sh tools/run-regime.sh tools/run-gpu.sh publish/linux-x64/
 tar czf gridsim-linux-x64.tar.gz -C publish/linux-x64 .
 ```
 
-The publish carries the CLI with Core, Gda and Gpu and the .NET runtime; the desktop app is not part of it. The
+The publish carries the CLI with Core, Gda and Gpu and the .NET runtime; the Windows-only WPF app is not part of it. The
 native GPU libraries are not bundled. They live on the rented box and are resolved on first use, so the same tarball
 runs on a CPU box, a CUDA box, an OpenCL box and an MI box.
 
@@ -941,9 +928,7 @@ writes under `results-gpu/<stamp>/`.
   run on an AMD GPU, so no ROCm timing exists (`docs/developer/benchmarks/history/server-results-2026-07/mi300/README.md`).
 - The captured runs in this chapter predate the warm-up solve, so their first case per engine includes first-call
   compilation.
-- The ROCm batched LU (`batchsolve`, `nminus1 --batched-lanes`) and the ROCm pair-screen kernel (AccelBench
-  `--backend rocm`, `cycle --accel rocm`) are written against the ROCm 6.x headers and covered by tests that need no
-  hardware; neither had run on an AMD device when they were added (December 2026).
+- `batchsolve` has no ROCm batched kernel; on ROCm it times the CPU reference.
 - GPU engines in `bench` skip cases above 3,000 buses, so no GPU timing exists for the largest networks.
 - The published GPU results predate the CPU dense engine's use of the sparse LU step. Only their `cpu-sparse` and GPU
   columns compare with a current run, and the 1 July sparse column carries a different engine label (see

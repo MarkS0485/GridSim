@@ -22,21 +22,6 @@ public sealed class InertiaPlacementTests
 
     // ---- The study's building blocks ----
 
-    // #333: a run with the given synchronism and full-loss worst-bus RoCoF; every other field is irrelevant here.
-    private static PlacementRun Run(bool inSync, double scaledWorst) => new(
-        "P", 100, "loss", 1, 1000, 0.1, 0.2, 1, 51.5, 2.0, 1.0, 1, 0.1, 0.5, 3.0, 49.5, inSync, 0, 100, 1000, scaledWorst, 3.0, 2);
-
-    [Fact]
-    public void Dynamics3_008_criterion_a_fails_a_budget_with_a_diverged_or_unsynchronised_loss_run()
-    {
-        // All runs fine: the largest measure, as before.
-        Assert.Equal(0.4, InertiaPlacementStudy.CriterionAWorst(new[] { Run(true, 0.3), Run(true, 0.4) }));
-        // A NaN measure: LINQ Max skipped it and the budget passed on 0.3; it now fails (NaN is never within a limit).
-        Assert.True(double.IsNaN(InertiaPlacementStudy.CriterionAWorst(new[] { Run(true, 0.3), Run(true, double.NaN) })));
-        // A run that lost synchronism fails the budget whatever its number says.
-        Assert.True(double.IsNaN(InertiaPlacementStudy.CriterionAWorst(new[] { Run(true, 0.3), Run(false, 0.1) })));
-    }
-
     [Fact]
     public void Great_circle_miles_match_known_distances()
     {

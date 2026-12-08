@@ -15,16 +15,6 @@ public sealed record ProtectionInstance(string Name, string ClassName, int Monit
 /// </summary>
 public sealed record ProtectionModel(AssetClassLibrary Library, IReadOnlyList<ProtectionInstance> Instances)
 {
-    // #586: the instances are copied into a read-only list when the model is built (or re-set with 'with'), so the list
-    // checked by ValidateAgainst is the list the fleet builds from: the caller's list, edited later, changes neither.
-    private readonly IReadOnlyList<ProtectionInstance> _instances = Snapshot(Instances);
-
-    /// <summary>The placed instances, in the order given (a read-only copy taken at construction).</summary>
-    public IReadOnlyList<ProtectionInstance> Instances { get => _instances; init => _instances = Snapshot(value); }
-
-    private static IReadOnlyList<ProtectionInstance> Snapshot(IReadOnlyList<ProtectionInstance> instances)
-        => instances is null ? null! : Array.AsReadOnly(instances.ToArray());
-
     /// <summary>
     /// Check every placed device against the network it sits in, and throw (plain English, every problem listed)
     /// if any cannot do what its class says (R232, October 2026). Before this nothing was checked:

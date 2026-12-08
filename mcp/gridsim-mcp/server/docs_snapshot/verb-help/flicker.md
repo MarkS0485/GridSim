@@ -20,9 +20,7 @@ curve only at the points the text states (3 percent once every 475 s; 1 percent 
 `INCOMPLETE` until curve points or a flickermeter result are supplied. The flickermeter (`parameters` and a synthetic `signal`)
 runs the block structure (input adaptor, squaring demodulator, high-pass, Butterworth low-pass and weighting filter, squaring and a
 first-order sliding mean, percentiles and the Pst combination). IEC 61000-4-15 is a paid standard: no filter coefficient is built
-in, a `flickermeter` without `parameters` reports `AWAITING STANDARD TEXT`, and any result computed carries the same status. The
-test signal is at most 50,000,000 samples (`durationSeconds` x `sampleRateHz`; two hours at 6.4 kHz); a longer one is refused
-(exit 1). A null array row in any of the three studies is refused naming its place (`Array rows cannot be null (at $.equipment[0])`). It
+in, a `flickermeter` without `parameters` reports `AWAITING STANDARD TEXT`, and any result computed carries the same status. It
 is checked here only by derivation (analytic responses, linearity), not against the standard's test points.
 
 Exit 0 `ACCEPTED`. Exit 3 `NOT ACCEPTED` or `INCOMPLETE` (the result is printed). Exit 1 for input it cannot accept. Exit 2 for an

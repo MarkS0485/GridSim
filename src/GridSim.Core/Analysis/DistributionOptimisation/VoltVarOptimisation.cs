@@ -98,9 +98,6 @@ public sealed record VvoResult(
 /// </summary>
 public static class VoltVarOptimisation
 {
-    /// <summary>#822: the most step positions one OLTC may have in the search (refusal above). A real tap changer has tens.</summary>
-    public const int MaxTapPositions = 10_000;
-
     /// <summary>Run the search on <paramref name="model"/> (which is not changed). Throws <see cref="ArgumentException"/>
     /// for a bad control or option (more than <see cref="DistOpt.MaxConfirmControls"/> controls with the confirmation on
     /// included), an OLTC of the case that is not a control or a transformer flow control, and
@@ -142,12 +139,7 @@ public static class VoltVarOptimisation
             if (br < 0) throw new ArgumentException($"Volt/VAr optimisation: OLTC '{name}' names no in-service branch.", nameof(options));
             if (!double.IsFinite(o.MinTap) || !double.IsFinite(o.MaxTap) || !(o.MinTap > 0) || !(o.MaxTap > o.MinTap) || !(o.StepPu > 0) || !double.IsFinite(o.StepPu))
                 throw new ArgumentException($"Volt/VAr optimisation: OLTC '{name}' needs 0 < MinTap < MaxTap and a step above 0.", nameof(options));
-            // #822: the position count is bounded before the conversion to int (a 1e-12 step over 0.1 pu is 1e11 positions,
-            // which wrapped negative and made the clamp below throw). Every count within the bound is the same as before.
-            double positions = Math.Floor((o.MaxTap - o.MinTap) / o.StepPu + 1e-9) + 1;
-            if (!(positions <= MaxTapPositions))
-                throw new ArgumentException(FormattableString.Invariant($"Volt/VAr optimisation: OLTC '{name}' has {positions:R} step positions; at most {MaxTapPositions} are searched (check StepPu)."), nameof(options));
-            int count = (int)positions;
+            int count = (int)Math.Floor((o.MaxTap - o.MinTap) / o.StepPu + 1e-9) + 1;
             double tap0 = model.Branches[br].TapRatio;
             int k0 = (int)Math.Clamp(Math.Round((tap0 - o.MinTap) / o.StepPu), 0, count - 1);
             if (TapAt(o, k0) != tap0)

@@ -46,9 +46,6 @@ public sealed class SparseNewtonRaphsonPowerFlow : IPowerFlowSolver
     public bool SlackQViolated => SlackQNote is not null;
 
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
-        => SolveUnstamped(model, options).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
-
-    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options)
     {
         // HVDC links (LCC, VSC): the AC solve below alternates with their DC solves (HvdcCoupling). A model with none
         // takes the AC solve directly, exactly as before.

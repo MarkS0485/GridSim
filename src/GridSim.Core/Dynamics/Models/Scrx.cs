@@ -80,7 +80,7 @@ public sealed class Scrx : IRmsExciterModel
             throw new InvalidOperationException("SCRX bus fed (CSWITCH 0) reads the terminal voltage; the caller must use the step that supplies it.");
         if (_pending)
         {
-            if (!(vt > 0)) throw new InvalidOperationException(FormattableString.Invariant($"SCRX bus fed: the initial terminal voltage is {vt} pu, so no field can be held."));
+            if (!(vt > 0)) throw new InvalidOperationException($"SCRX bus fed: the initial terminal voltage is {vt} pu, so no field can be held.");
             double x0 = _efd0 / vt;
             Settle(x0);
             _bias = x0 / _k - voltageErrorPu;

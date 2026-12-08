@@ -34,15 +34,6 @@ public sealed class RocmDenseLinearSolver : ILinearSolver
             return;
         }
 
-        // #1472: an empty system is the CPU solver's no-op (the empty inputs are left as they are); it used to reach
-        // zero-byte hipMallocs and zero-dimension hipSOLVER calls.
-        if (n == 0)
-        {
-            GpuSolveCounters.OnHost();
-            new DenseLuSolver().SolveInPlace(a, b);
-            return;
-        }
-
         // ---- Column-major flatten for LAPACK/hipSOLVER --------------------------------
         // C# double[,] is ROW-major: a[i, j]. hipSOLVER (like LAPACK) expects COLUMN-major
         // with leading dimension lda = n, i.e. element (i, j) lives at index j*n + i.

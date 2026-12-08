@@ -622,14 +622,12 @@ fsra  = fsr(last step) + Ka dt (Aset - s/(1 + s Ta) dw)
 fsr   = clamp(min(fsrn, fsrt, fsra), Vmin, Vmax)
 valve = lag_{Tact}(fsr), rate in [Rclose, Ropen], position in [Vmin, Vmax]
 wf    = valve (1 + dw) (Flag 1) | valve (Flag 0)
-Pmech = LeadLag_{Tc/Tb}(Kturb (wf - Wfnl)) - Dm dw        (dw the speed deviation, as the PSS/E / PSLF diagram)
+Pmech = LeadLag_{Tc/Tb}(Kturb (wf - Wfnl)) - Dm (1 + dw)
 TEXM  = lag_{Tfload}(LeadLag_{Tsa/Tsb}(wf))
 ```
 
-At rest `dw = 0`, so the damping term carries no power and every block passes its input (lead-lags and lags at gain 1,
-`valve = fsr`, `wf = valve` for either Flag): `Pm0 = Kturb (fsr0 - Wfnl)`, so the valve and `fsr` sit at
-`fsr0 = Pm0/Kturb + Wfnl` whatever `Dm`, which must lie in `[Vmin, Vmax]`. A held speed deviation adds `-Dm dw` to
-the power directly. `Pref = R fb0` and `Pmwset` are set on the first step from the measured power, so a machine at
+At rest the turbine holds `Pm0 + Dm`, so the valve and `fsr` sit at `fsr0 = (Pm0 + Dm)/Kturb + Wfnl`, which must lie in
+`[Vmin, Vmax]`. `Pref = R fb0` and `Pmwset` are set on the first step from the measured power, so a machine at
 equilibrium starts with `err = 0`. The load limiter starts at `xL = fsr0` and must not bind there
 (`Ldref/Kturb + Wfnl >= fsr0`). In the RMS study the kernel passes each machine's start-of-step air-gap power
 `Re(E'' conj(I))` to a governor that reads it (`IRmsElectricalPowerGovernor`); no other governor sees a change. At a
@@ -1660,11 +1658,6 @@ ordinal-sorted: namespaces, types (a listed type takes every type nested in it),
 `System.Double` members, and the types whose `GetHashCode` is a pure function of the value (the numbers, bool, char,
 enums). GridSim.Core is open only in `Dynamics.Models`, `Dynamics.Plugins` and `Numerics`, checked by name and, in the type
 reference table, by the assembly the reference resolves to; the loader's types and `SimdCapabilities` are refused there.
-A method reference is also held to the culture rule (`PluginDenylist.CultureRefusal`, by its overload's parameter types
-and its type's arguments): a framework member that reads the current culture inside (culture comparison, casing and
-formatting of `string`, `char` and `StringBuilder`, an interpolated-string handler built without an `IFormatProvider`,
-`Comparer<string>.Default`, `List<string>.Sort()`) is refused unless the overload takes a `StringComparison`,
-`IFormatProvider` or `CultureInfo` (or a `char`, for the ordinal searches). The rule is a switch, not a list field.
 The `in`-parameter modifier `InAttribute` and the attribute types directly in `System.Reflection` (written by the SDK) are
 allowed. Past the deny lists, a framework type (`System.*`, `Microsoft.*`, `Internal.*`, `Windows.*`) must lie in one of
 the allowed namespaces (`System`, `System.Collections.Generic`, `System.Collections.Immutable`,
@@ -2042,8 +2035,8 @@ that is `|expected - actual| < 0.5 * 10^-N`; "bit for bit" is `==` on every samp
 - Reference comparison: with every reactance equal to `X'd` the RMS critical clearing time at bus 7 of case9 agrees with
   the classical one within `0.02` s, and a clearing at half the CCT survives while one at twice it does not
   (`Subtransient_critical_clearing_time_reduces_to_the_classical`, `A_short_fault_survives_and_a_long_fault_does_not`).
-- The case9 bus 7 CCT is exactly 175 steps (302 before the #350 re-base), the reported CCT survives a direct study and one step later does not, and
-  dense and sparse networks return an equal `CctBracket` (`Case9_bus7_cct_is_exactly_175_steps`,
+- The case9 bus 7 CCT is exactly 302 steps, the reported CCT survives a direct study and one step later does not, and
+  dense and sparse networks return an equal `CctBracket` (`Case9_bus7_cct_is_exactly_302_steps`,
   `The_cct_survives_in_a_direct_study_and_one_step_later_does_not`, `Dense_and_sparse_give_the_same_bracket_bit_for_bit`).
 - The classical case9 CCT is the first loss of an exhaustive scan, pockets are flagged, and the RMS bus 7 search is
   monotone (`Classical_case9_cct_is_the_first_loss_of_an_exhaustive_scan_and_pockets_are_flagged`,
@@ -2207,8 +2200,7 @@ Reading it against the hand calculation:
   trials). The script's call, `RmsTransientStability.CriticalClearingBracket(model, pf, data, 7)`, passes no `f0`, so
   the library takes `GridModel.FrequencyHz`, which is 60 Hz for `case9` (`IeeeCases.Wscc9NominalFrequencyHz`); the
   bracket is the one `Fb1FinalBatchFollowUpsTests.Pin_case9_at_60_hz_rms_cct` pins. On `case9` re-set to 50 Hz the same
-  search gives 175 steps, 350 ms (`RmsCctStepQuantisedTests.Case9_bus7_cct_is_exactly_175_steps`; 302 steps, 604 ms before
-the #350 re-base). The CLI makes the
+  search gives 302 steps, 604 ms (`RmsCctStepQuantisedTests.Case9_bus7_cct_is_exactly_302_steps`). The CLI makes the
   same call, and `docs/_captures/stability/stability-case9-rms.txt` prints 554 ms for
   `gridsim stability case9 --rms`:
 

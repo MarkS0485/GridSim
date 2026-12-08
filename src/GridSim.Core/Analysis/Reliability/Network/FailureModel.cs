@@ -45,16 +45,6 @@ public static class FailureModel
                 throw new ArgumentException($"Group '{d.Group}' is not defined in the groups document.");
             if (group.BranchIndices.Count == 0)
                 throw new ArgumentException($"Group '{d.Group}' lists no branches; failure data attaches to branch members.");
-            // #1430: the groups may have been bound to another case: every resolved branch is checked again, by its authored
-            // identity (index plus From and To), against the model this study runs on.
-            var authored = new Dictionary<int, GroupBranch>();
-            foreach (GroupBranch gb in group.Group.Branches) authored.TryAdd(gb.Index, gb);
-            foreach (int b in group.BranchIndices)
-            {
-                if (b < 0 || b >= model.Branches.Count || !authored.TryGetValue(b, out GroupBranch? id)
-                    || model.Branches[b].From != id.From || model.Branches[b].To != id.To)
-                    throw new ArgumentException($"Group '{d.Group}': branch {b} does not match its authored identity in this case; the groups were bound to another case.");
-            }
             foreach (int b in group.BranchIndices)
             {
                 if (!model.Branches[b].InService) continue;       // a normally-open tie is not a failable series item
@@ -98,9 +88,6 @@ public static class FailureModel
                 if (o.RepairHours is double rh) repair = rh;
                 if (o.SwitchingHours is double sh) switching = sh;
             }
-            // #876: finite inputs can still overflow (a per-km rate times a huge length): refused, never carried as infinity.
-            if (rate is double rf && !double.IsFinite(rf))
-                throw new ArgumentException(FormattableString.Invariant($"Branch {b} (group '{g}'): the failure rate per km x length ({br.LengthKm} km) plus the per-item rate is not a finite number."));
             list.Add(new FailureComponent(b, "b" + b.ToString(System.Globalization.CultureInfo.InvariantCulture), br.Name, g, rate, repair, switching, issue));
         }
         return list;

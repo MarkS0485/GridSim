@@ -3,8 +3,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using GridSim.Core.Assets;
 using GridSim.Core.Assets.Protection;
-using GridSim.Core.IO.Json.CaseEditing;
-using GridSim.Core.IO.Json.Schema;
 using GridSim.Core.Model;
 using GridSim.Core.Protection;
 
@@ -56,10 +54,8 @@ public sealed record V2CaseWriteResult(string ManifestPath, string NetworkPath, 
 /// (<see cref="V2CaseLoader.V1Fallback"/>), because a v2 template requires one; the loader drops exactly that entry
 /// again. A bundle this writer cannot represent exactly is NOT written in part: when a class name cannot be a local
 /// template id (it must be dot-separated segments of letters, digits, '_' and '-'; a name that came from an imported
-/// template, <c>id@rev</c>, cannot), a class has a kind no template kind models, a class parameter fails its kind spec by
-/// the loader's own check (#334: <c>KindSpecRegistry.CheckParams</c>; a v1 numeric code where the kind declares an enum, a
-/// key the kind does not declare, a value out of bounds), or a binding rule's match type is not a v2 match type even in
-/// lower case, nothing of the bundles is written and the notes say why, as before N321.</para>
+/// template, <c>id@rev</c>, cannot), a class has a kind no template kind models, or a binding rule's match type is not
+/// a v2 match type even in lower case, nothing of the bundles is written and the notes say why, as before N321.</para>
 ///
 /// <para><b>What is not written</b> is reported in the returned notes, never dropped silently, as the v1 writer does:
 /// a bundle that cannot be written (above) and the element template references that point into it, an element class
@@ -150,14 +146,7 @@ public static partial class V2CaseWriter
         Directory.CreateDirectory(dir);
         // The network file first: a manifest never exists without the file it lists.
         WriteNew(networkFull, network);
-        // #826: a manifest that cannot be written takes the network file just written with it, so no half case is left
-        // behind to block a retry (the never-overwrite check above refuses an existing network file).
-        try { WriteNew(manifestFull, manifest); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            TryDelete(networkFull);
-            throw;
-        }
+        WriteNew(manifestFull, manifest);
         return new V2CaseWriteResult(manifestFull, networkFull, notes);
     }
 
@@ -209,8 +198,8 @@ public static partial class V2CaseWriter
         w.WriteString("description", "Written by gridsim convert (the JSON v2 case writer, N299): the network and its fault sequence data, "
             + "with the generator outputs as the operating point (dispatch false).");
         w.WriteStartObject("system");
-        Positive(w, "baseMva", model.BaseMva, "system baseMva");   // #978: the schema and loader take it only above 0
-        Positive(w, "frequencyHz", model.FrequencyHz, "system frequencyHz");
+        Num(w, "baseMva", model.BaseMva, "system baseMva");
+        Num(w, "frequencyHz", model.FrequencyHz, "system frequencyHz");
         w.WriteBoolean("dispatch", false);   // the written outputs are the operating point (as the v1 writer, F24)
         w.WriteEndObject();
         w.WriteStartArray("network");
@@ -306,14 +295,6 @@ public static partial class V2CaseWriter
         string[] genNames = Names(fleet.Select(g => g.Name).ToList(), i => $"unit-{i + 1}", "generator");
         string[] branchNames = Names(branches.Select(x => x.Name).ToList(), i => $"branch-{i + 1}", "branch");
         int namedGens = fleet.Count(g => g.Name is null), namedBranches = branches.Count(x => x.Name is null);
-        // #1324: the case editor (V2CaseChecks) requires unique branch and boundary names (boundaries and tap changers find
-        // branches by name), but two named branches, or two boundaries, sharing a name were written as they were, so the
-        // written case opened with a preflight error. A repeat is now written as name#n (the n-th use, the numbering the
-        // object model's element keys already give it), deterministically in model order; a case with unique names is
-        // written byte for byte as before.
-        int renamedBranches = NumberRepeats(branchNames);
-        string[] boundaryNames = model.Boundaries.Select(x => x.Name).ToArray();
-        int renamedBoundaries = boundaryNames.All(x => x is not null) ? NumberRepeats(boundaryNames) : 0;
 
         // The split: branches [0, split) are lines, [split, n) transformer elements (see the class summary).
         int split = TransformerSplit(branches, out int lostWindings);
@@ -354,8 +335,8 @@ public static partial class V2CaseWriter
                     Num(w, "aq", z.Aq, at + " zip aq"); Num(w, "bq", z.Bq, at + " zip bq"); Num(w, "cq", z.Cq, at + " zip cq");
                     w.WriteEndObject();
                 }
-                if (b.VminPu is double lo) Positive(w, "vminPu", lo, at + " vminPu");
-                if (b.VmaxPu is double hi) Positive(w, "vmaxPu", hi, at + " vmaxPu");
+                if (b.VminPu is double lo) Num(w, "vminPu", lo, at + " vminPu");
+                if (b.VmaxPu is double hi) Num(w, "vmaxPu", hi, at + " vmaxPu");
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -445,9 +426,6 @@ public static partial class V2CaseWriter
                 if (BitConverter.DoubleToInt64Bits(br.PhaseShiftDeg) != 0) Num(w, "phaseShiftDeg", br.PhaseShiftDeg, at + " PhaseShiftDeg");
                 if (br.IsTransformer) w.WriteBoolean("isTransformer", true);
                 if (BitConverter.DoubleToInt64Bits(br.LengthKm) != 0) Num(w, "lengthKm", br.LengthKm, at + " LengthKm");
-                // #1385: the schema's conductor types only (the v2 loader validates against it), as for the technology above.
-                if (br.Equipment is not null and not ("ohl" or "cable"))
-                    throw new InvalidDataException($"{at} has equipment '{br.Equipment}'; a JSON v2 line's equipment is ohl or cable.");
                 if (br.Equipment is not null) w.WriteString("equipment", br.Equipment);
                 if (BitConverter.DoubleToInt64Bits(br.R0) != 0) Num(w, "r0Pu", br.R0, at + " R0");
                 if (BitConverter.DoubleToInt64Bits(br.X0) != 0) Num(w, "x0Pu", br.X0, at + " X0");
@@ -530,12 +508,11 @@ public static partial class V2CaseWriter
             if (model.Boundaries.Count > 0)
             {
                 w.WriteStartArray("boundaries");
-                for (int bi = 0; bi < model.Boundaries.Count; bi++)
+                foreach (Boundary b in model.Boundaries)
                 {
-                    Boundary b = model.Boundaries[bi];
                     w.WriteStartObject();
                     RequireNonBlankName(b.Name, "a boundary");   // finding 41
-                    w.WriteString("name", boundaryNames[bi]);   // #1324: b.Name, numbered when it repeats
+                    w.WriteString("name", b.Name);
                     Num(w, "limitMw", b.LimitMw, $"boundary {b.Name} limitMw");
                     w.WriteStartArray("branches");
                     foreach (BoundaryBranch bb in b.Branches)
@@ -612,20 +589,12 @@ public static partial class V2CaseWriter
             notes.Add($"{namedGens} unnamed generator(s) written as unit-<n> (their position in the fleet, from 1): JSON v2 requires a generator name.");
         if (namedBranches > 0)
             notes.Add($"{namedBranches} unnamed branch(es) written as branch-<n> (their position among the in-service branches, from 1): JSON v2 requires a line or transformer name.");
-        if (renamedBranches > 0)
-            notes.Add($"{renamedBranches} branch(es) repeat another branch's name and are written as <name>#<n> (the n-th use of the name, in model order): a JSON v2 case needs unique branch names (boundaries and tap changers find branches by name), and a reference to the name finds the first.");
-        if (renamedBoundaries > 0)
-            notes.Add($"{renamedBoundaries} boundar(ies) repeat another boundary's name and are written as <name>#<n> (the n-th use of the name, in model order): a JSON v2 case needs unique boundary names.");
         if (outOfService > 0)
             notes.Add($"{outOfService} out-of-service branch(es) not written (the v2 loader does not read an out-of-service line or transformer yet); the written case solves the same, but its branch list is shorter.");
         if (lostWindings > 0)
             notes.Add($"{lostWindings} branch(es) carry transformer winding data that cannot be written without reordering the branches (a v2 transformer element always follows every line); they are written as lines in place and their winding connections and neutral reactances are not written, so earth-fault studies of the written case will differ.");
         if (lostCosts > 0)
             notes.Add($"{lostCosts} generator(s) carry a MATPOWER cost curve (gencost), which JSON v2 cannot hold yet (F19); no solver uses it today.");
-        // io-012 (#189): an OLTC's impedance correction table (PSS/E TAB) has no place in the v2 OLTC row; said, not dropped silently.
-        int lostOltcTables = model.Oltcs.Count(o => o.ImpedanceCorrection is not null);
-        if (lostOltcTables > 0)
-            notes.Add($"{lostOltcTables} OLTC(s) carry an impedance correction table, which JSON v2 cannot hold yet; the written case's tap loop keeps each transformer's R and X fixed as its tap moves, so it can solve differently.");
         // N321: an element class is lost only when no bundle is written (none exists, or it cannot be written exactly; the
         // reason is in a note PlanBundles added) or when it names no class of the written bundle.
         if (lostGenTemplates + lostBranchTemplates > 0)
@@ -703,8 +672,8 @@ public static partial class V2CaseWriter
 
     /// <summary>
     /// N321: decide what of the model's bundles this write carries. Null when the model has none, or when they cannot be
-    /// written exactly (a class name that cannot be a local template id, a class kind with no template kind, a class
-    /// parameter its kind spec refuses by the loader's own rule (#334), a binding match type v2 cannot hold); in that case a note names every reason and NOTHING of the bundles is written (a part
+    /// written exactly (a class name that cannot be a local template id, a class kind with no template kind, a binding
+    /// match type v2 cannot hold); in that case a note names every reason and NOTHING of the bundles is written (a part
     /// of a bundle would load as a different bundle). A bundle that contradicts itself is refused
     /// (<see cref="InvalidDataException"/>): two different classes under one name, a binding rule or a placed device that
     /// names no class.
@@ -738,15 +707,8 @@ public static partial class V2CaseWriter
         {
             if (!LocalName().IsMatch(c.Name))
                 cannot.Add($"class '{c.Name}' cannot be a local template id ({V2CaseLoader.LocalIdPrefix}<name>, the name being dot-separated segments of letters, digits, '_' and '-')");
-            if (V2KindOf(c.Kind) is not { } kind)
+            if (V2KindOf(c.Kind) is null)
                 cannot.Add($"class '{c.Name}' is kind {c.Kind}, which no v2 template kind becomes");
-            else
-                // #334: the parameters as the template will carry them, checked by the loader's own rule (the kind spec:
-                // unknown key, type, unit, range), so a class the loader would refuse (a v1 numeric code where the kind
-                // declares an enum or a boolean, a key the kind does not declare, a value outside its bounds) is reported
-                // here and none of the bundle is written, instead of writing a case that cannot be read back.
-                foreach (SchemaError e in TemplateParamErrors(c, kind))
-                    cannot.Add($"class '{c.Name}' parameter {e} (the {kind} kind spec)");
         }
         // The binding rules, each with its class's own spelling (v2 references are exact; v1 matched ignoring case).
         var rules = new List<(string MatchType, string ClassName)>();
@@ -1003,32 +965,6 @@ public static partial class V2CaseWriter
     // Helpers
     // ---------------------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// #1324: number every repeat of a name in place: the n-th use of a name (n from 2) becomes name#n, the object model's
-    /// element-key rule, or name#(n+1) and on while that is itself a name in use. Returns how many were renamed; 0, and the
-    /// array untouched, when the names are unique.
-    /// </summary>
-    private static int NumberRepeats(string[] names)
-    {
-        var used = new HashSet<string>(names, StringComparer.Ordinal);
-        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
-        int renamed = 0;
-        for (int i = 0; i < names.Length; i++)
-        {
-            string name = names[i];
-            int count = seen.GetValueOrDefault(name) + 1;
-            seen[name] = count;
-            if (count == 1) continue;
-            string numbered;
-            int n = count;
-            do numbered = name + "#" + n++.ToString(CultureInfo.InvariantCulture);
-            while (!used.Add(numbered));
-            names[i] = numbered;
-            renamed++;
-        }
-        return renamed;
-    }
-
     /// <summary>Each element's written name: its own, or <paramref name="synth"/>(index) when it has none. A synthesised
     /// name that another element already uses is refused (never two elements with one name).</summary>
     private static string[] Names(IReadOnlyList<string?> names, Func<int, string> synth, string what)
@@ -1073,26 +1009,8 @@ public static partial class V2CaseWriter
 
     private static void WriteNew(string path, byte[] bytes)
     {
-        // Create-new: an existing file is never opened (and never deleted below). #826: once this call has created the file,
-        // a failed write removes it again rather than leave a truncated case member.
-        bool created = false;
-        try
-        {
-            using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-            created = true;
-            fs.Write(bytes);
-        }
-        catch (Exception ex) when (created && ex is IOException or UnauthorizedAccessException)
-        {
-            TryDelete(path);
-            throw;
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try { File.Delete(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort: the original error is reported */ }
+        using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        fs.Write(bytes);
     }
 
     // A number the loader needs finite: refused, naming it, when it is not.
@@ -1170,30 +1088,6 @@ public static partial class V2CaseWriter
         w.WriteString("reason", string.IsNullOrWhiteSpace(u.Reason) ? $"the unit's own protection settings ({u.Unit})" : u.Reason);
         w.WriteString("shadow", "explicit");
         w.WriteEndObject();
-    }
-
-    /// <summary>#334: the v2 template kind specs the loader checks local templates against (the embedded
-    /// <c>schemas/v2/kinds</c>, the same files the save gate writes for the loader), loaded once.</summary>
-    private static readonly Lazy<KindSpecRegistry> TemplateKinds = new(() =>
-        KindSpecRegistry.FromSources(BundledSchemas.Sources(BundledSchemas.V2KindsPrefix), BundledSchemas.V2()));
-
-    /// <summary>#334: the kind-spec errors of <paramref name="c"/>'s parameters written as <see cref="WriteTemplate"/> writes
-    /// them (every parameter a plain number), by the loader's own rule (<see cref="KindSpecRegistry.CheckParams"/>, an
-    /// active template). Empty when they pass, and for a class with a non-finite parameter, which the write refuses on its
-    /// own (<see cref="Num"/>).</summary>
-    private static IReadOnlyList<SchemaError> TemplateParamErrors(AssetClass c, string kind)
-    {
-        foreach ((string _, double value) in c.Params)
-            if (!double.IsFinite(value)) return Array.Empty<SchemaError>();
-        using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms))
-        {
-            w.WriteStartObject();
-            foreach ((string key, double value) in c.Params) w.WriteNumber(key, value);
-            w.WriteEndObject();
-        }
-        using JsonDocument doc = JsonDocument.Parse(ms.ToArray());
-        return TemplateKinds.Value.CheckParams(kind, doc.RootElement, placeholder: false, "/params");
     }
 
     private static void Num(Utf8JsonWriter w, string name, double value, string what)

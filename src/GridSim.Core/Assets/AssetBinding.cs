@@ -15,8 +15,7 @@ public sealed class AssetBindingSet
 {
     private readonly IReadOnlyList<AssetBinding> _rules;
 
-    // #894: an owned copy behind a read-only wrapper, so Rules cannot be cast back to a list and edited after construction.
-    public AssetBindingSet(IEnumerable<AssetBinding> rules) => _rules = rules.ToList().AsReadOnly();
+    public AssetBindingSet(IEnumerable<AssetBinding> rules) => _rules = rules.ToList();
 
     public int RuleCount => _rules.Count;
 

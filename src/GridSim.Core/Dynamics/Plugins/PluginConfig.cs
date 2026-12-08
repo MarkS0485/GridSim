@@ -108,10 +108,10 @@ public sealed class PluginConfig
                         throw new PluginRefusedException($"model plug-ins: {at}.contract must be {PluginContract.Version} or {PluginContract.Version2}.");
                     contract = cv;
                 }
-                list.Add(new PluginAssemblyEntry(path, sha, ids.AsReadOnly()) { Contract = contract });   // #890: read-only views
+                list.Add(new PluginAssemblyEntry(path, sha, ids) { Contract = contract });
             }
             if (list.Count == 0) throw new PluginRefusedException("model plug-ins: $.assemblies is empty.");
-            return new PluginConfig { ConfigPath = configFullPath, ConfigSha256 = hash, Root = rootDir, Assemblies = list.AsReadOnly() };
+            return new PluginConfig { ConfigPath = configFullPath, ConfigSha256 = hash, Root = rootDir, Assemblies = list };
         }
     }
 

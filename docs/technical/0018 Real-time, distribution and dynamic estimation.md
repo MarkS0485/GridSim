@@ -343,13 +343,13 @@ Members and their conversions:
   - z I_lv` and `I_hv = (1/sqrt 3) [[1,-1,0],[0,1,-1],[-1,0,1]] I_lv` (the transpose: lossless; no zero sequence on the
   delta side). 1.95.252: with the delta on the lower-voltage side it is a step-up, `PhaseBranch.DeltaWyeStepUp`,
   `V_hv = (1/sqrt 3) [[1,-1,0],[0,1,-1],[-1,0,1]] V_lv - z I_hv` and the transpose for the currents (the wye leads by 30
-  degrees). Verified against the IEEE 4 Node Test Feeder's published D-GrY step-down and step-up results
+  degrees). Validated against the IEEE 4 Node Test Feeder's published D-GrY step-down and step-up results
   (Dist3phDeltaWyeTransformerTests). 1.95.253: `y-d` (ungrounded wye / delta) and `d-d` (delta / delta) with equal
   winding impedances, `PhaseBranch.WyeDeltaStepDown` / `WyeDeltaStepUp` / `DeltaDelta`: in sequence terms Y-D is the
   D-GrY matrices of the same direction (the floating wye neutral sits at the mean of the phase voltages, which reduces
   exactly to them) and D-D is `I - J/3` (no shift, no zero sequence) for both voltages and currents. Their secondary is
   three-wire (`HasDeltaSecondary`): the sweep refuses wye loads, capacitors, line charging and regulators fed from it, the
-  loader a `gy-gy` transformer. Verified against the published Y-D and D-D results (Dist3phDeltaSecondaryTransformerTests:
+  loader a `gy-gy` transformer. Validated against the published Y-D and D-D results (Dist3phDeltaSecondaryTransformerTests:
   61 of 72 values within half a printed digit; 11 residuals pinned, one D-D and ten Y-D against the IEEE Y-D column, up
   to 1.03 V, where the published Y-D node 2 table disagrees with the IEEE's own Y-D line currents; the earlier 1.26 to
   1.86 V low phase a pattern belonged to the grounded Gr Y-D column). 1.95.254: off-nominal ratios, rated kV within 20 % of the bus bases: per-unit ideal ratio t = (base_from / rated_from)

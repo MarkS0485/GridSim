@@ -153,7 +153,7 @@ AC-OPF (full AC, primal-dual interior point) - IEEE 9-bus (WSCC) (9 buses, 3 uni
       bus 9      LMP    24.9985  reactive    0.1116  V 1.0717 pu    -4.616 deg
       bus 5      LMP    24.9985  reactive    0.0266  V 1.0844 pu    -3.982 deg
       bus 4      LMP    24.7559  reactive    0.0044  V 1.0942 pu    -2.463 deg
-      bus 1      LMP    24.7557  reactive    0.0000  V 1.1000 pu    -0.000 deg
+      bus 1      LMP    24.7557  reactive    0.0000  V 1.1000 pu     0.000 deg
       bus 7      LMP    24.2539  reactive    0.0355  V 1.0895 pu    -1.197 deg
       bus 6      LMP    24.0759  reactive    0.0000  V 1.1000 pu     0.602 deg
       bus 3      LMP    24.0759  reactive   -0.0000  V 1.0866 pu     3.249 deg

@@ -131,8 +131,7 @@ internal static class CoSimCommand
         try
         {
             if (!File.Exists(file)) { Console.Error.WriteLine($"error: study file not found: {file}"); return CliExit.InputError; }
-            // #746: a key given twice anywhere in the study is refused (it let one copy silently win).
-            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false, AllowDuplicateProperties = false });
+            using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(file)), new JsonDocumentOptions { AllowTrailingCommas = false });
             spec = Parse(doc.RootElement);
         }
         catch (Exception ex) when (ex is JsonException or Emt3Command.InputException or LineConstantsCommand.InputException or IOException or UnauthorizedAccessException)

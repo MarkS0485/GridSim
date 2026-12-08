@@ -31,7 +31,7 @@ public sealed record GdaTimeStep(
             if (!ids.Contains(kv.Key))
                 throw new InvalidDataException($"GDA time step {TimeUtc:O}: perBusFactor names bus {kv.Key}, which is not in the model.");
             if (!(double.IsFinite(kv.Value) && kv.Value >= 0))
-                throw new InvalidDataException(FormattableString.Invariant($"GDA time step {TimeUtc:O}: perBusFactor for bus {kv.Key} is {kv.Value}; it must be a finite number, 0 or above."));
+                throw new InvalidDataException($"GDA time step {TimeUtc:O}: perBusFactor for bus {kv.Key} is {kv.Value}; it must be a finite number, 0 or above.");
         }
 
         // Real per-bus path: scale each bus by its own recorded factor, then balance.
@@ -58,7 +58,7 @@ public sealed record GdaTimeSeries(string Name, IReadOnlyList<GdaTimeStep> Steps
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly GdaTimeSeriesJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true, NewLine = "\n",
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,

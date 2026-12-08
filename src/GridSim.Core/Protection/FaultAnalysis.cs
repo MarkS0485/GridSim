@@ -297,8 +297,6 @@ public static partial class FaultAnalysis
         double faultReactancePu, double subtransientXdPu, double converterReactiveGain, int converterMaxIterations)
     {
         prefault.RequireConverged("Fault analysis");   // the convergence contract (October 2026, WS4)
-        // #738 (P3): the prefault voltages are those of THIS model's solve; another case's state is refused, not mixed in.
-        prefault.RequireSolvedFrom(model, "Fault analysis");
         int n = model.BusCount;
 
         var index = new Dictionary<int, int>(n);
@@ -424,7 +422,6 @@ public static partial class FaultAnalysis
             TotalLossMvar = lossMvar,
             LineFlows = flows,
         };
-        faulted.StampSolvedFrom(model);   // P3: the faulted state belongs to this model (the relays assess it with it)
 
         double ifPu = ifault.Magnitude;
         double baseKv = model.Buses[k].BaseKv;
@@ -504,7 +501,6 @@ public static partial class FaultAnalysis
         // fault carries no zero-sequence current and is never refused; a representable model passes untouched.
         if (type != FaultType.LineToLine) ShortCircuit.Iec60909.RequireRepresentableZeroSequence(model);
         prefault.RequireConverged("Fault analysis");
-        prefault.RequireSolvedFrom(model, "Fault analysis");   // #738 (P3)
         int n = model.BusCount;
         var index = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) index[model.Buses[i].Id] = i;
@@ -685,7 +681,6 @@ public static partial class FaultAnalysis
             BusIds = model.Buses.Select(b => b.Id).ToArray(), Vm = vmArr, VaDeg = vaArr,
             PInjMw = pInj, QInjMvar = qInj, TotalLossMw = lossMw, TotalLossMvar = lossMvar, LineFlows = flows,
         };
-        state.StampSolvedFrom(model);   // P3: the faulted positive-sequence state belongs to this model
 
         // N118: the converter-interfaced units left at their prefault current (no defined negative / zero-sequence fault
         // behaviour), named so a caller can say the fault currents leave them out. Informational: no number depends on it.

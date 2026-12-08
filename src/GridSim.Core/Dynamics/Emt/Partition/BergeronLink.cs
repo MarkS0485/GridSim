@@ -50,8 +50,6 @@ public sealed class NodalBergeronLine
         if (!(travelSeconds > 0) || !double.IsFinite(travelSeconds)) throw new ArgumentException($"{name}: the travel time must be finite and positive.");
         if (!(attenuation > 0 && attenuation <= 1.0)) throw new ArgumentException($"{name}: the attenuation must be in (0, 1].");
         if (posA == negA || posB == negB) throw new ArgumentException($"{name}: an end has both terminals on the same node.");
-        // #863: both ends on one node of one network is a delayed loop at a point, not a line between two points.
-        if (ReferenceEquals(netA, netB) && posA == posB) throw new ArgumentException($"{name}: both ends are the same node of the same network.");
         var line = new NodalBergeronLine(name, surgeImpedanceOhm, travelSeconds, attenuation);
         line.A = new BergeronEnd(name + ".a", line, posA, negA);
         line.B = new BergeronEnd(name + ".b", line, posB, negB);
@@ -94,24 +92,16 @@ public sealed class BergeronEnd : NodalElement
         if (_wave.Length > 0) Array.Fill(_wave, _w0);
     }
 
-    /// <summary>#621: the most whole steps a travel time may span (the wave ring holds twice that plus four doubles).</summary>
-    internal const double MaxTravelSteps = 100_000_000.0;
-
     /// <summary>Whole steps in the travel time (at the step of the last run), at least 1.</summary>
     public int TravelSteps => _qFloor;
 
-    internal override bool HasStateProbe => false;
-
     internal override void Validate(double dt, int nodeCount)
     {
-        CheckNodes(nodeCount, _pos, _neg);
         if (_line.TravelSeconds < dt * (1.0 - 1e-12))
             throw new ArgumentException(FormattableString.Invariant($"travel time {_line.TravelSeconds:R} s is shorter than the step {dt:R} s; a Bergeron line decouples only when the step does not exceed its travel time"));
         double q = _line.TravelSeconds / dt;
         double rq = Math.Round(q);
         if (Math.Abs(q - rq) < 1e-9) q = rq;
-        if (!(q <= MaxTravelSteps))
-            throw new ArgumentException(FormattableString.Invariant($"travel time {_line.TravelSeconds:R} s is {q:R} steps of {dt:R} s, more than the {MaxTravelSteps:R} a wave history may hold"));
         _qFloor = (int)Math.Floor(q);
         _qFrac = q - _qFloor;
         // The writer (this end, step s) and the reader (the peer, steps s .. s + window - 1 reading back at least qFloor) must never

@@ -130,31 +130,19 @@ public static class DgsTableReader
     public const string SupportedVersion = "5.0";
     public const char Delimiter = ';';
 
-    /// <summary>#1397: the most data rows (every table together) one file may give; the input-size limit bounds the bytes,
-    /// this bounds the rows, fields and IDs held for them.</summary>
-    public const int MaxRows = 1_000_000;
-
     public static DgsFile Read(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         const int MaxProblems = 1000;
         var problems = new List<string>();
         if (text.Length > 0 && text[0] == '﻿') text = text.Substring(1);
-        // #1397: the lines are walked one at a time (the same segments Split('\n') gave, a final empty one included)
-        // rather than held in one array of every line.
-        int rowCount = 0;
+        string[] lines = text.Split('\n');
         var tables = new List<DgsTable>();
         var all = new List<DgsTable>();
         DgsTable? current = null;
         var seenIds = new Dictionary<string, (string Table, int Line)>(StringComparer.Ordinal);
-        int n = -1;
-        for (int start = 0; start <= text.Length;)
+        for (int n = 0; n < lines.Length; n++)
         {
-            n++;
-            int end = text.IndexOf('\n', start);
-            if (end < 0) end = text.Length;
-            string rawLine = text.Substring(start, end - start);
-            start = end + 1;
             int lineNo = n + 1;
             // IO-15: a large file that is not DGS gave one problem per line, all held and joined into one message.
             if (problems.Count >= MaxProblems)
@@ -162,7 +150,7 @@ public static class DgsTableReader
                 problems.Add(FormattableString.Invariant($"reading stopped at line {lineNo} after {MaxProblems} problems; the rest of the file was not checked."));
                 break;
             }
-            string line = rawLine.TrimEnd('\r');
+            string line = lines[n].TrimEnd('\r');
             if (line.Trim().Length == 0) continue;
             if (line.StartsWith("$$", StringComparison.Ordinal))
             {
@@ -186,9 +174,6 @@ public static class DgsTableReader
                 problems.Add($"line {lineNo}: a data line before any table header (\"$$Class;column(type)...\"): '{Shorten(line)}'. Comment syntax is UNCONFIRMED and none is accepted.");
                 continue;
             }
-            if (rowCount == MaxRows)
-                throw new DgsFormatException(new[] { FormattableString.Invariant($"line {lineNo}: more than {MaxRows} data rows (limit, refused).") });
-            rowCount++;
             if (!TrySplit(line, 0, lineNo, problems, out string[]? values)) continue;
             if (values!.Length != current.Columns.Count)
             {
@@ -230,9 +215,7 @@ public static class DgsTableReader
             foreach (DgsRow r in general.Rows)
             {
                 string d = r.Text("Descr") ?? "", v = r.Text("Val") ?? "";
-                // GPT #749: one Version row; a repeated one is refused (the last one used to win, whatever came first).
-                if (d == "Version" && version is not null) problems.Add($"line {r.Line}: the General table has a second row with Descr = Version; the version must be given once.");
-                if (d == "Version") version ??= v; else gen.Add((d, v, r.Line));
+                if (d == "Version") version = v; else gen.Add((d, v, r.Line));
             }
             if (version is null) problems.Add($"line {general.HeaderLine}: the General table has no row with Descr = Version.");
             else if (version != SupportedVersion) problems.Add($"DGS version '{version}' is not supported: only {SupportedVersion} is described by the public sources used and any other version's layout is UNCONFIRMED.");

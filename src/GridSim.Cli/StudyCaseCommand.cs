@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using GridSim.Core.Analysis.PlanningStudies;
 using GridSim.Core.Analysis.StudyCases;
-using GridSim.Core.Compute;
 using GridSim.Core.Model;
 
 namespace GridSim.Cli;
@@ -17,10 +16,6 @@ namespace GridSim.Cli;
 /// through the unchanged RC3 planning expansion, runs one job per (scenario, instant, study) into its own folder and
 /// writes one ordered result manifest, a derivation record and a summary. Timings and reuse decisions go to a separate
 /// evidence file, so the other outputs are byte-identical between an uninterrupted run and a retried one.
-///
-/// <para>Compute phase 0 (technical ch. 50): <c>--range FIRST..LAST</c> runs only those jobs (each job's result file is
-/// byte-identical to the same job in a full run), <c>batch.json</c> records the <c>gridsim-job/1</c> contract and the
-/// batch hash over the jobs run, and <c>--dry-run</c> prints the contract id and the partition cut without running.</para>
 /// </summary>
 internal static class StudyCaseCommand
 {
@@ -30,17 +25,13 @@ internal static class StudyCaseCommand
     private const string Summary = "summary.txt";
     private const string Evidence = "evidence.json";
     private const string Derivation = "derivation.json";
-    private const string Batch = "batch.json";
 
-    private const string Usage = "usage: gridsim study-case <study-case.json> --out <dir> [--parallel N] [--max-jobs N] [--range FIRST..LAST] [--partition N] [--verify none|sample-2pc|full] [--sample-per-mille N]\n" +
-                                 "       gridsim study-case <study-case.json> --dry-run [--partition N] [--verify none|sample-2pc|full] [--sample-per-mille N]";
+    private const string Usage = "usage: gridsim study-case <study-case.json> --out <dir> [--parallel N] [--max-jobs N]";
 
     public static int Run(List<string> arguments, string root)
     {
-        if (!TryParseArguments(arguments, out string studyArg, out string outArg, out int parallel, out int? maxJobs,
-                out JobRange? range, out int partition, out bool dryRun, out string verify, out int? perMille, out string? why))
+        if (!TryParseArguments(arguments, out string studyArg, out string outArg, out int parallel, out int? maxJobs))
         {
-            Console.Error.WriteLine($"error: study-case: {why}.");
             Console.Error.WriteLine(Usage);
             return CliExit.Usage;
         }
@@ -51,41 +42,54 @@ internal static class StudyCaseCommand
         try
         {
             string studyPath = Path.GetFullPath(studyArg);
-            string outDir = dryRun ? "" : Path.GetFullPath(outArg);
-            (string studySha, StudyCaseModel studyCase, string? groupsPath, string casePath, List<PlanningInputFile> inputs,
-                string bundle, PlanningMaster master, BoundGroups? groups, StudyCaseExpansionResult expansion) = Prepare(studyPath, root);
+            string outDir = Path.GetFullPath(outArg);
+            string baseDir = Path.GetDirectoryName(studyPath)!;
+            byte[] studyBytes = File.ReadAllBytes(studyPath);
+            string studySha = PlanningFingerprints.Sha256(studyBytes);
 
-            // Compute phase 0 (technical ch. 50): the job contract, and the jobs this run covers. The range is checked
-            // against the expanded jobs before anything is written.
-            int jobCount = expansion.Jobs.Count;
-            JobContract contract = JobContract.ForStudyCase(studySha, bundle, studyCase.Groups?.Sha256, partition, verify, perMille);
-            if (range is JobRange r && r.Last > jobCount)
+            // 1. Parse and validate the study case and the groups document, before any case is read.
+            StudyCaseModel studyCase = Parse(studyBytes);
+            ModelGroupSet? groupSet = null;
+            if (studyCase.Groups is not null)
             {
-                Console.Error.WriteLine($"error: study-case: --range {r} is outside this study case's jobs (1..{jobCount}).");
-                Console.Error.WriteLine(Usage);
-                return CliExit.Usage;
+                // R1-02: the files the study case names are side files (no network or device path, a size limit).
+                string groupsPath = GridSim.Core.Security.SideFile.Resolve(studyCase.Groups.Path, baseDir, "groups.path");
+                byte[] groupBytes = GridSim.Core.Security.SideFile.ReadAllBytes(groupsPath, GridSim.Core.Security.SideFile.CaseMaxBytes, "groups.path");
+                if (!string.Equals(PlanningFingerprints.Sha256(groupBytes), studyCase.Groups.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Groups document SHA256 mismatch. Resolved identity: " + PlanningFingerprints.Sha256(groupBytes));
+                groupSet = ModelGroupsDocument.Parse(groupBytes);
+                if (!string.Equals(groupSet.CaseBundleSha256, studyCase.Master.BundleSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new StudyCaseException("The groups document is bound to case " + groupSet.CaseBundleSha256 +
+                        ", not to the study case's master " + studyCase.Master.BundleSha256.ToLowerInvariant() + ".");
             }
-            if (dryRun)
-            {
-                Console.Write(DryRunText(studySha, contract, jobCount));
-                return CliExit.Ok;
-            }
-            IReadOnlyList<PlanningJob> selected = range is JobRange sel
-                ? expansion.Jobs.Where(j => sel.Contains(j.Ordinal)).ToList()
-                : expansion.Jobs;
+
+            // 2. Resolve the master with the approved loader and check the complete input manifest.
+            string casePath = GridSim.Core.Security.SideFile.Resolve(studyCase.Master.Path, baseDir, "master.case.path");
+            if (!Directory.Exists(casePath) && !(File.Exists(casePath) && casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("master.case.path must name a native JSON case directory or v2 case manifest: " + casePath);
+            List<PlanningInputFile> inputs = PlanningStudyCommand.SeamInputs(casePath, root);
+            string bundle = PlanningFingerprints.Bundle(inputs);
+            if (!string.Equals(bundle, studyCase.Master.BundleSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Master case SHA256 mismatch. Resolved identity: " + bundle);
+            GridModel model = Gated.TransmissionNative(casePath, root);
+            if (!inputs.SequenceEqual(PlanningStudyCommand.SeamInputs(casePath, root)))
+                throw new IOException("Master inputs changed during loading.");
+            var master = new PlanningMaster(model, bundle, inputs, studyCase.Master.Interpretation);
+
+            // 3. Bind groups to identities (unresolved and duplicate members are refused).
+            BoundGroups? groups = groupSet is null ? null : BoundGroups.Bind(groupSet, model);
+
+            // 4-6. Expand scenarios, hand the explicit operations to the RC3 expansion, validate each case.
+            StudyCaseExpansionResult expansion = StudyCaseExpansion.Expand(master, studyCase, groups, PlanningStudyCommand.SeamCaseSha256);
 
             PrepareOutput(outDir);
             string build = PlanningStudyCommand.SeamBuild();
-            PlanningStudyCommand.SeamOutcome[] outcomes = PlanningStudyCommand.SeamRunJobs(selected, outDir, master, build,
+            PlanningStudyCommand.SeamOutcome[] outcomes = PlanningStudyCommand.SeamRunJobs(expansion.Jobs, outDir, master, build,
                 parallel, maxJobs, job => StudyCaseModes.RunJob(job, groups), cancel.Token);
 
             if (!inputs.SequenceEqual(PlanningStudyCommand.SeamInputs(casePath, root)) ||
                 PlanningFingerprints.Sha256(File.ReadAllBytes(studyPath)) != studySha)
                 throw new IOException("Master inputs or the study case changed during the run; no result manifest was written.");
-            // #1466: the groups document is an input too; the manifest below names its SHA-256 and the memberships bound from it.
-            if (groupsPath is not null && !string.Equals(PlanningFingerprints.Sha256(GridSim.Core.Security.SideFile.ReadAllBytes(
-                    groupsPath, GridSim.Core.Security.SideFile.CaseMaxBytes, "groups.path")), studyCase.Groups!.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("The groups document changed during the run; no result manifest was written.");
 
             string state = outcomes.Any(o => o.State == "WRITE FAILED") ? "INCOMPLETE"
                 : outcomes.Any(o => o.State == "NOT ATTEMPTED") ? "CANCELLED" : "COMPLETE";
@@ -195,11 +199,6 @@ internal static class StudyCaseCommand
                 })
             });
             string summary = SummaryText(studySha, expansion, studyCase, groups, outcomes, state, Passed, Verdict);
-            if (range is JobRange shown)
-                summary = summary.Insert(summary.LastIndexOf("run ", StringComparison.Ordinal),
-                    "range " + shown + " of " + jobCount.ToString(CultureInfo.InvariantCulture) + " jobs\n");
-            string batch = BatchText(contract, jobCount, range ?? new JobRange(1, Math.Max(jobCount, 1)),
-                outcomes.Select(o => new BatchEntry(o.Job.Ordinal, o.Job.Id, o.State, o.ResultSha256)).ToList());
 
             // The evidence file first and the result manifest last: a run manifest present means the run finished.
             PlanningStudyCommand.SeamWriteNew(Path.Combine(outDir, Evidence), PlanningStudyCommand.SeamJson(new
@@ -212,7 +211,6 @@ internal static class StudyCaseCommand
             }));
             PlanningStudyCommand.SeamWriteNew(Path.Combine(outDir, Derivation), derivation);
             PlanningStudyCommand.SeamWriteNew(Path.Combine(outDir, Summary), summary);
-            PlanningStudyCommand.SeamWriteNew(Path.Combine(outDir, Batch), batch);
             PlanningStudyCommand.SeamWriteNew(Path.Combine(outDir, RunManifest), runManifest);
             CliResultFromJson.Fill(runManifest);
             Console.Write(summary);
@@ -231,192 +229,31 @@ internal static class StudyCaseCommand
         }
     }
 
-    /// <summary>A study case read, checked and expanded: everything a run, a dry run or a compute submission needs.</summary>
-    internal sealed record Prepared(string StudySha, StudyCaseModel StudyCase, string? GroupsPath, string CasePath,
-        List<PlanningInputFile> Inputs, string Bundle, PlanningMaster Master, BoundGroups? Groups, StudyCaseExpansionResult Expansion);
-
-    /// <summary>Steps 1 to 6 of a run: parse and check the study case and its groups, resolve and check the master, bind
-    /// the groups and expand every job. Any refusal throws before anything is written.</summary>
-    internal static Prepared Prepare(string studyPath, string root)
-    {
-        string baseDir = Path.GetDirectoryName(studyPath)!;
-        byte[] studyBytes = File.ReadAllBytes(studyPath);
-        string studySha = PlanningFingerprints.Sha256(studyBytes);
-
-        // 1. Parse and validate the study case and the groups document, before any case is read.
-        StudyCaseModel studyCase = Parse(studyBytes);
-        ModelGroupSet? groupSet = null;
-        string? groupsPath = null;
-        if (studyCase.Groups is not null)
-        {
-            // R1-02: the files the study case names are side files (no network or device path, a size limit).
-            groupsPath = GridSim.Core.Security.SideFile.Resolve(studyCase.Groups.Path, baseDir, "groups.path");
-            byte[] groupBytes = GridSim.Core.Security.SideFile.ReadAllBytes(groupsPath, GridSim.Core.Security.SideFile.CaseMaxBytes, "groups.path");
-            if (!string.Equals(PlanningFingerprints.Sha256(groupBytes), studyCase.Groups.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Groups document SHA256 mismatch. Resolved identity: " + PlanningFingerprints.Sha256(groupBytes));
-            groupSet = ModelGroupsDocument.Parse(groupBytes);
-            if (!string.Equals(groupSet.CaseBundleSha256, studyCase.Master.BundleSha256, StringComparison.OrdinalIgnoreCase))
-                throw new StudyCaseException("The groups document is bound to case " + groupSet.CaseBundleSha256 +
-                    ", not to the study case's master " + studyCase.Master.BundleSha256.ToLowerInvariant() + ".");
-        }
-
-        // 2. Resolve the master with the approved loader and check the complete input manifest.
-        string casePath = GridSim.Core.Security.SideFile.Resolve(studyCase.Master.Path, baseDir, "master.case.path");
-        if (!Directory.Exists(casePath) && !(File.Exists(casePath) && casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("master.case.path must name a native JSON case directory or v2 case manifest: " + casePath);
-        List<PlanningInputFile> inputs = PlanningStudyCommand.SeamInputs(casePath, root);
-        string bundle = PlanningFingerprints.Bundle(inputs);
-        if (!string.Equals(bundle, studyCase.Master.BundleSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Master case SHA256 mismatch. Resolved identity: " + bundle);
-        GridModel model = Gated.TransmissionNative(casePath, root);
-        if (!inputs.SequenceEqual(PlanningStudyCommand.SeamInputs(casePath, root)))
-            throw new IOException("Master inputs changed during loading.");
-        var master = new PlanningMaster(model, bundle, inputs, studyCase.Master.Interpretation);
-
-        // 3. Bind groups to identities (unresolved and duplicate members are refused).
-        BoundGroups? groups = groupSet is null ? null : BoundGroups.Bind(groupSet, model);
-
-        // 4-6. Expand scenarios, hand the explicit operations to the RC3 expansion, validate each case.
-        StudyCaseExpansionResult expansion = StudyCaseExpansion.Expand(master, studyCase, groups, PlanningStudyCommand.SeamCaseSha256);
-
-        return new Prepared(studySha, studyCase, groupsPath, casePath, inputs, bundle, master, groups, expansion);
-    }
-
-    private static bool TryParseArguments(List<string> a, out string studyCase, out string outDir, out int parallel, out int? maxJobs,
-        out JobRange? range, out int partition, out bool dryRun, out string verify, out int? perMille, out string? why)
+    private static bool TryParseArguments(List<string> a, out string studyCase, out string outDir, out int parallel, out int? maxJobs)
     {
         studyCase = outDir = "";
         parallel = 1;
         maxJobs = null;
-        range = null;
-        partition = JobPartitions.DefaultJobsPerPartition;
-        verify = "none";
-        perMille = null;
-        dryRun = false;
-        why = null;
-        // #279: every refusal names the flag and the reason (it was the bare usage line).
-        if (a.Count < 2 || a[1].StartsWith('-')) { why = a.Count < 2 ? "the study-case file is required" : $"the first argument must be the study-case file, not {a[1]}"; return false; }
+        if (a.Count < 2 || a[1].StartsWith('-')) return false;
         studyCase = a[1];
         string? o = null;
-        bool parallelSeen = false;   // #279 cli-c-017: 'parallel == 1' let '--parallel 1' be given again
-        bool partitionSeen = false;
-        bool verifySeen = false;
         for (int i = 2; i < a.Count; i += 2)
         {
-            string flag = a[i];
-            // Compute phase 0: --dry-run is the one flag without a value.
-            if (flag == "--dry-run")
-            {
-                if (dryRun) { why = "--dry-run was given twice"; return false; }
-                dryRun = true;
-                i--;
-                continue;
-            }
-            if (flag is not ("--out" or "--parallel" or "--max-jobs" or "--range" or "--partition" or "--verify" or "--sample-per-mille"))
-            {
-                why = flag.StartsWith('-')
-                    ? $"{flag} is not an option of this verb (it takes --out, --parallel and --max-jobs). It also takes --range, --partition and --dry-run. It also takes --verify and --sample-per-mille"
-                    : $"one study-case file only; '{flag}' is extra";
-                return false;
-            }
-            if (i + 1 >= a.Count) { why = $"{flag} expected a value but none was given"; return false; }
-            if (a[i + 1].StartsWith('-')) { why = $"{flag} expected a value but got '{a[i + 1]}'"; return false; }
+            if (i + 1 >= a.Count || a[i + 1].StartsWith('-')) return false;
             string value = a[i + 1];
-            switch (flag)
+            switch (a[i])
             {
-                case "--out":
-                    if (o is not null) { why = "--out was given twice"; return false; }
-                    o = value; break;
-                case "--parallel":
-                    if (parallelSeen) { why = "--parallel was given twice"; return false; }
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) || p is < 1 or > 64)
-                    { why = $"--parallel expected a whole number from 1 to 64 but got '{value}'"; return false; }
-                    parallel = p; parallelSeen = true; break;
-                case "--range":
-                    if (range is not null) { why = "--range was given twice"; return false; }
-                    if (!JobRange.TryParse(value, out JobRange r))
-                    { why = $"--range expected FIRST..LAST, two job numbers of 1 or more with FIRST not above LAST, but got '{value}'"; return false; }
-                    range = r; break;
-                case "--verify":
-                    // Compute phase 4: the verification policy is part of the job contract this run records; it changes no result.
-                    if (verifySeen) { why = "--verify was given twice"; return false; }
-                    if (value is not ("none" or "sample-2pc" or "full")) { why = $"--verify expected none, sample-2pc or full but got '{value}'"; return false; }
-                    verify = value; verifySeen = true; break;
-                case "--sample-per-mille":
-                    if (perMille is not null) { why = "--sample-per-mille was given twice"; return false; }
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int pm) || pm is < 1 or > 999)
-                    { why = $"--sample-per-mille expected a whole number from 1 to 999 but got '{value}'"; return false; }
-                    perMille = pm; break;
-                case "--partition":
-                    if (partitionSeen) { why = "--partition was given twice"; return false; }
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n is < 1 or > JobPartitions.MaxJobsPerPartition)
-                    { why = $"--partition expected a whole number from 1 to {JobPartitions.MaxJobsPerPartition} but got '{value}'"; return false; }
-                    partition = n; partitionSeen = true; break;
-                default:
-                    if (maxJobs is not null) { why = "--max-jobs was given twice"; return false; }
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int m))
-                    { why = $"--max-jobs expected a whole number of 0 or more but got '{value}'"; return false; }
+                case "--out" when o is null: o = value; break;
+                case "--parallel" when parallel == 1 && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) && p is >= 1 and <= 64:
+                    parallel = p; break;
+                case "--max-jobs" when maxJobs is null && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int m) && m >= 0:
                     maxJobs = m; break;
+                default: return false;
             }
         }
-        if (perMille is not null && verify != "sample-2pc") { why = "--sample-per-mille goes with --verify sample-2pc"; return false; }
-        if (dryRun)
-        {
-            // A dry run expands the study case and prints its contract; it runs and writes nothing.
-            string? runFlag = o is not null ? "--out" : parallelSeen ? "--parallel" : maxJobs is not null ? "--max-jobs" : range is not null ? "--range" : null;
-            if (runFlag is not null) { why = $"--dry-run runs and writes nothing, so it does not take {runFlag}"; return false; }
-            return true;
-        }
-        if (o is null) { why = "--out <dir> is required"; return false; }
+        if (o is null) return false;
         outDir = o;
         return true;
-    }
-
-    // ---- Compute phase 0: the batch record and the dry run (technical ch. 50) --------------------------------------
-
-    /// <summary>The batch record (<c>gridsim-studycase-batch/1</c>): the job contract, the jobs this run covers with the
-    /// SHA-256 of each result file, and the batch hash over them when every one completed. A job that did not complete
-    /// has a null digest and the batch hash is null, so a partial run never reads as a whole one.</summary>
-    /// <summary>One job's line of the batch record.</summary>
-    internal sealed record BatchEntry(int Ordinal, string Id, string State, string? ResultSha256);
-
-    /// <summary>The batch record (<c>gridsim-studycase-batch/1</c>): the job contract, the jobs this run covers with the
-    /// SHA-256 of each result file, and the batch hash over them when every one completed. A job that did not complete
-    /// has a null digest and the batch hash is null, so a partial run never reads as a whole one. <c>gridsim compute
-    /// fetch</c> writes it with this same function, so a fetched batch is byte-identical to a standalone run's.</summary>
-    internal static string BatchText(JobContract contract, int jobCount, JobRange covered, IReadOnlyList<BatchEntry> jobs)
-    {
-        bool complete = jobs.All(o => o.State == "COMPLETED" && o.ResultSha256 is not null);
-        string? batchHash = complete
-            ? BatchHash.Of(jobs.Select(o => new JobResultHash(o.Ordinal, o.ResultSha256!)))
-            : null;
-        return PlanningStudyCommand.SeamJson(new
-        {
-            schemaVersion = "gridsim-studycase-batch/1",
-            contractId = contract.Id,
-            contract = contract.ToJson(),
-            jobCount,
-            range = new { first = covered.First, last = covered.Last },
-            complete,
-            batchSha256 = batchHash,
-            jobs = jobs.Select(o => new { ordinal = o.Ordinal, id = o.Id, state = o.State, resultSha256 = o.ResultSha256 })
-        });
-    }
-
-    private static string DryRunText(string studySha, JobContract contract, int jobCount)
-    {
-        IReadOnlyList<JobRange> parts = JobPartitions.Cut(jobCount, contract.JobsPerPartition);
-        var sb = new StringBuilder();
-        sb.Append("study-case dry run: nothing was run or written\n");
-        sb.Append("manifest   ").Append(studySha).Append('\n');
-        sb.Append("contract   ").Append(contract.Id).Append("  (").Append(JobContract.Schema).Append(")\n");
-        sb.Append("build      ").Append(contract.BuildVersion).Append("  (").Append(contract.BuildStatusText).Append(", .NET ")
-          .Append(contract.DotnetMajor.ToString(CultureInfo.InvariantCulture)).Append(")\n");
-        sb.Append("jobs       ").Append(jobCount.ToString(CultureInfo.InvariantCulture)).Append('\n');
-        sb.Append("partitions ").Append(parts.Count.ToString(CultureInfo.InvariantCulture)).Append("  (")
-          .Append(contract.JobsPerPartition.ToString(CultureInfo.InvariantCulture)).Append(" jobs each, the last holding the rest)\n");
-        foreach (JobRange p in parts) sb.Append("  ").Append(p.ToString()).Append('\n');
-        return sb.ToString();
     }
 
     // ---- Output folder ---------------------------------------------------------------------------------------------
@@ -434,7 +271,7 @@ internal static class StudyCaseCommand
         if (!File.Exists(marker)) File.WriteAllText(marker, MarkerText, new UTF8Encoding(false));
         else if (File.ReadAllText(marker) != MarkerText)
             throw new IOException("--out holds a study-case run marker of another version.");
-        foreach (string name in new[] { RunManifest, Summary, Evidence, Derivation, Batch })
+        foreach (string name in new[] { RunManifest, Summary, Evidence, Derivation })
         {
             string path = Path.Combine(outDir, name);
             if (File.Exists(path)) File.Delete(path);

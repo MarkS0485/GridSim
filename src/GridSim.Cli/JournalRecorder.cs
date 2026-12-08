@@ -32,10 +32,6 @@ internal static class JournalRecorder
     private static DateTime _startUtc;
     private static int _done;
 
-    // #1445: the bytes the run's loaders actually read (through the central input-file read path), for the inputs and
-    // case files Collect recorded. Null when the run is not journaled.
-    private static GridSim.Core.IO.InputFile.ReadLog? _reads;
-
     /// <summary>
     /// Take the journal switches off the command line (both <paramref name="args"/> and <paramref name="rest"/>, which
     /// must still be equal) and decide whether this run is journaled. Exits 2 on a bad <c>--journal</c>. Returns the
@@ -139,15 +135,6 @@ internal static class JournalRecorder
             _cwd = Directory.GetCurrentDirectory();
             _verb = VerbOf(_argv);
             Collect(baseDir, s);
-            // #1445: from here on, the bytes the loaders read of each recorded file are kept, so the entry can describe what
-            // the run consumed (Reconcile), not only what Collect read before the command started.
-            StringComparer key = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-            var recorded = new HashSet<string>(key);
-            foreach (JournalToken t in Tokens)
-                if (t.Kind == "input" && t.Sha256 is not null) recorded.Add(t.Abs);
-            foreach (JournalCaseFile c in CaseFiles)
-                if (File.Exists(c.Abs)) recorded.Add(c.Abs);
-            _reads = GridSim.Core.IO.InputFile.RecordReads(recorded.Contains);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException
             or NotSupportedException or System.ComponentModel.Win32Exception)
@@ -176,7 +163,7 @@ internal static class JournalRecorder
             var token = new JournalToken { Index = t.Index, Part = t.Part, Kind = t.Kind, Raw = t.Raw, Abs = t.Full, Rel = Rel(t.Full) };
             if (t.Kind == "input")
             {
-                byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(t.Full);
+                byte[] bytes = File.ReadAllBytes(t.Full);
                 token.Sha256 = Hash(bytes);
                 token.Bytes = bytes.LongLength;
                 if (s.Snapshot) Keep(objects, token.Sha256, bytes, skip => { token.Snapshot = skip is null; token.SnapshotSkipped = skip; });
@@ -207,7 +194,7 @@ internal static class JournalRecorder
         }
         // A bundled case name: part of the build, recorded with the build's bundled-data manifest hash as provenance.
         string manifest = Path.Combine(baseDir, "data", "bundled.sha256");
-        string? manifestSha = File.Exists(manifest) ? Hash(GridSim.Core.IO.InputFile.ReadAllBytes(manifest)) : null;
+        string? manifestSha = File.Exists(manifest) ? Hash(File.ReadAllBytes(manifest)) : null;
         for (int i = 0; i < _argv.Length; i++)
         {
             if (classified.Contains(i) || _argv[i].StartsWith('-')) continue;
@@ -221,7 +208,7 @@ internal static class JournalRecorder
     private static void AddManifestFiles(int token, string manifest, string objects, bool snapshot)
     {
         JsonDocument d;
-        try { d = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(GridSim.Core.IO.InputFile.ReadAllBytes(manifest))); }
+        try { d = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(File.ReadAllBytes(manifest))); }
         catch (JsonException) { return; }
         using (d)
         {
@@ -245,7 +232,7 @@ internal static class JournalRecorder
 
     private static void AddCaseFile(int token, string label, string path, string full, string objects, bool snapshot)
     {
-        byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(full);
+        byte[] bytes = File.ReadAllBytes(full);
         var c = new JournalCaseFile { Token = token, Label = label, Path = Path.IsPathRooted(path) ? path : path.Replace('\\', '/'), Abs = full, Sha256 = Hash(bytes) };
         if (snapshot) Keep(objects, c.Sha256, bytes, skip => c.Snapshot = skip is null);
         CaseFiles.Add(c);
@@ -288,7 +275,6 @@ internal static class JournalRecorder
             Backend = RunInfo.Backend,
             Gpu = _argv.Any(a => a == "--gpu" || a.StartsWith("--gpu=", StringComparison.Ordinal)),
         };
-        string? consumedDiffers = Reconcile(s);
         e.Tokens.AddRange(Tokens);
         e.CaseFiles.AddRange(CaseFiles);
         using (var p = Process.GetCurrentProcess())
@@ -299,13 +285,6 @@ internal static class JournalRecorder
         string? refusal = ReplayPolicy.Refusal(e.Verb, e.Argv, CanonicalWriterVerbs);
         e.ReplayClass = refusal is null ? "safe" : "never";
         e.ReplayReason = refusal;
-        if (consumedDiffers is not null)
-        {
-            // #1445: the run read an input twice with different bytes (or only part of it): no recorded hash names what it
-            // consumed, so the entry does not claim a reproducible run.
-            e.ReplayClass = "never";
-            e.ReplayReason = consumedDiffers;
-        }
         foreach (string path in OutputPaths(s.Path))
         {
             var info = new FileInfo(path);
@@ -322,43 +301,6 @@ internal static class JournalRecorder
         return e;
     }
 
-    /// <summary>
-    /// #1445: make the recorded hashes (and snapshots) describe the bytes the run's loaders actually read. Collect reads each
-    /// input before the command starts; a file replaced or edited between that read and the loader's would otherwise be
-    /// recorded with bytes the run never consumed. For every recorded file that a loader read through the central input
-    /// read path, a different content replaces the recorded hash, length and snapshot; a file read twice with different
-    /// bytes (or only in part) makes the returned reason non-null (the entry is then not replayable). A file no loader
-    /// read through that path, and every file whose bytes agree, keeps exactly what Collect recorded.
-    /// </summary>
-    private static string? Reconcile(JournalSettings s)
-    {
-        GridSim.Core.IO.InputFile.ReadLog? reads = _reads;
-        if (reads is null) return null;
-        string objects = JournalSnapshot.ObjectsDir(s.Path);
-        string? unknown = null;
-        foreach (JournalToken t in Tokens)
-        {
-            if (t.Kind != "input" || t.Sha256 is null || !reads.TryGet(t.Abs, out byte[]? bytes, out bool conflict)) continue;
-            if (conflict || bytes is null) { unknown ??= t.Abs; continue; }
-            string sha = Hash(bytes);
-            if (sha == t.Sha256) continue;
-            t.Sha256 = sha;
-            t.Bytes = bytes.LongLength;
-            if (s.Snapshot) Keep(objects, sha, bytes, skip => { t.Snapshot = skip is null; t.SnapshotSkipped = skip; });
-        }
-        foreach (JournalCaseFile c in CaseFiles)
-        {
-            if (!reads.TryGet(c.Abs, out byte[]? bytes, out bool conflict)) continue;
-            if (conflict || bytes is null) { unknown ??= c.Abs; continue; }
-            string sha = Hash(bytes);
-            if (sha == c.Sha256) continue;
-            c.Sha256 = sha;
-            if (c.Snapshot is not null) Keep(objects, sha, bytes, skip => c.Snapshot = skip is null);
-        }
-        return unknown is null ? null
-            : $"the input '{unknown}' changed while the run read it (read twice with different bytes, or only in part), so no recorded hash names what the run consumed";
-    }
-
     /// <summary>The commit part of an informational version (the whole sha after '+'), or "unknown".</summary>
     public static string FullCommit(string informationalVersion)
     {
@@ -373,23 +315,12 @@ internal static class JournalRecorder
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var seen = new HashSet<string>(comparer);
         string journalDir = Path.GetDirectoryName(Path.GetFullPath(journalPath))!;
-        string journalName = Path.GetFileName(Path.GetFullPath(journalPath));
-        string stem = Path.GetFileNameWithoutExtension(journalName);
-        // #132 cli-b-011: exactly the journal's own files - the active file, its lock, its accept file and its rotated
-        // segments (<stem>-<first>-<last>[.dupN].jsonl). Every name merely starting with the stem (run-n1.json beside
-        // run.jsonl) was dropped, so a real output went unrecorded.
-        var segmentName = new System.Text.RegularExpressions.Regex(
-            "^" + System.Text.RegularExpressions.Regex.Escape(stem) + @"-\d+-\d+(\.dup\d+)?\.jsonl$",
-            System.Text.RegularExpressions.RegexOptions.CultureInvariant
-            | (OperatingSystem.IsWindows() ? System.Text.RegularExpressions.RegexOptions.IgnoreCase : System.Text.RegularExpressions.RegexOptions.None));
-        bool JournalOwn(string name) =>
-            comparer.Equals(name, journalName) || comparer.Equals(name, journalName + ".lock")
-            || comparer.Equals(name, stem + ".accept.json") || segmentName.IsMatch(name);
         var list = new List<string>();
         void Add(string p)
         {
             string full = Path.GetFullPath(p);
-            if (Path.GetDirectoryName(full) is string d && comparer.Equals(d, journalDir) && JournalOwn(Path.GetFileName(full))) return;
+            if (Path.GetDirectoryName(full) is string d && comparer.Equals(d, journalDir)
+                && Path.GetFileName(full).StartsWith(Path.GetFileNameWithoutExtension(journalPath), StringComparison.Ordinal)) return;
             if (seen.Add(full)) list.Add(full);
         }
         foreach (string w in CliFiles.Written) Add(w);

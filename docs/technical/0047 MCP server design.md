@@ -17,13 +17,6 @@ gridsim-mcp  (Python, the official MCP SDK)    allowlist, evidence, study record
 gridsim rpc  (the user's GridSim installation, unchanged)
 ```
 
-**How MCP, the rpc pipe and the web socket fit together.** The MCP server talks to your AI client over standard input
-and output (stdio). It talks to GridSim by starting `gridsim rpc --protocol 2` and exchanging one JSON object per line
-over that process's pipe, so there is no network anywhere in the chain. The web host's `/ws/sim` WebSocket is a different
-interface: it only streams simulations (a topology frame, then a state frame per tick), and it carries neither MCP nor
-studies. MCP over a WebSocket, to reach a GridSim on another machine, is planned only and is not in this build
-([integration guide ch. 16](<../integration/0016 Out of process - the two socket interfaces.md>), [ch. 21](<../integration/0021 How the MCP server uses GridSim.md>)).
-
 - **Transport.** The MCP client starts `uv run --quiet --script server/main.py` (`.mcp.json`) and speaks MCP over the
   child's standard input and output. The server is started with `run("stdio")`; it never starts an HTTP or SSE
   transport.

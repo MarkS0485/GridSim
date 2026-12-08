@@ -40,27 +40,19 @@ public static class SwitchingScenario
             SwitchingAction a = actions[i];
             if (!known.Contains(a.SwitchId))
                 throw new SubstationTopologyException(new[] { $"switching action {i + 1} names unknown switch '{a.SwitchId}'." });
-            // #737: only Open and Close are actions; any other value used to be taken as Close.
-            if (a.Action is not (SwitchAction.Open or SwitchAction.Close))
-                throw new SubstationTopologyException(new[] { $"switching action {i + 1} on switch '{a.SwitchId}' has action {(int)a.Action}, which is neither Open nor Close." });
             bool wantOpen = a.Action == SwitchAction.Open;
             // The current state of the switch: stated, or (under the declared policy) its normal state.
             bool current = previous.SwitchStates[a.SwitchId];
             cumulative[a.SwitchId] = wantOpen;
             SubstationProjectionResult now = SubstationProjection.Project(model, cumulative, options);
-            // #727: groups are compared by an unambiguous key (each node id length-prefixed), never by the published "+" text:
-            // a node id may itself hold a "+", so A+B|C and A|B+C would read as the same group.
-            var before = previous.Groups.Select(CompareKey).ToHashSet(StringComparer.Ordinal);
-            var after = now.Groups.Select(CompareKey).ToHashSet(StringComparer.Ordinal);
-            steps.Add(new SwitchingStep(i + 1, a, current != wantOpen, now.SwitchStates, now, previous.Groups.Where(g => !after.Contains(CompareKey(g))).Select(Key).ToArray(),
-                now.Groups.Where(g => !before.Contains(CompareKey(g))).Select(Key).ToArray()));
+            var before = previous.Groups.Select(Key).ToHashSet(StringComparer.Ordinal);
+            var after = now.Groups.Select(Key).ToHashSet(StringComparer.Ordinal);
+            steps.Add(new SwitchingStep(i + 1, a, current != wantOpen, now.SwitchStates, now, previous.Groups.Select(Key).Where(k => !after.Contains(k)).ToArray(),
+                now.Groups.Select(Key).Where(k => !before.Contains(k)).ToArray()));
             previous = now;
         }
         return steps;
     }
 
     private static string Key(NodeGroup g) => string.Join("+", g.Nodes);
-
-    private static string CompareKey(NodeGroup g) =>
-        string.Concat(g.Nodes.Select(n => n.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + n));
 }

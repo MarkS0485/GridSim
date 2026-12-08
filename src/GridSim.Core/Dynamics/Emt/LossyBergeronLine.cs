@@ -64,14 +64,6 @@ public sealed record LossyLineParameters(double LengthM, double ROhmPerM, double
         Positive("lHenryPerM", LHenryPerM);
         Positive("cFaradPerM", CFaradPerM);
         NonNegative("gSiemensPerM", GSiemensPerM);
-        // #864: finite inputs can still overflow the derived travel time or surge impedance (an infinite-delay line).
-        if (bad.Count == 0)
-        {
-            if (!(TravelTimeSeconds > 0) || !double.IsFinite(TravelTimeSeconds))
-                bad.Add(FormattableString.Invariant($"the travel time length * sqrt(L'C') must be a positive finite number; got {TravelTimeSeconds:R}"));
-            if (!(SurgeImpedanceOhm > 0) || !double.IsFinite(SurgeImpedanceOhm))
-                bad.Add(FormattableString.Invariant($"the surge impedance sqrt(L'/C') must be a positive finite number; got {SurgeImpedanceOhm:R}"));
-        }
         return bad;
     }
 }
@@ -149,16 +141,15 @@ public static class LossyLineExpansion
         foreach (LossyBergeronLine ln in lines)
         {
             string label = $"lossy line {ln.Id} ({ln.From}->{ln.To})";
-            int problemsBefore = bad.Count;   // #98 dynamics-009: judge each line's own problems, not every earlier line's
             foreach (string p in ln.Line.Problems()) bad.Add(label + ": " + p);
             if (ln.Segments < 1 || ln.Segments > MaxSegments) bad.Add($"{label}: segments must be 1 to {MaxSegments}; got {ln.Segments}");
             if (ln.From < 0 || ln.From >= nodeCount || ln.To < 0 || ln.To >= nodeCount || ln.From == ln.To)
                 bad.Add($"{label}: both ends must be distinct nodes 0..{nodeCount - 1} (ground is not a line end)");
-            if (bad.Count == problemsBefore)
+            if (bad.Count == 0)
             {
                 double steps = ln.Line.TravelTimeSeconds / (2.0 * ln.Segments) / dtSeconds;
                 double whole = Math.Round(steps);
-                if (!double.IsFinite(steps) || whole < 1 || Math.Abs(steps - whole) > StepQuantisationTolerance * Math.Max(1.0, whole))
+                if (whole < 1 || Math.Abs(steps - whole) > StepQuantisationTolerance * Math.Max(1.0, whole))
                     bad.Add($"{label}: the half-section travel time tau/(2n) = {ln.Line.TravelTimeSeconds / (2.0 * ln.Segments):R} s is " +
                             $"{steps:R} timesteps of {dtSeconds:R} s; it must be a whole number of at least 1 (the engine would round it)");
             }

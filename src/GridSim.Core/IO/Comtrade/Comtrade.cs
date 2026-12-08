@@ -146,8 +146,6 @@ public static class ComtradeReader
         }
         string[] lf = Next("the line frequency");
         double freq = ToReal(lf[0], "the line frequency", pos());
-        // #1024: the line frequency is a frequency (the writer refuses one not above 0 too).
-        if (!(freq > 0)) throw new InvalidDataException($"{pos()}: the line frequency is {lf[0]}; it must be above 0.");
         string[] nr = Next("the number of sampling rates");
         int nrates = ToInt(nr[0], "the number of sampling rates", pos());
         if (nrates < 0) throw new InvalidDataException($"{pos()}: the number of sampling rates is {nrates}.");
@@ -156,10 +154,7 @@ public static class ComtradeReader
         {
             string[] f = Next($"sampling rate {k + 1}");
             if (f.Length < 2) throw new InvalidDataException($"{pos()}: a sampling rate line is 'rate,last sample'.");
-            double rate = ToReal(f[0], "the sampling rate", pos());
-            // #1024: a rate is 0 (no constant rate: the samples carry time stamps) or above 0; a negative rate was read as 0.
-            if (rate < 0) throw new InvalidDataException($"{pos()}: the sampling rate is {f[0]}; it must be 0 (time-stamped samples) or above.");
-            rates.Add(new ComtradeSampleRate(rate, ToInt(f[1], "the last sample", pos())));
+            rates.Add(new ComtradeSampleRate(ToReal(f[0], "the sampling rate", pos()), ToInt(f[1], "the last sample", pos())));
         }
         string[] st = Next("the start time");
         string[] tr = Next("the trigger time");
@@ -208,10 +203,6 @@ public static class ComtradeReader
             // wrap to a negative SampleNumbers entry without a word.
             if (n > int.MaxValue || n < int.MinValue)
                 throw new InvalidDataException(FormattableString.Invariant($"COMTRADE data: sample number {n} is beyond {int.MaxValue}, the most this reader holds."));
-            // #938: sample numbers count from 1 (C37.111); a zero or negative one is not a sample number (an ASCII file
-            // could give one, and its time from the rates came out before the recording's start).
-            if (n < 1)
-                throw new InvalidDataException(FormattableString.Invariant($"COMTRADE data: sample number {n} is below 1; sample numbers count from 1."));
             numbers.Add((int)n);
             times.Add(stamp is long s ? s * cfg.TimeMultiplier / stampUnit : rateCursor.TimeOf(n));
             for (int k = 0; k < na; k++)
@@ -507,12 +498,6 @@ public static class ComtradeWriter
             foreach (double v in series.Analog[k].Values)
             {
                 double stored = Stored(v, scale[k], options.FileType);
-                // GPT #575: a finite value the file type cannot hold is refused: beyond single precision for FLOAT32 (it was
-                // written as infinity), or, for BINARY / BINARY32, a channel whose scale underflows (a subnormal peak) or a
-                // stored integer outside the type's range (its minimum is the missing-value code).
-                double limit = options.FileType == ComtradeFileType.Binary ? 32767.0 : options.FileType == ComtradeFileType.Binary32 ? 2147483647.0 : double.MaxValue;
-                if (!double.IsFinite(stored) || Math.Abs(stored) > limit)
-                    throw new ArgumentException($"Channel '{series.Analog[k].Id}' has a value the {options.FileType} file type cannot hold (beyond its range, or too small to scale); write the ASCII file type.", nameof(series));
                 lo[k] = Math.Min(lo[k], stored); hi[k] = Math.Max(hi[k], stored);
             }
         }
@@ -566,15 +551,7 @@ public static class ComtradeWriter
             {
                 Span<byte> rec = data.AsSpan(i * size, size);
                 BinaryPrimitives.WriteUInt32LittleEndian(rec, (uint)(i + 1));
-                // io-010 (#166): a binary time stamp is a 32-bit count of timemult microseconds, and 0xFFFFFFFF is the
-                // missing-stamp code the reader honours. A longer recording threw an undocumented OverflowException (and a
-                // stamp of exactly 0xFFFFFFFF was written and read back as missing); it is refused as this method's other
-                // refusals are, naming the sample and the limit.
-                long stamp = Stamp(series.TimesSeconds[i] - t0, timemult);
-                if (stamp < 0 || stamp >= uint.MaxValue)
-                    throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
-                        $"Sample {i + 1} at {series.TimesSeconds[i] - t0:R} s needs a time stamp of {stamp} x {timemult:R} us, beyond the binary format's 32-bit field (at most {uint.MaxValue - 1}); write the ASCII file type, or a shorter recording."), nameof(series));
-                BinaryPrimitives.WriteUInt32LittleEndian(rec[4..], (uint)stamp);
+                BinaryPrimitives.WriteUInt32LittleEndian(rec[4..], checked((uint)Stamp(series.TimesSeconds[i] - t0, timemult)));
                 for (int k = 0; k < na; k++)
                 {
                     double v = series.Analog[k].Values[i];

@@ -10,15 +10,6 @@ trips that it follows until the network settles or collapses, and it can compare
 bundle ships (loss-of-mains, low-frequency demand disconnection and the rest) act inside `trip --asset-dynamics`. Use
 this chapter when you need a fault level, a relay verdict, a breaker check or a grading margin.
 
-> **Not recommended yet: protection settings and short-circuit duty studies.** Do not rely on GridSim for protection
-> grading or breaker duty without checking the numbers another way. Two reasons, both known and documented. First, the
-> zero-sequence network covers two-winding transformers only: an autotransformer with a delta tertiary, a zigzag unit or an
-> earthing transformer is not represented, so earth-fault current through such a unit is understated, and single- and
-> double-line-to-ground duties there are non-conservative (too low). Second, GridSim's IEC 60909 duties are checked against
-> closed forms, hand networks and the WSCC 9-bus case; the values for that case are GridSim's own results, and they have not
-> been compared with the standard's published worked examples (IEC TR 60909-4). Power flow, contingency analysis and the
-> other studies are not affected by these two limits. Full list: technical chapters 25 and 36.
-
 ## Before you start
 
 - `fault` and `protection-check` solve the power flow first and refuse a case that does not converge (exit 3).
@@ -111,10 +102,10 @@ gridsim iec60909 case9 --bus 7
 $ gridsim iec60909 case9 --bus 7
 IEC 60909 - IEEE 9-bus (WSCC), bus 7, three-phase, Maximum (60 Hz, tb 0.1 s, Tk 1 s)
   Ik''  = 1.647443765211713 kA  (9.844424248659447 pu)
-  ip    = 4.659674632018803 kA  (kappa 2, R/X 0.05915009488255799, meshed network: 1.15 x kappa(R/X), Method B)
+  ip    = 4.659674632018803 kA  (kappa 2, R/X 0.059150094882557964, meshed network: 1.15 x kappa(R/X), Method B)
   Ib    = 1.630308759669193 kA    Ik = 1.647443765211713 kA  (near a generator, fed from several sources: IEC 60909-0 Ik = Ik''M, the initial current without motors; no motors are modelled)
-  Ith   = 1.686527169992305 kA  (m 0.048010143260821356)    idc(tb) = 0.2505472887517318 kA
-  Zth   = 0.006597803772079406 + j0.1115434182342275 pu
+  Ith   = 1.686527169992305 kA  (m 0.048010143260821356)    idc(tb) = 0.2505472887517321 kA
+  Zth   = 0.006597803772079404 + j0.11154341823422752 pu
 [exit 0]
 ```
 
@@ -694,7 +685,7 @@ IEC 60909 sweep - IEEE 9-bus (WSCC), every bus, three-phase, Maximum (60 Hz, tb 
        7   345.0        1.6474       4.6597       1.6303       1.6865
        8   345.0        2.0685       5.8507       1.9707       2.1454
        9   345.0        1.5445       4.3685       1.5445       1.5716
-  9 bus(es) studied, 0 not studied; largest Ik'' 2.9343933380192158 kA at bus 1
+  9 bus(es) studied, 0 not studied; largest Ik'' 2.934393338019216 kA at bus 1
 [exit 0]
 ```
 
@@ -753,7 +744,7 @@ IEC 60909 - IEEE 9-bus (WSCC), bus 7, three-phase, Minimum (60 Hz, tb 0.1 s, Tk 
 ```
 $ gridsim iec60909 case9 --bus 7 --type ll
 IEC 60909 - IEEE 9-bus (WSCC), bus 7, line-to-line, Maximum (60 Hz, tb 0.1 s, Tk 1 s)
-  Ik''  = 1.42672815197963 kA  (8.525521484970618 pu)
+  Ik''  = 1.4267281519796298 kA  (8.525521484970616 pu)
 ...
 [exit 0]
 ```

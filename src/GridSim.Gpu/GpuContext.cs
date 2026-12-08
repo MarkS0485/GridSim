@@ -71,22 +71,6 @@ public static class GpuContext
         return _backends.TryGetValue(type, out BackendState? s) ? s.Accelerator : null;
     }
 
-    /// <summary>
-    /// #1023: the accelerator of <paramref name="type"/> as it is while the caller holds <see cref="Lock"/>, or <c>null</c>
-    /// when there is none (never initialised, never came up, or <see cref="Shutdown"/> has run). <see cref="Shutdown"/>
-    /// disposes the accelerators under <see cref="Lock"/>, so an accelerator read here stays live until the caller releases
-    /// the lock. A solver used to read <see cref="AcceleratorFor"/> before taking the lock, so a shutdown in between handed it a
-    /// disposed (or null) accelerator and the solve threw instead of falling back to the CPU. It does not initialise (that
-    /// takes <c>InitLock</c>, which must never be taken while holding <see cref="Lock"/>); call <see cref="IsAvailableFor"/>
-    /// first, outside the lock. Refused when the caller does not hold <see cref="Lock"/>.
-    /// </summary>
-    internal static Accelerator? AcceleratorUnderLock(AcceleratorType type)
-    {
-        if (!Monitor.IsEntered(Lock))
-            throw new InvalidOperationException("GpuContext.AcceleratorUnderLock must be called while holding GpuContext.Lock.");
-        return _backends.TryGetValue(type, out BackendState? s) ? s.Accelerator : null;
-    }
-
     /// <summary>Device name plus an FP64 note for <paramref name="type"/> (diagnostic string).</summary>
     public static string DescriptionFor(AcceleratorType type)
     {
@@ -134,11 +118,9 @@ public static class GpuContext
         // GR-471: a wedged driver can block cuInit for ever. The probe used to run inside InitLock on the calling thread,
         // so one hung cuInit hung every thread that touched the GPU surface (each waits on InitLock). It now runs on a
         // worker, OUTSIDE the lock, bounded by DriverProbeTimeout; a timeout is recorded in the CUDA description instead.
-        // #1375: one probe for the process. Every thread that arrives before the first sets _initialised used to start its own
-        // probe worker; with cuInit wedged each one stayed blocked in the driver after its timeout, one stranded thread
-        // per caller. Now the first caller runs the probe and the others wait for its answer (at most the timeout), so a
-        // driver hang strands at most one worker.
-        string drv = CudaDriverProbe.Get(() => ProbeWithTimeout(DriverProbe, DriverProbeTimeout));
+        // The probe is a diagnostic only, so a second thread arriving before the first sets _initialised may probe
+        // again (cuInit is idempotent); nothing else changes.
+        string drv = ProbeWithTimeout(DriverProbe, DriverProbeTimeout);
         lock (InitLock)
         {
             if (_initialised) return;
@@ -181,35 +163,16 @@ public static class GpuContext
     private static void InitCuda(string seen, string drv)
     {
         BackendState s = _backends[AcceleratorType.Cuda];
-        // #1374: every CUDA device is tried in ILGPU's order until one comes up; a host whose first device cannot be
-        // initialised used to fall back to CPU with a usable device behind it. With one device the result and the text
-        // are what they were.
-        var rejected = new List<string>();
         try
         {
-            List<Device> devices = _context!.Devices.Where(d => d.AcceleratorType == AcceleratorType.Cuda).ToList();
-            if (devices.Count == 0)
+            Device? device = _context!.Devices.FirstOrDefault(d => d.AcceleratorType == AcceleratorType.Cuda);
+            if (device is null)
             {
                 s.Description = $"no CUDA device available (ILGPU saw: [{seen}]; driver probe: {drv})";
                 return;
             }
-            foreach (Device device in devices)
-            {
-                try
-                {
-                    s.Accelerator = device.CreateAccelerator(_context);
-                    // experiment/accel-tier (plan phase 1): the FP64 rate the stock driver reports for this device, where the
-                    // GridSim.Drivers probe can read it; the name heuristic only when it cannot.
-                    s.Description = $"{device.Name} [CUDA] - {Fp64Note(s.Accelerator.Name, MeasuredFp64Ratio(device.Name))} (driver probe: {drv})";
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    rejected.Add(devices.Count == 1 ? $"{ex.GetType().Name}: {ex.Message}" : $"{device.Name}: {ex.GetType().Name}: {ex.Message}");
-                    TryDispose(s);
-                }
-            }
-            s.Description = "CUDA unavailable: " + string.Join("; ", rejected);
+            s.Accelerator = device.CreateAccelerator(_context);
+            s.Description = $"{device.Name} [CUDA] - {Fp64Note(s.Accelerator.Name)} (driver probe: {drv})";
         }
         catch (Exception ex)
         {
@@ -228,43 +191,24 @@ public static class GpuContext
     private static void InitOpenCl(string seen)
     {
         BackendState s = _backends[AcceleratorType.OpenCL];
-        // #1361: every OpenCL device is tried in ILGPU's order until one passes the FP64 check; a first device without FP64
-        // (or one that cannot be created) used to end the search with an FP64-capable device behind it. With one device
-        // the result and the text are what they were.
-        var rejected = new List<string>();
         try
         {
-            List<Device> devices = _context!.Devices.Where(d => d.AcceleratorType == AcceleratorType.OpenCL).ToList();
-            if (devices.Count == 0)
+            Device? device = _context!.Devices.FirstOrDefault(d => d.AcceleratorType == AcceleratorType.OpenCL);
+            if (device is null)
             {
                 s.Description = $"no OpenCL device available (ILGPU saw: [{seen}])";
                 return;
             }
 
-            foreach (Device device in devices)
+            Accelerator acc = device.CreateAccelerator(_context);
+            if (!Fp64Works(acc))
             {
-                try
-                {
-                    Accelerator acc = device.CreateAccelerator(_context);
-                    if (!Fp64Works(acc))
-                    {
-                        rejected.Add($"{device.Name} [OpenCL] rejected: no usable FP64 (cl_khr_fp64) - GridSim needs double precision");
-                        try { acc.Dispose(); } catch { /* ignore */ }
-                        continue;
-                    }
-                    s.Accelerator = acc;
-                    s.Description = $"{device.Name} [OpenCL] - {OpenClFp64Note(device.Name)}";
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    rejected.Add(devices.Count == 1
-                        ? $"OpenCL unavailable: {ex.GetType().Name}: {ex.Message}"
-                        : $"{device.Name} [OpenCL] unavailable: {ex.GetType().Name}: {ex.Message}");
-                    TryDispose(s);
-                }
+                s.Description = $"{device.Name} [OpenCL] rejected: no usable FP64 (cl_khr_fp64) - GridSim needs double precision";
+                try { acc.Dispose(); } catch { /* ignore */ }
+                return;
             }
-            s.Description = string.Join("; ", rejected);
+            s.Accelerator = acc;
+            s.Description = $"{device.Name} [OpenCL] - {OpenClFp64Note(device.Name)}";
         }
         catch (Exception ex)
         {
@@ -343,39 +287,6 @@ public static class GpuContext
     }
 
     /// <summary>
-    /// experiment/accel-tier: the FP64 note from the driver's own FP32:FP64 ratio
-    /// (CU_DEVICE_ATTRIBUTE_SINGLE_TO_DOUBLE_PRECISION_PERF_RATIO, read by GridSim.Drivers) when it is known
-    /// (<paramref name="measuredRatio"/> &gt; 0), else <see cref="Fp64Note(string?)"/>'s heuristic by name. A ratio of 3 or
-    /// less is "fast" (data-centre parts run 1:2; the Quadro GP100/GV100 too), anything above is rate-limited.
-    /// </summary>
-    internal static string Fp64Note(string? name, int measuredRatio)
-    {
-        if (measuredRatio <= 0) return Fp64Note(name);
-        return measuredRatio <= 3
-            ? $"FP64 is fast (driver reports FP32:FP64 = {measuredRatio}:1)"
-            : $"FP64 is rate-limited (driver reports FP32:FP64 = {measuredRatio}:1)";
-    }
-
-    /// <summary>The driver-reported FP32:FP64 ratio of the CUDA device named <paramref name="deviceName"/>, or 0 when the
-    /// GridSim.Drivers probe cannot say (no driver library, an old driver, no device of that name). Bounded by the
-    /// probe's own timeout; the caller has already ruled out a wedged driver.</summary>
-    private static int MeasuredFp64Ratio(string deviceName)
-    {
-        try
-        {
-            GridSim.Drivers.AcceleratorReport rep = GridSim.Drivers.AcceleratorProbe.Probe();
-            GridSim.Drivers.CudaDeviceCapabilities? d =
-                rep.Devices.FirstOrDefault(x => string.Equals(x.Name, deviceName, StringComparison.Ordinal))
-                ?? (rep.Devices.Count == 1 ? rep.Devices[0] : null);
-            return d?.Fp32ToFp64Ratio ?? 0;
-        }
-        catch (Exception)
-        {
-            return 0;   // a probe failure only costs the note its measurement
-        }
-    }
-
-    /// <summary>
     /// Best-effort note on OpenCL FP64 speed, by device name. AMD Instinct (MI-series) runs FP64
     /// at near-full rate; consumer AMD/Intel parts are typically rate-limited.
     /// </summary>
@@ -400,9 +311,6 @@ public static class GpuContext
     [DllImport("cuda", EntryPoint = "cuInit")] private static extern int cuInit(uint flags);
     [DllImport("cuda", EntryPoint = "cuDeviceGetCount")] private static extern int cuDeviceGetCount(out int count);
     [DllImport("cuda", EntryPoint = "cuDriverGetVersion")] private static extern int cuDriverGetVersion(out int version);
-
-    /// <summary>#1375: the process's one CUDA driver probe (see <see cref="EnsureInitialised"/>).</summary>
-    private static readonly SharedDriverProbe CudaDriverProbe = new();
 
     /// <summary>GR-471: how long the CUDA driver probe may take before it is recorded as timed out. cuInit on a healthy
     /// machine returns in well under a second; 10 s leaves a slow first driver load plenty of room.</summary>
@@ -484,28 +392,4 @@ public static class GpuContext
 
     /// <summary>Alias for <see cref="Shutdown"/>.</summary>
     public static void Dispose() => Shutdown();
-}
-
-/// <summary>
-/// #1375: a probe answer shared by every caller. The first <see cref="Get"/> runs the probe; a caller that arrives while it
-/// runs waits for that answer instead of starting a second probe, and every later caller gets the stored answer. The probe
-/// given to <see cref="GpuContext"/> is bounded by its timeout and never throws, so a waiting caller waits at most that long.
-/// </summary>
-internal sealed class SharedDriverProbe
-{
-    private readonly object _sync = new();
-    private string? _result;
-
-    /// <summary>The stored answer, or <paramref name="run"/>'s (run once, by the first caller).</summary>
-    internal string Get(Func<string> run)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-        string? r = Volatile.Read(ref _result);
-        if (r is not null) return r;
-        lock (_sync)
-        {
-            if (_result is null) Volatile.Write(ref _result, run() ?? "driver probe returned nothing");
-            return _result!;
-        }
-    }
 }

@@ -73,7 +73,7 @@ internal static class Wp27CliSupport
     internal static void WriteJson(string full, Action<Utf8JsonWriter> body)
     {
         var buffer = new MemoryStream();
-        using (var w = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true, NewLine = "\n" }))
+        using (var w = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
         {
             w.WriteStartObject();
             body(w);

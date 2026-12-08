@@ -652,4 +652,3 @@ The tests are `AuditLogFileTests.cs`, `AuditLogTests.cs`, `AuditRunRecorderTests
 - [Ch. 18, Real-time, distribution and dynamic estimation](<0018 Real-time, distribution and dynamic estimation.md>) - the real-time engines and the filters that `RestrictionReview` gates.
 - [Ch. 35, Deployment and security](<0035 Deployment and security.md>) - the web host, CI and the assurance documents.
 - [Ch. 19, audit](<../manual/0019 CLI reference.md#audit>), [estimate](<../manual/0019 CLI reference.md#estimate>), [crossval](<../manual/0019 CLI reference.md#crossval>) and [interpose](<../manual/0019 CLI reference.md#interpose>) - the verbs' flags and exit codes.
-- [Ch. 49, Model passports](<0049 Model passports.md>) - the per-model chain that reuses this chapter's anchors and signed anchors.

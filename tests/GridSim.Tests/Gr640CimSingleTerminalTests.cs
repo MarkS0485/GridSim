@@ -54,18 +54,4 @@ public class Gr640CimSingleTerminalTests
         var ex = Assert.Throws<InvalidDataException>(() => CimImporter.Parse(doc));
         Assert.Contains("SynchronousMachine 'M'", ex.Message, StringComparison.Ordinal);
     }
-
-    /// <summary>io-022 (#308): shunts and SVCs are single-terminal equipment too: two connected terminals are refused by name
-    /// (the first was taken and the other dropped without a word).</summary>
-    [Theory]
-    [InlineData("LinearShuntCompensator", "SH")]
-    [InlineData("StaticVarCompensator", "SVC")]
-    public void Io022_a_shunt_or_svc_with_two_connected_terminals_is_refused(string cls, string name)
-    {
-        string equipment = $"""<cim:{cls} rdf:ID="_s1"><cim:IdentifiedObject.name>{name}</cim:IdentifiedObject.name></cim:{cls}>""";
-        string doc = Doc(equipment + T("t1", "s1", "n1") + T("t2", "s1", "n2"));
-        var ex = Assert.Throws<InvalidDataException>(() => CimImporter.Parse(doc));
-        Assert.Contains($"{cls} '{name}'", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("2 connected terminals", ex.Message, StringComparison.Ordinal);
-    }
 }

@@ -54,12 +54,9 @@ public sealed class SwitchedShuntPowerFlow : IPowerFlowSolver
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(shunts);
         if (maxPasses < 1) throw new ArgumentOutOfRangeException(nameof(maxPasses), maxPasses, "at least one pass is needed");
-        // #774: each bank's step levels are copied before they are checked, so a caller changing its own list after
-        // construction cannot change (or shorten) the levels a later solve reads.
-        SwitchedShunt[] own = shunts.Select(s => s?.StepLevelsMvar is { } l ? s with { StepLevelsMvar = l.ToArray() } : s!).ToArray();
-        for (int i = 0; i < own.Length; i++)
+        for (int i = 0; i < shunts.Count; i++)
         {
-            SwitchedShunt s = own[i];
+            SwitchedShunt s = shunts[i];
             string who = $"switched shunt {i + 1} ({s.Name ?? $"bus {s.Bus}"})";
             if (!double.IsFinite(s.StepMvar) || s.StepMvar == 0.0) throw new ArgumentException($"{who}: stepMvar must be finite and non-zero.");
             if (s.MinSteps > s.MaxSteps || s.InitialSteps < s.MinSteps || s.InitialSteps > s.MaxSteps)
@@ -70,15 +67,12 @@ public sealed class SwitchedShuntPowerFlow : IPowerFlowSolver
             {
                 if (!(s.StepMvar > 0)) throw new ArgumentException($"{who}: a bank with step levels needs a positive stepMvar (its direction).");
                 if (lv.Count != s.MaxSteps - s.MinSteps + 1) throw new ArgumentException($"{who}: {lv.Count} step levels for steps {s.MinSteps}..{s.MaxSteps}.");
-                // #775: an infinite level passed the ordering check and reached the bus's Bs.
-                for (int k = 0; k < lv.Count; k++)
-                    if (!double.IsFinite(lv[k])) throw new ArgumentException($"{who}: every step level must be a finite number of Mvar.");
                 for (int k = 1; k < lv.Count; k++)
                     if (!(lv[k] > lv[k - 1])) throw new ArgumentException($"{who}: the step levels must increase.");
                 if (lv[s.InitialSteps - s.MinSteps] != 0) throw new ArgumentException($"{who}: the step level at the initial step must be 0.");
             }
         }
-        _engine = engine; _shunts = own; _maxPasses = maxPasses;
+        _engine = engine; _shunts = shunts.ToArray(); _maxPasses = maxPasses;
     }
 
     /// <summary>Switching passes (engine solves) taken by the last <see cref="Solve"/>.</summary>
@@ -95,9 +89,6 @@ public sealed class SwitchedShuntPowerFlow : IPowerFlowSolver
 
     /// <summary>Solve <paramref name="model"/> with the switched shunts regulating.</summary>
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null)
-        => SolveUnstamped(model, options).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
-
-    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options)
     {
         ArgumentNullException.ThrowIfNull(model);
         var busIds = new HashSet<int>(model.Buses.Select(b => b.Id));
@@ -105,16 +96,6 @@ public sealed class SwitchedShuntPowerFlow : IPowerFlowSolver
         {
             if (!busIds.Contains(s.Bus)) throw new ArgumentException($"switched shunt {s.Name ?? ""} sits on bus {s.Bus}, which is not in the model.");
             if (s.ControlsBus is int cb && !busIds.Contains(cb)) throw new ArgumentException($"switched shunt {s.Name ?? ""} regulates bus {cb}, which is not in the model.");
-        }
-        // #776: a remote bus in another island cannot respond to the bank (the remote-voltage wrapper refuses the same).
-        if (_shunts.Any(s => s.ControlsBus is int c && c != s.Bus))
-        {
-            int[] island = RemoteVoltagePowerFlow.Islands(model);
-            var position = new Dictionary<int, int>(model.Buses.Count);
-            for (int i = 0; i < model.Buses.Count; i++) position.TryAdd(model.Buses[i].Id, i);
-            foreach (SwitchedShunt s in _shunts)
-                if (s.ControlsBus is int c && c != s.Bus && island[position[s.Bus]] != island[position[c]])
-                    throw new ArgumentException($"switched shunt {s.Name ?? ""} regulates bus {c}, which is not in the island of its own bus {s.Bus}.");
         }
 
         int n = _shunts.Count;

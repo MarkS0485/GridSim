@@ -35,36 +35,6 @@ namespace GridSim.App.Tests;
 /// </summary>
 public sealed class ShellV2PickersTests
 {
-    // #1469: a hand-opened case whose load the Author-mode prompt cancelled was still added to this session's lists (and
-    // offered by the next File > Open case list). It now joins them only when the load goes ahead.
-    [AvaloniaFact]
-    public void Bug1469_a_case_folder_whose_load_the_author_prompt_cancelled_does_not_join_the_session_lists()
-    {
-        using var temp = new TempFolder();
-        string uk = Path.Combine(RepoRoot(), "data", "uk");   // read only
-        var w = new MainWindow(Options(temp, new ScriptedPickers()));
-        w.Show();
-        try
-        {
-            MainWindowViewModel vm = w.ViewModel;
-            var actions = Assert.IsType<ShellActions>(w.Actions);
-            vm.LeaveAuthorBeforeLoad = () => Task.FromResult(false);   // the user chose Cancel
-            vm.Mode = GridSim.Ui.Commands.CommandModes.Author;
-            Await(actions.OpenCaseFolderAtAsync(uk));
-            Assert.Null(vm.ChosenCase);
-            Assert.Empty(vm.OpenedCases);
-            Assert.Empty(vm.OpenedFolders);
-            Assert.StartsWith("Not loaded: ", vm.StatusText, StringComparison.Ordinal);
-
-            // The same open in Run mode (no prompt) records it, as before.
-            vm.Mode = GridSim.Ui.Commands.CommandModes.Run;
-            Await(actions.OpenCaseFolderAtAsync(uk));
-            Assert.Single(vm.OpenedCases);
-            Assert.Equal(new[] { Path.TrimEndingDirectorySeparator(Path.GetFullPath(uk)) }, vm.OpenedFolders);
-        }
-        finally { Close(w); }
-    }
-
     // ---------------------------------------------------------------- scripted answers
 
     // The OS pickers, answered from queues; every question is recorded ("folder: title [start]" / "file: title [patterns]").

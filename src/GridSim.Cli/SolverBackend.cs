@@ -82,30 +82,15 @@ public sealed class SolverBackend
 
     /// <summary>
     /// The batched dense solver for many same-sized systems in one dispatch (e.g. a contingency sweep): the
-    /// ILGPU device path on CUDA/OpenCL, rocSOLVER's strided-batched LU on ROCm (<see cref="RocmBatchedDenseSolver"/>,
-    /// which itself defers to the CPU batch when rocSOLVER is missing), else the CPU reference loop. Every device path is
-    /// outside the CPU bit-identity contract and agrees with the CPU reference to rounding.
+    /// ILGPU device path on CUDA/OpenCL, else the CPU reference loop. ROCm has no batched native entry point
+    /// yet, so it uses the CPU batched reference (still correct; just not device-accelerated).
     /// </summary>
     public IBatchedLinearSolver DenseBatch() => Device switch
     {
         Vendor.Cuda => new GpuBatchedDenseSolver(AcceleratorType.Cuda),
         Vendor.OpenCl => new GpuBatchedDenseSolver(AcceleratorType.OpenCL),
-        Vendor.Rocm => new RocmBatchedDenseSolver(),
         _ => new CpuBatchedLuSolver(),
     };
-
-    /// <summary>
-    /// The batched solver for the R071 batched contingency sweep (<c>nminus1 --batched-lanes</c>) of <paramref name="m"/>,
-    /// or null for the sweep's default, the bit-identical CPU sparse batch. Only ROCm returns a device batch: rocSOLVER's
-    /// batched dense LU behind <see cref="DenseBatchSparseAdapter"/>, and only while the Newton system is small enough for
-    /// a dense LU per lane (<see cref="ResolveNewton"/> picks the dense engine at this backend's
-    /// <see cref="SparseThreshold"/>: up to 200 buses). Larger networks, the CPU, and CUDA / OpenCL keep the CPU sparse
-    /// batch exactly as before (GR-213).
-    /// </summary>
-    public GridSim.Core.Abstractions.IBatchedSparseLinearSolver? SweepBatch(GridModel m) =>
-        Device == Vendor.Rocm && ResolveNewton(m) != SolverKind.SparseNewton
-            ? new DenseBatchSparseAdapter(new RocmBatchedDenseSolver())
-            : null;
 
     /// <summary>
     /// The dense / sparse threshold this backend routes by (N057, Ruling R1, Mark delegated 2026-10-04). On the CPU it is

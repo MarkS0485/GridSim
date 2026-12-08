@@ -47,22 +47,6 @@ public static class WeccBlocks
     }
 
     /// <summary>
-    /// The WECC recovery ramp rrpwr (memo footnote 4) on an active-current (or power) state: a RISING MAGNITUDE, on either
-    /// sign, moves at most <paramref name="rr"/> (= rrpwr dt) per step; a falling magnitude is free. #310: a move that
-    /// crosses zero is free down to zero and the rise beyond it is held to <paramref name="rr"/>; only the start-of-step
-    /// sign used to be read, so a crossing (a store going from charging to discharging) was not limited at all. Every
-    /// move that does not cross zero gets exactly the arithmetic it always did.
-    /// </summary>
-    internal static double RecoveryRamp(double previous, double next, double rr)
-    {
-        if (next - previous > rr && previous >= 0.0) return previous + rr;
-        if (next - previous < -rr && previous <= 0.0) return previous - rr;
-        if (previous < 0.0 && next > rr) return rr;
-        if (previous > 0.0 && next < -rr) return -rr;
-        return next;
-    }
-
-    /// <summary>
     /// The continuous deadband of the WECC diagrams: zero for <paramref name="u"/> in [dbd1, dbd2], else the excess
     /// beyond the threshold it crossed (<c>u - dbd2</c> above, <c>u - dbd1</c> below). dbd1 &lt;= 0 &lt;= dbd2.
     /// </summary>

@@ -149,8 +149,7 @@ A  =  [ -M^-1 K_L   -M^-1 D ]            2g x 2g, angles first, then speeds
 `K_L` keeps the transfer conductances `G_ij`, so it is not symmetric, and nothing is clamped negative. That is why
 the eigen solver is a general real one. The zero row sums make the rigid rotation of all machines a free mode.
 `D_i` is the `--damping` value for every machine, in per-unit power on the system base per per-unit speed (the same
-unit as the swing kernel's `D`); the default is 0. A machine a `--dyn-data` file binds takes the file's D instead, which
-is per unit on the machine base (PSS/E's convention), carried to the system base as `D x MBase / BaseMva` (#523). `Kext` is `K_L` in per-unit power per radian on the system base.
+unit as the swing kernel's `D`); the default is 0. `Kext` is `K_L` in per-unit power per radian on the system base.
 
 #### Inverter states (`--enable-inverters`)
 
@@ -600,21 +599,19 @@ Each invariant is pinned by the named test in `tests/GridSim.Tests`.
 
 **CCT search**
 
-- At its own 60 Hz, `case9` bus 7 has a classical CCT of 322 ms with no pocket since the #350 re-base (before it: 275 steps
-  stable, 550 ms, 276 lost, a stable pocket at 279): `D2NominalFrequencyTests.R238_classical_cct_scales_with_the_square_root_of_the_frequency`.
+- At its own 60 Hz, `case9` bus 7 has a classical bracket of 275 steps stable (550 ms), 276 lost, with a stable pocket at
+  279: `D2NominalFrequencyTests.R238_classical_cct_scales_with_the_square_root_of_the_frequency`.
 - The search tests below pin the algorithm on `case9` re-set to 50 Hz (`CopyWith(frequencyHz: 50.0)`), the network their
-  numbers were captured on. There bus 7 has a classical CCT of exactly 352 ms (176 steps) and its RMS twin is 175 steps
-  (610 ms / 305 and 302 steps before the #350 re-base):
-  `ClassicalCctStepQuantisedTests.Case9_bus7_cct_is_exactly_352_ms`, `RmsCctStepQuantisedTests.Case9_bus7_cct_is_exactly_175_steps`.
+  numbers were captured on. There bus 7 has a classical CCT of exactly 610 ms (305 steps) and its RMS twin is 302 steps:
+  `ClassicalCctStepQuantisedTests.Case9_bus7_cct_is_exactly_610_ms`, `RmsCctStepQuantisedTests.Case9_bus7_cct_is_exactly_302_steps`.
 - The bracket is at step resolution and the verdict agrees with a single study: the CCT holds and one step later loses,
   in a CLI-style classical study and in a direct RMS study.
   `ClassicalCctStepQuantisedTests.The_cct_survives_in_a_cli_style_study_and_one_step_later_does_not`,
   `RmsCctStepQuantisedTests.The_cct_survives_in_a_direct_study_and_one_step_later_does_not`,
-  `ClassicalFaultEdgeToleranceTests.Case9_bus6_classical_cct_is_272_ms_and_the_cli_style_study_agrees`.
+  `ClassicalFaultEdgeToleranceTests.Case9_bus6_classical_cct_is_334_ms_and_the_cli_style_study_agrees`.
 - A window that survives to its end reports the last grid point and no unstable end:
-  `RmsCctStepQuantisedTests.A_window_that_survives_reports_its_last_grid_point_and_no_unstable_end`. Since the #350 re-base
-  classical bus 5 no longer survives the window; it loses synchronism from 236 steps:
-  `ClassicalCctStepQuantisedTests.Case9_bus5_loses_synchronism_from_236_steps`.
+  `ClassicalCctStepQuantisedTests.Case9_bus5_survives_the_whole_window`,
+  `RmsCctStepQuantisedTests.A_window_that_survives_reports_its_last_grid_point_and_no_unstable_end`.
 - The search is the first loss from below: a monotone case returns the bisection answer with no flag; a bisection that
   lands on a pocket is sent back; a pocket above a correct landing is flagged without moving the CCT; repeated pockets fall
   back to the exact walk; unstable at zero costs one trial; scan depth 0 equals the bisection trial for trial.
@@ -625,9 +622,8 @@ Each invariant is pinned by the named test in `tests/GridSim.Tests`.
   `A_whole_window_that_survives_at_its_end_is_still_verified_below`,
   `Unstable_at_zero_is_unchanged_and_costs_one_trial`,
   `A_scan_depth_of_zero_is_the_pre_N048_bisection_trial_for_trial`.
-  Since the #350 re-base `case9` bus 2 has no pocket, so the bisection alone gives its CCT (before it, the unchecked
-  bisection landed on bus 2's pocket):
-  `ClassicalFaultEdgeToleranceTests.Bus_2_has_no_pocket_so_the_bisection_alone_gives_its_cct`.
+  On `case9` bus 2 the unchecked bisection lands on the pocket:
+  `ClassicalFaultEdgeToleranceTests.Without_the_N048_checks_bus_2_would_land_on_its_pocket`.
 - The search is deterministic, and the dense and sparse RMS networks give the same bracket (the same integer step counts) on
   `case9` bus 7:
   `ClassicalCctStepQuantisedTests.The_search_is_bit_identical_across_repeated_runs`,
@@ -1105,6 +1101,6 @@ captured here.
 - [ch. 19, Harmonics](<0019 Harmonics.md>) - the `Y(h)` stack behind the real-network driving point
 - [ch. 21, Electromagnetic transient](<0021 Electromagnetic transient (EMT) simulation.md>) - the average-value converter, the third representation of a converter
 - [ch. 10, File and wire formats](<0010 File and wire formats.md>) - the schemas of the exports
-- [ch. 11, Validation](<0011 Validation.md>) and [ch. 16, Physics conformance](<0016 Physics conformance and the constrained estimator.md>) - how the engines are verified
+- [ch. 11, Validation](<0011 Validation.md>) and [ch. 16, Physics conformance](<0016 Physics conformance and the constrained estimator.md>) - how the engines are validated
 - [ch. 19, CLI reference](<../manual/0019 CLI reference.md#stability>), [`modal`](<../manual/0019 CLI reference.md#modal>) and [`impedance-stability`](<../manual/0019 CLI reference.md#impedance-stability>) - every flag and exit code
 - [ch. 27, Validation tools](<../manual/0027 Validation tools.md>) - running the three sidecars

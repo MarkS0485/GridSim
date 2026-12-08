@@ -44,11 +44,7 @@ public sealed record HarmonicSource(
         if (spectrum is null) return spectrum!;   // left to the readers, exactly as before (no new null contract here)
         var seen = new HashSet<int>();
         foreach (HarmonicComponent c in spectrum)
-            if (c is null)
-                // io3-012 (#335): a null component ("spectrum": [null]) threw a NullReferenceException here, inside the
-                // file reader's deserialisation; it is an argument error the reader reports as the file's data error.
-                throw new ArgumentException($"Harmonic source at bus {bus}: the spectrum holds a null component.", nameof(spectrum));
-            else if (!seen.Add(c.Order))
+            if (!seen.Add(c.Order))
                 throw new ArgumentException(
                     $"Harmonic source at bus {bus}: order {c.Order} appears more than once in the spectrum; give each order once "
                     + "(the injection reads one component per order).", nameof(spectrum));

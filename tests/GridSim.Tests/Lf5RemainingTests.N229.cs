@@ -76,7 +76,7 @@ public sealed partial class Lf5RemainingTests
         foreach (string csproj in new[]
         {
             RepoPath("src", "GridSim.Cli", "GridSim.Cli.csproj"), RepoPath("src", "GridSim.Web", "GridSim.Web.csproj"),
-            RepoPath("tests", "GridSim.Tests", "GridSim.Tests.csproj"),
+            RepoPath("src", "GridSim.Wpf", "GridSim.Wpf.csproj"), RepoPath("tests", "GridSim.Tests", "GridSim.Tests.csproj"),
         })
             Assert.Contains("<Content Include=\"..\\..\\data\\bundled.sha256\" Link=\"data\\bundled.sha256\"", File.ReadAllText(csproj), StringComparison.Ordinal);
     }

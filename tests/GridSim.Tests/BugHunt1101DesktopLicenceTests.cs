@@ -70,6 +70,8 @@ public sealed partial class BugHunt1101WebTests
     {
         Assert.Contains("Host.LoadReplay(s.ReplayDir!, _licence);", ReadRepo("src/GridSim.App/Run/RunViewModel.cs"), StringComparison.Ordinal);
         Assert.Contains("new BridgeSession(bridgeSettings, new BridgeDisplay(this), _licence);", ReadRepo("src/GridSim.App/Run/RunViewModel.cs"), StringComparison.Ordinal);
+        Assert.Contains("_host.LoadReplay(s.ReplayDir!, App.Licence);", ReadRepo("src/GridSim.Wpf/MainWindow.xaml.cs"), StringComparison.Ordinal);
+        Assert.Contains("BundledNetworks.IsShippedTopology(model, _bridgeCase)", ReadRepo("src/GridSim.Wpf/MainWindow.xaml.cs"), StringComparison.Ordinal);
         Assert.Contains("BundledNetworks.IsShippedTopology(model, _bridgeCase)", ReadRepo("src/GridSim.Ui/Hosting/BridgeSession.cs"), StringComparison.Ordinal);
     }
 }

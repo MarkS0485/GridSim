@@ -16,9 +16,6 @@ internal static class ResultDiffCommand
 {
     public const string Version = "gridsim-result-diff/1";
 
-    /// <summary>#711: the largest result document compared (the side-file trace limit, 512 MiB).</summary>
-    private const long MaxResultBytes = GridSim.Core.Security.SideFile.TraceMaxBytes;
-
     public static int Run(List<string> arguments)
     {
         if (!TryParse(arguments, out string a, out string b, out string? outPath, out int max))
@@ -31,9 +28,7 @@ internal static class ResultDiffCommand
             string pa = Path.GetFullPath(a), pb = Path.GetFullPath(b);
             if (outPath is not null && (File.Exists(Path.GetFullPath(outPath)) || Directory.Exists(Path.GetFullPath(outPath))))
                 throw new IOException("--out names an existing path; the diff is written only to a new file.");
-            // #711: each result is read through the side-file size bound (refused over the limit, never read whole first).
-            ResultDiffResult r = ResultDiff.Compare(GridSim.Core.Security.SideFile.ReadAllBytes(pa, MaxResultBytes, "result-diff first result"),
-                GridSim.Core.Security.SideFile.ReadAllBytes(pb, MaxResultBytes, "result-diff second result"), max);
+            ResultDiffResult r = ResultDiff.Compare(File.ReadAllBytes(pa), File.ReadAllBytes(pb), max);
             var sb = new StringBuilder();
             sb.Append("result-diff ").Append(Version).Append('\n');
             sb.Append("a  ").Append(pa).Append('\n').Append("b  ").Append(pb).Append('\n');

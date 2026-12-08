@@ -168,7 +168,7 @@ unchanged; only the inputs went from curated to sourced.
 
 The chain now reads, in full: **public settlement metering -> bounded lake
 ingestion (horizon-guarded, 7 d + 1 h) -> BMU->GSP crosswalk -> per-GSP measurement
-sets -> WLS state estimation (chi-square-gated, cross-checked to machine epsilon against
+sets -> WLS state estimation (chi-square-gated, cross-validated to machine epsilon against
 pandapower) -> a measured operating point -> a sourced event record -> a reproduced
 baseline -> unlocked counterfactuals.** Every arrow is code in this repository, every
 figure carries a provenance tag, and the one step that used to be curation

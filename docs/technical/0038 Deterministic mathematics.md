@@ -79,31 +79,10 @@ fused operation and no platform call gives exactly that.
 **Proof.** Java's `StrictMath` is defined by the specification as the results of FDLIBM 5.3, so it is an independent
 reference. `tools/strictmath/StrictMathVectors.java`, run on Eclipse Temurin 21.0.12.1, wrote
 `tests/GridSim.Tests/fixtures/strictmath/strictmath-vectors.txt`: explicit vectors for the special and boundary
-arguments of all 14 functions, and SHA-256 digests over 20,000 pseudo-random arguments per argument class (101 classes,
-2.02 million results). `FdlibmStrictMathVectorTests` regenerates the same arguments with an exact mirror of the Java
+arguments of all 14 functions, and SHA-256 digests over 20,000 pseudo-random arguments per argument class (about 1.1
+million results). `FdlibmStrictMathVectorTests` regenerates the same arguments with an exact mirror of the Java
 generator (SplitMix64 and plain IEEE arithmetic), evaluates `DetMath`, and requires every explicit result and every
 digest to match bit for bit.
-
-The digests come in stages, each a strict extension of the one before: the same 101 argument classes and the same
-SplitMix64 seeds, so the first 20,000 arguments of every class are the standard file's arguments.
-
-| Tier | Arguments per class | Results | Fixture | Runs |
-|---|---|---|---|---|
-| standard | 20,000 | 2.02 million | `strictmath-vectors.txt` | always, in the ordinary suite (`FdlibmStrictMathVectorTests`) |
-| extended | 100,000 | 10.1 million | `strictmath-vectors-extended.txt` | only with `GRIDSIM_MATH_TIER=extended` |
-| deep | 1,000,000 | 101 million | `strictmath-vectors-deep.txt` | only with `GRIDSIM_MATH_TIER=deep` |
-
-The extended and deep fixtures are made, not committed by default: on a box with a JDK and the .NET 10 SDK,
-`tools/strictmath/run-deep.sh extended` (or `deep`) runs `StrictMathVectors.java --tier <tier>` into the fixture,
-prints the time and the file's SHA-256, then runs `FdlibmStrictMathTierTests` with `GRIDSIM_MATH_TIER` set. With the
-variable unset or `standard`, or with the tier's fixture absent, that test is skipped with the reason. A tier fixture
-holds, per class, the whole-class digest and a chunk digest every 10,000 (extended) or 100,000 (deep) arguments
-(`c <fn> <classX> [<classY>] <seed> <start> <count> <sha256>`). The test evaluates the classes in parallel, each
-class sequentially with its own generator, so the outcome does not depend on the thread count or the machine; on a
-mismatch it names the class and the first divergent chunk, and prints the argument and `DetMath` result bits of that
-chunk's first arguments for comparison with Java by hand. To add a tier, add a row to `TIERS` in the generator and
-to `FdlibmStrictMathTierTests.Tiers`. The deep tier is also a natural workload for the planned `gridsim integrity`
-host check: a known-answer computation that shows whether a machine reproduces the exact digits.
 
 ### The canonical NaN
 
@@ -300,8 +279,7 @@ avx256 legs. macOS on Apple silicon (`macos-latest`), Linux ARM64 (`ubuntu-24.04
 | Invariant | Pinned by |
 |---|---|
 | Every `DetMath` function equals Java `StrictMath` bit for bit on the explicit special and boundary vectors | `FdlibmStrictMathVectorTests.Explicit_vectors_match_Java_StrictMath_bit_for_bit` |
-| ... and on the SHA-256 digests of 2.02 million pseudo-random results | `FdlibmStrictMathVectorTests.Pseudo_random_digests_match_Java_StrictMath_bit_for_bit` |
-| ... and, opt-in, on 10.1 million (extended) or 101 million (deep) results, a strict extension of the same classes and seeds | `FdlibmStrictMathTierTests.Tier_digests_match_Java_StrictMath_bit_for_bit` (skipped unless `GRIDSIM_MATH_TIER` names a tier whose fixture exists) |
+| ... and on the SHA-256 digests of about 1.1 million pseudo-random results | `FdlibmStrictMathVectorTests.Pseudo_random_digests_match_Java_StrictMath_bit_for_bit` |
 | `SinCos` halves are bit-identical to `Sin` and `Cos` | `FdlibmStrictMathVectorTests.SinCos_halves_are_bit_identical_to_Sin_and_Cos` |
 | The complex helpers are the documented formulas over the deterministic functions | `FdlibmStrictMathVectorTests.Complex_helpers_are_the_documented_formulas_over_the_deterministic_functions` |
 | No platform-dependent maths, fused multiply-add or horizontal vector reduction in Core, Gda, Gpu or the CLI outside the allowed arm | `DeterministicMathGuardTests.GridSim_Core_Gda_Gpu_and_Cli_call_no_platform_dependent_maths_outside_the_deterministic_module`, `The_scanner_sees_calls_it_must_see` |

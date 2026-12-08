@@ -37,14 +37,10 @@ public sealed record DynamicsAdaptiveRequest(AdaptiveOptions Options, double Cct
 public sealed record DynamicsAdaptiveEventComparison(string Event, string Source, double AdaptiveSeconds, double FixedStepAppliedSeconds,
     double QuantisationSeconds);
 
-/// <summary>One batch row of the adaptive companion run (same index and name as the fixed-step row).
-/// <para>#755 (deferred decision D2, P2): <paramref name="StayedInSynchronism"/> and <paramref name="MaxAngleSpreadDeg"/>
-/// are the metrics of ONE run, so they are null where no such run was evaluated: a CCT row (its verdict is the
-/// <paramref name="Cct"/> result's disposition, over many trial runs) and a row the engine refused. They used to read
-/// true and 0.0 on every CCT row, a false "in synchronism" beside an unstable CCT disposition.</para></summary>
+/// <summary>One batch row of the adaptive companion run (same index and name as the fixed-step row).</summary>
 public sealed record DynamicsAdaptiveRow(int Index, string Name, DynamicsCaseKind Kind, string Disposition, string? Reason,
     int AcceptedSteps, int RejectedSteps, long Evaluations, double MinStepSeconds, double MaxStepSeconds, int EventBisections,
-    bool? StayedInSynchronism, double? MaxAngleSpreadDeg, IReadOnlyList<AdaptiveAppliedEvent>? Events,
+    bool StayedInSynchronism, double MaxAngleSpreadDeg, IReadOnlyList<AdaptiveAppliedEvent>? Events,
     IReadOnlyList<DynamicsAdaptiveEventComparison>? Quantisation, IReadOnlyList<AdaptiveRelayRecord>? Relays,
     IReadOnlyList<double>? TimeSeconds, IReadOnlyList<DynamicsChannelTrace>? Channels, AdaptiveCct.Result? Cct)
 {
@@ -138,7 +134,7 @@ internal static class DynamicsAdaptiveRunner
     }
 
     private static DynamicsAdaptiveRow Failed(int index, DynamicsCaseRequest c, string disposition, string reason) =>
-        new(index, c.Name, c.Kind, disposition, reason, 0, 0, 0, 0.0, 0.0, 0, null, null, null, null, null, null, null, null);   // #755: not evaluated
+        new(index, c.Name, c.Kind, disposition, reason, 0, 0, 0, 0.0, 0.0, 0, false, 0.0, null, null, null, null, null, null);
 
     private static DynamicsAdaptiveRow EventRow(int index, DynamicsCaseRequest c, GridModel model, PowerFlowResult pf,
         IReadOnlyList<Dynamics.Models.SubtransientInit.MachineData> data, DynamicsStudyRequest request, IReadOnlyList<RmsEvent> events,
@@ -161,28 +157,24 @@ internal static class DynamicsAdaptiveRunner
             return Failed(index, c, DynamicsDisposition.Failed, "the adaptive engine refused the row: " + ex.Message);
         }
         AdaptiveSwingResult run = study.Run;
-        // #1269 (deferred decision D2): a tripped machine counts in the spread up to its trip and is left out after it (it was
-        // left out from t = 0), by the fixed-step rows' rule (DynamicsStudyRunner.LastConnectedSample).
-        var trips = new List<(int Slot, double AtSeconds)>(events.OfType<RmsGeneratorTrip>().Select(g => (slotOfGenerator[g.GeneratorIndex], g.AtSeconds)));
-        // RC5 stage 3: a unit its own relay disconnected leaves the spread too (none when unit relays are off), from its trip
-        // time when the record has one, else from the start as before.
+        var tripped = new HashSet<int>(events.OfType<RmsGeneratorTrip>().Select(g => slotOfGenerator[g.GeneratorIndex]));
+        // RC5 stage 3: a unit its own relay disconnected leaves the spread too (none when unit relays are off).
         if (run.UnitRelays is { } urs)
         {
             var slotByName = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int g = 0; g < model.Generators.Count; g++)
                 if (model.Generators[g].Name is { } gn && slotOfGenerator[g] >= 0) slotByName.TryAdd(gn, slotOfGenerator[g]);
             foreach (AdaptiveUnitRelayRecord ur in urs)
-                if (ur.Tripped && slotByName.TryGetValue(ur.Unit, out int us)) trips.Add((us, ur.TripSeconds ?? double.NegativeInfinity));
+                if (ur.Tripped && slotByName.TryGetValue(ur.Unit, out int us)) tripped.Add(us);
         }
         int real = study.Prepared.Machines.Count - (study.Prepared.IslandReferences?.Count ?? 0);
-        int[] lastConnected = DynamicsStudyRunner.LastConnectedSample(real, run.TimeSeconds, trips);
         double spread = 0.0;
         for (int k = 0; k < run.TimeSeconds.Count; k++)
         {
             double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
             for (int s = 0; s < real; s++)
             {
-                if (k > lastConnected[s]) continue;
+                if (tripped.Contains(s)) continue;
                 double d = run.DeltaRad[s][k];
                 if (!double.IsFinite(d)) { lo = double.NegativeInfinity; hi = double.PositiveInfinity; break; }
                 lo = Math.Min(lo, d); hi = Math.Max(hi, d);
@@ -232,10 +224,6 @@ internal static class DynamicsAdaptiveRunner
         else if (!(spread <= request.Criteria.MaxAngleSpreadDeg))
         { disposition = DynamicsDisposition.Unstable; reason = $"rotor angle spread {spread.ToString("R", CultureInfo.InvariantCulture)} deg exceeds {request.Criteria.MaxAngleSpreadDeg.ToString("R", CultureInfo.InvariantCulture)} deg"; }
         else disposition = DynamicsDisposition.Stable;
-        // #753: a run that stopped before the requested duration (a unit trip would have left no machine) has not shown
-        // stability over the study window: it is INCOMPLETE with the stop reason, never STABLE. An unstable verdict stands.
-        if (disposition == DynamicsDisposition.Stable && run.StopReason is not null)
-        { disposition = DynamicsDisposition.Incomplete; reason = "the run stopped before the end of the study: " + run.StopReason; }
         return new DynamicsAdaptiveRow(index, c.Name, c.Kind, disposition, reason, run.AcceptedSteps, run.RejectedSteps, run.Evaluations,
             run.MinStepSeconds, run.MaxStepSeconds, run.EventBisections, run.StayedInSynchronism, spread, run.Events, comparison, run.Relays,
             run.TimeSeconds, list, null)
@@ -254,7 +242,7 @@ internal static class DynamicsAdaptiveRunner
         {
             AdaptiveCct.Result r = RmsTransientStability.StudyCctAdaptive(model, pf, data, q.FaultBus, trips.Select(t => t.Branch).ToList(), q.OnsetSeconds,
                 q.MaxClearingSeconds, a.CctToleranceSeconds, a.Options, null, RmsTransientStability.PostClearWindowSeconds, request.Criteria.SlipLimitRad);
-            return new DynamicsAdaptiveRow(index, c.Name, c.Kind, r.Disposition, null, 0, 0, 0, 0.0, 0.0, 0, null, null, null, null, null, null, null, r);   // #755: no single run
+            return new DynamicsAdaptiveRow(index, c.Name, c.Kind, r.Disposition, null, 0, 0, 0, 0.0, 0.0, 0, true, 0.0, null, null, null, null, null, r);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {

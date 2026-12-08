@@ -73,9 +73,7 @@ public static class FaultLevelUnderOutage
             ika[s] = a; ipu[s] = p;
         }
         if (maxDegreeOfParallelism == 1) for (int s = 0; s < states; s++) Evaluate(s);
-        // #151 protection-010: a failing state throws the same exception (the lowest failing state's) as the serial loop,
-        // not an AggregateException.
-        else GridSim.Core.Numerics.DeterministicParallel.For(states, new ParallelOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism }, Evaluate);
+        else Parallel.For(0, states, new ParallelOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism }, Evaluate);
 
         var rows = new List<FaultLevelBusRow>(faultBuses.Length);
         for (int b = 0; b < faultBuses.Length; b++)
