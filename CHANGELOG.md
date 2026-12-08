@@ -14130,6 +14130,8 @@ exit-code claims and the QSTS digest claim are judged as any other.
   RC-6.
 - The build box's test-run logs (`buildbox/test-runs/`) leave the repository and are ignored: they are internal run
   records with local paths. `Run-TestSlices.ps1` no longer falls back to a local logs folder.
+- Docs: manual ch. 19 started a line with `<address>`, which the docs site read as an HTML block, so the rest of
+  the chapter lost its headings and the strict site build failed with 251 broken anchors; the line is rewrapped.
 - Docs: manual ch. 28 named `gpucheck`'s `built:` line with a backspace control character in place of the "b",
   which broke the user-manual PDF build; it reads `built:`.
 - Docs: manual ch. 41, "Not in this version", no longer lists job priorities, which 2.1.184 added (`submit

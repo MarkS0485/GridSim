@@ -2957,8 +2957,8 @@ Exit 3: a job that failed or was cancelled (`status`, `submit --wait`), or a `fe
 
 The server: `GridSim.Compute.Server --data <dir> [--listen 127.0.0.1:8470] [--allow-lan] [--lease-seconds 120]
 [--attempts 3] [--audit-log <file>] [--require-class] [--commission-gap-seconds 3600] [--class-days 90]
-[--allow-unsupported-build]`, and once per site `GridSim.Compute.Server --data <dir> --init-pki --hosts
-<address>[,...]`. `--require-class` leases work only to hosts holding an unexpired bit-identity class for the job's build
+[--allow-unsupported-build]`, and once per site
+`GridSim.Compute.Server --data <dir> --init-pki --hosts <address>[,...]`. `--require-class` leases work only to hosts holding an unexpired bit-identity class for the job's build
 and .NET major. A class is earned by two passing commissioning sessions `--commission-gap-seconds` apart and lasts
 `--class-days`. `--allow-unsupported-build` lets a development build earn a class: development pools only.
 
