@@ -240,17 +240,17 @@ public static class BoundedSimplex
             throw new ArgumentException($"BoundedSimplex: inconsistent sizes (A {m} x {n}, b {b.Length}, c {c.Length}, lo {lo.Length}, hi {hi.Length}).");
         for (int i = 0; i < m; i++)
         {
-            if (!double.IsFinite(b[i])) throw new ArgumentException($"BoundedSimplex: b[{i}] = {b[i]} is not finite.", nameof(b));
+            if (!double.IsFinite(b[i])) throw new ArgumentException(FormattableString.Invariant($"BoundedSimplex: b[{i}] = {b[i]} is not finite."), nameof(b));
             for (int j = 0; j < n; j++)
-                if (!double.IsFinite(a[i, j])) throw new ArgumentException($"BoundedSimplex: A[{i},{j}] = {a[i, j]} is not finite.", nameof(a));
+                if (!double.IsFinite(a[i, j])) throw new ArgumentException(FormattableString.Invariant($"BoundedSimplex: A[{i},{j}] = {a[i, j]} is not finite."), nameof(a));
         }
         for (int j = 0; j < n; j++)
         {
-            if (!double.IsFinite(c[j])) throw new ArgumentException($"BoundedSimplex: c[{j}] = {c[j]} is not finite.", nameof(c));
+            if (!double.IsFinite(c[j])) throw new ArgumentException(FormattableString.Invariant($"BoundedSimplex: c[{j}] = {c[j]} is not finite."), nameof(c));
             if (double.IsNaN(lo[j]) || double.IsNaN(hi[j]))
                 throw new ArgumentException($"BoundedSimplex: variable {j} has a NaN bound.", nameof(lo));
             if (lo[j] > hi[j])
-                throw new ArgumentException($"BoundedSimplex: variable {j} has lo {lo[j]} above hi {hi[j]}.", nameof(lo));
+                throw new ArgumentException(FormattableString.Invariant($"BoundedSimplex: variable {j} has lo {lo[j]} above hi {hi[j]}."), nameof(lo));
             if (double.IsPositiveInfinity(lo[j]) || double.IsNegativeInfinity(hi[j]))
                 throw new ArgumentException($"BoundedSimplex: variable {j} has a bound that admits no finite value.", nameof(lo));
         }

@@ -13,6 +13,15 @@
     <ProjectReference Include="..\GridSim.Core\GridSim.Core.csproj" />
   </ItemGroup>
 
+  <!-- accel-tier: GridSim.Drivers (user-space access to the stock GPU drivers: probe, streams, events, pinned memory,
+       NVML, HIP) is compiled INTO this assembly rather than referenced. The CLI's GridSim assemblies must stay exactly
+       gridsim + Core + Gda + Gpu, with Gpu referencing Core only, so the telemetry guard's start-up list covers every
+       GridSim assembly the CLI loads (TelemetryGuardAllAppsTests). The Drivers project keeps the sources and still
+       builds on its own. -->
+  <ItemGroup>
+    <Compile Include="..\GridSim.Drivers\**\*.cs" Exclude="..\GridSim.Drivers\obj\**;..\GridSim.Drivers\bin\**" LinkBase="Drivers" />
+  </ItemGroup>
+
   <!-- GR-471: the test project reaches the timed driver-probe seam (GpuContext.ProbeWithTimeout). -->
   <ItemGroup>
     <InternalsVisibleTo Include="GridSim.Tests" />

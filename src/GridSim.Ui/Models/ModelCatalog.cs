@@ -37,7 +37,12 @@ public sealed record ModelSource(
     }
 
     /// <summary>True when two sources read the same model (same <see cref="Key"/>).</summary>
-    public bool SameSourceAs(ModelSource other) => string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase);
+    /// <remarks>#1290: a path compares as the file system does (ignoring case on Windows, exactly elsewhere, the Core
+    /// FilePathComparison rule), so two folders differing only in case on Linux are two sources; a bridge URL compares
+    /// ignoring case, as before.</remarks>
+    public bool SameSourceAs(ModelSource other) =>
+        string.Equals(Key, other.Key, Bridge is not null || other.Bridge is not null
+            ? StringComparison.OrdinalIgnoreCase : GridSim.Core.IO.Json.FilePathComparison.Comparison);
 }
 
 /// <summary>
@@ -95,13 +100,12 @@ public static class ModelCatalog
         // Committed MATPOWER .m libraries (PEGASE / RTS / NESTA / classic IEEE / benchmarks).
         string matpower = Path.Combine(baseDir, "data", "matpower");
         if (Directory.Exists(matpower))
-            foreach (string f in Directory.EnumerateFiles(matpower, "*.m", SearchOption.AllDirectories)
-                                          .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ThenBy(f => f, StringComparer.Ordinal))
+            foreach (string f in MatpowerFiles(matpower, skipped))
                 list.Add(new ModelSource(
                     $"MATPOWER  {Path.GetFileNameWithoutExtension(f)}", Path.GetDirectoryName(f)!, f));
 
         // Pre-solved runs (transient / gda-replay exports) under any nearby results/ folder.
-        var seenRuns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenRuns = new HashSet<string>(GridSim.Core.IO.Json.FilePathComparison.Comparer);   // #1290
         foreach (string root in NamedDirsUp(baseDir, "results"))
             foreach (string sub in DirectoryScan.Subdirectories(root, skipped))
                 // IsRunDirectory lists sub/exports, which can itself be unreadable: probe it under the guard too.
@@ -211,8 +215,8 @@ public static class ModelCatalog
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(skipped);
         var found = new List<ModelSource>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(GridSim.Core.IO.Json.FilePathComparison.Comparer);          // #1290
+        var seenFolders = new HashSet<string>(GridSim.Core.IO.Json.FilePathComparison.Comparer);
         foreach (string root in roots)
         {
             if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;   // Directory.Exists never throws
@@ -271,7 +275,25 @@ public static class ModelCatalog
             if (info.Length > V2ManifestMaxBytes)
                 return $"not read: {info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)} bytes is more than a case manifest's "
                     + $"{V2ManifestMaxBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)}-byte limit";
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path),
+            // #952: the read itself is held to the probe limit (a file that grew since the length check is refused too).
+            string text;
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var held = new MemoryStream())
+            {
+                var chunk = new byte[81920];
+                int got;
+                while ((got = fs.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    if (held.Length + got > V2ManifestMaxBytes)
+                        return $"not read: {(held.Length + got).ToString(System.Globalization.CultureInfo.InvariantCulture)} bytes is more than a case manifest's "
+                            + $"{V2ManifestMaxBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)}-byte limit";
+                    held.Write(chunk, 0, got);
+                }
+                held.Position = 0;
+                using var sr = new StreamReader(held, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                text = sr.ReadToEnd();
+            }
+            using var doc = System.Text.Json.JsonDocument.Parse(text,
                 new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
             System.Text.Json.JsonElement top = doc.RootElement;
             if (top.ValueKind != System.Text.Json.JsonValueKind.Object) return "not a v2 case manifest: the top level is not a JSON object";
@@ -296,6 +318,32 @@ public static class ModelCatalog
     public static ModelSource ReplaySource(string dir) =>
         new($"Replay  {Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}",
             dir, ReplayDir: dir);
+
+    /// <summary>
+    /// #530: every <c>.m</c> file under the MATPOWER library, in the order the recursive listing gave (case-insensitive,
+    /// then exact ordinal), walked folder by folder through <see cref="DirectoryScan"/>: a subfolder that cannot be read
+    /// (access denied, removed mid-scan) is skipped and recorded in <paramref name="skipped"/>, as the other roots are,
+    /// instead of ending the whole scan.
+    /// </summary>
+    private static List<string> MatpowerFiles(string root, ICollection<string> skipped)
+    {
+        var files = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            string dir = pending.Pop();
+            try { files.AddRange(Directory.EnumerateFiles(dir, "*.m").ToList()); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                skipped.Add($"{dir}: {ex.Message}");
+            }
+            // The recursive listing this replaces did not descend into links or junctions; neither does this walk.
+            foreach (string sub in DirectoryScan.Subdirectories(dir, skipped))
+                if (!DirectoryScan.Probe(sub, d => (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0, skipped)) pending.Push(sub);
+        }
+        return files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ThenBy(f => f, StringComparer.Ordinal).ToList();
+    }
 
     /// <summary>Walk up from the app folder looking for a <c>gda-out</c> directory (handles bin/ vs repo root).</summary>
     private static IEnumerable<string> GdaOutDirs(string baseDir) => NamedDirsUp(baseDir, "gda-out");

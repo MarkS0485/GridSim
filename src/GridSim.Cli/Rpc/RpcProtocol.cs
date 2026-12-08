@@ -12,6 +12,15 @@ internal static class RpcProtocol
     /// <summary>The protocol label of level 2.</summary>
     public const string Label2 = "gridsim-rpc/2";
 
+    /// <summary>#443: the protocol label of <c>--protocol jsonrpc</c>, the JSON-RPC 2.0 framing of the level 2 operations.</summary>
+    public const string LabelJsonRpc = "jsonrpc-2.0";
+
+    /// <summary>#443: the internal level number of <c>--protocol jsonrpc</c>.</summary>
+    public const int LevelJsonRpc = 3;
+
+    /// <summary>The operation level a protocol level serves: <c>jsonrpc</c> serves the level 2 operations.</summary>
+    public static int OperationLevel(int level) => level == LevelJsonRpc ? 2 : level;
+
     /// <summary>The operations level 2 adds, in the order hello lists them after the level 1 operations. A separate array, so
     /// the pinned level 1 <c>Operations</c> text is untouched. RC5 WP15: <c>add</c> {handle, kind, key, values} and
     /// <c>delete</c> {handle, kind, key, cascade?} add and delete elements; hello lists them last.</summary>
@@ -34,5 +43,5 @@ internal static class RpcProtocol
     internal static readonly string[] GeneratorSolvedAttributes = ["p_solved_mw", "q_solved_mvar"];
 
     /// <summary>The label a session of <paramref name="level"/> carries.</summary>
-    public static string Label(int level) => level == 2 ? Label2 : RpcCommand.Protocol;
+    public static string Label(int level) => level == LevelJsonRpc ? LabelJsonRpc : level == 2 ? Label2 : RpcCommand.Protocol;
 }

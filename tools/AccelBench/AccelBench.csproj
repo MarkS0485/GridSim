@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- experiment/accel-tier: the measurement harness for rented GPU boxes (HyperStack: A4000, A6000, A100, H100, B100...).
+       Kept out of the gridsim CLI on purpose: the branch is an experiment and may be scrapped, and a CLI verb carries
+       the help and manual contracts. Run it with: dotnet run (Release, project tools/AccelBench), then the command and its arguments
+       (probe | pairscreen; see Program.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GridSim.Core\GridSim.Core.csproj" />
+    <!-- GridSim.Drivers comes compiled into GridSim.Gpu (see its csproj); a second reference would duplicate its types. -->
+    <ProjectReference Include="..\..\src\GridSim.Gpu\GridSim.Gpu.csproj" />
+  </ItemGroup>
+
+</Project>

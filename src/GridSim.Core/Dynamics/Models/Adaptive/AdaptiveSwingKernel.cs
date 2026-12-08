@@ -53,6 +53,7 @@ public sealed class StageListTopology : IAdaptiveTopology
     private readonly List<(double At, IRmsNetwork Network, string Description)> _stages;
     private readonly Func<int, IRmsNetwork>? _trip;
     private readonly bool[] _out;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<bool> _outView;   // #1292: the only view handed out
 
     /// <summary>Create the topology; <paramref name="stages"/> must be in ascending time order.</summary>
     public StageListTopology(IRmsNetwork initial, IEnumerable<(double At, IRmsNetwork Network, string Description)> stages,
@@ -62,6 +63,7 @@ public sealed class StageListTopology : IAdaptiveTopology
         _stages = stages.ToList();
         _trip = relayTrip;
         _out = new bool[machines];
+        _outView = Array.AsReadOnly(_out);
         for (int i = 1; i < _stages.Count; i++)
             if (!(_stages[i].At > _stages[i - 1].At)) throw new ArgumentException("Stage times must be strictly ascending.", nameof(stages));
     }
@@ -84,7 +86,9 @@ public sealed class StageListTopology : IAdaptiveTopology
         _trip?.Invoke(branchIndex) ?? throw new InvalidOperationException("This topology has no relay trip handler.");
 
     /// <inheritdoc/>
-    public IReadOnlyList<bool> MachineOut => _out;
+    /// <remarks>#1292: a read-only view of the mask (it used to be the array itself, which a caller could cast back and
+    /// write, taking machines out of the swing solution without a trip).</remarks>
+    public IReadOnlyList<bool> MachineOut => _outView;
 }
 
 /// <summary>One event as the adaptive run applied it. <see cref="Source"/> is <c>scheduled</c> or <c>relay</c>.</summary>
@@ -209,6 +213,9 @@ public static class AdaptiveSwingKernel
             if (!(p.H[i] > 0.0) || !double.IsFinite(p.H[i])) throw new ArgumentOutOfRangeException(nameof(p), $"H[{i}] must be finite and > 0.");
         if (!(p.DurationSeconds > 0.0) || !double.IsFinite(p.DurationSeconds)) throw new ArgumentOutOfRangeException(nameof(p), "The duration must be positive and finite.");
         if (!(p.F0 > 0.0) || !double.IsFinite(p.F0)) throw new ArgumentOutOfRangeException(nameof(p), "The nominal frequency must be positive and finite.");
+        // #640: an infinite (or NaN) slip limit let every finite rotor separation pass the synchronism test.
+        if (!(p.SlipLimitRad > 0.0) || !double.IsFinite(p.SlipLimitRad))
+            throw new ArgumentOutOfRangeException(nameof(p), p.SlipLimitRad, "The slip limit must be a finite angle above 0 rad.");
         p.Options.Validate();
         IRmsNetwork initial = p.Topology.Initial;
         if (initial.Machines != n || initial.Converters != 0)
@@ -443,7 +450,8 @@ public static class AdaptiveSwingKernel
                 continue;
             }
             accepted++;
-            minUsed = Math.Min(minUsed, hTry); maxUsed = Math.Max(maxUsed, hTry);
+            // dynamics-022 (#184): the step statistics are those of the step that advanced the state; an interior relay event
+            // cuts it to first.Hi - now (recorded there), so they are updated only once that is decided.
 
             // Relay events strictly inside the step (RC5: and unit relay events, numbered after the devices).
             if (nd > 0 || nu > 0)
@@ -519,6 +527,8 @@ public static class AdaptiveSwingKernel
                 if (interior.Count > 0)
                 {
                     var first = interior[0];
+                    double taken = first.Hi - now;
+                    minUsed = Math.Min(minUsed, taken); maxUsed = Math.Max(maxUsed, taken);
                     ctl.Step(sys, now, y, first.Hi - now, yEvt);
                     Array.Copy(yEvt, y, dim);
                     now = first.Hi;
@@ -530,6 +540,7 @@ public static class AdaptiveSwingKernel
                 }
             }
 
+            minUsed = Math.Min(minUsed, hTry); maxUsed = Math.Max(maxUsed, hTry);
             now = landsOnBoundary ? boundary : now + hTry;
             Array.Copy(yNew, y, dim);
             if (stageIdx < sched.Count && now == sched[stageIdx])

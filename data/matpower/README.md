@@ -4,7 +4,7 @@ Standard power-system test cases in MATPOWER `.m` format, parsed by
 `GridSim.Core.IO.Matpower.MatpowerParser`. Small classic cases are also embedded in
 `GridSim.Core` and exposed through `IeeeCases` (Case14 ... Case300, Case24Rts, CigreMv);
 the larger libraries are discovered from this folder by the CLI (`gridsim <file>.m`,
-`gridsim bench`) and the WPF source picker.
+`gridsim bench`) and the desktop source picker.
 
 ## Layout & provenance
 

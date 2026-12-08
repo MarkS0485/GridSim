@@ -197,7 +197,7 @@ internal static class BadDataAnalysis
                 }
                 if (max <= floor)
                     throw new InvalidOperationException(
-                        $"Near-singular gain matrix in residual-covariance factorization (pivot {max:E3} at column {k}).");
+                        FormattableString.Invariant($"Near-singular gain matrix in residual-covariance factorization (pivot {max:E3} at column {k})."));
                 _pivot[k] = p;
                 if (p != k)
                     for (int j = 0; j < n; j++)

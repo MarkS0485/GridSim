@@ -55,9 +55,10 @@ public static class ScadaThresholds
     public static double FreqAlarmHighHz(double nominalHz) => GridSim.Core.Dynamics.FrequencyBands.GbEdgeAbout(FreqOperationalHighHz, nominalHz);
 
     /// <summary>True when <paramref name="frequencyHz"/> is outside the SCADA alarm band about <paramref name="nominalHz"/>
-    /// (edges inclusive, in band). At 50 Hz this is exactly the old test against the two constants.</summary>
+    /// (edges inclusive, in band). At 50 Hz this is exactly the old test against the two constants. A NaN reading is an
+    /// alarm (#1455): it is not a measurement in band, and both comparisons used to be false for it.</summary>
     public static bool IsFrequencyAlarm(double frequencyHz, double nominalHz) =>
-        frequencyHz < FreqAlarmLowHz(nominalHz) || frequencyHz > FreqAlarmHighHz(nominalHz);
+        double.IsNaN(frequencyHz) || frequencyHz < FreqAlarmLowHz(nominalHz) || frequencyHz > FreqAlarmHighHz(nominalHz);
 
     /// <summary>The alarm band as the consoles print it: "49.9-50.1" at 50 Hz, "59.9-60.1" at 60 Hz.</summary>
     public static string FreqAlarmBandText(double nominalHz) =>

@@ -32,7 +32,7 @@ public sealed record HarmonicSourceSet
     // metadata alone would not). Internal, not private, so JsonSourceGenEquivalenceTests uses this very instance.
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -100,6 +100,19 @@ public sealed record HarmonicSourceSet
         // A JSON null for "sources" replaces the non-nullable default; Validate and Save would then fail on it.
         if ((object?)s.Sources is null)
             throw new InvalidDataException($"'{path}': \"sources\" is null; it must be a list (it may be empty).");
+        // io3-012 (#335): a null source ("sources": [null]) or a null spectrum reached Validate, which threw a
+        // NullReferenceException on it; each is refused here, naming its index.
+        for (int i = 0; i < s.Sources.Count; i++)
+        {
+            if (s.Sources[i] is null)
+                throw new InvalidDataException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"'{path}': source #{i} is null."));
+            if ((object?)s.Sources[i].Spectrum is null)
+                throw new InvalidDataException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"'{path}': source #{i} (bus {s.Sources[i].Bus}) has a null \"spectrum\"; it must be a list."));
+            // #1351: the enum reader also takes an integer, so an undefined tag (99) loaded and, matching neither measured
+            // tag, skipped the measured-data date check below.
+            if (!Enum.IsDefined(s.Sources[i].Provenance))
+                throw new InvalidDataException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"'{path}': source #{i} (bus {s.Sources[i].Bus}) carries provenance {(int)s.Sources[i].Provenance}, which is not a defined tag."));
+        }
         // D-DOC-061 (October 2026, best judgement recorded in the doc3 notes): the guard used to run only "when takenUtc
         // is present", so an undated set of MEASURED spectra loaded with no horizon check. A harmonic set has two kinds
         // of source, and the rule follows them:
@@ -113,7 +126,9 @@ public sealed record HarmonicSourceSet
                 $"harmonic source set '{path}' (it holds measured spectra, provenance Recorded or DerivedFromRecorded)", "takenUtc");
         if (s.TakenUtc is DateTime taken)
             ForwardInferenceGuard.RejectFuture(taken, utcNow, "harmonic source set");
-        return s;
+        // io3-017: a stamp written with an offset is held as UTC (see MeasurementSet.Load), so Save writes the same bytes
+        // on every host. A 'Z' or naive stamp is unchanged.
+        return s.TakenUtc is { Kind: DateTimeKind.Local } local ? s with { TakenUtc = local.ToUniversalTime() } : s;
     }
 
     public void Save(string path)

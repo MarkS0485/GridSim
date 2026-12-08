@@ -59,7 +59,9 @@ public static class DynamicsStudyRunner
         {
             if (c.Kind == DynamicsCaseKind.Events)
             {
-                resolvedCases.Add(c.Events!.Select((e, i) => Resolve(raw, e, $"case '{c.Name}' event {i + 1}")).ToList());
+                List<ResolvedEvent> resolved = c.Events!.Select((e, i) => Resolve(raw, e, $"case '{c.Name}' event {i + 1}")).ToList();
+                CheckEvents(model, c, resolved);   // bug #384: every rule the request decides, before any work
+                resolvedCases.Add(resolved);
                 resolvedTrips.Add(null);
             }
             else
@@ -138,13 +140,19 @@ public static class DynamicsStudyRunner
 
         // 2. Model coverage.
         // RC5 WP23: IEC 61400 units are bound by the coverage builder (none on every existing request: the historical call).
+        // Bug #386: with user or plug-in models the coverage is built under LeaveOut (the policy changes only whether the
+        // machine data comes back), so the overlay can bind a model that replaces the very record that blocked the coverage;
+        // the request's own policy is applied to the verdict re-derived after the overlay. Without them: the historical call.
+        bool assigned = request.UserModels is { Count: > 0 } || request.PluginModels is { Count: > 0 };
+        DynamicsUnmodelledPolicy buildPolicy = assigned ? DynamicsUnmodelledPolicy.LeaveOut : request.Initialisation.Unmodelled;
         DynamicsModelBinding binding = request.Iec61400Units is { Count: > 0 } iecUnits
-            ? DynamicsModelCoverage.Build(raw, request.DyrText, request.DyrName, request.SchemasDir, request.Initialisation.Unmodelled, iecUnits)
-            : DynamicsModelCoverage.Build(raw, request.DyrText, request.DyrName, request.SchemasDir, request.Initialisation.Unmodelled);
+            ? DynamicsModelCoverage.Build(raw, request.DyrText, request.DyrName, request.SchemasDir, buildPolicy, iecUnits)
+            : DynamicsModelCoverage.Build(raw, request.DyrText, request.DyrName, request.SchemasDir, buildPolicy);
         // R4-08: declarative user models bound to machines (additive; absent for every existing request).
         if (request.UserModels is { Count: > 0 } userModels && request.PluginModels is not { Count: > 0 }) binding = UserModelOverlay.Apply(raw, binding, userModels);
         // RC5 WP12: plug-in models by the same route, after the declarative ones (absent for every existing request).
         else if (request.PluginModels is { Count: > 0 } pluginModels) binding = UserModelOverlay.ApplyAll(raw, binding, request.UserModels, pluginModels);
+        if (assigned) binding = UserModelOverlay.ApplyPolicy(binding, request.Initialisation.Unmodelled);
         // RC5 WP32: the injection, machine and load models are named in the coverage notes (absent for every existing request).
         if (request.DeviceModels is { Count: > 0 } deviceNotes && binding.Set is not null)
             binding = new DynamicsModelBinding(binding.Report with { ReaderNotes = binding.Report.ReaderNotes.Concat(deviceNotes.Select(a => a.Note)).ToList() }, binding.Set);
@@ -260,7 +268,8 @@ public static class DynamicsStudyRunner
         if (request.MaxParallelism <= 1)
             for (int i = 0; i < n; i++) RunRow(i);
         else
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
+            // #240 analysis-019: a row's exception escapes as itself (the lowest failing row's), as in serial mode.
+            GridSim.Core.Numerics.DeterministicParallel.For(n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
 
         // 6. Aggregate.
         DynamicsStudyResult aggregated = Aggregate(request, coverage, engine, init, results.Select(r => r!).ToList());
@@ -335,7 +344,8 @@ public static class DynamicsStudyRunner
         if (request.MaxParallelism <= 1)
             for (int i = 0; i < n; i++) RunRow(i);
         else
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
+            // #240 analysis-019: a row's exception escapes as itself (the lowest failing row's), as in serial mode.
+            GridSim.Core.Numerics.DeterministicParallel.For(n, new ParallelOptions { MaxDegreeOfParallelism = request.MaxParallelism }, RunRow);
 
         var trips = new List<DynamicsFullModelUnitTrip>();
         foreach (DynamicsFullModelUnitRelayRow r in rows.Select(x => x!))
@@ -482,6 +492,13 @@ public static class DynamicsStudyRunner
                 foreach (DynamicsEventRequest e in c.Events)
                     if (e is null || !double.IsFinite(e.AtSeconds) || !(e.AtSeconds > 0.0) || e.AtSeconds > r.DurationSeconds)
                         throw new InvalidDataException($"case '{c.Name}': every event time must be finite, after 0 s and within the duration.");
+                // #758: on the plain fixed step the RMS engine refuses an event within its stage tolerance of t = 0; that is
+                // refused here, before any row work, instead of as a FAILED row after the power flow.
+                if (r.StepSchedule is null && r.ErrorControl is null)
+                    foreach (DynamicsEventRequest e in c.Events)
+                        if (!(e.AtSeconds > r.StepSeconds * MultiMachineSubtransient.StageTimeToleranceSteps))
+                            throw new InvalidDataException(FormattableString.Invariant(
+                                $"case '{c.Name}': the {e.Kind} event at {e.AtSeconds:R} s is within the stage tolerance of t = 0 ({r.StepSeconds * MultiMachineSubtransient.StageTimeToleranceSteps:R} s); the run starts from the solved, undisturbed state."));
                 if (r.StepSchedule is { } schedule)
                     foreach (DynamicsEventRequest e in c.Events)
                     {
@@ -625,6 +642,35 @@ public static class DynamicsStudyRunner
         if (matches.Count > 1) throw new InvalidDataException($"{what}: {id} matches {matches.Count} records of the RAW case; it is ambiguous.");
         if (!raw.Model.Branches[matches[0]].InService) throw new InvalidDataException($"{what}: {id} is out of service in the RAW case.");
         return matches[0];
+    }
+
+    /// <summary>
+    /// Bug #384: the event rules an events row decides by itself, checked at resolve time so an invalid row is an input
+    /// error before any work (the class contract, step 1), not a FAILED row after the power flow and the no-event run.
+    /// First each event's own fields (a lineFault <c>fraction</c> strictly between 0 and 1, <c>rPu</c> finite and 0 or
+    /// above, <c>xPu</c> finite), named by the event's number in the row and its field; then the engine's model-only walk
+    /// of the list (<see cref="RmsTransientStability.CheckEventList"/>: a fault on a bus already faulted, a clearance with no
+    /// fault in place, a line fault on a tripped or faulted branch, an earth fault the model cannot represent, two
+    /// unbalanced faults at once, a trip of a tripped branch, a reclose of a branch not tripped, a zero load step), whose
+    /// message names the event as <c>events[i]</c> (its place in the row's JSON array). Machine trips are left to the run
+    /// (they depend on the bound machines and the solved fleet). Changes nothing for a valid row.
+    /// </summary>
+    private static void CheckEvents(GridModel model, DynamicsCaseRequest c, IReadOnlyList<ResolvedEvent> events)
+    {
+        static string F(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+        for (int i = 0; i < events.Count; i++)
+        {
+            DynamicsEventRequest e = events[i].Request;
+            string what = $"case '{c.Name}' event {i + 1} ({KindName(e.Kind)})";
+            if (e.Fraction is double d && !(d > 0.0 && d < 1.0))
+                throw new InvalidDataException($"{what}: fraction {F(d)} must lie strictly between 0 and 1 (a fault at an end of the line is a sequenceFault at that bus).");
+            if (e.FaultRPu is double rr && (!double.IsFinite(rr) || rr < 0.0))
+                throw new InvalidDataException($"{what}: rPu {F(rr)} must be a finite fault resistance, 0 or above.");
+            if (e.FaultXPu is double xx && !double.IsFinite(xx))
+                throw new InvalidDataException($"{what}: xPu {F(xx)} must be a finite fault reactance.");
+        }
+        try { RmsTransientStability.CheckEventList(model, events.Select(x => x.Engine).ToList()); }
+        catch (ArgumentException ex) { throw new InvalidDataException($"case '{c.Name}': {ex.Message}"); }
     }
 
     private static ResolvedEvent Resolve(PsseParseResult raw, DynamicsEventRequest e, string what)
@@ -936,6 +982,36 @@ public static class DynamicsStudyRunner
         return row;
     }
 
+    /// <summary>
+    /// #1269: per machine slot (0 .. <paramref name="real"/> - 1), the last sample index at which the machine is still
+    /// connected for the angle-spread criterion: <see cref="int.MaxValue"/> for a machine never tripped; for a tripped one,
+    /// the first sample at which the kernel treats the trip as reached (<c>t + StageTimeToleranceSteps * step &gt;= trip
+    /// time</c>, the kernel's "reached" rule; the rotor angle there is still the pre-trip one) and nothing after it; -1
+    /// (left out at every sample) for a trip whose time is not known (negative infinity). Slots outside the range are
+    /// ignored; the earliest trip of a slot wins.
+    /// </summary>
+    internal static int[] LastConnectedSample(int real, IReadOnlyList<double> time, IEnumerable<(int Slot, double AtSeconds)> trips)
+    {
+        var last = new int[Math.Max(0, real)];
+        Array.Fill(last, int.MaxValue);
+        foreach ((int slot, double at) in trips)
+        {
+            if (slot < 0 || slot >= last.Length) continue;
+            int k = -1;
+            if (!double.IsNegativeInfinity(at))
+            {
+                k = int.MaxValue;
+                for (int j = 0; j < time.Count; j++)
+                {
+                    double step = j + 1 < time.Count ? time[j + 1] - time[j] : j > 0 ? time[j] - time[j - 1] : 0.0;
+                    if (time[j] + step * MultiMachineSubtransient.StageTimeToleranceSteps >= at) { k = j; break; }
+                }
+            }
+            last[slot] = Math.Min(last[slot], k);
+        }
+        return last;
+    }
+
     /// <summary>WP21: the applied events of a step-schedule run (the kernel's stage rule, on each step's own length).</summary>
     private static IReadOnlyList<DynamicsAppliedEvent> AppliedScheduled(IReadOnlyList<ResolvedEvent> events, RmsStepSchedule schedule, double duration)
     {
@@ -961,19 +1037,22 @@ public static class DynamicsStudyRunner
     private static DynamicsCaseResult JudgeEventRow(Context ctx, int index, DynamicsCaseRequest c, IReadOnlyList<ResolvedEvent> events,
         IReadOnlyList<DynamicsAppliedEvent>? applied, RmsTransientStability.ObservedStudy run, DynamicsStepControlEvidence? stepControl)
     {
-        // Angle spread over the connected real machines (a tripped machine is left out of the spread from the start).
-        var tripped = new HashSet<int>(events.Where(e => e.TrippedSlotGenerator is int).Select(e => ctx.SlotOfGenerator[e.TrippedSlotGenerator!.Value]));
+        // Angle spread over the connected real machines. #1269 (deferred decision D2): a tripped machine is connected up to
+        // its trip, so it counts at every sample up to the one at which the kernel applies the trip and is left out after
+        // it (it used to be left out from t = 0, so a spread exceeded before the trip could pass).
         SubtransientInit.Prepared p = run.Prepared;
         int real = p.Machines.Count - (p.IslandReferences?.Count ?? 0);
         var traces = run.Result.Machines;
         IReadOnlyList<double> time = traces[0].TimeSeconds;
+        int[] lastConnected = LastConnectedSample(real, time,
+            events.Where(e => e.TrippedSlotGenerator is int).Select(e => (ctx.SlotOfGenerator[e.TrippedSlotGenerator!.Value], e.Engine.AtSeconds)));
         double spread = 0.0, spreadAt = 0.0;
         for (int k = 0; k < time.Count; k++)
         {
             double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
             for (int s = 0; s < real; s++)
             {
-                if (tripped.Contains(s)) continue;
+                if (k > lastConnected[s]) continue;
                 double d = traces[s].DeltaRad[k];
                 if (!double.IsFinite(d)) { lo = double.NegativeInfinity; hi = double.PositiveInfinity; break; }
                 lo = Math.Min(lo, d); hi = Math.Max(hi, d);
@@ -1073,7 +1152,10 @@ public static class DynamicsStudyRunner
         var branches = model.Branches.Select((b, j) => outSet.Contains(j) ? b with { InService = false } : b).ToList();
         int islands = Islands(model, branches);
         if (outSet.Count == 0) return new DynamicsPostEventTopology(labels, islands, "Converged (intact network: the initial solve)", ctx.Pf.MaxMismatch, note);
-        if (islands > 1) return new DynamicsPostEventTopology(labels, islands, "NOT SOLVED (islanded)", null, note);
+        // studies-021 (#385): islanded means the events SPLIT the network: more islands than the case itself has. A RAW case
+        // that already holds a dead bus or a de-energised section counts two or more islands before any trip, and every
+        // row used to read 'NOT SOLVED (islanded)' without its post-event power flow being run.
+        if (islands > Islands(model, model.Branches)) return new DynamicsPostEventTopology(labels, islands, "NOT SOLVED (islanded)", null, note);
         GridModel post = model.CopyWith(branches: branches);
         PowerFlowResult pf = SolverSelector.CreateNewton(post).Solve(post, new PowerFlowOptions
         { Tolerance = ctx.Request.Initialisation.PowerFlowTolerancePu, MaxIterations = ctx.Request.Initialisation.PowerFlowMaxIterations });
@@ -1153,7 +1235,8 @@ public static class DynamicsStudyRunner
             !coverage.LikeForLike, null, null, null, null)).ToList();
         var reasons = new List<string> { reason };
         reasons.AddRange(coverage.BlockingReasons);
-        return new DynamicsStudyResult(DynamicsDisposition.Incomplete, false, reasons, coverage, engine, init, rows,
+        // #1270: LikeForLike is the model coverage flag (as in Aggregate and on the rows); the stop is in the status.
+        return new DynamicsStudyResult(DynamicsDisposition.Incomplete, coverage.LikeForLike, reasons, coverage, engine, init, rows,
             new DynamicsCaseCounts(rows.Count, 0, 0, 0, rows.Count, 0));
     }
 

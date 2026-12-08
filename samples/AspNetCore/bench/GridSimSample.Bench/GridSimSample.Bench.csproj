@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Measures the numbers quoted in docs/integration chapter 9: in-process solve latency and allocation per case, and
+       the same solve through the gridsim rpc socket. Run it in Release, one run at a time. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- Built from GridSimSample.slnx, MSBuild would build the GridSim projects (not in that solution) in their default
+         Debug configuration; keep the solution's configuration so `-c Release` builds them in Release too. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GridSimSample\GridSimSample.csproj" />
+    <ProjectReference Include="..\..\..\..\src\GridSim.Cli\GridSim.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+</Project>

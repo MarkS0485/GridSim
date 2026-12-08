@@ -323,11 +323,13 @@ public static class MatpowerParser
         if (qInverted.Count > 0)
             notes.Add(FormattableString.Invariant($"warning: {qInverted.Count} out-of-service generator row(s) have QMIN above QMAX (mpc.gen row(s) {RowList(qInverted)}); ") +
                       "nothing solves an out-of-service unit, so the case loads, but the unit is refused if it is put back in service.");
+        if (UnmodelledGenColumns(genRows) is { } unmodelled)
+            notes.Add(unmodelled);
         if (costs.Length > 0)
             notes.Add(FormattableString.Invariant($"read mpc.gencost ({costRows!.Length} row(s)); the costs are carried on the generators and used by dcopf / acopf when asked (--costs case); without it the OPF uses the fuel-type merit order."));
 
         // --- DC lines (mpc.dcline, F24): parsed and carried, NOT modelled ------------------------------------------
-        IReadOnlyList<MatpowerDcLine> dcLines = ParseDcLines(ExtractMatrix(clean, "dcline"), caseName);
+        IReadOnlyList<MatpowerDcLine> dcLines = ParseDcLines(ExtractMatrix(clean, "dcline"), caseName, id => liveIds.Contains(id) || isolated.Contains(id));
         if (dcLines.Count > 0)
             notes.Add(FormattableString.Invariant($"read {dcLines.Count} DC line(s) (mpc.dcline); they are carried in the parse result but NOT modelled by any solver (MATPOWER adds their flows as injections at both ends), so this power flow differs from MATPOWER's for this case."));
 
@@ -415,6 +417,36 @@ public static class MatpowerParser
     }
 
     // -------------------------------------------------------------------------------------------
+
+    /// <summary>MATPOWER's optional mpc.gen columns after PMIN (11 to 21, caseformat): the capability curve, the ramp rates and
+    /// the area participation factor. Columns 22 to 25 (MU_PMAX ... MU_QMIN) are OPF results, not data.</summary>
+    private static readonly string[] OptionalGenColumns =
+        ["PC1", "PC2", "QC1MIN", "QC1MAX", "QC2MIN", "QC2MAX", "RAMP_AGC", "RAMP_10", "RAMP_30", "RAMP_Q", "APF"];
+
+    /// <summary>
+    /// #1393: the warning for mpc.gen rows that give a non-zero value in an optional column after PMIN (11 to 21: PQ
+    /// capability curve, ramp rates, participation factor), or null when none does. GridSim models none of them, so the
+    /// case loads as before (every unit's limits are PMIN / PMAX and QMIN / QMAX), and the warning names each column that
+    /// carries a value and the rows, so a study that depends on them is not run on silently different limits. A zero (the
+    /// MATPOWER default) is not reported.
+    /// </summary>
+    private static string? UnmodelledGenColumns(double[][] genRows)
+    {
+        var rows = new List<int>();
+        var columns = new SortedSet<int>();
+        for (int gi = 0; gi < genRows.Length; gi++)
+        {
+            double[] r = genRows[gi];
+            bool any = false;
+            for (int c = 10; c < Math.Min(r.Length, 10 + OptionalGenColumns.Length); c++)
+                if (r[c] != 0.0) { columns.Add(c); any = true; }
+            if (any) rows.Add(gi + 1);
+        }
+        if (rows.Count == 0) return null;
+        string named = string.Join(", ", columns.Select(c => FormattableString.Invariant($"{OptionalGenColumns[c - 10]} (column {c + 1})")));
+        return FormattableString.Invariant($"warning: {rows.Count} generator row(s) give values in MATPOWER's optional mpc.gen columns after PMIN: {named} (mpc.gen row(s) {RowList(rows)}); ") +
+               "GridSim does not model the capability curve, ramp rates or participation factors, so they are read and not used: every study uses PMIN / PMAX and QMIN / QMAX only.";
+    }
 
     private static double At(double[] row, int i, double dflt = 0.0)
         => i >= 0 && i < row.Length ? row[i] : dflt;
@@ -513,6 +545,11 @@ public static class MatpowerParser
             if (!(nCost >= 1) || nCost != Math.Floor(nCost) || nCost > int.MaxValue / 2)
                 throw new InvalidDataException($"{where}: NCOST is {nCost.ToString("R", CultureInfo.InvariantCulture)}; it must be a whole number of at least 1.");
             int n = (int)nCost;
+            // #1389: a piecewise-linear cost needs at least two (MW, cost) points (MATPOWER's MODEL 1 is a curve of NCOST
+            // breakpoints, and one point has no slope); GeneratorCostCurve.From, which every costed study calls, refuses
+            // fewer than two, so a one-point row used to import and then fail the study. Refused here, naming the row.
+            if (model == GeneratorCostModel.PiecewiseLinear && n < 2)
+                throw new InvalidDataException($"{where}: MODEL 1 (piecewise linear) with NCOST {n}; a piecewise-linear cost needs at least 2 (MW, cost) points.");
             int count = model == GeneratorCostModel.Polynomial ? n : 2 * n;
             // R2-15: the length check in 64-bit arithmetic (4 + 2 x NCOST wrapped negative for NCOST near int.MaxValue / 2
             // and passed it).
@@ -535,7 +572,7 @@ public static class MatpowerParser
     /// PMIN PMAX QMINF QMAXF QMINT QMAXT LOSS0 LOSS1); any further columns (the OPF cost and multiplier columns) are
     /// ignored. A row shorter than 17 numbers is refused, naming the row. Empty when the file has no dcline matrix.
     /// </summary>
-    private static IReadOnlyList<MatpowerDcLine> ParseDcLines(double[][]? rows, string caseName)
+    private static IReadOnlyList<MatpowerDcLine> ParseDcLines(double[][]? rows, string caseName, Func<int, bool> busDefined)
     {
         if (rows is null || rows.Length == 0) return Array.Empty<MatpowerDcLine>();
         var lines = new List<MatpowerDcLine>(rows.Length);
@@ -552,6 +589,10 @@ public static class MatpowerParser
             int fromBus = WholeNumber(r[0], "dcline", i, "F_BUS", caseName);
             int toBus = WholeNumber(r[1], "dcline", i, "T_BUS", caseName);
             bool dcInService = Status(r[2], "dcline", i, "BR_STATUS", caseName);
+            // GPT #773: both ends must be buses of mpc.bus (a dangling DC line used to be carried, and written back out).
+            if (!busDefined(fromBus) || !busDefined(toBus))
+                throw new InvalidDataException(
+                    $"MATPOWER case '{caseName}': mpc.dcline row {i + 1} joins bus {(busDefined(fromBus) ? toBus : fromBus)}, which is not defined in mpc.bus.");
             lines.Add(new MatpowerDcLine(
                 FromBus: fromBus, ToBus: toBus, InService: dcInService,
                 PfMw: r[3], PtMw: r[4], QfMvar: r[5], QtMvar: r[6], VfPu: r[7], VtPu: r[8],
@@ -787,6 +828,16 @@ public static class MatpowerParser
         int nextOpen = text.IndexOf('[', start);
         if (nextOpen >= 0 && nextOpen < end)
             throw new InvalidDataException($"mpc.{field} = [ is not closed before the next '[' (a missing ']').");
+        // #1387: the statement must end at the ']' (a ';', a ',' or the end of the line). Anything else is an operation on
+        // the literal ("] * 2", "]'", "] + x") that this parser does not run, so it was read as the bare matrix.
+        int after = end + 1;
+        while (after < text.Length && (text[after] == ' ' || text[after] == '\t')) after++;
+        if (after < text.Length && text[after] is not (';' or ',' or '\n' or '\r'))
+        {
+            int stop = text.IndexOfAny(new[] { ';', '\n', '\r' }, after);
+            string rest = text[after..(stop < 0 ? text.Length : stop)].Trim();
+            throw new InvalidDataException($"mpc.{field} = [ ... ] is followed by '{rest}'; only a plain matrix literal is read, not an expression on it.");
+        }
 
         string body = text[start..end];
         var rows = new List<double[]>();

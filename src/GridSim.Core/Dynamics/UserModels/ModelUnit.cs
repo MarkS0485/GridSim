@@ -23,12 +23,17 @@ public readonly record struct ModelUnit(int SecondsExponent)
     /// <summary>Quotient of two dimensions.</summary>
     public ModelUnit Over(ModelUnit o) => new(SecondsExponent - o.SecondsExponent);
 
-    /// <summary>Canonical text: <c>pu</c>, <c>s</c>, <c>1/s</c>, <c>s^2</c>, <c>s^-2</c>.</summary>
+    /// <summary>Canonical text in the <see cref="Parse"/> grammar: <c>pu</c>, <c>s</c>, <c>1/s</c>, <c>s*s</c>, <c>1/s/s</c>.
+    /// leftovers-010 (#360): it wrote <c>s^2</c> and <c>s^-2</c>, which the grammar has no '^' for, so a unit printed in a
+    /// compiler message could not be written back as printed. A larger exponent than 8 either way (no block diagram
+    /// builds one) is written <c>s^n</c>, as before.</summary>
     public override string ToString() => SecondsExponent switch
     {
         0 => "pu",
         1 => "s",
         -1 => "1/s",
+        >= 2 and <= 8 => string.Join("*", Enumerable.Repeat("s", SecondsExponent)),
+        <= -2 and >= -8 => "1/" + string.Join("/", Enumerable.Repeat("s", -SecondsExponent)),
         _ => "s^" + SecondsExponent.ToString(CultureInfo.InvariantCulture),
     };
 

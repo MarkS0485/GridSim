@@ -43,7 +43,22 @@ public sealed class AgeingModel
 
     private readonly AgeingParameters _p;
 
-    public AgeingModel(AgeingParameters parameters) => _p = parameters ?? throw new ArgumentNullException(nameof(parameters));
+    public AgeingModel(AgeingParameters parameters)
+    {
+        _p = parameters ?? throw new ArgumentNullException(nameof(parameters));
+        // #1029: cycle fade divides by the cycle life, so 0 gave infinite fade at once and a negative life gave negative
+        // fade (capacity growth). Every coefficient must be a finite number; the cycle life above 0, the calendar rate 0 or
+        // above. Every preset passes.
+        if (!double.IsFinite(parameters.CalendarFadePerSqrtDay) || !double.IsFinite(parameters.CalendarActivationEnergy)
+            || !double.IsFinite(parameters.CalendarSocSensitivity) || !double.IsFinite(parameters.CyclesTo80Percent)
+            || !double.IsFinite(parameters.CycleActivationEnergy) || !double.IsFinite(parameters.CRateSensitivity)
+            || !double.IsFinite(parameters.DodExponent) || !double.IsFinite(parameters.ResistanceGrowthPerFade))
+            throw new ArgumentException("Every ageing coefficient must be a finite number.", nameof(parameters));
+        if (!(parameters.CyclesTo80Percent > 0.0))
+            throw new ArgumentException("The ageing cycle life (CyclesTo80Percent) must be above 0.", nameof(parameters));
+        if (parameters.CalendarFadePerSqrtDay < 0.0)
+            throw new ArgumentException("The calendar fade rate (CalendarFadePerSqrtDay) must be 0 or above.", nameof(parameters));
+    }
 
     public double CalendarFade { get; private set; }
     public double CycleFade { get; private set; }
@@ -74,6 +89,13 @@ public sealed class AgeingModel
     /// <summary>Accumulate one step of ageing for a cell carrying <paramref name="current"/> for <paramref name="dt"/> s.</summary>
     public void Advance(CellModel cell, double current, double dt)
     {
+        ArgumentNullException.ThrowIfNull(cell);
+        // #538: a negative step gave negative days, so a fresh tracker stored sqrt(negative) = NaN as its calendar fade and
+        // wrote it to the cell; a non-finite current or step poisoned the fade the same way. Refused before any change.
+        if (!double.IsFinite(dt) || dt < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(dt), dt, "The ageing step must be a finite number of seconds, 0 or above.");
+        if (!double.IsFinite(current))
+            throw new ArgumentOutOfRangeException(nameof(current), current, "The ageing current must be a finite number of A.");
         double tK = cell.TemperatureK;
         double arrCal = DetMath.Exp(-_p.CalendarActivationEnergy / ChemistryParameters.GasConstant * (1.0 / tK - 1.0 / ChemistryParameters.TRefK));
         double stress = _p.CalendarFadePerSqrtDay * arrCal * Math.Max(MinSocStressFactor, 1.0 + _p.CalendarSocSensitivity * (cell.Soc - SocStressReference));

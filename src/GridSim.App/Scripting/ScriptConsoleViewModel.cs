@@ -25,6 +25,7 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
     private StreamWriter? _gssWriter;
     private string? _gssPath;
     private bool _busy;
+    private bool _disposed;
     private int _outputLines;
 
     /// <param name="baseDirectory">Relative LOAD and EXPORT paths in a typed statement are taken from here.</param>
@@ -160,7 +161,14 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
             Append($"error: {ex.GetType().Name}: {ex.Message}");
             StatusText = "The statement failed.";
         }
-        finally { IsBusy = false; Notify(); }
+        finally { EndBusy(); }
+    }
+
+    private void EndBusy()
+    {
+        IsBusy = false;
+        if (_disposed) Dispose();   // #672: the window closed while this ran; end and record the session now
+        else Notify();
     }
 
     /// <summary>Type <c>LOAD CASE</c> for the case the main window has open (a MATPOWER file or a JSON case folder), as a typed line.</summary>
@@ -213,8 +221,7 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
             if (sw.ToString().Length > 0) Append(sw.ToString().TrimEnd('\n'));
             LastRunRecordJson = r.RecordJson;
             Directory.CreateDirectory(RecordDirectory);
-            string recPath = Path.Combine(RecordDirectory, Path.GetFileNameWithoutExtension(full) + ".run.json");
-            await File.WriteAllBytesAsync(recPath, r.RecordBytes).ConfigureAwait(true);
+            string recPath = await WriteNewRecordAsync(Path.GetFileNameWithoutExtension(full), r.RecordBytes).ConfigureAwait(true);
             LastError = r.Error;
             if (r.Error is { } e)
             {
@@ -230,7 +237,7 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
             Append($"error: {ex.GetType().Name}: {ex.Message}");
             StatusText = "The run failed.";
         }
-        finally { IsBusy = false; Notify(); }
+        finally { EndBusy(); }
     }
 
     /// <summary>Check-only mode (<c>gridsim-script check</c>): parse the file and its procedures and run nothing.</summary>
@@ -263,7 +270,24 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
             Append($"error: {ex.GetType().Name}: {ex.Message}");
             StatusText = "The check failed.";
         }
-        finally { IsBusy = false; Notify(); }
+        finally { EndBusy(); }
+    }
+
+    /// <summary>#673: write a run record as <c>STEM.run.json</c>, or <c>STEM-2.run.json</c>, <c>STEM-3.run.json</c>... when that name is taken,
+    /// created new so an earlier record (another script of the same name, or an earlier run) is never overwritten.</summary>
+    private async Task<string> WriteNewRecordAsync(string stem, byte[] bytes)
+    {
+        for (int n = 1; ; n++)
+        {
+            string path = Path.Combine(RecordDirectory, (n == 1 ? stem : $"{stem}-{n}") + ".run.json");
+            if (File.Exists(path)) continue;
+            FileStream fs;
+            try { fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None); }
+            catch (IOException) when (File.Exists(path)) { continue; }   // created by someone else since the check: take the next name
+            await using (fs.ConfigureAwait(true))
+                await fs.WriteAsync(bytes).ConfigureAwait(true);
+            return path;
+        }
     }
 
     private bool TryRead(string path, out string full, out byte[] bytes)
@@ -320,17 +344,35 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
             Notify();
             return null;
         }
-        ConsoleRecording done = _console.Finish();
-        _gssWriter.Flush();
-        _gssWriter.Dispose();
-        string runPath = Path.ChangeExtension(_gssPath, ".run.json");
-        File.WriteAllBytes(runPath, done.RunRecordBytes);
-        Append($"session recorded: {_gssPath}\nrun record: {runPath}");
-        SessionRunRecordPath = runPath;
-        StatusText = "Session recorded.";
-        _console = null;
-        _gssWriter = null;
-        _gssPath = null;
+        string gssPath = _gssPath;
+        string runPath = Path.ChangeExtension(gssPath, ".run.json");
+        ConsoleRecording done;
+        try
+        {
+            done = _console.Finish();
+            _gssWriter.Flush();
+        }
+        finally
+        {
+            // #682: whatever happens, the session is over: the writer is released and the next statement starts a new session.
+            _gssWriter.Dispose();
+            _console = null;
+            _gssWriter = null;
+            _gssPath = null;
+        }
+        try
+        {
+            File.WriteAllBytes(runPath, done.RunRecordBytes);
+            Append($"session recorded: {gssPath}\nrun record: {runPath}");
+            SessionRunRecordPath = runPath;
+            StatusText = "Session recorded.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SessionRunRecordPath = null;
+            Append($"session recorded: {gssPath}\nerror: the run record could not be written: {ex.Message}");
+            StatusText = "Session recorded; the run record could not be written.";
+        }
         Notify();
         return done;
     }
@@ -341,9 +383,13 @@ public sealed class ScriptConsoleViewModel : ObservableObject, IDisposable
         if (_console is not null && !IsBusy) EndSession();
     }
 
-    /// <summary>Close the session if one is open, and release the recording file.</summary>
+    /// <summary>Close the session if one is open, and release the recording file. While a statement is still running (#672) the
+    /// recording is left open and the session is ended when that statement finishes, so the running statement never writes to a
+    /// closed recording.</summary>
     public void Dispose()
     {
+        _disposed = true;
+        if (IsBusy) return;
         Close();
         _gssWriter?.Dispose();
         _gssWriter = null;

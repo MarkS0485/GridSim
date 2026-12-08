@@ -85,7 +85,7 @@ public sealed partial class ScriptConsoleWindow : Window
     public async Task SendAsync()
     {
         string line = InputBox.Text ?? "";
-        InputBox.Text = "";
+        if (!ViewModel.IsBusy) InputBox.Text = "";   // #806: a line typed while a statement runs is refused, so it stays in the box
         await ViewModel.SubmitAsync(line).ConfigureAwait(true);
         InputBox.Focus();
     }

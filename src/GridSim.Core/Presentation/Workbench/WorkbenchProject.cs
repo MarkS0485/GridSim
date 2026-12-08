@@ -19,6 +19,10 @@ public sealed class WorkbenchProject
 {
     private readonly List<WorkbenchStudyDefinition> _studies = [];
     private readonly Dictionary<string, WorkbenchResult> _results = new(StringComparer.Ordinal);
+    // #1454: read-only views of the two collections, so a caller cannot cast them back and add a duplicate study id or
+    // swap a kept result past AddStudy's and Keep's checks.
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<WorkbenchStudyDefinition> _studiesView;
+    private readonly System.Collections.ObjectModel.ReadOnlyDictionary<string, WorkbenchResult> _resultsView;
 
     public WorkbenchProject(string name, GridModel model, BoundGroups? groups = null)
     {
@@ -27,13 +31,15 @@ public sealed class WorkbenchProject
         Name = name;
         Model = model;
         Groups = groups;
+        _studiesView = _studies.AsReadOnly();
+        _resultsView = new System.Collections.ObjectModel.ReadOnlyDictionary<string, WorkbenchResult>(_results);
     }
 
     public string Name { get; }
     public GridModel Model { get; }
     public BoundGroups? Groups { get; }
-    public IReadOnlyList<WorkbenchStudyDefinition> Studies => _studies;
-    public IReadOnlyDictionary<string, WorkbenchResult> Results => _results;
+    public IReadOnlyList<WorkbenchStudyDefinition> Studies => _studiesView;
+    public IReadOnlyDictionary<string, WorkbenchResult> Results => _resultsView;
 
     /// <summary>A project with the default studies: a power flow, the preventive N-1 security study, the group summary (when the
     /// project has groups) and the QV curve at the first load bus.</summary>
@@ -53,7 +59,16 @@ public sealed class WorkbenchProject
         ArgumentNullException.ThrowIfNull(def);
         if (string.IsNullOrWhiteSpace(def.Id)) throw new ArgumentException("A study needs an id.", nameof(def));
         if (_studies.Any(s => s.Id == def.Id)) throw new ArgumentException($"Study '{def.Id}' already exists.", nameof(def));
-        _studies.Add(def);
+        // A definition without parameters is kept as given (an existing caller adds one; the engine reports it at run time).
+        if (def.Parameters is null) { _studies.Add(def); return; }
+        // #1454: the parameters are copied on the way in, so the caller's dictionary (Of builds a mutable one) cannot change
+        // the study after it was added.
+        _studies.Add(def with
+        {
+            Parameters = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(
+                def.Parameters.ToDictionary(p => p.Key, p => p.Value,
+                    def.Parameters is Dictionary<string, string> d ? d.Comparer : StringComparer.Ordinal)),
+        });
     }
 
     /// <summary>Run a study by id and keep its result (replacing the earlier result of that study).</summary>
@@ -77,6 +92,11 @@ public sealed class WorkbenchProject
     public void Keep(WorkbenchResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
+        // #1454: only a result of a study this project holds, of that study's kind (what Evaluate gives).
+        WorkbenchStudyDefinition def = _studies.FirstOrDefault(s => s.Id == result.StudyId)
+            ?? throw new ArgumentException($"No study '{result.StudyId}' in the project, so its result cannot be kept.", nameof(result));
+        if (!string.Equals(def.Kind, result.Kind, StringComparison.Ordinal))
+            throw new ArgumentException($"The result is of kind '{result.Kind}' but study '{def.Id}' is '{def.Kind}'.", nameof(result));
         _results[result.StudyId] = result;
     }
 

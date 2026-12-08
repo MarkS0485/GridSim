@@ -27,6 +27,16 @@ A case is `events` (an event list: `busFault` and `faultClear` with `bus`, `bran
 `xPu` (the fault impedance, pu on the system base); a `sequenceFault` is cleared by a `faultClear` on its bus. Any other
 event kind is refused.
 
+Each events row is checked before any work (exit 1, naming the row, the event and the field or rule): a `lineFault`
+`fraction` strictly between 0 and 1, `rPu` finite and 0 or above, `xPu` finite; and, in time order, no fault on a bus
+or line already faulted, a `faultClear` or `lineFaultClear` only of a fault in place, a `lineFault` only on a branch in
+service and not tripped, an earth fault (`slg`, `llg`) only on a case whose zero sequence can be represented, one
+unbalanced fault at a time, a `branchTrip` only of a branch not already tripped, a `branchReclose` only of a tripped
+branch, and a `loadStep` that is not zero in both P and Q. A rule broken by the order of the events names the event as
+`events[i]`, its place in the row's list counting from 0. `machineTrip` events are checked by the run (whether a unit is
+a machine, and whether it is the last connected one, depend on the bound models and the solved case); a row they break
+is reported FAILED.
+
 **Step schedule and error-controlled step (RC5).** `integration` takes two optional members for the full model; give one
 or neither. Without them the study, its output and every number are exactly as before.
 
@@ -37,7 +47,9 @@ or neither. Without them the study, its output and every number are exactly as b
 - `errorControl` (EXPERIMENTAL: opt-in, and not part of the verified contract): GridSim chooses the windows.
   Members, all optional: `relativeTolerance` (1e-3), `absoluteTolerance` (1e-4, pu, rad for angles), `maxStepSeconds`
   (0.02), `minStepSeconds` (1e-4), `segmentSeconds` (0.1), `maxPasses` (12) and `safetyFactor` (0.5, in (0, 1]). The run
-  is cut into segments, with one starting at every event time. Each pass runs the schedule and the same schedule with
+  is cut into segments, with one starting at every event time (two events however close each start their own). A segment
+  the returned run steps below `minStepSeconds` (one shorter than twice it, or limits that leave no power-of-two step
+  between them) is reported: the tolerance counts as not met and the note names it. Each pass runs the schedule and the same schedule with
   every step halved, compares every recorded state at every shared sample (the machine states, each converter's
   voltage, powers and currents, each network device's states), and halves the step of every segment whose scaled
   difference is above the safety factor. The error figure is a first-order step-doubling estimate, not a bound, and a
@@ -67,8 +79,11 @@ the same unit, and the member together with `adaptive`, `stepSchedule` or `error
 **Variable step and relays in the loop (RC4 R4-14).** An optional `adaptive` member of the version 1 study file adds a second,
 opt-in integration path beside the fixed-step one; without it the study, its output and every number are exactly as before.
 Its members are all optional: `relativeTolerance` (default 1e-6), `absoluteTolerance` (1e-8), `initialStepSeconds` (1e-3),
-`minStepSeconds` (1e-9), `maxStepSeconds` (0.05), `eventToleranceSeconds` (1e-6, the width relay events are located to),
-`cctToleranceSeconds` (1e-4, the width of the adaptive critical clearing time bracket), `devices` (`path` of a
+`minStepSeconds` (1e-9), `maxStepSeconds` (0.05; a step that would stop within a tenth of itself before an event or the
+end is stretched onto it, so the largest step taken can be up to 1.1 x this value), `eventToleranceSeconds` (1e-6, the
+width relay events are located to), `cctToleranceSeconds` (1e-4, the width of the adaptive critical clearing time bracket;
+a tolerance below the spacing of doubles at the critical time ends at two adjacent doubles, and the row's note says so),
+`devices` (`path` of a
 `gridsim-devices/1` placed device set, relative to the study file, and the `sha256` of its exact bytes) and `curves` (a
 curve library directory). Every row is then also run by the variable-step kernel and the result gains an `adaptive` section
 (and `effectiveOptions.adaptive`) that declares `integration: adaptive`, the scheme, the tolerances, the accepted and rejected
@@ -210,6 +225,13 @@ assembly, hash, contract version, parameter values and the same label. The resul
 (the file name, its SHA-256 and the declarative bindings) and, with plug-ins, `plugins` (the configuration's SHA-256, the
 contract version, the label and each model's machine, role, assembly, SHA-256 and parameters). Without the two flags the
 result is byte-identical to a run without them.
+
+The coverage verdict is worked out again after the models are bound: a record a model replaces no longer blocks, a unit
+that was `APPROXIMATED` only because of that record is `BOUND` again (when every number it keeps is recorded and none of
+its other records is approximated, skipped or out of scope), and the blocking reasons, `status` and `likeForLike` follow.
+So a model that replaces the record that blocked the coverage lifts the block under either `unmodelled` policy; with
+`refuse`, a coverage still `BLOCKED` after the models are bound stops the study as before, and its report lists the
+bound models.
 
 The file may also hold `deviceModels`: injection, machine and load models with no DYR record of their own. Each entry is
 `{ "role": "injection" | "machine" | "load", "bind": ..., "plugin": "<id>" }`, or `"file"` and `"sha256"` in place of

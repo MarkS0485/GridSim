@@ -125,10 +125,22 @@ public static class PluginLoader
             {
                 (PluginAssemblyEntry e, byte[] bytes, int cv, string name) = verified[i];
                 string who = $"model plug-ins: assemblies[{i}] ({e.Path})";
+                // dynamics-024 (#198): loading the assembly and listing its types can fail on the plug-in's own account (a
+                // second file with the same assembly name, a reference to a missing assembly); each is the documented
+                // refusal naming the entry, not a raw loader exception.
                 Assembly asm;
-                using (var ms = new MemoryStream(bytes, writable: false)) asm = context.LoadFromStream(ms);
+                Type[] exported;
+                try
+                {
+                    using (var ms = new MemoryStream(bytes, writable: false)) asm = context.LoadFromStream(ms);
+                    exported = asm.GetExportedTypes();
+                }
+                catch (Exception ex) when (ex is FileLoadException or FileNotFoundException or BadImageFormatException or ReflectionTypeLoadException or TypeLoadException)
+                {
+                    throw new PluginRefusedException($"{who}: the assembly could not be loaded: {ex.GetType().Name}: {ex.Message}");
+                }
                 var byId = new SortedDictionary<string, IUserModelFactory>(StringComparer.Ordinal);
-                foreach (Type t in asm.GetExportedTypes().OrderBy(t => t.FullName, StringComparer.Ordinal))
+                foreach (Type t in exported.OrderBy(t => t.FullName, StringComparer.Ordinal))
                 {
                     if (!t.IsClass || t.IsAbstract || !typeof(IUserModelFactory).IsAssignableFrom(t) || t.GetConstructor(Type.EmptyTypes) is null) continue;
                     IUserModelFactory f;
@@ -136,11 +148,17 @@ public static class PluginLoader
                     try
                     {
                         f = (IUserModelFactory)Activator.CreateInstance(t)!;
-                        id = f.Id;
                     }
                     catch (TargetInvocationException ex)
                     {
                         throw new PluginRefusedException($"{who}: constructing {t.FullName} failed: {ex.InnerException?.Message ?? ex.Message}");
+                    }
+                    // dynamics-024 (#198): the Id getter is plug-in code called directly (not through reflection), so what it
+                    // throws is not a TargetInvocationException; it is the same refusal as a failing constructor.
+                    try { id = f.Id; }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        throw new PluginRefusedException($"{who}: reading the id of {t.FullName} failed: {ex.GetType().Name}: {ex.Message}");
                     }
                     if (id is null || !PluginConfig.IdRe.IsMatch(id))
                         throw new PluginRefusedException($"{who}: {t.FullName} has the id '{id}', which is not a model id (1 to 16 of A-Z, 0-9 and underscore).");
@@ -155,10 +173,15 @@ public static class PluginLoader
                     // and the definition carries it as no contract 1 role (PluginModelDefinition), so it is refused when bound,
                     // naming the number it gave.
                     // The role is read once: the check and the definition see the same value.
-                    UserModelRole role = f.Role;
+                    UserModelRole role;
+                    try { role = f.Role; }   // dynamics-024 (#198): plug-in code, refused by name when it throws
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        throw new PluginRefusedException($"{who}: reading the role of the model {id} failed: {ex.GetType().Name}: {ex.Message}");
+                    }
                     if (cv >= PluginContract.Version2 && !Enum.IsDefined(role))
                         throw new PluginRefusedException($"{who}: the model {id} gives the role {((int)role).ToString(CultureInfo.InvariantCulture)}, which is not a role of the plug-in contract.");
-                    models.Add(new PluginModelDefinition(f, role, name, e.Path, e.Sha256, cv));
+                    models.Add(new PluginModelDefinition(f, id, role, name, e.Path, e.Sha256, cv));   // #358: the id checked above
                 }
             }
             return new PluginSet(config, models, context);

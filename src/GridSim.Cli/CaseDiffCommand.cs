@@ -15,6 +15,9 @@ internal static class CaseDiffCommand
 {
     public const string Version = "gridsim-case-diff/1";
 
+    /// <summary>#711: the most bytes one case's authored files may hold together (four case-file limits, 1 GiB).</summary>
+    private const long MaxCaseTotalBytes = 4 * GridSim.Core.Security.SideFile.CaseMaxBytes;
+
     public static int Run(List<string> arguments)
     {
         if (!TryParse(arguments, out string a, out string b, out string? outPath))
@@ -75,15 +78,25 @@ internal static class CaseDiffCommand
     private static Dictionary<string, byte[]> Files(string path)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        // #711: every file is read through the case-file size bound, and one case's files together through a total bound.
+        long total = 0;
+        byte[] Read(string file)
+        {
+            byte[] bytes = GridSim.Core.Security.SideFile.ReadAllBytes(file, GridSim.Core.Security.SideFile.CaseMaxBytes, "case-diff " + Path.GetFileName(file));
+            total += bytes.LongLength;
+            if (total > MaxCaseTotalBytes)
+                throw new InvalidDataException(FormattableString.Invariant($"case-diff: the files of {path} are over the {MaxCaseTotalBytes}-byte total limit; they were not compared."));
+            return bytes;
+        }
         if (Directory.Exists(path))
         {
             foreach (string name in CaseIdentity.V1Names)
-                if (File.Exists(Path.Combine(path, name))) files[name] = File.ReadAllBytes(Path.Combine(path, name));
+                if (File.Exists(Path.Combine(path, name))) files[name] = Read(Path.Combine(path, name));
             if (files.Count == 0) throw new InvalidDataException("No case files found in " + path + ".");
             return files;
         }
         if (!File.Exists(path)) throw new FileNotFoundException("Case not found: " + path);
-        byte[] manifest = File.ReadAllBytes(path);
+        byte[] manifest = Read(path);
         files["manifest"] = manifest;
         using JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(manifest));
         string directory = Path.GetDirectoryName(path)!;
@@ -91,7 +104,10 @@ internal static class CaseDiffCommand
             if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(kind, out JsonElement list)
                 && list.ValueKind == JsonValueKind.Array)
                 foreach (JsonElement item in list.EnumerateArray())
-                    files[kind + "/" + item.GetString()] = File.ReadAllBytes(CaseIdentity.Inside(directory, item.GetString()!));
+                {
+                    string name = CaseIdentity.ManifestString(item, kind, path);   // #202 cli-b-019: [1] or [null] crashed
+                    files[kind + "/" + name] = Read(CaseIdentity.Inside(directory, name));
+                }
         return files;
     }
 

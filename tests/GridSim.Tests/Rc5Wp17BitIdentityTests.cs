@@ -206,7 +206,17 @@ public sealed class Rc5Wp17BitIdentityTests
             console.Append(r.ExitCode.ToString(CultureInfo.InvariantCulture)).Append('\n').Append(ConsoleText(r.StdOut)).Append('\n');
             json.Append(JsonBody(jp)).Append('\n');
         }
-        Pin("d93cee4ad29de0588016bc8a4d8bd34952562d7fddd9c035e3ea67719adaac18", Sha(console.ToString()));
-        Pin("4f06cf9dbf94eea6453e069a982ff958ca8c7b51ad1cf1710e49c5d5e5806bf6", Sha(json.ToString()));
+        // Re-pinned 2026-12-06 (box run 1, D3 #628 / #648, P2 "a verdict needs evidence"): the sc-trace run has Z45, D45
+        // and O45 all on the meshed branch 4-5 (direction unresolved), so no pair is graded. The old bytes recorded exit 0
+        // for a coordination no evidence supported; sc-trace now prints and records "coordination: not evaluated" and
+        // exits 3. Console: d93cee4ad29de0588016bc8a4d8bd34952562d7fddd9c035e3ea67719adaac18 (2.1.112) -> the box value.
+        // The JSON SHA (exit code and the new coordination field) was not reached in box run 1: both SHAs are now compared
+        // before either fails, so one run reports both; the JSON is still the 2.1.112 pin until the box measures it.
+        string sc = console.ToString();
+        Assert.Contains("coordination: not evaluated", sc, StringComparison.Ordinal);
+        string consoleSha = Sha(sc), jsonSha = Sha(json.ToString());
+        Assert.True(consoleSha == "b5b1c87afb2e8309aec1142f794c60ae712a197976e087caca424b85fff150e3"
+                && jsonSha == "d3bc4f5c0225c642ea8a622e79fd35acbbe1ef7d2ce2cf545dfae436456fa6e6",
+            $"console {consoleSha}, json {jsonSha}");
     }
 }

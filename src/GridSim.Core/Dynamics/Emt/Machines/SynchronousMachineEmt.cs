@@ -105,7 +105,8 @@ public sealed record SynchronousInitialState(double ThetaRad, double LoadAngleRa
 /// and damper windings, swing equation <c>2H dw/dt = Tm - Te - D (w - 1)</c>, no saturation. Generator convention at the terminals
 /// (probe currents are delivered to the network). It is in the Park frame, so the dq currents are constant in a balanced steady
 /// state. Per-unit data come from the RMS parameter set (<see cref="SynchronousMachineEmtData"/>).
-/// <para>Probe states (channel): 0 speed pu, 1 load angle (rotor angle minus w0 t, rad), 2 electromagnetic torque pu (generator, positive
+/// <para>Probe states (channel): 0 speed pu, 1 load angle (rad: the q-axis angle from the initial terminal-voltage phase in the
+/// synchronous frame, so it starts at <see cref="SynchronousInitialState.LoadAngleRad"/> and then follows the rotor's swing), 2 electromagnetic torque pu (generator, positive
 /// when the machine delivers power), 3 field current pu, 4 flux d, 5 flux q, 6 electrical power out pu, 7 terminal voltage pu.</para>
 /// </summary>
 public sealed class SynchronousMachineEmt : FluxMachineElement
@@ -114,6 +115,8 @@ public sealed class SynchronousMachineEmt : FluxMachineElement
     private readonly SynchronousMachineCircuit _circ;
     private readonly double _h, _damp;
     private double _tmInit, _efdInit;
+    // dynamics-013 (#129): the initial d-axis angle and load angle, so channel 1 reads the load angle the machines table reports.
+    private double _theta0, _loadAngle0;
 
     /// <summary>Create the machine at the three stator nodes with the neutral at <paramref name="neutral"/> (ground is <see cref="Nodal.NodalNetwork.Ground"/>).</summary>
     public SynchronousMachineEmt(string name, int a, int b, int c, int neutral, SynchronousMachineEmtData data)
@@ -185,8 +188,10 @@ public sealed class SynchronousMachineEmt : FluxMachineElement
         double efd = Rd[FieldIndex] * ifd;
         double te = psiQ * (-id) - psiD * (-iq);                    // generator torque psi_q xbar_d - psi_d xbar_q
         _tmInit = te; _efdInit = efd;
+        double loadAngle = DetMath.Phase(e) - DetMath.Phase(vTermPu);
+        _theta0 = theta0; _loadAngle0 = loadAngle;
         SetInitial(psi, 1.0, theta0, vd, vq, 0.0, efd);
-        return new SynchronousInitialState(theta0, DetMath.Phase(e) - DetMath.Phase(vTermPu), efd, ifd, te, id, iq);
+        return new SynchronousInitialState(theta0, loadAngle, efd, ifd, te, id, iq);
     }
 
     /// <summary>Initialise open-circuit at terminal voltage <paramref name="vPu"/> (pu, zero phase) and no current.</summary>
@@ -221,7 +226,10 @@ public sealed class SynchronousMachineEmt : FluxMachineElement
         return channel switch
         {
             0 => Omega,
-            1 => Theta - W0 * TimeNow,
+            // dynamics-013 (#129): the d-axis angle in the synchronous frame (Theta - w0 t) was reported as the load angle, offset
+            // from the reported initial load angle by the terminal-voltage phase and the 90 degree d/q offset. The offset is
+            // removed: at t = 0 this is exactly LoadAngleRad, and its change over the run is the rotor's swing as before.
+            1 => Theta - W0 * TimeNow - _theta0 + _loadAngle0,
             2 => Te,
             3 => x[FieldIndex],
             4 => Psi[0],

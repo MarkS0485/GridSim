@@ -127,8 +127,16 @@ public sealed class QstsCoupledInverterSettleTests
     // path; the last bits differ.
     // Before: Newton 621221dbe30460a9f2c195efe8b8dddfe3488bfe1084abcbf4b00e6957d8df53,
     //         sweep  026dda68bb76cd6d28745d189325f1ba5276b9076ff469c0fd7d330d108919f4.
-    internal const string PinnedCoupledDigestNewton = "272a660439ba4472937a5fe5efd00cd6fe41a608b02cfca3e5825aa0ecba0040";
-    internal const string PinnedCoupledDigestSweep = "e1ee5527deb2abc23f9070c6627d1c6b7cba77ff18e7ff7c587d08199cf5e3a0";
+    // Re-pinned 2026-12-06 (box run 1, D4 #818): Digest() is now version 2 ("qsts-v2:" + SHA-256 over the result's
+    // identity and its numbers, each array with its length). Proof the v1 digest was wrong as an identity:
+    // GptDeferredD4Tests.D818 runs two studies that differ only in a storage unit's name; their v1 digests are equal.
+    // The numbers themselves are not meant to move: Digest(1) must still give the v1 pin below (the bits of every
+    // number, unchanged), so only the format moved. Box run 1 (default SIMD tier, run and rerun): dense and sparse gave
+    // the same v2 digest.
+    internal const string PinnedCoupledDigestNewton = "qsts-v2:e80e4c354118ccbf5f7098455849c9b34082c0b7a50212e320b317a759efaf95";
+    internal const string PinnedCoupledDigestSweep = "qsts-v2:b54d054e6ab5704817eb697292fb3e2e234a7ce0571a371feb1d42ea1afc0108";
+    internal const string PinnedCoupledDigestNewtonV1 = "272a660439ba4472937a5fe5efd00cd6fe41a608b02cfca3e5825aa0ecba0040";
+    internal const string PinnedCoupledDigestSweepV1 = "e1ee5527deb2abc23f9070c6627d1c6b7cba77ff18e7ff7c587d08199cf5e3a0";
 
     [Theory]
     [InlineData("dense")]
@@ -147,6 +155,8 @@ public sealed class QstsCoupledInverterSettleTests
         Assert.True(q.Completed && q.Steps[0].Settled && q.Steps[0].ContinuousIterations < 100);
         string digest = q.Digest(), pinned = engine == "sweep" ? PinnedCoupledDigestSweep : PinnedCoupledDigestNewton;
         Assert.True(digest == pinned, $"{engine}: digest {digest}, pinned {pinned}");
+        string v1 = q.Digest(1), pinnedV1 = engine == "sweep" ? PinnedCoupledDigestSweepV1 : PinnedCoupledDigestNewtonV1;
+        Assert.True(v1 == pinnedV1, $"{engine}: v1 digest {v1}, pinned {pinnedV1}");
     }
 
     [Fact]

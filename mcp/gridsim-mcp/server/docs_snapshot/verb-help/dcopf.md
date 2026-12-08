@@ -69,7 +69,7 @@ the sum the congestion component; the DC model is lossless, so there is no loss 
 price is the cost saved per MW of extra rating. Each island is priced on its own; a dead island's buses get no price.
 At a degenerate optimum the duals are not unique and those of the optimal basis found are reported. **Degenerate dispatch (N240).** When several dispatches are equally cheap (every MATPOWER case on the fuel-type merit order prices all its units at 50 GBP/MWh) the LP has many optimal vertices. The simplex breaks ties between entering columns whose reduced costs are equal to within 1e-10 (relative) by taking the lowest index, so the dispatch reported does not depend on the last bits of the PTDF sums (before October 2026, a change in summation order could move pglib case588's dispatch by up to 251.7 MW at the same cost). Every LP whose path meets no such near-tie gives the same bits as before. The console prints
 the price range, the `--top` dearest buses and every binding line's shadow price; `prices: not available` when the
-dispatch is infeasible. Validated against the published PJM 5-bus example (Li and Bo, 2010;
+dispatch is infeasible. Verified against the published PJM 5-bus example (Li and Bo, 2010;
 `data/matpower/nesta/pglib_opf_case5_pjm.m`, whose header records the paper's dispatch 40 / 170 / 323.49 / 0 / 466.51
 MW: matched to the printed 0.01 MW) and against the HiGHS solver on pglib case3_lmbd, case5_pjm, case30_as and MATPOWER
 case9 / case30 (dispatch, cost and every LMP within 1e-6). `gridsim dcopf pglib_opf_case5_pjm.m --costs case --prices`

@@ -21,7 +21,9 @@ public class SmallSignalModalTests
 {
     private const double F0 = 50.0;
     private static double Ws => 2.0 * Math.PI * F0;
-    private static readonly double[] Wscc9Xdp = { 0.0608, 0.1198, 0.1813 };
+    // #350 (MBase = rating, 2026-12-01): machine-base copies of the published WSCC-9 data are H x 100 / rating and X'd x rating / 100, as IeeeCases.Case9 carries them.
+    // The list was the published 100 MVA values typed as machine-base; the case's own map is the machine-base X'd.
+    private static readonly double[] Wscc9Xdp = { IeeeCases.Wscc9TransientReactancePu[1], IeeeCases.Wscc9TransientReactancePu[2], IeeeCases.Wscc9TransientReactancePu[3] };
 
     [Fact]
     public void SMIB_oscillatory_mode_matches_the_analytic_small_signal_frequency()

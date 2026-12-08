@@ -43,6 +43,9 @@ public static class TransformerConnectionModel
                 s1 = s1 / nt * DetMath.FromPolar(1.0, -Math.PI / 6.0); // -30 deg
                 s2 = s2 / nt * DetMath.FromPolar(1.0, +Math.PI / 6.0); // +30 deg
                 break;
+            default:
+                // #916: an undefined connection used to skip both cases and return the HV voltages untransformed.
+                throw new ArgumentOutOfRangeException(nameof(connection), connection, "Unknown transformer connection.");
         }
 
         return SymmetricalComponents.ToPhase(new[] { s0, s1, s2 });

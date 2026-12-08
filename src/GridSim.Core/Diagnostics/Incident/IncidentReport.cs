@@ -118,6 +118,21 @@ public sealed record IncidentReport(
         return new IncidentReport(id, raised, state, category, severity, summary, detailJson, auditHash);
     }
 
+    /// <summary>
+    /// #1441: refuse a report that <see cref="Create"/> would not have built: one made with the record's own constructor
+    /// or changed by a <c>with</c> copy (a forged id, an undefined category or severity, detail that is not JSON, or a
+    /// grid instant newer than the horizon). Every check of <see cref="Create"/> is re-run (the horizon against the real
+    /// clock, which is never earlier than the 'now' a report was created against) and the result must equal the report.
+    /// </summary>
+    internal static void RequireCanonical(IncidentReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        IncidentReport rebuilt = Create(report.RaisedUtc, report.Category, report.Severity, report.Summary, report.StateTimeUtc,
+            report.DetailJson, report.AuditHash);
+        if (rebuilt != report)
+            throw new ArgumentException("The incident report does not match the one IncidentReport.Create builds from its content (a forged id or an altered field).", nameof(report));
+    }
+
     private static string DeriveId(DateTime raised, DateTime? state, IncidentCategory category,
         SecuritySeverity severity, string summary, string detailJson, string auditHash)
     {

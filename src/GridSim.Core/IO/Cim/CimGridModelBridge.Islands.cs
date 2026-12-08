@@ -191,6 +191,51 @@ public sealed class CimBridgeResult
                 if (controlled.SusceptanceMvarByMrid.TryGetValue(sh.MRID, out double contMvar)) withdrawQ[sh.Node] -= contMvar * v2;
             }
         }
+        // GR-500: a line's shunt conductance (ACLineSegment.gch) is in the model as bus Gs, half at each end (CIM3), so it
+        // is a withdrawal at each end's CIM bus at the solved voltage, on the bridge's own scale (the end's base, else the
+        // other end's, else the line's, else per-unit on the system base). #499: a line whose ends closed switches join is
+        // left out by the bridge as a branch, but its shunts stay on the joined bus, so its conductance is a withdrawal here
+        // too (the f == t skip is gone), and its charging below. A line with gch = 0 adds nothing.
+        foreach (CimBranch br in Network.Branches)
+        {
+            if (br.G == 0.0) continue;
+            int f = BusIdOfNode[br.FromNode], t = BusIdOfNode[br.ToNode];
+            double kvF = Model.Buses[f - 1].BaseKv, kvT = Model.Buses[t - 1].BaseKv;
+            double fallback = kvF > 0 ? kvF : kvT > 0 ? kvT : br.BaseKv;
+            double ScaleOf(double kv)
+            {
+                double k = kv > 0 ? kv : fallback;
+                return k > 0 ? k * k : Model.BaseMva;
+            }
+            withdrawP[br.FromNode] += br.G / 2.0 * ScaleOf(kvF) * vmOf[f] * vmOf[f];
+            withdrawP[br.ToNode] += br.G / 2.0 * ScaleOf(kvT) * vmOf[t] * vmOf[t];
+        }
+        // #499: the charging of a line the bridge left out (both ends on one joined bus; no branch flow carries it), and both
+        // shunts of a line the importer left out (CimNetwork.Bypassed), at the solved voltage on the bridge's scale.
+        double EndScale(CimBranch br, double kvEnd, double kvOther)
+        {
+            double k = kvEnd > 0 ? kvEnd : kvOther > 0 ? kvOther : br.BaseKv;
+            return k > 0 ? k * k : Model.BaseMva;
+        }
+        foreach (CimBranch br in Network.Branches)
+        {
+            if (br.B == 0.0) continue;
+            int f = BusIdOfNode[br.FromNode], t = BusIdOfNode[br.ToNode];
+            if (f != t || string.Equals(br.FromNode, br.ToNode, StringComparison.Ordinal)) continue;
+            double kvF = Model.Buses[f - 1].BaseKv, kvT = Model.Buses[t - 1].BaseKv;
+            withdrawQ[br.FromNode] -= br.B / 2.0 * EndScale(br, kvF, kvT) * vmOf[f] * vmOf[f];
+            withdrawQ[br.ToNode] -= br.B / 2.0 * EndScale(br, kvT, kvF) * vmOf[t] * vmOf[t];
+        }
+        foreach (CimBranch br in Network.Bypassed)
+        {
+            int f = BusIdOfNode[br.FromNode], t = BusIdOfNode[br.ToNode];
+            double kvF = Model.Buses[f - 1].BaseKv, kvT = Model.Buses[t - 1].BaseKv;
+            double sF = EndScale(br, kvF, kvT), sT = EndScale(br, kvT, kvF);
+            withdrawP[br.FromNode] += br.G / 2.0 * sF * vmOf[f] * vmOf[f];
+            withdrawP[br.ToNode] += br.G / 2.0 * sT * vmOf[t] * vmOf[t];
+            withdrawQ[br.FromNode] -= br.B / 2.0 * sF * vmOf[f] * vmOf[f];
+            withdrawQ[br.ToNode] -= br.B / 2.0 * sT * vmOf[t] * vmOf[t];
+        }
         // N295: an SVC is held at its SSH q in the plain model (a fixed withdrawal, load sign). N306: in a controlled solve
         // a regulating SVC is its final susceptance at the solved voltage instead (its SSH q was taken out of the bus).
         foreach (CimStaticVarCompensator svc in Network.Svcs)
@@ -440,7 +485,8 @@ public static partial class CimGridModelBridge
             net.Diagnostics,
             net.Couplers.Where(c => !IsDead(c.NodeA)).ToList(),
             net.Shunts.Where(s => !IsDead(s.Node)).ToList(),
-            net.Svcs.Where(s => !IsDead(s.Node)).ToList());
+            net.Svcs.Where(s => !IsDead(s.Node)).ToList())
+        { BypassedLines = net.Bypassed.Where(b => !IsDead(b.FromNode)).ToList() };   // #499
         return (live, net.Buses.Where(b => IsDead(b.MRID)).Select(b => b.MRID).ToList(), islandSlacks);
     }
 }

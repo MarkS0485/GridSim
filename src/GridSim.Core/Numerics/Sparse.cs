@@ -325,6 +325,42 @@ public static class BiCgStab
             throw new ArgumentOutOfRangeException(nameof(maxIter), maxIter, "The BiCGSTAB iteration cap must be zero (default) or positive.");
         int n = a.N;
         if (maxIter == 0) maxIter = NumericTolerances.DefaultKrylovMaxIterations(n);
+        if (SolveCore(a, b, x, precond, tol, maxIter, out bool overflowed)) return true;
+        // #1038 (rule 5): the overflow branch. Norms and inner products are plain sums of products, so a finite,
+        // well-posed system at large magnitude (A = 1e200 I, b = 1e200) overflows ||b||^2 and (rhat, r) to infinity and the
+        // Krylov coefficients become Inf / Inf. Only a run that FAILED after a non-finite scalar comes here; it is solved
+        // again with b scaled by a power of two (exact) so its largest entry is in [1, 2), and x scaled back. BiCGSTAB is
+        // equivariant under an exact scaling of b (every coefficient is a ratio of two equally scaled quantities), so the
+        // retry is the same arithmetic the unscaled run would have done without overflow. A run that succeeded, or failed
+        // with every scalar finite, returns above with the bits it always had.
+        return overflowed && SolveRescaled(a, b, x, precond, tol, maxIter);
+    }
+
+    private static bool SolveRescaled(CsrMatrix a, double[] b, double[] x, Ilu0 precond, double tol, int maxIter)
+    {
+        double maxAbs = 0.0;
+        foreach (double bi in b)
+        {
+            if (!double.IsFinite(bi)) return false;
+            maxAbs = Math.Max(maxAbs, Math.Abs(bi));
+        }
+        if (maxAbs == 0.0) return false;
+        int e = Math.ILogB(maxAbs);
+        var bs = new double[b.Length];
+        for (int i = 0; i < b.Length; i++) bs[i] = Math.ScaleB(b[i], -e);
+        if (!SolveCore(a, bs, x, precond, tol, maxIter, out _)) return false;
+        for (int i = 0; i < x.Length; i++)
+        {
+            x[i] = Math.ScaleB(x[i], e);
+            if (!double.IsFinite(x[i])) return false;   // the solution itself is not representable
+        }
+        return true;
+    }
+
+    private static bool SolveCore(CsrMatrix a, double[] b, double[] x, Ilu0 precond, double tol, int maxIter, out bool overflowed)
+    {
+        int n = a.N;
+        overflowed = false;
         Array.Clear(x, 0, n);
         var r = (double[])b.Clone();           // r = b - A x, x=0 => r=b
         var rhat = (double[])r.Clone();
@@ -339,11 +375,13 @@ public static class BiCgStab
         // GR-448: x = 0 is the answer only for an exactly zero b. A non-zero b whose norm underflows to 0 (every entry
         // below about 1e-162) is not solved by x = 0; it is reported as a failure, as the GPU solver already does.
         if (bnorm == 0) return Array.TrueForAll(b, bi => bi == 0.0);
+        if (!double.IsFinite(bnorm)) overflowed = true;   // #1038: read only; the arithmetic below is unchanged
         double rho = 1, alpha = 1, omega = 1;
 
         for (int it = 0; it < maxIter; it++)
         {
             double rhoNew = Dot(rhat, r);
+            if (!double.IsFinite(rhoNew)) overflowed = true;
             if (Math.Abs(rhoNew) < NumericTolerances.UnderflowGuard || double.IsNaN(rhoNew)) return false; // breakdown
             double beta = (rhoNew / rho) * (alpha / omega);
             for (int i = 0; i < n; i++) p[i] = r[i] + beta * (p[i] - omega * v[i]);
@@ -351,6 +389,7 @@ public static class BiCgStab
             precond.Apply(p, ph);
             a.Multiply(ph, v);
             double rhatV = Dot(rhat, v);
+            if (!double.IsFinite(rhatV)) overflowed = true;
             // A zero (rhat, v) is a breakdown: dividing by it would fill x with Inf/NaN and burn the rest of the
             // iteration budget before reporting failure. Report it now (same false, just without the waste).
             if (rhatV == 0.0 || double.IsNaN(rhatV)) return false;
@@ -367,6 +406,7 @@ public static class BiCgStab
             a.Multiply(sh, t);
             double tt = Dot(t, t);
             omega = tt > 0 ? Dot(t, s) / tt : 0.0;
+            if (!double.IsFinite(tt) || !double.IsFinite(omega)) overflowed = true;
 
             for (int i = 0; i < n; i++) { x[i] += alpha * ph[i] + omega * sh[i]; r[i] = s[i] - omega * t[i]; }
             rho = rhoNew;

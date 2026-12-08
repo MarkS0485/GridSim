@@ -16,7 +16,7 @@ internal static class LegacyFrequencyExport
 {
     private static readonly JsonSerializerOptions Opts = new()
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, // uniform camelCase across meta + body
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },

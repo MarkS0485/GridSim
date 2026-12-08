@@ -433,8 +433,8 @@ Note "did not collapse in range" when lastOk = count - 1
 
 ```
 Pd_i' = f * Pd_i,  Qd_i' = f * Qd_i                      every bus
-Pg_g' = f * Pg_g                                         every generator not on the first slack bus
-slack plant Pg = max(0, 1.02 * sum(Pd') - sum(other Pg'))        Dispatcher.Balance, lossAllowance 0.02
+Pg_g' = f * Pg_g                                         every generator not on a slack bus
+slack plant Pg = max(0, 1.02 * sum(Pd') - sum(other Pg'))        Dispatcher.Balance, lossAllowance 0.02, per island
 ```
 
 The slack unit's `Pg` is a reported figure: the solver has no active-power equation at the slack bus, which supplies

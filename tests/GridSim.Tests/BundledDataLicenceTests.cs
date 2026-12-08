@@ -71,7 +71,7 @@ public class BundledDataLicenceTests
     {
         string cli = File.ReadAllText(Path.Combine(Root(), "src", "GridSim.Cli", "GridSim.Cli.csproj"));
         Assert.Contains(@"..\..\data\**\LICENSE*.txt;..\..\data\**\ATTRIBUTION.txt;..\..\data\**\README.md;..\..\data\**\MODEL_CARD.md", cli, StringComparison.Ordinal);
-        foreach (string app in new[] { "GridSim.Web", "GridSim.Wpf" })
+        foreach (string app in new[] { "GridSim.Web" })
         {
             string text = File.ReadAllText(Path.Combine(Root(), "src", app, app + ".csproj"));
             Assert.Contains(@"..\..\data\matpower\**\LICENSE*.txt;..\..\data\matpower\**\README.md", text, StringComparison.Ordinal);

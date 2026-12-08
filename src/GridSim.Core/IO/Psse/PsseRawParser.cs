@@ -78,7 +78,7 @@ namespace GridSim.Core.IO.Psse;
 public static class PsseRawParser
 {
     /// <summary>The revisions this reader supports.</summary>
-    public static readonly IReadOnlyList<int> SupportedRevisions = new[] { 30, 33, 34, 35 };
+    public static readonly IReadOnlyList<int> SupportedRevisions = Array.AsReadOnly(new[] { 30, 33, 34, 35 });   // GPT #644: not castable back to the array
 
     /// <summary>Why a revision is not read, for the refusal message: revisions 31 and 32 get the reason (no layout
     /// reference to check them against), any other the supported list alone.</summary>
@@ -638,7 +638,10 @@ public static class PsseRawParser
             if (fileRev is null && comment is not null)
             {
                 Match m = Regex.Match(comment, @"PSS(?:/|\(tm\)|\(TM\)|\(R\)|\u00AE)?E-(\d+)");
-                if (m.Success) fileRev = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                // #341 io3-013: an unbounded \d+ (PSS/E-99999999999) overflowed int.Parse as a raw OverflowException.
+                if (m.Success)
+                    fileRev = int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int cr) ? cr
+                        : throw id.Error($"the comment names PSS/E revision {m.Groups[1].Value}, which is not a revision GridSim can read");
             }
             if (fileRev is int fr && _options.Revision is int asked && fr != asked)
                 throw id.Error(FormattableString.Invariant($"the file says revision {fr} but revision {asked} was asked for; remove one of the two"));
@@ -865,6 +868,14 @@ public static class PsseRawParser
                     if (t == 0 && re == 0 && im == 0) return true;
                     pts.Add(new ImpedanceCorrectionPoint(t, re, im));
                 }
+                // io-002 (#110): one or two values left after the whole (T, Re F, Im F) triples were skipped without a
+                // word, and when they were the end marker ("0.0, 0.0" with Im F left off) the next record was read as more
+                // points of this table. A partial triple is refused, naming the line; empty trailing fields are not values.
+                int whole = from + (Math.Max(0, rec.Count - from) / 3) * 3;
+                for (int k = whole; k < rec.Count; k++)
+                    if (rec.Has(k))
+                        throw rec.Error(FormattableString.Invariant(
+                            $"impedance correction table line ends with {rec.Count - whole} value(s) that are not a whole (T, Re F, Im F) triple; give all three (the end marker is 0.0, 0.0, 0.0)"));
                 return false;
             }
             if (!Take(first, 1))
@@ -1186,11 +1197,15 @@ public static class PsseRawParser
                 if (giV != 0 || biV != 0) { BusAcc.Add(ref Acc(i).Gs, giV * _sbase); BusAcc.Add(ref Acc(i).Bs, biV * _sbase); }
                 if (gjV != 0 || bjV != 0) { BusAcc.Add(ref Acc(j).Gs, gjV * _sbase); BusAcc.Add(ref Acc(j).Bs, bjV * _sbase); }
                 string? name = v34 && r.Str(6).Length > 0 ? r.Str(6) : null;
+                // #117: LEN, the line length (after ST in revision 30, after MET from 33). PSS/E leaves its unit to the user;
+                // GridSim reads it as kilometres (LengthKm), and LEN 0 (the PSS/E default) as no length given.
+                double len = r.Real(V30 ? st + 1 : st + 2, "LEN", 0);
+                if (len < 0) throw r.Error(FormattableString.Invariant($"LEN is {len}; a line length cannot be negative (0 = not given)"));
                 // The metered end: a negative J, or MET 2 (revision 33 and later; MET follows ST). Otherwise bus I.
                 if (_options.KeepAreaInterchange && (r.Int(1, "J") < 0 || (!V30 && r.Code(st + 1, "MET", 1, 1, 2) == 2)))
                     meteredAtTo[branches.Count] = Estimation.BranchEnd.To;
                 branches.Add(new Branch(i, j, rr, x, b, RateAMva: r.Real(rate, "RATE A", 0), RateBMva: r.Real(rate + 1, "RATE B", 0),
-                    RateCMva: r.Real(rate + 2, "RATE C", 0), Name: name));
+                    RateCMva: r.Real(rate + 2, "RATE C", 0), Name: name, LengthKm: len));
                 branchKeys.Add(new PsseBranchKey("branch", i, j, 0, ckt, 0));
             }
 

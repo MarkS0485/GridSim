@@ -105,23 +105,10 @@ public sealed class Doc13ConvergenceContractTests
         string tabs = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Web", "Projection", "TabProjections.cs");
         Assert.Contains("f.Result.Converged ? BoundaryAnalysis.Evaluate(f.Model, f.Result) : Array.Empty<BoundaryFlow>()", tabs, StringComparison.Ordinal);
 
-        // Test retargeted 2026-10-20 (UI programme 0.2): the live step (the WPF StepOnce) moved from
-        // src/GridSim.Wpf/MainWindow.xaml.cs to src/GridSim.Ui/Hosting/SimHost.cs (ProduceNext), which the window now drives;
-        // the first assertion reads it there, unchanged. Strengthened: the window must not evaluate a live frame's boundaries
-        // itself any more (it shows the host's), so the guarded line cannot be bypassed by a second, unguarded copy.
+        // The live step is src/GridSim.Ui/Hosting/SimHost.cs (ProduceNext), which the desktop window drives.
         string host = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Hosting", "SimHost.cs");
         Assert.Contains("f.Result.Converged ? BoundaryAnalysis.Evaluate(f.Model, f.Result) : Array.Empty<BoundaryFlow>()", host, StringComparison.Ordinal);
-        string wpf = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "MainWindow.xaml.cs");
-        Assert.DoesNotContain(" BoundaryAnalysis.Evaluate(", wpf, StringComparison.Ordinal);   // only the qualified, guarded replay/bridge call below
-        Assert.Contains("? GridSim.Core.Analysis.BoundaryAnalysis.Evaluate(f.Model, f.Result)", wpf, StringComparison.Ordinal);
-        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/ExperimentalVm.cs moved to
-        // src/GridSim.Ui/Tabs/Experimental/ExperimentalModel.cs; assertion unchanged, and strengthened: the WPF
-        // view-model must derive from that model and may not trace a frame itself (a second, unguarded copy).
         string vm = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Ui", "Tabs", "Experimental", "ExperimentalModel.cs");
         Assert.Contains("if (!skipped && !notConverged)", vm, StringComparison.Ordinal);
-        string adapter = PresentationConstantsAntiDriftTests.Source("src", "GridSim.Wpf", "Views", "ExperimentalVm.cs");
-        Assert.Contains("public sealed class ExperimentalVm : ExperimentalModel", adapter, StringComparison.Ordinal);
-        Assert.DoesNotContain("PowerFlowTracing.Trace(", adapter, StringComparison.Ordinal);
-        Assert.DoesNotContain("CarbonTracing.Trace(", adapter, StringComparison.Ordinal);
     }
 }

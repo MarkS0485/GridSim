@@ -117,6 +117,7 @@ public static partial class MultiPhaseJsonLoader
         var buses = new List<PhaseBus>();
         var baseKv = new Dictionary<int, double>();
         var busNames = new Dictionary<int, string>();
+        var busNameSet = new HashSet<string>(StringComparer.Ordinal);   // protection-020 (#225): NUM-13, as v1
         int sourceCount = 0, bi = 0;
         foreach (JsonElement b in ctx.Arr(root, "$", "buses").EnumerateArray())
         {
@@ -129,7 +130,9 @@ public static partial class MultiPhaseJsonLoader
             if (b.TryGetProperty("name", out _))
             {
                 string nm = ctx.Str(b, p, "name");
-                if (busNames.ContainsValue(nm)) throw ctx.Fail($"{p}.name", $"duplicate bus name \"{nm}\".");
+                // protection-020 (#225): the v1 rules: not empty, and unique by a set (ContainsValue was quadratic).
+                if (nm.Length == 0) throw ctx.Fail($"{p}.name", "must not be empty.");
+                if (!busNameSet.Add(nm)) throw ctx.Fail($"{p}.name", $"duplicate bus name \"{nm}\".");
                 busNames[id] = nm;
             }
             if (b.TryGetProperty("sourceVPu", out _))
@@ -196,6 +199,16 @@ public static partial class MultiPhaseJsonLoader
                     for (int i = 0; i < 3; i++)
                         if (z[i, i].Real < 0)
                             throw ctx.Fail($"{p}.zPu", $"line \"{id}\": self resistance of phase {"abc"[i]} must not be negative (got {Fmt(z[i, i].Real)}).");
+                    // protection-020 (#225): GR-580's near-symmetry of the series matrix, as v1 checks its line codes (a
+                    // non-reciprocal line is a transposed or mistyped entry).
+                    {
+                        var zr = new double[3, 3];
+                        var zx = new double[3, 3];
+                        for (int i = 0; i < 3; i++)
+                        for (int j = 0; j < 3; j++) { zr[i, j] = z[i, j].Real; zx[i, j] = z[i, j].Imaginary; }
+                        RequireNearSymmetric(ctx, zr, $"{p}.zPu", "series resistance");
+                        RequireNearSymmetric(ctx, zx, $"{p}.zPu", "series reactance");
+                    }
                     if (shunt is not null)
                     {
                         for (int i = 0; i < 3; i++)

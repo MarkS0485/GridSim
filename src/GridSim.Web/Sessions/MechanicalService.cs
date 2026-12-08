@@ -126,7 +126,11 @@ public sealed class MechanicalService
         {
             Generator g = gens[gi];
             FuelInfo fi = Fuels.Classify(g.Type);
-            if (!fi.Synchronous || g.Pg < MechanicalThresholds.MinSyncMachineMw) continue;
+            // #934 (D7): a spinning machine is Core's rule (GridModel.RotatingInertiaMwS: every unit but a KNOWN converter
+            // technology), so a unit of unknown or blank type with H > 0 is listed and counts in the inertia total, as in
+            // the system inertia headline. The fuel classification stays presentation only.
+            bool rotating = fi.Synchronous || GridModel.RotatingInertiaMwS(g) > 0;
+            if (!rotating || g.Pg < MechanicalThresholds.MinSyncMachineMw) continue;
 
             string key = g.Name ?? $"{fi.Name}@{g.Bus}";
             double pmax = g.Pmax is > 0 and < double.PositiveInfinity ? g.Pmax : Math.Max(g.Pg, g.MBase);

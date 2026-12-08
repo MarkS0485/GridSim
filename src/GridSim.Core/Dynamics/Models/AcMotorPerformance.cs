@@ -143,6 +143,11 @@ public sealed record AcMotorParameters
         if (!(PowerFactor > 0.0 && PowerFactor <= 1.0)) throw LoadChecks.OutOfRange(nameof(PowerFactor), PowerFactor, $"{who}: motor D CompPF must lie in (0, 1].");
         LibraryChecks.Positive(who, "motor D Vbrk", BreakdownVoltage);
         foreach ((string n, double x) in new[] { ("Kp1", Kp1), ("Kq1", Kq1), ("Kp2", Kp2), ("Kq2", Kq2) }) LoadChecks.Finite(who, "motor D " + n, x);
+        // #708 (deferred decision D2): the run-curve power coefficients multiply a non-negative voltage-deviation power, so a
+        // negative one makes the running motor GENERATE active or reactive power in a sag (or draw less as the voltage
+        // rises above Vbrk), which is not an induction motor's run curve. Refused, by name (WECC defaults 0, 6, 12, 11; no
+        // shipped file or test carries a negative one).
+        foreach ((string n, double x) in new[] { ("Kp1", Kp1), ("Kq1", Kq1), ("Kp2", Kp2), ("Kq2", Kq2) }) LibraryChecks.NonNegative(who, "motor D " + n, x);
         foreach ((string n, double x) in new[] { ("Np1", Np1), ("Nq1", Nq1), ("Np2", Np2), ("Nq2", Nq2) }) LibraryChecks.Positive(who, "motor D " + n, x);
         LibraryChecks.NonNegative(who, "motor D Vstall", StallVoltage);
         LibraryChecks.NonNegative(who, "motor D Tstall", StallSeconds);

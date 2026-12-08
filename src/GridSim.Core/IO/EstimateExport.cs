@@ -20,7 +20,7 @@ public static class EstimateExport
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly EstimateExportJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // Normalized residuals are NaN for critical measurements and the chi-square threshold is
         // NaN without redundancy - the export must carry them, same doctrine as SolveExport.

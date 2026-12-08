@@ -113,8 +113,8 @@ public sealed class UnitProtectionSet
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(units);
-        Classes = classes.ToList();
-        Units = units.ToList();
+        Classes = classes.ToList().AsReadOnly();
+        Units = units.ToList().AsReadOnly();
         var problems = new List<string>();
         var classByName = new Dictionary<string, UnitProtectionClass>(StringComparer.Ordinal);
         foreach (UnitProtectionClass c in Classes)
@@ -142,7 +142,9 @@ public sealed class UnitProtectionSet
         if (problems.Count > 0)
             throw new InvalidDataException("Unit protection is invalid:" + Environment.NewLine + "  " +
                 string.Join(Environment.NewLine + "  ", problems));
-        Resolved = Units.Select(u => _byUnit[u.Unit]).ToList();
+        // #733: published read only (the lists and each unit's stages), so a caller cannot reorder, replace or remove
+        // resolved relays after validation.
+        Resolved = Units.Select(u => _byUnit[u.Unit]).ToList().AsReadOnly();
     }
 
     /// <summary>The classes, in the order written.</summary>
@@ -187,13 +189,13 @@ public sealed class UnitProtectionSet
     /// <summary>Every numeric setting key a layer may carry, in the fixed order the writer emits them.</summary>
     public static IReadOnlyList<string> SettingKeys { get; } = StageTable
         .SelectMany(s => s.Diameter is null ? new[] { s.Pickup, s.Delay } : new[] { s.Pickup, s.Diameter, s.Delay })
-        .Append(SettingsNominalKey).ToArray();
+        .Append(SettingsNominalKey).ToList().AsReadOnly();   // #719: read only, so the process-wide key list cannot be cast and changed
 
     /// <summary>The RoCoF preset names.</summary>
-    public static IReadOnlyList<string> RocofPresetNames { get; } = new[] { "legacy", "legacy-high-impedance", "modern" };
+    public static IReadOnlyList<string> RocofPresetNames { get; } = Array.AsReadOnly(new[] { "legacy", "legacy-high-impedance", "modern" });   // #719
 
     /// <summary>The interface (G99 Table 10.1) preset names.</summary>
-    public static IReadOnlyList<string> InterfacePresetNames { get; } = new[] { "g99-hv", "g99-lv" };
+    public static IReadOnlyList<string> InterfacePresetNames { get; } = Array.AsReadOnly(new[] { "g99-hv", "g99-lv" });   // #719
 
     // The plain-language range rule of each key kind, checked per layer (and, for frequency, against the nominal later).
     private static string? RangeProblem(string key, double v)
@@ -398,6 +400,6 @@ public sealed class UnitProtectionSet
             stages.Add(new UnitRelayStage(sk.Device, sk.Function, sk.Name, pickup, delay, diameter));
         }
         if (problems.Count > before) return null;
-        return new ResolvedUnitProtection(u.Unit, u.ClassName, f0, nominal, stages);
+        return new ResolvedUnitProtection(u.Unit, u.ClassName, f0, nominal, stages.AsReadOnly());   // #733: read only
     }
 }

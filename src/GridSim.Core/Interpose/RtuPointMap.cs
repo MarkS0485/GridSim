@@ -105,7 +105,7 @@ public sealed record RtuPointMap
     // metadata alone would not). Internal, not private, so JsonSourceGenEquivalenceTests uses this very instance.
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -143,14 +143,24 @@ public sealed record RtuPointMap
         _ => throw new InvalidDataException(FormattableString.Invariant($"iec104Key '{Iec104Key}' is not one of \"ioa\" (the default) or \"casdu-ioa\".")),
     };
 
-    private Dictionary<string, RtuPointBinding>? _byAddress;
+    // GR-486: the index remembers the Bindings list it was built from. A with-expression copies this field, so a copy
+    // whose Bindings were replaced used to resolve through the original's index; it is now rebuilt for the new list.
+    private AddressIndex? _byAddress;
+
+    private sealed class AddressIndex(IReadOnlyList<RtuPointBinding> from, Dictionary<string, RtuPointBinding> map)
+    {
+        public IReadOnlyList<RtuPointBinding> From { get; } = from;
+        public Dictionary<string, RtuPointBinding> Map { get; } = map;
+    }
 
     /// <summary>Resolve a native address to its binding; false if the map has no entry for it (the point
     /// is decoded but not wired to the estimator - a common, benign case).</summary>
     public bool TryResolve(string address, out RtuPointBinding binding)
     {
-        _byAddress ??= BuildIndex();
-        return _byAddress.TryGetValue(address, out binding!);
+        AddressIndex? index = _byAddress;
+        if (index is null || !ReferenceEquals(index.From, Bindings))
+            _byAddress = index = new AddressIndex(Bindings, BuildIndex());
+        return index.Map.TryGetValue(address, out binding!);
     }
 
     private Dictionary<string, RtuPointBinding> BuildIndex()
@@ -180,6 +190,23 @@ public sealed record RtuPointMap
         {
             if (m.Bindings[i] is null) throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding {i} is null."));
             if (m.Bindings[i].Address is null) throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding {i} has no address."));
+            // #1300: an empty or blank address (an omitted "address" reads as "") can never match a decoded point (every
+            // protocol address carries a prefix), so the binding loaded and its measurement was silently never mapped.
+            if (string.IsNullOrWhiteSpace(m.Bindings[i].Address))
+                throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding {i} has an empty address; no decoded point can match it."));
+        }
+        // #871: the enum converters still take an integer, so an undefined kind loaded and was dropped by the mapper, an
+        // undefined word order decoded as low word first, and an undefined data type threw mid-stream. Refused by name.
+        foreach (RtuPointBinding b in m.Bindings)
+        {
+            if (!Enum.IsDefined(b.Kind))
+                throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding '{b.Address}' has kind {(int)b.Kind}, which is not a measurement kind."));
+            if (!Enum.IsDefined(b.End))
+                throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding '{b.Address}' has end {(int)b.End}, which is not a branch end."));
+            if (!Enum.IsDefined(b.DataType))
+                throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding '{b.Address}' has dataType {(int)b.DataType}, which is not a register type."));
+            if (!Enum.IsDefined(b.WordOrder))
+                throw new InvalidDataException(FormattableString.Invariant($"'{path}': binding '{b.Address}' has wordOrder {(int)b.WordOrder}, which is not a word order."));
         }
         foreach (RtuPointBinding b in m.Bindings) ValidateDataType(b);   // fail at load, not mid-stream
         // The numbers each value is converted with: a baseKv of 0 turned every voltage into +Inf, and a zero, negative
@@ -212,6 +239,10 @@ public sealed record RtuPointMap
     public static void ValidateUniqueAddresses(IReadOnlyList<RtuPointBinding> bindings, string source)
     {
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        // #1300: an empty or blank address can never be resolved (every decoded address carries a protocol prefix).
+        for (int i = 0; i < bindings.Count; i++)
+            if (string.IsNullOrWhiteSpace(bindings[i].Address))
+                throw new InvalidDataException(FormattableString.Invariant($"'{source}': binding {i} has an empty address; no decoded point can match it."));
         foreach (RtuPointBinding b in bindings) seen[b.Address] = seen.GetValueOrDefault(b.Address) + 1;
         List<string> dup = seen.Where(kv => kv.Value > 1).Select(kv => FormattableString.Invariant($"'{kv.Key}' ({kv.Value} bindings)")).ToList();
         if (dup.Count > 0)

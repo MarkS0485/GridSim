@@ -40,7 +40,8 @@ public sealed class BugHunt1125ContractTests : IDisposable
 
     // ---- CLI-02 / CLI-04 / CLI-05 / CLI-06 / SEC-07 through the built CLI ------------------------------------------------
 
-    [Fact]
+    // #1476: root writes a read-only file on Linux and macOS (permissions do not bind it), so there is no unwritable file to test.
+    [NotRootFact("root can write a read-only file on Linux and macOS")]
     public void Cli02_an_output_that_cannot_be_written_exits_1_naming_it()
     {
         string ro = P("ro.md");

@@ -46,7 +46,7 @@ public sealed record DeviceConfig(
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly ScenarioSpecJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
     });
@@ -150,7 +150,9 @@ public static class ScenarioCorners
             ResponsiveFraction = cfg.ResponsiveFraction * WorstResponsiveScale,
             GovernorTimeConstantS = cfg.GovernorTimeConstantS * WorstGovernorTauScale,
         },
-        _ => cfg,
+        Corner.Nominal => cfg,
+        // #923: an undefined corner used to fall through to the nominal parameters.
+        _ => throw new ArgumentOutOfRangeException(nameof(c), c, "The corner must be Best, Nominal or Worst."),
     };
 }
 

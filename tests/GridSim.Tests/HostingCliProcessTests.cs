@@ -88,7 +88,7 @@ public sealed class HostingCliProcessTests
     public void Refusals_and_usage_errors()
     {
         CliProcess.Result r = CliProcess.RunBuilt("hosting", "case33bw.m", "--buses", "999");
-        Assert.Equal(1, r.ExitCode);
+        Assert.Equal(2, r.ExitCode);   // #287 (B197): a --buses id the case does not hold is a usage error
         Assert.Contains("candidate bus 999", r.StdErr, StringComparison.Ordinal);
         Assert.Equal(2, CliProcess.RunBuilt("hosting", "case33bw.m", "--method", "qsts").ExitCode);
         Assert.Equal(2, CliProcess.RunBuilt("hosting", "case33bw.m", "--method", "fast").ExitCode);

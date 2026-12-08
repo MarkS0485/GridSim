@@ -185,6 +185,9 @@ public static class GicSolver
         return new GicResult(northVPerKm, eastVPerKm, subs, units, lines);
     }
 
+    /// <summary>The most field directions one <see cref="Sweep"/> solves (GPT #550): a step of at least 360 / this degrees.</summary>
+    public const int MaxSweepDirections = 1_000_000;
+
     /// <summary>The largest effective GIC of each transformer over field directions 0, step, 2 step, ... below 360 degrees
     /// (from north towards east) at 1 V/km: E_N = cos theta, E_E = sin theta.</summary>
     public static IReadOnlyList<GicSweepEntry> Sweep(GicNetwork net, double stepDeg)
@@ -192,6 +195,11 @@ public static class GicSolver
         ArgumentNullException.ThrowIfNull(net);
         if (!(stepDeg > 0) || stepDeg > 180 || !double.IsFinite(stepDeg))
             throw new ArgumentOutOfRangeException(nameof(stepDeg), stepDeg, "The sweep step must be above 0 and at most 180 degrees.");
+        // GPT #550: a tiny step needs more directions than the int counter holds (it wrapped and looped for ever); the
+        // number of directions is capped.
+        if (360.0 / stepDeg > MaxSweepDirections)
+            throw new ArgumentOutOfRangeException(nameof(stepDeg), stepDeg, FormattableString.Invariant(
+                $"The sweep step gives more than {MaxSweepDirections} directions; use a step of at least {360.0 / MaxSweepDirections} degrees."));
         double[] best = new double[net.Units.Count];
         double[] at = new double[net.Units.Count];
         Array.Fill(best, -1.0);

@@ -95,6 +95,10 @@ public static class H0StudyEngine
 {
     public static H0StudyResult Run(H0StudySpec spec)
     {
+        // #1055: every axis must hold at least one value; an empty one ran no cell and returned a successful empty study.
+        ArgumentNullException.ThrowIfNull(spec);
+        if (spec.SyncInertiaScales.Count == 0 || spec.GfmFractions.Count == 0 || spec.Corners.Count == 0)
+            throw new ArgumentException("The H=0 study needs at least one synchronous-inertia scale, one GFM fraction and one corner.", nameof(spec));
         // ---- credibility gate: reproduce reality before any counterfactual (reused verbatim) ----
         ReplayResult baseline = ReplayValidator.Validate(spec.Event, spec.BaseConfig, spec.Tolerance);
         if (baseline.Verdict != ReplayVerdict.Reproduced)

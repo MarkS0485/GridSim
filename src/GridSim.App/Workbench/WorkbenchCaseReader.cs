@@ -66,7 +66,7 @@ internal static class WorkbenchCaseReader
                     default:
                         // Any other .json is read as a node-breaker file (gridsim-substations/1), whose reader names what is wrong with it.
                         if (full.EndsWith(".case.json", StringComparison.OrdinalIgnoreCase)) return V2(full, stem);
-                        return new(SubstationProjection.ProjectNormal(SubstationJson.Read(File.ReadAllText(full))).Model, stem, [], full);
+                        return new(SubstationProjection.ProjectNormal(SubstationJson.Read(GridSim.Core.IO.InputFile.ReadAllText(full))).Model, stem, [], full);
                 }
             default:
                 return null;
@@ -95,7 +95,7 @@ internal static class WorkbenchCaseReader
     {
         try
         {
-            using JsonDocument d = JsonDocument.Parse(File.ReadAllText(path));
+            using JsonDocument d = JsonDocument.Parse(GridSim.Core.IO.InputFile.ReadAllText(path));
             return d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("schema", out JsonElement s) && s.ValueKind == JsonValueKind.String ? s.GetString() ?? "" : "";
         }
         catch (JsonException) { return ""; }

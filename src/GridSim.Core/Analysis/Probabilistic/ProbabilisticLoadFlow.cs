@@ -97,6 +97,9 @@ public static class ProbabilisticLoadFlow
         if (!req.Seed.HasValue)
             throw DomainRefusal.Mark(new ArgumentException("No seed given: there is no default seed, because a silent default would make the result unrepeatable from its inputs."));
         if (req.Inputs is null || req.Inputs.Count == 0) throw DomainRefusal.Mark(new ArgumentException("At least one uncertain input is needed."));
+        // #873: an undefined evaluator used to run the AC branch labelled "ac" with no voltage monitors.
+        if (!Enum.IsDefined(req.Evaluator))
+            throw DomainRefusal.Mark(new ArgumentException(FormattableString.Invariant($"The evaluator {(int)req.Evaluator} is not a defined evaluator (dc or ac).")));
         double[] qp = (req.Quantiles ?? new[] { 0.05, 0.5, 0.95 }).ToArray();
         foreach (double q in qp)
             if (!(q >= 0.0 && q <= 1.0)) throw DomainRefusal.Mark(new ArgumentException("Quantile probabilities must lie in [0, 1]."));
@@ -139,6 +142,9 @@ public static class ProbabilisticLoadFlow
         {
             UncertainInput u = inputs[i];
             if (u is null || u.Distribution is null) throw DomainRefusal.Mark(new ArgumentException($"Input {i} is missing its distribution."));
+            // #873: an undefined target used to fall through to the generator branch.
+            if (!Enum.IsDefined(u.Target))
+                throw DomainRefusal.Mark(new ArgumentException(FormattableString.Invariant($"Input '{u.Id}': the target {(int)u.Target} is not a defined target (bus load or generator Pg).")));
             int key2 = u.Target == UncertainTarget.GeneratorPg ? u.Unit : 0;
             if (!seen.Add((u.Target, u.Bus, key2)))
                 throw DomainRefusal.Mark(new ArgumentException($"Input '{u.Id}' names a load or generator that another input already drives."));
@@ -266,6 +272,15 @@ public static class ProbabilisticLoadFlow
                         inj[busId] += inputs[d].Input.Target == UncertainTarget.BusLoad ? -delta : delta;
                     }
                     double[] f = df!.DcFlows(inj, model.BaseMva);
+                    // #549: a finite law can still draw a non-finite value (a lognormal quantile overflows), and the DC
+                    // flows then are not finite either. Such a sample fails, as a non-finite AC sample does, instead of
+                    // entering the statistics of a COMPLETE run. A finite sample takes no new branch: same numbers.
+                    if (!DcSampleFinite(values, f, branches))
+                    {
+                        status[i] = "NonFinite";
+                        for (int b = 0; b < nb; b++) flow[b * (long)total + i] = double.NaN;
+                        continue;
+                    }
                     for (int b = 0; b < nb; b++)
                     {
                         int bi = branches[b];
@@ -369,6 +384,13 @@ public static class ProbabilisticLoadFlow
     {
         foreach (double v in pf.Vm) if (!double.IsFinite(v)) return false;
         foreach (LineFlow lf in pf.LineFlows) if (!double.IsFinite(lf.PFromMw) || !double.IsFinite(lf.LoadingPercent)) return false;
+        return true;
+    }
+
+    private static bool DcSampleFinite(double[] values, double[] flows, int[] branches)
+    {
+        foreach (double v in values) if (!double.IsFinite(v)) return false;
+        foreach (int bi in branches) if (!double.IsFinite(flows[bi])) return false;
         return true;
     }
 
@@ -524,6 +546,7 @@ public static class ProbabilisticLoadFlow
         long k = (long)Math.Round(pos);
         if (Math.Abs(pos - k) > 1e-9) return 0.0;
         long i = k - pmf.FirstIndex;
-        return i >= 0 && i < pmf.Mass.Length ? pmf.Mass[i] : 0.0;
+        ReadOnlySpan<double> mass = pmf.Mass;
+        return i >= 0 && i < mass.Length ? mass[(int)i] : 0.0;
     }
 }

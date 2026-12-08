@@ -354,6 +354,13 @@ public sealed class CaseTemplates
             if (imp.ValueKind != JsonValueKind.Object || !imp.TryGetProperty("library", out JsonElement lib) || lib.ValueKind != JsonValueKind.String) continue;
             string rel = lib.GetString()!;
             string full = Path.GetFullPath(Path.Combine(dataRoot, rel.Replace('/', Path.DirectorySeparatorChar)));
+            // #529: the loader's own containment rule (V2CaseLoader refuses an import outside the data root, links below it
+            // included), checked before the file is looked at, so a case cannot point the browser at any other file.
+            if (!GridSim.Core.IO.Json.V2CaseLoader.IsInside(Path.GetFullPath(dataRoot), full))
+            {
+                notes.Add("library '" + rel + "' lies outside the data root " + dataRoot + "; its templates are not listed.");
+                continue;
+            }
             if (!File.Exists(full))
             {
                 notes.Add("library '" + rel + "' was not found under the data root " + dataRoot + "; its templates are not listed.");

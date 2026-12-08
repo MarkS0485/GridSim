@@ -71,9 +71,9 @@ public static class NumericTolerances
         {
             double s = rowScales[r];
             if (double.IsNaN(s) || s < 0.0)
-                throw new ArgumentException($"Row {r} has the scale {s:R}; a row scale must be a non-negative number (the largest |A(r,:)|).", nameof(rowScales));
+                throw new ArgumentException(FormattableString.Invariant($"Row {r} has the scale {s:R}; a row scale must be a non-negative number (the largest |A(r,:)|)."), nameof(rowScales));
             if (s > matrixScale)
-                throw new ArgumentException($"Row {r} has the scale {s:R}, above the matrix scale {matrixScale:R}; the matrix scale must be the largest row scale.", nameof(rowScales));
+                throw new ArgumentException(FormattableString.Invariant($"Row {r} has the scale {s:R}, above the matrix scale {matrixScale:R}; the matrix scale must be the largest row scale."), nameof(rowScales));
             rowScales[r] = infinite ? whole : PivotFloor(s);
         }
     }

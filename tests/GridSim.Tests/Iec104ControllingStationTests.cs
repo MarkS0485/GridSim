@@ -70,6 +70,7 @@ public class Iec104ControllingStationTests
     {
         var st = new Iec104ControllingStation();
         st.Connected(0);
+        st.FrameReceived(StartDtCon, 0);   // #1301: IEC 60870-5-104 clause 5.3, no data before STARTDT con
         var acks = new List<byte[]>();
         for (int k = 0; k < 24; k++)
             if (st.FrameReceived(IFrame(k), k) is byte[] a) acks.Add(a);
@@ -97,6 +98,7 @@ public class Iec104ControllingStationTests
     {
         var st = new Iec104ControllingStation();
         st.Connected(0);
+        Assert.Null(st.FrameReceived(StartDtCon, 0));   // #1301: IEC 60870-5-104 clause 5.3, no data before STARTDT con
         Assert.Null(st.FrameReceived(IFrame(0), 1_000));
         Assert.Null(st.FrameReceived(IFrame(1), 5_000));
         Assert.Null(st.Poll(10_999));                       // 9.999 s after the first: not yet
@@ -140,6 +142,7 @@ public class Iec104ControllingStationTests
     {
         var st = new Iec104ControllingStation();
         st.Connected(0);
+        st.FrameReceived(StartDtCon, 0);   // #1301: IEC 60870-5-104 clause 5.3, no data before STARTDT con
         byte[]? last = null;
         for (int k = 0; k < 32768 + 8; k++) last = st.FrameReceived(IFrame(k % 32768), 0) ?? last;
         Assert.Equal(8, st.ReceiveSequence);
@@ -236,15 +239,17 @@ public class Iec104ControllingStationTests
         Assert.Equal(StartDtAct, ReadExactly(s, 6));
         Assert.NotNull(t.Station);
 
-        // One I-frame, received at fake time 1 s.
+        // STARTDT con, then one I-frame, received at fake time 1 s. #1301: IEC 60870-5-104 clause 5.3, the outstation
+        // sends no data before it has confirmed STARTDT, so the I-frame follows the con.
         now = 1_000;
         byte[] i = IFrame(0);
+        s.Write(StartDtCon);
         s.Write(i);
-        byte[]? got = null;
+        var got = new List<byte[]>();
         end = DateTime.UtcNow.AddSeconds(5);
-        while (got is null && DateTime.UtcNow < end)
-            if (t.TryReadFrame(out byte[] f, TimeSpan.FromMilliseconds(50))) got = f;
-        Assert.Equal(i, got);   // handed up unchanged: the data path is not altered
+        while (got.Count < 2 && DateTime.UtcNow < end)
+            if (t.TryReadFrame(out byte[] f, TimeSpan.FromMilliseconds(50))) got.Add(f);
+        Assert.Equal(new[] { StartDtCon, i }, got);   // handed up unchanged: the data path is not altered
         Assert.Equal(0, c.Available);   // no acknowledgement yet
 
         // t2 later, the next pass of the loop sends S(N(R) = 1).

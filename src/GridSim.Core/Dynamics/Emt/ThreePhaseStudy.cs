@@ -30,7 +30,8 @@ public sealed record Emt3Shunt(string Name, string Bus, double ROhm, double CF, 
 
 /// <summary>A transmission line from the R4-04 line constants. <c>Model</c> is <c>fd</c> (frequency dependent: fitted
 /// Yc and A over <c>Fit</c>'s band, from the geometry at each band frequency) or <c>bergeron</c> (constant parameter, from the
-/// geometry's own frequency; lossless but for a distortionless-line attenuation exp(-R l / Zc)).</summary>
+/// geometry's own frequency; lossless but for the wavefront attenuation exp(-R l / (2 Zc)) of a line with G' = 0, as
+/// <see cref="LossyLineParameters.FrontAttenuation"/>).</summary>
 public sealed record Emt3Line(string Name, string From, string To, double LengthKm, string Model, LineGeometry Geometry, FdFitOptions Fit);
 
 /// <summary>A shunt fault on selected phases (letters of "abc"), to ground or, when <c>ToGround</c> is false, to a common
@@ -142,7 +143,7 @@ public sealed record Emt3Hvdc(string Name, string Kind, Emt3HvdcStation? Station
 /// <summary>One output trace. <c>Kind</c> is <c>voltage</c> (Target = bus), <c>current</c> (Target = a branch, line,
 /// arrester, saturable inductor, switch, fault or source; for a line <c>End</c> is <c>from</c> or <c>to</c>) or <c>flux</c> (Target = a saturable
 /// inductor or transformer; Wb). <c>Phase</c> is a, b or c. The machine kinds take a machine as Target and no phase: <c>speed</c> (pu of
-/// synchronous speed), <c>torque</c> (electromagnetic, pu), <c>rotor-angle</c> (load angle of a synchronous machine, rad) and
+/// synchronous speed), <c>torque</c> (electromagnetic, pu), <c>rotor-angle</c> (load angle of a synchronous machine, rad: the q-axis angle from the initial terminal-voltage phase, the machines table's initial load angle at t = 0) and
 /// <c>field-current</c> (pu); a machine's <c>current</c> takes a phase. A DC bus gives <c>dc-voltage-positive</c> and <c>dc-voltage-negative</c> (each rail to the
 /// grounded mid-point, volts); a converter gives <c>current</c> (with a phase: its filter current, or for an unfiltered average converter its leg current) and,
 /// for an average converter, <c>dc-current</c>. An HVDC VSC station gives <c>dc-voltage-positive</c>, <c>dc-voltage-negative</c>, a filter <c>current</c> with a
@@ -196,10 +197,13 @@ public static class Emt3Runner
         if (buses.Count != study.Buses.Count) throw R("Bus names must be unique.");
         foreach (string b in study.Buses) foreach (char p in PhaseLetters) net.Node(Nd(b, p));
         void NeedBus(string who, string bus) { if (!buses.Contains(bus)) throw R($"{who}: no bus '{bus}'."); }
+        // dynamics2-012 (#280): an element whose two ends are one bus carries nothing; it is refused, not silently inert.
+        void TwoBuses(string who, string from, string to) { if (string.Equals(from, to, StringComparison.Ordinal)) throw R($"{who}: both ends are bus '{from}', so it would carry nothing."); }
         var events = new List<NodalEvent>();
         var fits = new List<(string, FdLineFitReport?)>();
         // name -> how to find the per-phase element for a current probe
         var perPhase = new Dictionary<string, string>(StringComparer.Ordinal);      // name -> kind
+        var idealSources = new HashSet<string>(StringComparer.Ordinal);   // dynamics-011 (#127): r_ohm = 0 and l_h = 0
         var names = new HashSet<string>(StringComparer.Ordinal);
         void NewName(string n) { if (!names.Add(n)) throw R($"The name '{n}' is used twice."); }
 
@@ -222,10 +226,11 @@ public static class Emt3Runner
                 else net.Add(new NodalVoltageSource($"{s.Name}.{PhaseLetters[k]}", bus, s.RsOhm, emf));
             }
             perPhase[s.Name] = s.LsH > 0 ? "sourcez" : "source";
+            if (!(s.LsH > 0) && s.RsOhm == 0) idealSources.Add(s.Name);
         }
         foreach (Emt3Branch b in study.Branches)
         {
-            NewName(b.Name); NeedBus(b.Name, b.From); NeedBus(b.Name, b.To);
+            NewName(b.Name); NeedBus(b.Name, b.From); NeedBus(b.Name, b.To); TwoBuses(b.Name, b.From, b.To);
             if (!(b.L1H > 0) || !(b.L0H > 0) || !(b.R1Ohm >= 0) || !(b.R0Ohm >= 0)) throw R($"{b.Name}: inductances must be positive and resistances not negative.");
             var r = new double[3, 3]; var l = new double[3, 3];
             double rs = (b.R0Ohm + 2 * b.R1Ohm) / 3, rm = (b.R0Ohm - b.R1Ohm) / 3, ls = (b.L0H + 2 * b.L1H) / 3, lm = (b.L0H - b.L1H) / 3;
@@ -237,6 +242,8 @@ public static class Emt3Runner
         {
             NewName(s.Name); NeedBus(s.Name, s.Bus);
             if (!(s.ROhm >= 0) || !(s.CF >= 0) || !(s.LH >= 0)) throw R($"{s.Name}: shunt values must not be negative.");
+            // dynamics2-012 (#280): a shunt with no resistance, capacitance or inductance adds nothing.
+            if (s.ROhm == 0 && s.CF == 0 && s.LH == 0) throw R($"{s.Name}: a shunt needs r_ohm, c_f or l_h above 0 (all three are 0, so it would add nothing).");
             foreach (char p in PhaseLetters)
             {
                 int n = net.Node(Nd(s.Bus, p));
@@ -247,7 +254,7 @@ public static class Emt3Runner
         }
         foreach (Emt3Line ln in study.Lines)
         {
-            NewName(ln.Name); NeedBus(ln.Name, ln.From); NeedBus(ln.Name, ln.To);
+            NewName(ln.Name); NeedBus(ln.Name, ln.From); NeedBus(ln.Name, ln.To); TwoBuses(ln.Name, ln.From, ln.To);
             FdLineModel model;
             if (ln.Model == "fd")
             {
@@ -264,7 +271,11 @@ public static class Emt3Runner
                     double lKm = z.Imaginary / w;
                     double zc = Math.Sqrt(lKm / cKm);
                     double tau = ln.LengthKm * Math.Sqrt(lKm * cKm);
-                    double h = DetMath.Exp(-z.Real * ln.LengthKm / zc);
+                    // #159: the line constants give no shunt conductance (G' = 0), so the line is not distortionless and
+                    // its wavefront travels with the constant-parameter front attenuation exp(-(R'/(2 Zc) + G' Zc/2) l) =
+                    // exp(-R' l / (2 Zc)) (LossyLineParameters.FrontAttenuationNepers, alpha = R/(2 Zc) of the standard
+                    // low-loss line). exp(-R' l / Zc) holds only for a distortionless line (R'/L' = G'/C').
+                    double h = DetMath.Exp(-z.Real * ln.LengthKm / (2.0 * zc));
                     return FdMode.Bergeron(nm, zc, tau, h);
                 }
                 FdMode m0 = Mode("zero", sq.Z0, sq.C0FaradPerKm), m1 = Mode("positive", sq.Z1, sq.C1FaradPerKm);
@@ -279,7 +290,7 @@ public static class Emt3Runner
         }
         foreach (Emt3SaturableTransformer tr in study.Transformers)
         {
-            NewName(tr.Name); NeedBus(tr.Name, tr.PrimaryBus); NeedBus(tr.Name, tr.SecondaryBus);
+            NewName(tr.Name); NeedBus(tr.Name, tr.PrimaryBus); NeedBus(tr.Name, tr.SecondaryBus); TwoBuses(tr.Name, tr.PrimaryBus, tr.SecondaryBus);
             var curve = new PiecewiseCurve(tr.Curve);
             for (int k = 0; k < 3; k++)
             {
@@ -312,7 +323,7 @@ public static class Emt3Runner
         foreach (Emt3Switch sw in study.Switches)
         {
             NewName(sw.Name); NeedBus(sw.Name, sw.From);
-            if (sw.To is not null) NeedBus(sw.Name, sw.To);
+            if (sw.To is not null) { NeedBus(sw.Name, sw.To); TwoBuses(sw.Name, sw.From, sw.To); }
             foreach (char p in Letters(sw.Name, sw.Phases))
             {
                 int a = net.Node(Nd(sw.From, p)), b = sw.To is null ? NodalNetwork.Ground : net.Node(Nd(sw.To, p));
@@ -325,6 +336,15 @@ public static class Emt3Runner
         {
             NewName(f.Name); NeedBus(f.Name, f.Bus);
             if (!(f.ROhm > 0)) throw R($"{f.Name}: the fault resistance must be positive.");
+            // dynamics-008: a clearing time at or before the application time is refused, as ThreePhaseEmtEngine refuses it:
+            // the solver orders the two events by time, so a clear before the fault left it applied for the rest of the run,
+            // and a clear at the same instant meant the fault never appeared, both reported as Completed.
+            if (f.ClearS is { } clear && !(clear > f.AtS))
+                throw R(FormattableString.Invariant($"{f.Name}: the fault must clear after it is applied (clear_s {clear:R} is not after at_s {f.AtS:R})."));
+            // #280: a fault to its own isolated star point (to_ground false) on one phase closes that phase into a node with no
+            // other connection, so no fault current can flow and the study would report a fault that does nothing.
+            if (!f.ToGround && Letters(f.Name, f.Phases).Count() == 1)
+                throw R($"{f.Name}: a fault to an isolated star point (to_ground false) needs at least two phases; on phase '{f.Phases}' alone it joins nothing, so no fault current flows (set to_ground true for a phase-to-earth fault).");
             int star = f.ToGround ? NodalNetwork.Ground : net.Node(f.Name + ".star");
             foreach (char p in Letters(f.Name, f.Phases))
             {
@@ -384,9 +404,13 @@ public static class Emt3Runner
                     break;
                 case "current":
                     if (!perPhase.TryGetValue(o.Target, out string? kind)) throw R($"Output '{o.Name}': no element '{o.Target}'.");
+                    // dynamics-011 (#127): an ideal source (no r_ohm, no l_h) has no current of its own to record (its probe is
+                    // NaN by design); the output is refused instead of writing a column of NaN.
+                    if (idealSources.Contains(o.Target))
+                        throw R($"Output '{o.Name}': '{o.Target}' is an ideal source (r_ohm 0, l_h 0), whose current is not recorded; give it an r_ohm or l_h, or measure a branch it feeds.");
                     probes.Add(kind switch
                     {
-                        "line" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target, (o.End == "to" ? 3 : 0) + ph),
+                        "line" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target, (End(o) == "to" ? 3 : 0) + ph),
                         "coupled" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target, ph),
                         "source" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, $"{o.Target}.{pc}"),
                         "sourcez" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, $"{o.Target}.{pc}.z"),
@@ -422,6 +446,14 @@ public static class Emt3Runner
     public static bool TakesNoPhase(string kind) =>
         kind is "speed" or "torque" or "rotor-angle" or "field-current" or "dc-voltage-positive" or "dc-voltage-negative" or "dc-current";
 
+    /// <summary>#845: the end of a line or DC-line output: <c>from</c>, <c>to</c> or empty (the from end). Any other value
+    /// (a typo such as <c>form</c>) is refused instead of silently reading the from end.</summary>
+    private static string End(Emt3Output o)
+    {
+        if (o.End is null || o.End.Length == 0 || o.End == "from" || o.End == "to") return o.End ?? "";
+        throw DomainRefusal.Mark(new ArgumentException($"Output '{o.Name}': the end must be \"from\" or \"to\" but is \"{o.End}\"."));
+    }
+
     private static NodalProbe DcProbe(Emt3Output o, Dictionary<string, string> perPhase)
     {
         static Exception R(string m) => DomainRefusal.Mark(new ArgumentException(m));
@@ -431,7 +463,7 @@ public static class Emt3Runner
             {
                 "converter-average" or "converter-filtered-average" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target, 3),
                 "hvdc-lcc" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target + ".load"),
-                "hvdc-dcline" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target + ".p." + (o.End == "to" ? "b" : "a")),
+                "hvdc-dcline" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target + ".p." + (End(o) == "to" ? "b" : "a")),
                 "hvdc-vsc-supply" => new NodalProbe(o.Name, NodalProbeKind.ElementCurrent, o.Target + ".dcp"),
                 "hvdc-vsc-ideal" => throw R($"Output '{o.Name}': the current of the ideal DC supply of '{o.Target}' is not measured; give it a dc_supply_ohm above zero."),
                 _ => throw R($"Output '{o.Name}': dc-current is defined for an average converter, an LCC bridge, a DC line and a VSC station with a dc_supply_v and a dc_supply_ohm; '{o.Target}' is none of these."),
@@ -521,6 +553,8 @@ public static class Emt3Runner
             Emt3DcLine d = h.Line ?? throw R($"{h.Name}: a DC line needs its data.");
             if (!stations.TryGetValue(d.From, out Emt3HvdcStation? a) || !stations.TryGetValue(d.To, out Emt3HvdcStation? b))
                 throw R($"{h.Name}: a DC line joins two VSC stations of this study ('{d.From}' and '{d.To}').");
+            // #851: both ends at one station is a loop inside that station, not a line between two.
+            if (string.Equals(d.From, d.To, StringComparison.Ordinal)) throw R($"{h.Name}: a DC line joins two different stations, but both ends are '{d.From}'.");
             if (!(d.ROhm > 0)) throw R($"{h.Name}: the loop resistance must be positive.");
             double rPole = 0.5 * d.ROhm;
             int lp = net.Node(h.Name + ".lp"), ln = net.Node(h.Name + ".ln");

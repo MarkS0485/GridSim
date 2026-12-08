@@ -46,7 +46,7 @@ internal static class UserModelCommand
         try
         {
             byte[] bytes;
-            if (File.Exists(arg)) bytes = File.ReadAllBytes(arg);
+            if (File.Exists(arg)) bytes = GridSim.Core.IO.InputFile.ReadAllBytes(arg);
             else if (UserModelLibrary.Ids.Contains(arg, StringComparer.Ordinal)) bytes = UserModelLibrary.Bytes(arg);
             else
             {

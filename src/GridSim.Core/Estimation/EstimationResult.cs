@@ -4,9 +4,6 @@ using GridSim.Core.Numerics;
 
 namespace GridSim.Core.Estimation;
 
-/// <summary>Terminal outcome of a state estimation. <see cref="EstimationResult.Converged"/> is true
-/// <b>only</b> for <see cref="EstimationStatus.Converged"/>; every other value means the estimate is not trustworthy -
-/// the same doctrine as <see cref="PowerFlowStatus"/>.</summary>
 /// <summary>The chi-square bad-data test's outcome: whether it ran, and if so whether J passed.</summary>
 public enum ChiSquareOutcome
 {
@@ -18,6 +15,9 @@ public enum ChiSquareOutcome
     Failed,
 }
 
+/// <summary>Terminal outcome of a state estimation. <see cref="EstimationResult.Converged"/> is true
+/// <b>only</b> for <see cref="EstimationStatus.Converged"/>; every other value means the estimate is not trustworthy -
+/// the same doctrine as <see cref="PowerFlowStatus"/>.</summary>
 public enum EstimationStatus
 {
     /// <summary>The Gauss-Newton iteration met tolerance and every estimated value is finite.</summary>
@@ -179,7 +179,8 @@ public sealed class EstimationResult
     /// <summary>Per-bus 1-sigma uncertainty of the estimated voltage magnitude (pu), from the gain-matrix
     /// state covariance diag(G^-1) - the estimator's own confidence in each Vm. Null unless
     /// <see cref="EstimationOptions.ComputeStateCovariance"/> was set and the state is within the dense
-    /// covariance limit (sparse selective-inversion for gb-scale is a follow-up). Indexed like <see cref="Vm"/>.</summary>
+    /// covariance limit (sparse selective-inversion for gb-scale is a follow-up). Indexed like <see cref="Vm"/>. A NaN
+    /// entry has no meaning (an indefinite gain); when the gain does not factor at all every entry is NaN (#433).</summary>
     public double[]? StateVmSigma { get; init; }
 
     /// <summary>Per-bus 1-sigma uncertainty of the estimated voltage angle (degrees). Slack buses carry 0

@@ -189,7 +189,7 @@ public static partial class RmsTransientStability
                 try { probe.Initialize(p.Pm[slot] / toSystem[slot]); }
                 catch (ArgumentOutOfRangeException ex)
                 {
-                    throw new InvalidOperationException($"Generator {k} at bus {gen.Bus} ({gen.Name ?? "unnamed"}): its {gd.Model} "
+                    throw new RmsRefusedException($"Generator {k} at bus {gen.Bus} ({gen.Name ?? "unnamed"}): its {gd.Model} "
                         + $"governor cannot start at the solved operating point ({ControlBlocks.Num(p.Pm[slot] / toSystem[slot])} pu "
                         + $"on its {ControlBlocks.Num(mBase)} MVA base): {ex.Message}", ex);
                 }
@@ -407,6 +407,7 @@ public static partial class RmsTransientStability
         var seenExciters = new HashSet<RmsExciter>(ReferenceEqualityComparer.Instance);
         var seenStabilisers = new HashSet<Pss1a>(ReferenceEqualityComparer.Instance);
         var seenLibraryStabilisers = new HashSet<IRmsStabiliser>(ReferenceEqualityComparer.Instance);   // WP3a
+        var seenControllers = new HashSet<object>(ReferenceEqualityComparer.Instance);   // #928
         int slot = 0;   // next machine slot in the prepared fleet
         for (int k = 0; k < g; k++)
         {
@@ -440,6 +441,10 @@ public static partial class RmsTransientStability
                 if (ex.LibraryStabiliser is { } lib && !seenLibraryStabilisers.Add(lib))
                     throw new ArgumentException($"exciters[{k}] shares its {lib.Kind} instance with an earlier exciter; each "
                         + "machine needs its own stabiliser.", nameof(exciters));
+                // #928: two wrappers around one stateful AVR (or user controller) would couple the machines' field states.
+                if (ex.InnerController is { } inner && !seenControllers.Add(inner))
+                    throw new ArgumentException($"exciters[{k}] wraps the same {ex.Kind} controller instance as an earlier exciter; "
+                        + "each machine needs its own controller.", nameof(exciters));
                 if (ex.NeedsTerminalQuantities)
                 {
                     // ESST4B reads the terminal voltage; with a unit transformer folded into the machine reactances the
@@ -562,13 +567,17 @@ public static partial class RmsTransientStability
     {
         // Pedantic gates: the step grid must exist and hold at least one whole step, or the search is meaningless.
         if (!(stepSeconds > 0.0) || !double.IsFinite(stepSeconds))
-            throw new ArgumentOutOfRangeException(nameof(stepSeconds), $"The CCT step must be positive and finite (got {stepSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(stepSeconds), FormattableString.Invariant($"The CCT step must be positive and finite (got {stepSeconds})."));
         if (!(maxSeconds > 0.0) || !double.IsFinite(maxSeconds))
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window must be positive and finite (got {maxSeconds}).");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window must be positive and finite (got {maxSeconds})."));
         if (iterations < 1)
             throw new ArgumentOutOfRangeException(nameof(iterations), $"The CCT bisection needs at least one halving (got {iterations}).");
         if (scanSteps < 0)
             throw new ArgumentOutOfRangeException(nameof(scanSteps), $"The CCT scan depth must be 0 or more steps (got {scanSteps}).");
+        // dynamics2-004 (#249): the onset is judged as Study judges it; a negative onset shifted every trial (the fault from
+        // t = 0, cleared early), giving a CCT offset by |onset|.
+        if (!(onsetSeconds >= 0.0) || !double.IsFinite(onsetSeconds))
+            throw new ArgumentOutOfRangeException(nameof(onsetSeconds), onsetSeconds, "The fault onset must be a finite number of seconds, 0 or more.");
 
         // M = the number of whole steps inside the window. The same millionth-of-a-step tolerance the integrator
         // applies to stage times (MultiMachineSubtransient.StageTimeToleranceSteps) absorbs the rounding of
@@ -576,11 +585,11 @@ public static partial class RmsTransientStability
         // number of steps keeps its last step.
         double stepsInWindow = maxSeconds / stepSeconds + MultiMachineSubtransient.StageTimeToleranceSteps;
         if (stepsInWindow < 1.0)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s is shorter than "
-                + $"one integration step ({stepSeconds} s); there is no clearing time to search.");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s is shorter than ")
+                + FormattableString.Invariant($"one integration step ({stepSeconds} s); there is no clearing time to search."));
         if (stepsInWindow > int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(maxSeconds), $"The CCT window {maxSeconds} s holds more than "
-                + $"{int.MaxValue} steps of {stepSeconds} s.");
+            throw new ArgumentOutOfRangeException(nameof(maxSeconds), FormattableString.Invariant($"The CCT window {maxSeconds} s holds more than ")
+                + FormattableString.Invariant($"{int.MaxValue} steps of {stepSeconds} s."));
         int maxSteps = (int)Math.Floor(stepsInWindow);
 
         // R238: the model's nominal frequency unless the caller overrides it, resolved once for every trial.
@@ -792,6 +801,10 @@ public sealed class RmsExciter : IRmsTerminalFieldController
     /// <summary>2.1.126: true for a user or plug-in controller (<see cref="FromUser"/>).</summary>
     internal bool IsUserDefined => _user is not null;
 
+    /// <summary>#928: the stateful controller this wrapper steps (the user controller, the library model or the coded AVR),
+    /// for the check that no two machines share one.</summary>
+    internal object? InnerController => (object?)_user ?? (object?)_model ?? (object?)_sexs ?? (object?)_ieeet1 ?? (object?)_ac ?? _st4b;
+
     /// <summary>True for an exciter that reads the field current (EXAC1, ESAC1A, ESST4B, and every exciter with a library
     /// model or a library stabiliser).</summary>
     public bool NeedsFieldCurrent => _ac is not null || _st4b is not null || _model is not null || _library is not null;
@@ -862,7 +875,7 @@ public sealed class RmsExciter : IRmsTerminalFieldController
         double fieldMinPu = double.NegativeInfinity, double fieldMaxPu = double.PositiveInfinity, Pss1a? stabiliser = null)
     {
         if (!(fieldMaxPu >= fieldMinPu))
-            throw new ArgumentException($"SEXS needs Emax >= Emin (got Emin = {fieldMinPu}, Emax = {fieldMaxPu}).", nameof(fieldMaxPu));
+            throw new ArgumentException(FormattableString.Invariant($"SEXS needs Emax >= Emin (got Emin = {fieldMinPu}, Emax = {fieldMaxPu})."), nameof(fieldMaxPu));
         var avr = new Sexs(leadSeconds, lagSeconds, gain, exciterTimeSeconds, fieldMinPu, fieldMaxPu);
         return new RmsExciter(avr, null, gain, 0.0, 0.0, 0.0, fieldMinPu, fieldMaxPu, stabiliser, "SEXS");
     }
@@ -875,7 +888,7 @@ public sealed class RmsExciter : IRmsTerminalFieldController
         double saturationA = 0.0, double saturationB = 0.0, Pss1a? stabiliser = null)
     {
         if (!(regulatorMaxPu >= regulatorMinPu))
-            throw new ArgumentException($"IEEET1 needs Vrmax >= Vrmin (got Vrmin = {regulatorMinPu}, Vrmax = {regulatorMaxPu}).", nameof(regulatorMaxPu));
+            throw new ArgumentException(FormattableString.Invariant($"IEEET1 needs Vrmax >= Vrmin (got Vrmin = {regulatorMinPu}, Vrmax = {regulatorMaxPu})."), nameof(regulatorMaxPu));
         var avr = new Ieeet1(regulatorGain, regulatorTimeSeconds, exciterConstant, exciterTimeSeconds,
             feedbackGain, feedbackTimeSeconds, regulatorMinPu, regulatorMaxPu, saturationA, saturationB);
         return new RmsExciter(null, avr, regulatorGain, exciterConstant, saturationA, saturationB,
@@ -894,7 +907,7 @@ public sealed class RmsExciter : IRmsTerminalFieldController
     public void Initialize(double fieldVoltagePu)
     {
         if (!double.IsFinite(fieldVoltagePu))
-            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), $"Initial field {fieldVoltagePu} is not finite.");
+            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), FormattableString.Invariant($"Initial field {fieldVoltagePu} is not finite."));
         if (_user is not null) { _user.Initialize(fieldVoltagePu); return; }
         if (_model is not null)
         {
@@ -915,8 +928,8 @@ public sealed class RmsExciter : IRmsTerminalFieldController
         }
         double q = LimitedQuantity(fieldVoltagePu);
         if (!(q >= _min && q <= _max))
-            throw new InvalidOperationException($"{Kind}: the initial field Efd = {fieldVoltagePu} pu needs "
-                + (_sexs is not null ? "Efd" : "Vr") + $" = {q} pu, outside the limits [{_min}, {_max}]; the machine "
+            throw new RmsRefusedException(FormattableString.Invariant($"{Kind}: the initial field Efd = {fieldVoltagePu} pu needs ")
+                + (_sexs is not null ? "Efd" : "Vr") + FormattableString.Invariant($" = {q} pu, outside the limits [{_min}, {_max}]; the machine ")
                 + "cannot start at equilibrium under this exciter.");
         if (_sexs is not null) _sexs.Initialize(fieldVoltagePu);
         else _ieeet1!.Initialize(fieldVoltagePu);

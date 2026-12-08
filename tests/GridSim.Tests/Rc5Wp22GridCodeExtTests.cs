@@ -569,10 +569,11 @@ public sealed class Rc5Wp22GridCodeExtTests
     // ---- 7. Bit-identity of the existing checks --------------------------------------------------------------------
 
     /// <summary>The result file with the lines that carry the engine version or the input files' hashes removed, LF only:
-    /// the hash of what the checks computed.</summary>
+    /// the hash of what the checks computed. B188 (#306) adds the case identity line (caseSha256), an input file's hash
+    /// like the dynData line, so it is removed as well.</summary>
     private static string Normalised(string text) => string.Join("\n", text.Replace("\r", "", StringComparison.Ordinal).Split('\n')
         .Where(l => !l.Contains("\"engine\":", StringComparison.Ordinal) && !l.Contains("\"studySha256\":", StringComparison.Ordinal)
-            && !l.Contains("\"dynData\":", StringComparison.Ordinal)));
+            && !l.Contains("\"dynData\":", StringComparison.Ordinal) && !l.Contains("\"caseSha256\":", StringComparison.Ordinal)));
 
     private static string Sha(string s) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
 

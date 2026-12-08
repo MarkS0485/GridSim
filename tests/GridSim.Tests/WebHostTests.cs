@@ -39,8 +39,7 @@ public sealed class WebHostTests
         await using var f = Factory();
         using HttpClient c = Client(f);
         using HttpResponseMessage r = await c.GetAsync(new Uri("/", UriKind.Relative));
-        // Anonymous visitors are never bounced to a login page (single sign-on is off by default and only
-        // recognises an existing estate login when it is on).
+        // Anonymous visitors are never bounced to a login page (this app has none).
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         string html = await r.Content.ReadAsStringAsync();
         Assert.Contains("build-version", html, StringComparison.Ordinal);
@@ -207,9 +206,12 @@ public sealed class WebHostTests
         var dp = f.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.DataProtection.DataProtectionOptions>>();
         Assert.Equal("GridSim", dp.Value.ApplicationDiscriminator);
 
+        // Changed 2026-12 (D8): this asserted that Auth:ApplicationName = "SomeEstate" was honoured. That setting existed
+        // only to decrypt the shared estate sign-in cookie, which Mark retired on 2026-12-06 (proof: retired by Mark,
+        // deferred-decisions D8). The setting is no longer read, so the name stays the product name.
         using var g = Factory(("Auth:ApplicationName", "SomeEstate"));
         var dpg = g.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.DataProtection.DataProtectionOptions>>();
-        Assert.Equal("SomeEstate", dpg.Value.ApplicationDiscriminator);
+        Assert.Equal("GridSim", dpg.Value.ApplicationDiscriminator);
     }
 
     [Fact]
@@ -299,15 +301,5 @@ public sealed class WebHostTests
         // N022: the per-frame ASSETS graph is opt-in on /ws/sim.
         Assert.Equal(JsonValueKind.Null, await FirstStateAssetGraphKind("{\"action\":\"start\",\"case\":\"case9\"}"));
         Assert.Equal(JsonValueKind.Object, await FirstStateAssetGraphKind("{\"action\":\"start\",\"case\":\"case9\",\"assetGraph\":true}"));
-    }
-
-    [Fact]
-    public async Task Sso_endpoints_are_off_by_default()
-    {
-        // F05: appsettings.json ships Sso:Enabled=false, so the ticket endpoints answer 404 and nothing redirects.
-        await using var f = Factory();
-        using HttpClient c = Client(f);
-        using HttpResponseMessage bridge = await c.GetAsync(new Uri("/sso/bridge", UriKind.Relative));
-        Assert.Equal(HttpStatusCode.NotFound, bridge.StatusCode);
     }
 }

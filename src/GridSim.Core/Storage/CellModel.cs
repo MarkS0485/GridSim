@@ -31,8 +31,31 @@ public sealed class CellModel
     public CellModel(ChemistryParameters chemistry, double soc, double temperatureC = 25.0)
     {
         Chemistry = chemistry ?? throw new ArgumentNullException(nameof(chemistry));
+        // #649: a NaN SoC survived the clamp and a non-finite or sub-absolute-zero temperature was taken as given; both
+        // poisoned every later voltage, resistance (Arrhenius) and thermal number.
+        if (double.IsNaN(soc))
+            throw new ArgumentOutOfRangeException(nameof(soc), soc, "The cell state of charge must be a number.");
+        if (!double.IsFinite(temperatureC) || !(temperatureC + ChemistryParameters.Kelvin0 > 0.0))
+            throw new ArgumentOutOfRangeException(nameof(temperatureC), temperatureC, "The cell temperature must be a finite temperature above absolute zero (-273.15 C).");
+        ValidateChemistry(chemistry);
         Soc = Math.Clamp(soc, 0.0, 1.0);
         TemperatureK = temperatureC + ChemistryParameters.Kelvin0;
+    }
+
+    /// <summary>
+    /// #1033: the equivalent circuit needs strictly positive, finite resistances and time constants. A zero R0 made the
+    /// pack current root 0/0 and a zero R1 or R2 divided the polarisation heat by zero (NaN state), and a zero time constant
+    /// divided the RC update by zero. Every preset passes; a custom chemistry outside the domain is refused here.
+    /// </summary>
+    internal static void ValidateChemistry(ChemistryParameters c)
+    {
+        for (int i = 0; i < c.R0.Y.Count; i++)
+            if (!(c.R0.Y[i] > 0.0))
+                throw new ArgumentException($"Chemistry '{c.Name}': the series resistance R0 must be above 0 at every table point.", nameof(c));
+        if (!(c.R1 > 0.0) || !double.IsFinite(c.R1) || !(c.R2 > 0.0) || !double.IsFinite(c.R2))
+            throw new ArgumentException($"Chemistry '{c.Name}': the polarisation resistances R1 and R2 must be finite and above 0.", nameof(c));
+        if (!(c.Tau1 > 0.0) || !double.IsFinite(c.Tau1) || !(c.Tau2 > 0.0) || !double.IsFinite(c.Tau2))
+            throw new ArgumentException($"Chemistry '{c.Name}': the polarisation time constants Tau1 and Tau2 must be finite and above 0.", nameof(c));
     }
 
     /// <summary>A copy with identical state (for look-ahead queries).</summary>

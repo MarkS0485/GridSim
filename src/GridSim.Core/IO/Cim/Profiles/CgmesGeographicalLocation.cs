@@ -73,7 +73,7 @@ public sealed record GeoSidecar(IReadOnlyList<GeoBusSite> Sites, IReadOnlyList<G
     public string ToJson()
     {
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true, NewLine = "\n" }))
         {
             w.WriteStartObject();
             w.WriteString("format", FormatVersion);
@@ -222,8 +222,16 @@ public static class CgmesGeographicalLocation
             if (loc is null) continue;
             double lon = CgmesObjectSet.Double(p, "PositionPoint.xPosition") ?? throw new InvalidDataException($"PositionPoint '{p.Mrid}' has no xPosition.");
             double lat = CgmesObjectSet.Double(p, "PositionPoint.yPosition") ?? throw new InvalidDataException($"PositionPoint '{p.Mrid}' has no yPosition.");
+            // #968: WGS 84 bounds, as the sidecar reader applies them (x is the longitude, y the latitude).
+            if (!(lat >= -90 && lat <= 90))
+                throw new InvalidDataException($"PositionPoint '{p.Mrid}': yPosition (the latitude) {lat.ToString("R", Inv)} is outside -90..90 degrees.");
+            if (!(lon >= -180 && lon <= 180))
+                throw new InvalidDataException($"PositionPoint '{p.Mrid}': xPosition (the longitude) {lon.ToString("R", Inv)} is outside -180..180 degrees.");
             string? seqText = p.Text("PositionPoint.sequenceNumber");
             int? seq = seqText is not null && int.TryParse(seqText, NumberStyles.Integer, Inv, out int s) ? s : null;
+            // #972: a sequence number that is given but is not an integer sorted the point last, where it became a line end.
+            if (seqText is not null && seq is null)
+                throw new InvalidDataException($"PositionPoint '{p.Mrid}': sequenceNumber '{seqText}' is not an integer.");
             if (!pointsOf.TryGetValue(loc, out var list)) pointsOf[loc] = list = new();
             list.Add((seq, order++, lat, lon));
         }

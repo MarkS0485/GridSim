@@ -52,7 +52,10 @@ public static class ProtectionCascade
         GridModel model, PowerFlowResult prefault, ProtectionSettings? settings = null, int maxSteps = DefaultMaxSteps)
     {
         prefault.RequireConverged("Protection cascade");   // the convergence contract (October 2026, WS4)
+        if (maxSteps < 1)   // #63: a cap below one step assessed nothing and reported "still cascading"
+            throw new ArgumentOutOfRangeException(nameof(maxSteps), maxSteps, "The cascade needs a step cap of at least 1.");
         ProtectionSettings s = settings ?? new ProtectionSettings();
+        s.Validate();   // bug #152: bad settings refused before the first step
         var steps = new List<CascadeStep>();
         GridModel current = model;
         PowerFlowResult state = prefault;
@@ -93,6 +96,10 @@ public static class ProtectionCascade
             state = resolved;
         }
 
+        // #63 protection-003: the state left by the last allowed trip is assessed once more; if no branch relay operates
+        // on it the cascade settled exactly at the cap, which is not "still cascading".
+        if (NextBranchTrip(ProtectionAssessment.Assess(current, state, s)) is null)
+            return new CascadeResult(steps, state.Converged, "settled - no further branch trips");
         return new CascadeResult(steps, state.Converged, $"reached the {maxSteps}-step cap (still cascading)");
     }
 

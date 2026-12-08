@@ -14,15 +14,25 @@ public sealed class NodalNetwork
     private readonly Dictionary<string, int> _nodeIds = new(StringComparer.Ordinal);
     private readonly List<NodalElement> _elements = new();
     private readonly Dictionary<string, NodalElement> _byName = new(StringComparer.Ordinal);
+    // #857: read-only views of the backing lists (a caller could cast the lists back and desynchronise the name indexes).
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<string> _nodeNamesView;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<NodalElement> _elementsView;
+
+    /// <summary>An empty network.</summary>
+    public NodalNetwork()
+    {
+        _nodeNamesView = _nodeNames.AsReadOnly();
+        _elementsView = _elements.AsReadOnly();
+    }
 
     /// <summary>Number of non-ground nodes.</summary>
     public int NodeCount => _nodeNames.Count;
 
     /// <summary>Node names by id.</summary>
-    public IReadOnlyList<string> NodeNames => _nodeNames;
+    public IReadOnlyList<string> NodeNames => _nodeNamesView;
 
     /// <summary>The elements in insertion order.</summary>
-    public IReadOnlyList<NodalElement> Elements => _elements;
+    public IReadOnlyList<NodalElement> Elements => _elementsView;
 
     /// <summary>The id of a node, created on first use. The names <c>gnd</c> and <c>ground</c> are the reference node.</summary>
     public int Node(string name)

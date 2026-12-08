@@ -39,6 +39,9 @@ public sealed class Tgov1 : IRmsGovernor
     {
         if (!(droopPu > 0.0) || !double.IsFinite(droopPu)) throw new ArgumentOutOfRangeException(nameof(droopPu), "Droop R must be > 0.");   // DYN-11: NaN too
         _rDroop = droopPu;
+        // #570: a NaN or infinite Dt made every output non-finite (Dt * 0 is NaN at zero speed deviation).
+        if (!double.IsFinite(turbineDampingPu))
+            throw new ArgumentOutOfRangeException(nameof(turbineDampingPu), turbineDampingPu, "TGOV1: the turbine damping Dt must be a finite number.");
         _dt = turbineDampingPu;
         if (!(valveTimeSeconds >= 0.0) || !double.IsFinite(valveTimeSeconds))
             throw new ArgumentOutOfRangeException(nameof(valveTimeSeconds), valveTimeSeconds, "T1 must be a finite number of seconds, 0 or above; 0 makes the block instantaneous (a negative \"disabled\" marker is not accepted).");

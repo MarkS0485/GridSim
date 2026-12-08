@@ -93,11 +93,13 @@ public sealed class Doc13NumericPinTests
     [Fact]
     public void D206_the_inertia_copy_is_bit_identical_to_the_hand_written_copy_for_the_engines()
     {
-        // With no out-of-service unit the copy's in-service list is the very list given (CopyWith keeps the reference).
+        // With no out-of-service unit the copy's in-service list is exactly the list given. #824 (D7): the model holds its
+        // own copy of it (same units, same order), not the caller's List, which the caller could change after the build.
         GridModel m = IeeeCases.Case9();
         var gens = m.Generators.Select(g => g with { H = g.H * 0.25 }).ToList();
         GridModel c = GridInertiaTransforms.With(m, gens);
-        Assert.Same(gens, c.Generators);
+        Assert.Equal(gens, c.Generators);
+        Assert.NotSame(gens, c.Generators);
         Assert.Equal(m.BaseMva, c.BaseMva);
         Assert.Same(m.Branches, c.Branches);
         Assert.Same(m.Buses, c.Buses);

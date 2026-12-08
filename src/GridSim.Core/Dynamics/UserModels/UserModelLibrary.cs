@@ -17,7 +17,8 @@ public static class UserModelLibrary
         .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal) && n.EndsWith(Suffix, StringComparison.Ordinal))
         .Select(n => n.Substring(Prefix.Length, n.Length - Prefix.Length - Suffix.Length))
         .OrderBy(n => n, StringComparer.Ordinal)
-        .ToList();
+        .ToList()
+        .AsReadOnly();
 
     /// <summary>The raw bytes of a shipped document.</summary>
     public static byte[] Bytes(string id)

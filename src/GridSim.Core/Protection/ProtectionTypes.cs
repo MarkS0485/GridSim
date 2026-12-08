@@ -217,6 +217,78 @@ public sealed record ProtectionSettings
     /// with <c>base with { TimeOcTms = 0.05 }</c> and leave its own <see cref="PerAsset"/> null.
     /// </summary>
     public IReadOnlyDictionary<string, ProtectionSettings>? PerAsset { get; init; } = null;
+
+    /// <summary>
+    /// Bug #152: the one check of every setting, run by each entry point that accepts settings
+    /// (<see cref="ProtectionAssessment.Assess"/>, <see cref="ProtectionAssessment.AssessTrajectory"/>, the two fault
+    /// assessments and <see cref="ProtectionCascade.Simulate"/>) before any work. A setting that is not a finite number, or
+    /// that is 0 or below where the element needs a positive pickup, time multiplier or time constant, is refused naming
+    /// the setting and its value (a 51 pickup of 0 silently became 1.0 x rated, a negative TMS or thermal time constant gave
+    /// negative operating times that sorted first, and a NaN pickup never operated). The distance zone reaches must not
+    /// decrease from zone 1 to zone 3. Each <see cref="PerAsset"/> override is checked the same way, named by its asset;
+    /// an override's own <see cref="PerAsset"/> is never read, so it is not checked.
+    /// <para>Deliberately NOT checked here: the order of the 27 / 59 and 81U / 81O pickups. A library caller may squeeze the
+    /// voltage band inside a state to make every bus pick up (the CLI's protection-check refuses a crossed band itself).
+    /// The 21N residual release may be above 1 (it then never releases), as a caller may disable the element that way.</para>
+    /// </summary>
+    /// <exception cref="ArgumentException">A setting is not finite, is out of its range, or the zone reaches decrease.</exception>
+    public void Validate()
+    {
+        Check(this, "");
+        if (PerAsset is null) return;
+        foreach (KeyValuePair<string, ProtectionSettings> kv in PerAsset)
+        {
+            if (kv.Value is null)
+                throw new ArgumentException($"Protection settings: the per-asset override for '{kv.Key}' is null.");
+            Check(kv.Value, $" (per-asset override for '{kv.Key}')");
+        }
+    }
+
+    private static void Check(ProtectionSettings s, string where)
+    {
+        static string F(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        void Positive(double v, string name, string what)
+        {
+            if (!(v > 0) || !double.IsFinite(v))
+                throw new ArgumentException($"Protection settings{where}: {name} ({what}) must be a finite number above 0; got {F(v)}.");
+        }
+        void NonNegative(double v, string name, string what)
+        {
+            if (!(v >= 0) || !double.IsFinite(v))
+                throw new ArgumentException($"Protection settings{where}: {name} ({what}) must be a finite number, 0 or above; got {F(v)}.");
+        }
+        Positive(s.UnderVoltagePu, nameof(UnderVoltagePu), "27 pickup, pu");
+        Positive(s.OverVoltagePu, nameof(OverVoltagePu), "59 pickup, pu");
+        Positive(s.UnderFrequencyHz, nameof(UnderFrequencyHz), "81U pickup, Hz");
+        Positive(s.OverFrequencyHz, nameof(OverFrequencyHz), "81O pickup, Hz");
+        Positive(s.SettingsNominalHz, nameof(SettingsNominalHz), "nominal frequency of the 81U / 81O pickups, Hz");
+        Positive(s.RocofTripHzPerS, nameof(RocofTripHzPerS), "81R pickup, Hz/s");
+        Positive(s.VectorShiftTripDeg, nameof(VectorShiftTripDeg), "78 pickup, degrees");
+        Positive(s.InstantaneousOcMultiple, nameof(InstantaneousOcMultiple), "50 pickup, multiple of rated current");
+        Positive(s.TimeOcMultiple, nameof(TimeOcMultiple), "51 pickup, multiple of rated current");
+        Positive(s.TimeOcTms, nameof(TimeOcTms), "51 time multiplier");
+        NonNegative(s.UnderCurrentFloorPu, nameof(UnderCurrentFloorPu), "37 floor, pu");
+        Positive(s.ThermalPickupFraction, nameof(ThermalPickupFraction), "49 pickup, fraction of RateA");
+        Positive(s.ThermalTimeConstantS, nameof(ThermalTimeConstantS), "49 thermal time constant, s");
+        Positive(s.DistanceZone1Reach, nameof(DistanceZone1Reach), "21 zone 1 reach, fraction of the line impedance");
+        Positive(s.DistanceZone2Reach, nameof(DistanceZone2Reach), "21 zone 2 reach, fraction of the line impedance");
+        Positive(s.DistanceZone3Reach, nameof(DistanceZone3Reach), "21 zone 3 reach, fraction of the line impedance");
+        if (!(s.DistanceZone1Reach <= s.DistanceZone2Reach && s.DistanceZone2Reach <= s.DistanceZone3Reach))
+            throw new ArgumentException($"Protection settings{where}: the 21 zone reaches must not decrease from zone 1 to zone 3; got DistanceZone1Reach {F(s.DistanceZone1Reach)}, DistanceZone2Reach {F(s.DistanceZone2Reach)}, DistanceZone3Reach {F(s.DistanceZone3Reach)}.");
+        NonNegative(s.DistanceZone1TimeS, nameof(DistanceZone1TimeS), "21 zone 1 time, s");
+        NonNegative(s.DistanceZone2TimeS, nameof(DistanceZone2TimeS), "21 zone 2 time, s");
+        NonNegative(s.DistanceZone3TimeS, nameof(DistanceZone3TimeS), "21 zone 3 time, s");
+        if (!(s.DistanceAngleWindowDeg > 0 && s.DistanceAngleWindowDeg <= 180))
+            throw new ArgumentException($"Protection settings{where}: DistanceAngleWindowDeg (21 forward sector half-width) must be above 0 and at most 180 degrees; got {F(s.DistanceAngleWindowDeg)}.");
+        NonNegative(s.ReversePowerMw, nameof(ReversePowerMw), "32 reverse-power pickup, MW");
+        Positive(s.DifferentialPickupPu, nameof(DifferentialPickupPu), "87 pickup, pu");
+        Positive(s.EarthFaultInstantaneousMultiple, nameof(EarthFaultInstantaneousMultiple), "50N pickup, multiple of rated current");
+        Positive(s.EarthFaultTimeMultiple, nameof(EarthFaultTimeMultiple), "51N pickup, multiple of rated current");
+        Positive(s.EarthFaultTms, nameof(EarthFaultTms), "51N time multiplier");
+        Positive(s.NegativeSequenceMultiple, nameof(NegativeSequenceMultiple), "46 pickup, multiple of rated current");
+        NonNegative(s.NegativeSequenceTimeS, nameof(NegativeSequenceTimeS), "46 time, s");
+        NonNegative(s.EarthDistanceResidualReleaseFraction, nameof(EarthDistanceResidualReleaseFraction), "21N residual release fraction");
+    }
 }
 
 /// <summary>The full protection assessment over one solved state: every relay verdict, and the subset that

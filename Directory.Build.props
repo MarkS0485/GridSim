@@ -44,7 +44,7 @@
   <!-- ===================================================================================================
        THE ONE VERSION NUMBER (F02).
 
-       Every project in the repository (Core, Gda, Gpu, Cli, Web, Wpf, the tests and the tools) takes its
+       Every project in the repository (Core, Gda, Gpu, Cli, Web, the tests and the tools) takes its
        version from the single <Version> below. No csproj may set its own <Version>: VersionContractTests
        fails the build's test run if one does, so the CLI, the web app, the desktop app and the NuGet
        packages can never disagree about which release they are.
@@ -64,7 +64,7 @@
        the web OpenAPI document and the desktop app's About box all show it.
        =================================================================================================== -->
   <PropertyGroup Label="Version">
-    <Version>2.1.174</Version>
+    <Version>2.1.186</Version>
     <!-- Keep the "+<commit>" suffix on InformationalVersion (this is the SDK default; stated here so
          nobody turns it off by accident, because the CLI version flag relies on it to name the exact commit). -->
     <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>

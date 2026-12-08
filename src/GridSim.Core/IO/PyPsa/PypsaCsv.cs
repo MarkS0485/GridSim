@@ -19,6 +19,10 @@ internal static class PypsaCsv
     /// <summary>One data row: the fields in header order and the 1-based line number in the file (for messages).</summary>
     internal sealed record Row(string[] Fields, int Line);
 
+    /// <summary>GPT #598: the most data rows one file may hold. The byte limit alone let a near-limit file of tiny rows
+    /// grow into gigabytes of row, field and string objects; PyPSA networks hold tens of thousands of rows per file.</summary>
+    public const int MaxRows = 1_000_000;
+
     /// <summary>
     /// Read <paramref name="path"/>, requiring its header to be exactly <paramref name="header"/>. Returns the data rows.
     /// </summary>
@@ -30,23 +34,36 @@ internal static class PypsaCsv
         if (!File.Exists(path))
             throw new FileNotFoundException($"PyPSA file not found: '{path}' (full path {Path.GetFullPath(path)}).", path);
         string file = Path.GetFileName(path);
-        string[] lines = GridSim.Core.IO.InputFileLimits.ReadAllText(path, Encoding.UTF8).TrimStart('﻿').Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-
-        int first = Array.FindIndex(lines, l => l.Trim().Length > 0);
-        if (first < 0) throw new InvalidDataException($"{file}: the file is empty (a header row is required: {string.Join(",", header)}).");
-        string[] got = Split(lines[first], file, first + 1);
+        string text = GridSim.Core.IO.InputFileLimits.ReadAllText(path, Encoding.UTF8).TrimStart('﻿');
+        // GPT #598: the lines are read one at a time (a StringReader ends a line at CR LF, CR or LF, as the split did)
+        // rather than split into one array of every line first.
+        using var reader = new StringReader(text);
+        int lineNo = 0;
+        string? line;
+        string[]? got = null;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            lineNo++;
+            if (line.Trim().Length == 0) continue;
+            got = Split(line, file, lineNo);
+            break;
+        }
+        if (got is null) throw new InvalidDataException($"{file}: the file is empty (a header row is required: {string.Join(",", header)}).");
         if (!got.SequenceEqual(header, StringComparer.Ordinal))
             throw new InvalidDataException(
                 $"{file}: header is '{string.Join(",", got)}' but this importer reads exactly '{string.Join(",", header)}' (same names, same order).");
 
         var rows = new List<Row>();
-        for (int i = first + 1; i < lines.Length; i++)
+        while ((line = reader.ReadLine()) is not null)
         {
-            if (lines[i].Trim().Length == 0) continue;
-            string[] f = Split(lines[i], file, i + 1);
+            lineNo++;
+            if (line.Trim().Length == 0) continue;
+            if (rows.Count == MaxRows)
+                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"{file} line {lineNo}: more than {MaxRows} data rows (limit, refused)."));
+            string[] f = Split(line, file, lineNo);
             if (f.Length != header.Count)
-                throw new InvalidDataException($"{file} line {i + 1}: {f.Length} field(s), but the header has {header.Count}.");
-            rows.Add(new Row(f, i + 1));
+                throw new InvalidDataException($"{file} line {lineNo}: {f.Length} field(s), but the header has {header.Count}.");
+            rows.Add(new Row(f, lineNo));
         }
         return rows;
     }

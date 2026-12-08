@@ -52,13 +52,15 @@ public sealed record FilterDesignResult(
                 if (ResistorOhm is not double r) return zc + jXl;
                 return zc + jXl * r / (jXl + r);
             }
-            default:   // CType
+            case FilterKind.CType:
             {
                 Complex zc1 = new(0.0, -CapacitorOhm / h);
                 Complex branch = jXl + new Complex(0.0, -Capacitor2Ohm / h);
                 if (ResistorOhm is not double r) return zc1 + branch;
                 return zc1 + branch * r / (branch + r);
             }
+            default:   // #1314: no impedance is defined for a kind outside the enum
+                throw new InvalidOperationException($"The filter kind {(int)Kind} is not SingleTuned, HighPass or CType.");
         }
     }
 
@@ -96,6 +98,8 @@ public static class FilterDesign
         if (!(req.TunedOrder > 1.0) || !double.IsFinite(req.TunedOrder)) throw new ArgumentOutOfRangeException(nameof(req), req.TunedOrder, "The tuned order must be finite and above 1.");
         if (req.QualityFactor is double qf && (!(qf > 0.0) || !double.IsFinite(qf))) throw new ArgumentOutOfRangeException(nameof(req), qf, "The quality factor must be finite and above 0.");
         if (!(req.FundamentalHz > 0.0) || !double.IsFinite(req.FundamentalHz)) throw new ArgumentOutOfRangeException(nameof(req), req.FundamentalHz, "The fundamental frequency must be finite and above 0 Hz.");
+        // #1314: a kind outside the enum was designed as a C-type filter and carried its invalid kind into the result.
+        if (!Enum.IsDefined(req.Kind)) throw new ArgumentOutOfRangeException(nameof(req), req.Kind, "The filter kind must be SingleTuned, HighPass or CType.");
 
         double v2 = req.VoltageKv * req.VoltageKv;
         double h = req.TunedOrder;
@@ -159,13 +163,20 @@ public static class FilterDesign
         return z;
     }
 
+    /// <summary>protection-028 (#265): two neighbouring order steps within this relative difference count as equal spacing (a grid
+    /// built as min + i step differs from exact spacing by rounding only).</summary>
+    internal const double EqualSpacingRelativeTolerance = 1e-9;
+
     /// <summary>
     /// The orders at which |Z| has a local maximum (parallel resonance) or a local minimum (series resonance) on a sampled impedance
-    /// curve, each refined by a parabola through the three points around it (deterministic; no search).
+    /// curve, each refined by a parabola through the three points around it (deterministic; no search). The orders must ascend
+    /// strictly; they need not be equally spaced.
     /// </summary>
     public static (IReadOnlyList<double> Peaks, IReadOnlyList<double> Valleys) ExtremaOrders(IReadOnlyList<double> orders, IReadOnlyList<Complex> z)
     {
         if (orders.Count != z.Count) throw new ArgumentException("One impedance per order is needed.", nameof(z));
+        for (int i = 1; i < orders.Count; i++)
+            if (!(orders[i] > orders[i - 1])) throw new ArgumentException("The orders must be numbers in strictly ascending order.", nameof(orders));
         var peaks = new List<double>();
         var valleys = new List<double>();
         for (int i = 1; i + 1 < orders.Count; i++)
@@ -173,10 +184,22 @@ public static class FilterDesign
             double a = z[i - 1].Magnitude, b = z[i].Magnitude, c = z[i + 1].Magnitude;
             bool peak = b > a && b >= c, valley = b < a && b <= c;
             if (!peak && !valley) continue;
-            double den = a - 2.0 * b + c;
-            double offset = den == 0.0 ? 0.0 : 0.5 * (a - c) / den;   // vertex of the parabola, in grid steps
-            double step = orders[i + 1] - orders[i];
-            (peak ? peaks : valleys).Add(orders[i] + offset * step);
+            double h0 = orders[i] - orders[i - 1], h1 = orders[i + 1] - orders[i];
+            if (Math.Abs(h1 - h0) <= EqualSpacingRelativeTolerance * Math.Max(h0, h1))
+            {
+                double den = a - 2.0 * b + c;
+                double offset = den == 0.0 ? 0.0 : 0.5 * (a - c) / den;   // vertex of the parabola, in grid steps
+                (peak ? peaks : valleys).Add(orders[i] + offset * h1);
+            }
+            else
+            {
+                // protection-028 (#265): on an unequally spaced grid the equal-spacing vertex scaled by the forward step is wrong
+                // (it can even leave [x0, x2]); the vertex of the parabola through the three points is used. An equally spaced
+                // grid (to rounding) keeps the formula above, bit for bit.
+                double num = h0 * h0 * (b - c) - h1 * h1 * (b - a);
+                double den = h0 * (b - c) + h1 * (b - a);
+                (peak ? peaks : valleys).Add(den == 0.0 ? orders[i] : orders[i] - 0.5 * num / den);
+            }
         }
         return (peaks, valleys);
     }
@@ -195,6 +218,12 @@ public static class FilterDesign
         if (!model.Buses.Any(b => b.Id == pccBus)) throw new ArgumentException($"Bus {pccBus} is not in the model.", nameof(pccBus));
         int id = model.Buses.Max(b => b.Id) + 1;
         double kv = filter.VoltageKv;
+        // protection-029 (#266): the filter joins the bus with no transformer, so it must be designed at the bus's voltage;
+        // a filter for another voltage was joined with a mismatched per-unit base. A bus with no base voltage (0) is not judged.
+        double busKv = model.Buses.First(b => b.Id == pccBus).BaseKv;
+        if (busKv > 0 && Math.Abs(busKv - kv) > 1e-6 * busKv)
+            throw new ArgumentException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"The filter is designed at {kv:R} kV but bus {pccBus} is a {busKv:R} kV bus; it joins the bus with no transformer, so design it at the bus voltage."), nameof(filter));
         double zBase = kv * kv / model.BaseMva;
         var buses = model.Buses.Append(new Bus(id, BusType.Pq, Bs: kv * kv / filter.CapacitorOhm, BaseKv: kv, Name: "single-tuned filter")).ToArray();
         var branches = model.Branches.Append(new Branch(pccBus, id, (filter.ResistorOhm ?? 0.0) / zBase, filter.ReactorOhm / zBase, Name: "filter reactor")).ToArray();

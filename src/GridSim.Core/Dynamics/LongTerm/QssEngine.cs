@@ -125,6 +125,9 @@ public static class QssEngine
             throw new ArgumentException("long-term: the duration must be a whole number of steps.", nameof(c));
         if (!(c.EquilibriumToleranceMw > 0.0) || !(c.PowerFlowTolerancePu > 0.0) || c.MaxEquilibriumPasses < 1)
             throw new ArgumentException("long-term: the equilibrium tolerance and the power-flow tolerance must be above 0, and at least one pass allowed.", nameof(c));
+        // #592: an infinite tolerance passes every residual, so a run would report a settled point that meets neither criterion.
+        if (!double.IsFinite(c.EquilibriumToleranceMw) || !double.IsFinite(c.PowerFlowTolerancePu))
+            throw new ArgumentException("long-term: the equilibrium tolerance and the power-flow tolerance must be finite.", nameof(c));
         if (!(c.LoadDampingMwPerHz >= 0.0) || !double.IsFinite(c.LoadDampingMwPerHz))
             throw new ArgumentOutOfRangeException(nameof(c), c.LoadDampingMwPerHz, "long-term: the load damping must be a finite number of MW/Hz, 0 or more.");
         double f0 = model.FrequencyHz;

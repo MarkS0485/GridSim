@@ -116,8 +116,10 @@ public static class GraphLayout
             // Is this component a tree? (radial distribution feeders are.) A tree of c nodes has
             // exactly c-1 internal edges. Trees lay out far more clearly as a fanned radial diagram
             // than under force-direction, which leaves a chain looking like a limp string.
+            // #212: distinct neighbour pairs, so a double circuit (two branches between the same two buses) is one edge
+            // of the tree, not a cycle.
             long compEdges = 0;
-            foreach (int i in comp) compEdges += adjacency[i].Count;
+            foreach (int i in comp) compEdges += DistinctCount(adjacency[i]);
             compEdges /= 2;
             bool isTree = compEdges == comp.Count - 1;
 
@@ -384,6 +386,10 @@ public static class GraphLayout
     /// into the familiar fanned diagram - a trunk with laterals radiating out - instead of the
     /// string FR produces for an acyclic graph. Deterministic: children are visited in index order.
     /// </summary>
+    /// <summary>The number of distinct entries in an adjacency list (parallel circuits appear once each).</summary>
+    internal static int DistinctCount(IReadOnlyList<int> neighbours) =>
+        neighbours.Count <= 1 ? neighbours.Count : new HashSet<int>(neighbours).Count;
+
     private static void RadialTreeLayout(
         List<int> comp, List<int>[] adjacency, int root, double[] px, double[] py)
     {

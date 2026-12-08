@@ -5,7 +5,7 @@
 and [ch. 10](<0010 Analysis views.md>) for a live case, a replayed run directory or a GDA bridge stream. The API
 lets another program list the cases, fetch a network's topology, run a one-shot solve and stream a simulation frame by
 frame. You need this chapter to run the web host on your own machine, to drive it from a script, and to know what a
-public deployment does and does not expose. Deployment behind nginx, sign-on, the container image and the key ring are
+public deployment does and does not expose. Deployment behind nginx, the sign-in cookie, the container image and the key ring are
 in [ch. 26](<0026 Audit log, deployment and assurance.md>).
 
 ## Before you start
@@ -19,8 +19,9 @@ in [ch. 26](<0026 Audit log, deployment and assurance.md>).
 - The two environments differ in one decisive way. `Development` (the `http` launch profile) maps the whole API.
   `Production` (`appsettings.Production.json`, which the container image and the systemd unit select) sets
   `GridSim:ReplayOnly=true`: only the raw public-data replay is offered, and `/api/*` and `/ws/sim` are not mapped.
-  The API has no per-client rate limit (see [the solve and socket limits](#the-solve-and-socket-limits) for the
-  per-instance caps), so it is meant for a trusted network.
+  The API is role-gated (below) and bounded by a per-client request limit (`GridSim:MaxRequestsPerClientPerMinute`,
+  default 600; see [the solve and socket limits](#the-solve-and-socket-limits) for the per-instance caps), but it is meant
+  for a trusted network.
 - A licence, if the host needs one, is read as for the CLI: `Licence:Key` (`Licence__Key`), then `GRIDSIM_LICENCE`, then
   the installed licence file, then the free Personal tier ([ch. 4](<0004 Licensing and activation.md>)). A case above
   the tier's bus limit is refused (HTTP 403 on the API).
@@ -118,7 +119,7 @@ that is not finite (an unlimited reactive limit, an infinite purchased time) is 
 
 ### `GET /api/realtime`
 
-The resident real-time estimator's output, when `Realtime:Enabled=true`: `summary` (its run counts), `latest` (`sequence`,
+The resident estimator's output, when `Realtime:Enabled=true`: `summary` (its run counts), `latest` (`sequence`,
 `stateTimeUtc`, `status`, `converged`, `objectiveJ`, `chiSquare`) and `skippedFiles`. 404 when the estimator is not
 enabled. It runs once, at start-up, on `Realtime:Case` (default `case9`) over the windows in `Realtime:WindowsDir`; it
 does not watch the folder. Every window passes the 169-hour horizon guard inside the engine. With `Audit:LogPath` set,
@@ -188,8 +189,10 @@ whole number of 1 or more stops start-up.
 
 `POST /api/solve` and `GET /api/topology` share `GridSim__MaxConcurrentSolves` slots (default 8). A call that finds none
 free is refused at once with 503 and `Retry-After: 5`; it does not queue. A call whose solve has not finished after
-`GridSim__SolveTimeoutSeconds` (default 120) answers 504 with an `error` saying so. A solve cannot be stopped part-way, so
-a timed-out one finishes in the background and keeps its slot until it does. The role check runs first: a refused call
+`GridSim__SolveTimeoutSeconds` (default 120) answers 504 with an `error` saying so. The host does not hand the solve a cancellation token, so
+a timed-out solve is not stopped part-way: it finishes in the background and keeps its slot until it does. That is the
+host's choice, not a limit of the core: `PowerFlowOptions.Cancellation` stops a solve within one Newton iteration when you
+embed the library (the file readers take no token). The role check runs first: a refused call
 never takes a slot.
 
 Each `/ws/sim` socket may send `GridSim__WsControlBurst` (default 20) `step` or `start` frames at once and
@@ -301,8 +304,7 @@ checked offline, and every script, style, font and image the pages use is served
 The host listens for its own connections. It makes outgoing connections only for a bridge session, when an operator
 has set `GridSim:BridgeEndpoint` (empty by default). The pages never load anything from another origin. A few settings,
 all empty by default, put an address the operator chooses into a page: `Site:ShareImageUrl` (share-card meta tags),
-`Site:OrganisationUrl` and `Site:OrganisationLogoUrl` (a data block), `Site:FooterLinks` (footer links), and
-`Sso:Authority` with `Sso:PublicOrigin` (the single sign-on redirect). None of them makes the host or the page send a
+`Site:OrganisationUrl` and `Site:OrganisationLogoUrl` (a data block), and `Site:FooterLinks` (footer links). None of them makes the host or the page send a
 request; a link or redirect is followed only when the visitor's browser navigates. The full list is in technical
 chapter 35, section Offline operation.
 
@@ -318,7 +320,7 @@ chapter 35, section Offline operation.
 
 - [ch. 8, The desktop app](<0008 The desktop app.md>) - the control room and how the web app differs from it
 - [ch. 10, Analysis views](<0010 Analysis views.md>) - every tab, field by field
-- [ch. 26, Audit log, deployment and assurance](<0026 Audit log, deployment and assurance.md>) - the container, nginx, sign-on, the key ring and the trusted proxies
+- [ch. 26, Audit log, deployment and assurance](<0026 Audit log, deployment and assurance.md>) - the container, nginx, the sign-in cookie, the key ring and the trusted proxies
 - [ch. 3, Configuration](<0003 Configuration.md>) - every web setting and its default
 - [ch. 24, The GDA bridge](<0024 The GDA bridge.md>) - the bridge server and its sources
 - [Technical ch. 10, File and wire formats](<../technical/0010 File and wire formats.md>) - the `/ws/sim` messages and frame DTOs in full

@@ -16,13 +16,20 @@ public sealed class DetailedArmBank : IMmcSubmoduleBank
     private readonly double _c, _v0;
     private readonly double[] _vc;
     private readonly int[] _order;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<double> _vcView;
     private int _inserted;
+
+    /// <summary>#847: the most sub-modules one arm may hold (each has a voltage and an order slot, allocated at once).</summary>
+    internal const int MaxSubmodules = 10_000;
 
     /// <summary>Create the stack.</summary>
     public DetailedArmBank(int submodules, double submoduleCapF, double initialSubmoduleVolts)
     {
+        if (submodules < 1 || submodules > MaxSubmodules)
+            throw new ArgumentOutOfRangeException(nameof(submodules), submodules, FormattableString.Invariant($"An arm holds 1 to {MaxSubmodules} sub-modules."));
         _n = submodules; _c = submoduleCapF; _v0 = initialSubmoduleVolts;
         _vc = new double[submodules]; _order = new int[submodules];
+        _vcView = Array.AsReadOnly(_vc);
         Reset();
     }
 
@@ -35,7 +42,7 @@ public sealed class DetailedArmBank : IMmcSubmoduleBank
     }
 
     /// <summary>The sub-module voltages, by index.</summary>
-    public IReadOnlyList<double> SubmoduleVoltages => _vc;
+    public IReadOnlyList<double> SubmoduleVoltages => _vcView;      // #849: a read-only view of the live state
 
     /// <summary>How many sub-modules were inserted at the last step.</summary>
     public int InsertedCount => _inserted;

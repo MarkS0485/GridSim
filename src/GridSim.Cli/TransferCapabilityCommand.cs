@@ -86,7 +86,7 @@ internal static class TransferCapabilityCommand
             string? output = arguments.Count == 4 ? Path.GetFullPath(arguments[3]) : null;
             if (output is not null && (File.Exists(output) || Directory.Exists(output)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] bytes = File.ReadAllBytes(input);
+            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
             using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes)))
             {
                 TransmissionSecurityCommand.CheckDuplicates(document.RootElement);
@@ -116,7 +116,7 @@ internal static class TransferCapabilityCommand
             string loadPolicy = "Incumbent built-in loader";
             if (request.Case.Path is string relative)
             {
-                string path = Path.GetFullPath(relative, Path.GetDirectoryName(input)!);
+                string path = GridSim.Core.Security.SideFile.Resolve(relative, Path.GetDirectoryName(input)!, "case.path");
                 bool native = Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
                 files = TransmissionSecurityCommand.Inputs(path, root);
                 loadPolicy = native ? "Native dispatch suppressed" : "Incumbent file loader";

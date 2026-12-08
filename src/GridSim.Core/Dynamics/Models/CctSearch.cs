@@ -12,12 +12,12 @@ namespace GridSim.Core.Dynamics.Models;
 /// the largest whole number of steps m such that clearing after every step count from 0 to m holds synchronism, so
 /// clearing after m + 1 steps is the first clearing time on the grid that loses it. A plain bisection finds that only
 /// when stability is monotone in the clearing time (every clear shorter than a stable one is stable too). Multi-swing
-/// cases break that: on WSCC-9 bus 2 (classical, CLI setup) clearing after 171 steps (342 ms) holds, 172 to 174 (344
-/// to 348 ms) lose synchronism, 175 (350 ms) holds again, and 176 to 187 (the probe window) lose it (D-DOC-191: this
-/// comment used to say 174 / 348 ms held, the pattern before N047; re-measured at 1.95.203 with `stability case9
-/// --fault-bus 2 --clear N`, and `stability case9 --screen` reports the pocket at 350 ms); bus 8 and bus 9 have stable pockets 5, 11,
-/// 13 and 14 steps above their first loss. A bisection can land on a pocket's upper edge and report a CCT above a
-/// clearing time that already loses synchronism.</para>
+/// cases break that: on WSCC-9 bus 1 (classical, CLI setup, 60 Hz) clearing after 168 steps (336 ms) holds, 169
+/// (338 ms) is the first loss, and 175 (350 ms) holds again (D-DOC-191 / #447: measured on main 823b684d after the #350
+/// re-base of case9's machine data, where `stability case9 --screen` reports "336   NON-MONOTONE: holds again at 350 ms").
+/// Before #350 the example was bus 2 at 50 Hz (171 steps held, 172 to 174 lost, 175 held again; bus 8 and bus 9 had
+/// pockets 5, 11, 13 and 14 steps above their first loss); on the re-based data bus 2 has no pocket. A bisection can
+/// land on a pocket's upper edge and report a CCT above a clearing time that already loses synchronism.</para>
 ///
 /// <para><b>How (bounded cost).</b> Three stages, every trial memoised (a step count is never simulated twice):</para>
 /// <list type="number">
@@ -43,7 +43,7 @@ public static class CctSearch
 {
     /// <summary>Default depth (whole steps) of the downward verification and of the upward pocket probe (N048): 16
     /// steps, 32 ms at the default 2 ms step. Deep enough for every stable pocket seen on WSCC-9 (the widest gap from
-    /// a first loss to a pocket above it is 14 steps, bus 9).</summary>
+    /// a first loss to a pocket above it was 14 steps, bus 9, on the pre-#350 data; on the re-based data 7 steps, bus 1 at 60 Hz).</summary>
     public const int DefaultScanSteps = 16;
 
     /// <summary>How many times the downward verification may send the search back to re-bisect below a newly found
@@ -63,6 +63,9 @@ public static class CctSearch
         if (maxSteps < 1) throw new ArgumentOutOfRangeException(nameof(maxSteps), $"The CCT window must hold at least one step (got {maxSteps}).");
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations), $"The CCT bisection needs at least one halving (got {iterations}).");
         if (scanSteps < 0) throw new ArgumentOutOfRangeException(nameof(scanSteps), $"The CCT scan depth must be 0 or more steps (got {scanSteps}).");
+        // #1448: the bracket reports its times as step counts times this step, so it must be a real step.
+        if (!(stepSeconds > 0.0) || !double.IsFinite(stepSeconds))
+            throw new ArgumentOutOfRangeException(nameof(stepSeconds), stepSeconds, "The CCT step must be a finite number of seconds above 0.");
 
         // Every trial is memoised: the verification and the probe often revisit step counts the bisection tried.
         var memo = new Dictionary<int, bool>();
@@ -107,9 +110,14 @@ public static class CctSearch
         }
 
         // Stage 3: upward probe for stable pockets above the first loss (the CCT itself does not move).
+        // #759: the bound is formed in long arithmetic: h + scanSteps used to wrap negative for a huge scan depth, and the
+        // probe then ran zero times. Every bound that fits an int is the same as before.
         if (scanSteps > 0 && hi is int h)
-            for (int s = h + 1; s <= Math.Min(maxSteps, h + scanSteps); s++)
+        {
+            int top = (int)Math.Min(maxSteps, (long)h + scanSteps);
+            for (int s = h + 1; s <= top; s++)
                 if (S(s)) pocket = Math.Max(pocket ?? s, s);
+        }
 
         return new CctBracket(lo, hi, stepSeconds, UnstableAtZero: false)
         {

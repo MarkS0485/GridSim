@@ -191,12 +191,35 @@ public static class FullModelAssembler
             FullMachineSpec? s = specByGen[k];
             if (s is not null && s.InfiniteBus)
                 gen = gen with { PowerFlowOnly = false, H = gen.H > 0.0 ? gen.H : 1.0 };
+            // #317 (R009, the rule of SmallSignalAssembler.PrepareMachines): a unit bound to a grid-forming or grid-following
+            // inverter class is an inverter by declaration, not a rotor, whatever its H: it is held at its solved injection,
+            // on this path as on the delegated one. A machine spec for it is refused rather than ignored.
+            else if (model.AssetDynamics is { } assets && !gen.PowerFlowOnly && SmallSignalAssembler.BoundInverterClass(assets, gen) is not null)
+            {
+                if (s is not null)
+                    throw new ArgumentException($"Generator {k} at bus {gen.Bus} is bound to an inverter class, so it is not a rotor; it cannot take a machine spec.", nameof(specs));
+                gen = gen with { PowerFlowOnly = true };
+            }
             working[k] = gen;
             xArr[k] = s is null ? defaultXdpPu : s.Model == FullMachineModel.FluxDecay ? s.Xq : s.Xdp;
         }
         GridModel work = model.CopyWith(generators: working);
         ClassicalInit.Prepared prep = ClassicalInit.FromSolvedCase(work, result, xArr, holdNonMachines: true);
         int gm = prep.H.Length;
+
+        // dynamics3-002 (#318): a spec for a generator ClassicalInit holds as an admittance (no inertia, power-flow-only or
+        // converter plant) has no machine states, so it is never read below. Its controllers are listed as not linearised (the
+        // result is then not AllControllersLinearised) and its machine model is noted, instead of the spec vanishing.
+        var asMachine = new HashSet<int>(prep.MachineIndex);
+        foreach (FullMachineSpec s in specs)
+        {
+            if (asMachine.Contains(s.GeneratorIndex)) continue;
+            int heldBus = model.Generators[s.GeneratorIndex].Bus;
+            const string held = "the generator is held at its solved injection (no inertia, a power-flow-only unit or converter plant), so it has no machine states for the controller to act on; it is not linearised.";
+            foreach ((UserModel? m, string what) in new[] { (s.Exciter, "exciter"), (s.Stabiliser, "stabiliser"), (s.Governor, "governor") })
+                if (m is not null) notLin.Add(new NotLinearisedController(heldBus, s.GeneratorIndex, $"{m.Id} ({what})", held));
+            notes.Add($"bus {heldBus}: generator {s.GeneratorIndex} has a machine spec but is held at its solved injection (no inertia, a power-flow-only unit or converter plant); its {s.Model} model and controllers are not used.");
+        }
 
         // unspecified machines are classical with the default X'd (said once)
         var unspecified = new List<int>();
@@ -365,19 +388,21 @@ public static class FullModelAssembler
             }
             if (spec[a].Governor is { } gmod)
                 gov[a] = TryLinearise(gmod, new[] { pe0[a] * ratio[a] }, bus, gi, "governor", notLin, notes);
+            // a stabiliser whose exciter is not linearised has nowhere to act. dynamics3-003 (#319): it is dropped before the blocks
+            // are listed (it was listed among the blocks used, with its notes, and then left out of A) and listed as not linearised.
+            if (pss[a] is not null && exc[a] is null)
+            {
+                notLin.Add(new NotLinearisedController(bus, gi, $"{spec[a].Stabiliser!.Id} (stabiliser)",
+                    "its exciter is not linearised, so the stabiliser has nowhere to act; it is not linearised."));
+                notes.Add($"bus {bus}: stabiliser {spec[a].Stabiliser!.Id} is not linearised (its exciter is not).");
+                pss[a] = null;
+            }
             foreach (LinearBlockModel? b in new[] { exc[a], pss[a], gov[a] })
                 if (b is not null) { blocks.Add((bus, b)); foreach (string nt in b.Notes) notes.Add($"bus {bus} {b.ModelId}: {nt}"); }
-            // a stabiliser whose exciter is not linearised has nowhere to act
-            if (pss[a] is not null && exc[a] is null) pss[a] = null;
         }
-        // the governor's machine-base pm0 is the system-base power times (Base / MBase)
-        for (int a = 0; a < g; a++)
-        {
-            if (gov[a] is null || spec[a].Governor is null) continue;
-            double pmMachine = pe0[a] * ratio[a];    // system-base power x (Base / MBase) = machine-base per unit
-            if (Math.Abs(gov[a]!.Y0[0] - pmMachine) > 1e-6 * (1.0 + Math.Abs(pmMachine)))
-                throw new InvalidOperationException($"internal consistency: governor output {gov[a]!.Y0[0]} differs from the machine-base power {pmMachine}.");
-        }
+        // the governor's machine-base pm0 is the system-base power times (Base / MBase). dynamics3-004 (#320): the exciter's output
+        // (efd0) and the governor's (pm0) are checked against the operating point in TryLinearise, both as NOT LINEARISED
+        // [not-at-equilibrium]; the governor's was an InvalidOperationException here and the exciter's was not checked.
 
         // ---- state numbering ----------------------------------------------------------------------------------------------
         var labelsF = new List<FullStateLabel>();
@@ -522,11 +547,13 @@ public static class FullModelAssembler
     {
         Generator gen = model.Generators[s.GeneratorIndex];
         string who = $"generator {s.GeneratorIndex} (bus {gen.Bus})";
+        // #875: an undefined model number would be assembled as classical while the spec still names it.
+        if (!Enum.IsDefined(s.Model)) throw new ArgumentException($"{who}: the machine model {(int)s.Model} is not a model (classical or flux decay).");
         if (!(s.Xdp > 0.0) || !double.IsFinite(s.Xdp)) throw new ArgumentException($"{who}: X'd must be a finite number above 0.");
         if (!double.IsFinite(s.DampingSystemPu)) throw new ArgumentException($"{who}: damping must be finite.");
         if (s.Model == FullMachineModel.FluxDecay)
         {
-            if (!(s.Xd >= s.Xdp) || !double.IsFinite(s.Xd)) throw new ArgumentException($"{who}: a flux-decay machine needs Xd >= X'd (Xd = {s.Xd}, X'd = {s.Xdp}).");
+            if (!(s.Xd >= s.Xdp) || !double.IsFinite(s.Xd)) throw new ArgumentException(FormattableString.Invariant($"{who}: a flux-decay machine needs Xd >= X'd (Xd = {s.Xd}, X'd = {s.Xdp})."));
             if (!(s.Xq > 0.0) || !double.IsFinite(s.Xq)) throw new ArgumentException($"{who}: a flux-decay machine needs Xq above 0.");
             if (!(s.Tdop > 0.0) || !double.IsFinite(s.Tdop)) throw new ArgumentException($"{who}: a flux-decay machine needs T'd0 above 0.");
         }
@@ -549,6 +576,11 @@ public static class FullModelAssembler
             int nIn = what == "exciter" ? 2 : 1;
             if (b.InputCount != nIn || b.OutputCount != 1)
                 throw new NotLinearisableException("bad-ports", m.Id, "ports", $"a {what} model must have {nIn} input(s) and 1 output (got {b.InputCount} and {b.OutputCount}).");
+            // dynamics3-004 (#320): an exciter must hold efd0 and a governor pm0 (init[0]) at the operating point, or the machine
+            // rows are linearised about a point that is not an equilibrium.
+            if (what is "exciter" or "governor" && !(Math.Abs(b.Y0[0] - init[0]) <= 1e-6 * (1.0 + Math.Abs(init[0]))))
+                throw new NotLinearisableException("not-at-equilibrium", m.Id, "output",
+                    string.Create(CultureInfo.InvariantCulture, $"the {what} holds {b.Y0[0]:R} at the operating point but the machine needs {init[0]:R} ({(what == "exciter" ? "efd0" : "pm0, machine base")})."));
             return b;
         }
         catch (NotLinearisableException ex)

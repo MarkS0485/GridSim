@@ -46,6 +46,7 @@ public sealed class MmcCirculatingCurrentControl : NodalElement
         _pd = new PiController(kp, ki); _pq = new PiController(kp, ki);
     }
 
+    internal override bool HasStateProbe => false;
     internal override void Configure(double dt, IntegrationRule rule) => _dt = dt;
     internal override void Reset()
     {
@@ -173,8 +174,17 @@ public sealed class VscStationMeasurement : NodalElement
     /// <summary>DC link voltage, volts.</summary>
     public double Vdc { get; private set; }
 
+    /// <summary>The station's outer loop. It is not a network element, so the measurement (which is) restarts it with the
+    /// run: without this its integral kept the previous run's value and a second run on the same network differed from the
+    /// first (bug hunt 2026-11-28, CBH-019).</summary>
+    internal VscOuterLoop? Outer { get; set; }
+
+    // #842: the measurement has no current or state of its own to record (both read NaN).
+    internal override int CurrentChannels => 0;
+    internal override bool HasStateProbe => false;
+    internal override void Validate(double dt, int nodeCount) { CheckNodes(nodeCount, _pcc); CheckNodes(nodeCount, _dcP, _dcN); }
     internal override void Configure(double dt, IntegrationRule rule) { }
-    internal override void Reset() { Vd = Vq = Id = Iq = 0.0; Vdc = 0.0; }
+    internal override void Reset() { Vd = Vq = Id = Iq = 0.0; Vdc = 0.0; Outer?.Reset(); }
 
     internal override void Accept(double t, double[] v)
     {
@@ -200,7 +210,7 @@ public sealed class VscOuterLoop
 {
     private readonly VscStationMode _mode;
     private readonly VscStationMeasurement _m;
-    private readonly double _setPoint, _iq, _vdNominal;
+    private readonly double _setPoint, _iq, _vdNominal, _lim;
     private readonly PiController _pi;
     private readonly double _ts;
 
@@ -209,6 +219,7 @@ public sealed class VscOuterLoop
         _mode = spec.Mode; _m = m; _setPoint = spec.SetPoint; _iq = spec.ReactiveCurrentAmps; _ts = samplePeriodSeconds;
         _vdNominal = spec.GridPeakVolts;
         double lim = spec.CurrentLimitAmps;
+        _lim = lim;
         if (_mode == VscStationMode.Power)
             _pi = new PiController(0.0, spec.OuterBandwidthRadPerS * 2.0 / (3.0 * _vdNominal), -lim, lim);
         else
@@ -219,6 +230,9 @@ public sealed class VscOuterLoop
         }
     }
 
+    /// <summary>Back to the state the loop was built with (integral zero), at the start of every run.</summary>
+    internal void Reset() => _pi.Reset();
+
     /// <summary>The reference function for the inner controller (called once per control sample).</summary>
     public (double Id, double Iq) Reference(double t)
     {
@@ -226,7 +240,11 @@ public sealed class VscOuterLoop
         if (_mode == VscStationMode.Power)
         {
             double trim = _pi.Step(_setPoint - _m.P, _ts);
-            return (2.0 * _setPoint / (3.0 * vd) + trim, _iq);
+            // Sweep dynamics-014: CurrentLimitAmps is the limit on the whole d-axis reference. Only the integral trim was
+            // clamped, so the feed-forward (up to 10x its nominal value in a dip, through the 0.1 v_d floor) went past it.
+            // Math.Clamp returns the sum itself inside the limit, so a reference within it is unchanged bit for bit. The PI
+            // constructor has already refused a negative or NaN limit (max >= min), so -lim <= lim here.
+            return (Math.Clamp(2.0 * _setPoint / (3.0 * vd) + trim, -_lim, _lim), _iq);
         }
         return (_pi.Step(_m.Vdc - _setPoint, _ts), _iq);
     }
@@ -270,6 +288,7 @@ public sealed class VscHvdcStation
             throw Refuse($"{name}: voltages, capacitance, frequency, reactor inductance and step must be positive, resistances not negative.");
         if (s.Mode == VscStationMode.DcVoltage && !(s.SetPoint > 0)) throw Refuse($"{name}: the DC voltage set point must be positive.");
         if (s.Converter != VscStationConverter.TwoLevelAverage && s.Mmc is null) throw Refuse($"{name}: an MMC station needs MMC data.");
+        Preflight(name, s, stepSeconds);
         var st = new VscHvdcStation(name);
         double w = 2.0 * Math.PI * s.FrequencyHz;
         int[] gen = new int[3], pcc = new int[3], cv = new int[3];
@@ -295,6 +314,7 @@ public sealed class VscHvdcStation
         var meas = net.Add(new VscStationMeasurement($"{name}.meas", filter, pcc, dc.Positive, dc.Negative, s.FrequencyHz, phi));
         double ts = s.ControlEvery * stepSeconds;
         var outer = new VscOuterLoop(s, meas, ts);
+        meas.Outer = outer;
         double rTune = s.FilterROhm, lTune = s.FilterLHenry;
         if (s.Converter == VscStationConverter.TwoLevelAverage) rTune += s.ConverterRsOhm;
         else { rTune += 0.5 * s.Mmc!.ArmResistanceOhm; lTune += 0.5 * s.Mmc.ArmInductanceH; }
@@ -317,5 +337,35 @@ public sealed class VscHvdcStation
         net.Add(ctl);
         st.Measurement = meas; st.Controller = ctl;
         return st;
+    }
+
+    /// <summary>Every value the build consumes, checked before the first node or element is added, so a refused station
+    /// leaves the caller's network untouched (#627 #630) and no undefined mode, non-finite value or bad limit reaches the
+    /// controllers (#622 #631 #639 #848).</summary>
+    private static void Preflight(string name, VscStationSpec s, double stepSeconds)
+    {
+        static Exception Refuse(string m) => DomainRefusal.Mark(new ArgumentException(m));
+        if (!Enum.IsDefined(s.Mode) || !Enum.IsDefined(s.Converter))
+            throw Refuse($"{name}: the station mode and the converter must be defined values.");
+        double[] finite = [s.GridPeakVolts, s.FrequencyHz, s.GridAngleRad, s.GridROhm, s.GridLHenry, s.FilterROhm, s.FilterLHenry, s.DcNominalVolts, s.DcCapF,
+            s.SetPoint, s.ReactiveCurrentAmps, s.InitialDcVolts, stepSeconds];
+        foreach (double x in finite)
+            if (!double.IsFinite(x)) throw Refuse($"{name}: every station value and the step must be finite numbers.");
+        if (!(s.InitialDcVolts >= 0)) throw Refuse($"{name}: the initial DC voltage must not be negative (0 means the nominal voltage).");
+        if (!(s.CurrentLimitAmps >= 0)) throw Refuse($"{name}: the current limit must not be negative.");
+        if (!(s.CurrentBandwidthRadPerS > 0) || !double.IsFinite(s.CurrentBandwidthRadPerS) || !(s.OuterBandwidthRadPerS > 0) || !double.IsFinite(s.OuterBandwidthRadPerS))
+            throw Refuse($"{name}: the current and outer loop bandwidths must be finite and positive.");
+        if (!(s.SuppressionBandwidthRadPerS >= 0) || !double.IsFinite(s.SuppressionBandwidthRadPerS))
+            throw Refuse($"{name}: the suppression bandwidth must be finite and not negative (0 = no suppression).");
+        if (s.Converter == VscStationConverter.TwoLevelAverage)
+        {
+            if (!(s.ConverterRsOhm > 0) || !double.IsFinite(s.ConverterRsOhm)) throw Refuse($"{name}: the converter series resistance must be finite and positive.");
+        }
+        else
+        {
+            // the same checks, names and exceptions MmcConverter.Add applies, before the network is touched
+            s.Mmc!.Validate($"{name}.mmc");
+            MmcConverter.CheckSize($"{name}.mmc", s.Mmc!, s.Converter == VscStationConverter.MmcDetailed ? MmcStackKind.Detailed : MmcStackKind.ArmAverage);
+        }
     }
 }

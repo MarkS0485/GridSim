@@ -141,6 +141,18 @@ public partial class Lf2ContainedTests
         }
     }
 
+    /// <summary>analysis-003 (#69): a part holding an induction machine (whose P the engines put in the specification, and the proof
+    /// does not) is left to the solve; without it the same part is still proved unsolvable.</summary>
+    [Fact]
+    public void Analysis003_a_part_with_an_induction_machine_is_left_to_the_solve()
+    {
+        GridModel m = N232Without(IeeeCases.Case9(), 3, 6);   // generator bus 3 alone, 85 MW unbalanced
+        double tol = ContingencyAnalysis.StudyOptions.Tolerance;
+        Assert.NotNull(ContingencyAnalysis.ProvablyUnsolvablePart(m, tol));
+        GridModel withMotor = m.CopyWith(inductionMachines: new[] { new InductionMachine(3, "M3", InductionPowerCode.Electrical, 85.0, 100.0, 13.8, 0.01, 0.1, 3.0, 0.02, 0.1) });
+        Assert.Null(ContingencyAnalysis.ProvablyUnsolvablePart(withMotor, tol));
+    }
+
     [Fact]
     public void N232_the_case14_condenser_cut_off_by_7_8_is_still_solved()
     {

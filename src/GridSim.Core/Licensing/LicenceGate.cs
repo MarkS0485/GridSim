@@ -72,11 +72,51 @@ public sealed class LicenceGate
 
     /// <summary>Test seam: a gate that behaves as a build of major version <paramref name="buildMajor"/> would.</summary>
     internal LicenceGate(Entitlement entitlement, string? sourceNote, int buildMajor)
+        : this(entitlement, sourceNote, buildMajor, LicenceClock.SourceDate ?? DateOnly.MinValue)
+    {
+    }
+
+    /// <summary>
+    /// R5 (#421): test seam and resolution core: a gate whose "today" is never earlier than <paramref name="floor"/>.
+    /// </summary>
+    internal LicenceGate(Entitlement entitlement, string? sourceNote, int buildMajor, DateOnly floor)
     {
         ArgumentNullException.ThrowIfNull(entitlement);
+        // #1020: the signed-key parser refuses a negative bus limit, but an entitlement built in code reached the gate with
+        // one, and IsUnlimited (BusLimit <= 0) then lifted the cap altogether. Only 0 means unlimited; a negative is refused.
+        if (entitlement.BusLimit < 0)
+            throw new ArgumentOutOfRangeException(nameof(entitlement), entitlement.BusLimit,
+                "An entitlement's bus limit must be 0 (unlimited) or a positive number of buses.");
         Entitlement = entitlement;
         SourceNote = sourceNote;
         _buildMajor = buildMajor;
+        TrustedFloor = floor;
+    }
+
+    /// <summary>
+    /// R5 (#421): the latest date known, offline, to have passed already: the build's source date
+    /// (<see cref="LicenceClock.SourceDate"/>) and, for a resolved gate, the high-water mark of this installation
+    /// (<see cref="LicenceClock"/>). <see cref="DateOnly.MinValue"/> when there is none.
+    /// </summary>
+    public DateOnly TrustedFloor { get; }
+
+    /// <summary>R5 (#421): the date the start and expiry checks use: the clock's UTC date, or
+    /// <see cref="TrustedFloor"/> when the clock is behind it.</summary>
+    public DateOnly Today => LicenceClock.Later(DateOnly.FromDateTime(DateTime.UtcNow), TrustedFloor);
+
+    /// <summary>R5 (#421): the key has expired on <see cref="Today"/>.</summary>
+    public bool IsExpired => Entitlement.IsExpiredOn(Today);
+
+    /// <summary>R5 (#421): the key does not start until after <see cref="Today"/>.</summary>
+    public bool IsNotYetValid => Entitlement.IsNotYetValidOn(Today);
+
+    /// <summary>R5 (#421): the sentence added to an expiry refusal when the clock is behind the date used.</summary>
+    private string ClockNote()
+    {
+        DateOnly clock = DateOnly.FromDateTime(DateTime.UtcNow);
+        return TrustedFloor > clock
+            ? FormattableString.Invariant($" This computer's clock ({clock:yyyy-MM-dd}) is behind the latest date this installation has seen ({TrustedFloor:yyyy-MM-dd}), so that date is used.")
+            : string.Empty;
     }
 
     /// <summary>The major version of the running build, which every licence key must have been issued for (F27).</summary>
@@ -124,7 +164,31 @@ public sealed class LicenceGate
             explicitToken,
             Environment.GetEnvironmentVariable(EnvVar),
             ReadLicenceFileToken(),
-            verifier);
+            verifier,
+            BuildInfo.MajorVersion,
+            MarkFilePath());
+    }
+
+    /// <summary>R5 (#421): the high-water-mark file beside the licence file, or null when the licence path cannot be
+    /// formed (a malformed GRIDSIM_LICENCE_FILE, which already reads as no licence).</summary>
+    private static string? MarkFilePath()
+    {
+        try { return LicenceClock.MarkFilePathFor(LicenceFilePath); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException) { return null; }
+    }
+
+    /// <summary>
+    /// R5 (#421): resolution with the installation's high-water mark at <paramref name="markPath"/> (null: none). The
+    /// gate's floor is the later of the build's source date and the mark; when a key (not the free default) is in use,
+    /// the mark is then moved forward to the clock's date (never back; best effort). Nothing is fetched from anywhere.
+    /// </summary>
+    internal static LicenceGate Resolve(string? explicitToken, string? envToken, string? fileToken, ECDsa? verifier, int buildMajor, string? markPath)
+    {
+        LicenceGate g = Resolve(explicitToken, envToken, fileToken, verifier, buildMajor);
+        DateOnly floor = LicenceClock.Later(LicenceClock.SourceDate ?? DateOnly.MinValue, markPath is null ? null : LicenceClock.ReadMark(markPath));
+        if (markPath is not null && !ReferenceEquals(g.Entitlement, Entitlement.FreeDefault))
+            LicenceClock.AdvanceMark(markPath, DateOnly.FromDateTime(DateTime.UtcNow));
+        return new LicenceGate(g.Entitlement, g.SourceNote, buildMajor, floor);
     }
 
     /// <summary>
@@ -190,7 +254,7 @@ public sealed class LicenceGate
 
         // D-DOC-086 (October 2026): a key dated in the future does not apply yet. Its issue date was never checked, so
         // it applied at once; now it gets the free tier's rules until that day, exactly as an expired key does.
-        if (Entitlement.IsNotYetValid)
+        if (IsNotYetValid)
         {
             Entitlement free = Entitlement.FreeDefault;
             if (busCount > free.BusLimit)
@@ -201,7 +265,7 @@ public sealed class LicenceGate
             return GateResult.Ok();
         }
 
-        if (Entitlement.IsExpired)
+        if (IsExpired)
         {
             // The free tier's own rules, exactly as an unlicensed install gets them (Entitlement.FreeDefault).
             Entitlement free = Entitlement.FreeDefault;
@@ -209,7 +273,7 @@ public sealed class LicenceGate
                 return GateResult.Deny(
                     FormattableString.Invariant($"Your {Entitlement.Tier.DisplayName()} licence expired on {Entitlement.Expires:yyyy-MM-dd}, so the ") +
                     FormattableString.Invariant($"free {free.Tier.DisplayName()} tier applies: this network has {busCount:N0} buses and the free tier ") +
-                    FormattableString.Invariant($"allows {free.BusLimit:N0}. Licences are free at present: to renew or ask about a new term, contact {ContactEmail}"));
+                    FormattableString.Invariant($"allows {free.BusLimit:N0}. Licences are free at present: to renew or ask about a new term, contact {ContactEmail}") + ClockNote());
             return GateResult.Ok();
         }
 
@@ -243,7 +307,7 @@ public sealed class LicenceGate
         {
             Entitlement e = Entitlement;
             bool foreignMajor = !ReferenceEquals(e, Entitlement.FreeDefault) && !FitsMajorVersion(e, _buildMajor, out _);
-            return foreignMajor || e.IsExpired || e.IsNotYetValid;
+            return foreignMajor || IsExpired || IsNotYetValid;
         }
     }
 
@@ -263,9 +327,9 @@ public sealed class LicenceGate
         string limit = freeRulesApply
             ? FormattableString.Invariant($"{Entitlement.FreeDefault.BusLimit:N0} buses (the free tier applies)")
             : e.IsUnlimited ? "unlimited buses" : FormattableString.Invariant($"{e.BusLimit:N0} buses");
-        string expiry = e.IsNotYetValid ? FormattableString.Invariant($"NOT YET VALID (starts {e.Issued:yyyy-MM-dd})")
+        string expiry = IsNotYetValid ? FormattableString.Invariant($"NOT YET VALID (starts {e.Issued:yyyy-MM-dd})")
                       : e.Expires == DateOnly.MaxValue ? "no expiry"
-                      : e.IsExpired ? FormattableString.Invariant($"EXPIRED {e.Expires:yyyy-MM-dd}")
+                      : IsExpired ? FormattableString.Invariant($"EXPIRED {e.Expires:yyyy-MM-dd}") + (TrustedFloor > DateOnly.FromDateTime(DateTime.UtcNow) ? FormattableString.Invariant($" (clock behind {TrustedFloor:yyyy-MM-dd}, the latest date seen)") : string.Empty)
                       : FormattableString.Invariant($"expires {e.Expires:yyyy-MM-dd}");
         // N215 (October 2026): the fields are separated by an ASCII " | " (Sep). They used to be separated by the non-ASCII
         // middle dot U+00B7, which a legacy console code page prints as "?" or mojibake; the fields and their order are
@@ -397,6 +461,8 @@ public sealed class LicenceGate
         {
             string line = raw.Trim();
             bool keyLine = line.Length > 0 && line[0] != '#';
+            // #64 corerest-001: a key wrapped at the space after GSK1 keeps that space, so the word is still the prefix.
+            if (keyLine && key.Length == LicenceKey.Prefix.Length - 1 && key.ToString() == LicenceKey.Prefix.TrimEnd()) key.Append(' ');
             if (keyLine) key.Append(line);
             else if (key.Length > 0) break;   // the key ends at the first blank or comment line after it
         }

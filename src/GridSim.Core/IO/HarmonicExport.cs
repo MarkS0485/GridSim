@@ -25,7 +25,7 @@ public static class HarmonicExport
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly HarmonicExportJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     });

@@ -64,6 +64,11 @@ public static class NetworkReduction
         // never built as an REI equivalent. Ward, extended Ward and REI do not reach this line's throw.
         if (spec.Method is EquivalentMethod.ShortCircuit or EquivalentMethod.Dynamic)
             throw new InvalidOperationException($"the {spec.Method} equivalent is not built here: use ShortCircuitEquivalent.Reduce or InertialAggregation.Build.");
+        // #579: an undefined method used to be built as REI, and an undefined REI grouping as Generators.
+        if (!Enum.IsDefined(spec.Method))
+            throw new ArgumentOutOfRangeException(nameof(spec), spec.Method, "ReductionSpec.Method is not a defined EquivalentMethod.");
+        if (spec.Method == EquivalentMethod.Rei && !Enum.IsDefined(spec.Grouping))
+            throw new ArgumentOutOfRangeException(nameof(spec), spec.Grouping, "ReductionSpec.Grouping is not a defined ReiGrouping.");
 
         // ---- The base case ----
         if (!solved.Converged || solved.Status != PowerFlowStatus.Converged)

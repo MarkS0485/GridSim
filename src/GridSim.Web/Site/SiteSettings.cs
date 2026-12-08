@@ -29,9 +29,8 @@ public sealed class SiteSettings
     public const string Section = "Site";
 
     /// <summary>
-    /// N087: the data-protection application name used when <c>Auth:ApplicationName</c> is unset. It is neutral (the
-    /// product name). A deployment that must decrypt another application's cookies (an estate single sign-on) sets
-    /// <c>Auth:ApplicationName</c> to that estate's name explicitly; it no longer inherits one from code.
+    /// N087: the data-protection application name. It is neutral (the product name). D8 (2026-12-06): the shared estate
+    /// sign-in cookie and its <c>Auth:ApplicationName</c> setting were retired, so this is always the name used.
     /// </summary>
     public const string DefaultApplicationName = "GridSim";
 
@@ -193,6 +192,9 @@ public sealed class SiteSettings
             && !contact.StartsWith("https://", StringComparison.Ordinal)
             && !contact.StartsWith("tel:", StringComparison.Ordinal))
             throw Bad("SecurityTxt:Contact", $"'{contact}' must start with mailto:, https:// or tel: (RFC 9116 section 2.5.3)");
+        // #772: the whole URI, not only its scheme: "https://", "mailto:" or "tel:" alone named no channel at all.
+        if (!IsCompleteContactUri(contact))
+            throw Bad("SecurityTxt:Contact", $"'{contact}' is not a complete contact URI: give an https:// URL with a host, a mailto: address (name@domain) or a tel: number (RFC 9116 section 2.5.3)");
 
         if (expires.Length == 0)
             throw Bad("SecurityTxt:Expires", "is required when Site:SecurityTxt:Contact is set (RFC 9116 section 2.5.5), e.g. 2027-01-31T23:59:59Z");
@@ -212,6 +214,25 @@ public sealed class SiteSettings
         sb.Append("Expires: ").Append(when.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)).Append('\n');
         sb.Append("Preferred-Languages: ").Append(languages).Append('\n');
         return sb.ToString();
+    }
+
+    /// <summary>#772: a mailto:, https:// or tel: contact that names a recipient, a host or a number, with no white space.</summary>
+    internal static bool IsCompleteContactUri(string contact)
+    {
+        if (contact.Any(char.IsWhiteSpace)) return false;
+        if (contact.StartsWith("https://", StringComparison.Ordinal))
+            return Uri.TryCreate(contact, UriKind.Absolute, out Uri? u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Length > 0;
+        if (contact.StartsWith("mailto:", StringComparison.Ordinal))
+        {
+            string address = contact["mailto:".Length..];
+            int query = address.IndexOf('?');
+            if (query >= 0) address = address[..query];
+            int at = address.IndexOf('@');
+            return at > 0 && at < address.Length - 1 && address.IndexOf('@', at + 1) < 0;
+        }
+        if (contact.StartsWith("tel:", StringComparison.Ordinal))
+            return contact["tel:".Length..].Any(char.IsAsciiDigit);
+        return false;
     }
 
     /// <summary>A trimmed text value ("" when unset), refused if it contains a control character (a line break in a

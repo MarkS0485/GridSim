@@ -25,7 +25,10 @@ The three branch screens share these rules:
 - **Verdict.** The last line: exit 0 with `Verdict: SECURE (exit 0).` when the base case and every screened outage are
   secure; exit 3 with `Verdict: NOT SECURE, ... (exit 3).` when the base case has a violation or any outage violates,
   islands or does not solve (and, for `nminus2` and `n-1-1`, when a single outage was left out of the pairing because
-  it already fails).
+  it already fails); exit 3 with `Verdict: NOT EVALUATED, no outage was screened (exit 3).` when the base case is clean
+  but no outage (for `nminus2` and `n-1-1`, no pair) was screened, for example a model with too few branches or a pruned
+  screen whose candidates form no pair. A screen that assessed nothing has no evidence of security, so it is never
+  SECURE (#814); the result file's `verdict` is `NOT EVALUATED` too. The same holds with `--ras`.
 - **Voltage limits.** Each bus is judged against its own limits where the case gives them (MATPOWER bus columns 12 and
   13, VMAX and VMIN; JSON `vminPu` and `vmaxPu` in `buses.json`), and against the one operational band (0.94-1.06 pu)
   on any side a bus leaves unset; a case with no per-bus limits is judged against the band throughout.
@@ -48,7 +51,10 @@ The three branch screens share these rules:
 `--batched-lanes N` (N349, `nminus1` only): solve the branch outages with the batched contingency sweep, N lanes posting
 their Newton steps to one batched linear solve (0 = one lane per processor, at most 1024). Every number is bit-identical
 to the default sequential screen (the CPU batched backend is the same sparse LU on each system); only the speed differs,
-and a `note:` line on stderr says the batched sweep ran. Generator and bus outages (`--outage-types`) are screened as
+and a `note:` line on stderr says the batched sweep ran. With `--gpu=rocm` (or `--gpu` on an AMD box) on a network of up
+to 200 buses, each batch of Newton steps is solved by rocSOLVER's batched dense LU instead; the results then agree with
+the CPU screen to rounding, not to the bit, and the `note:` lines say so. Larger networks, and CUDA or OpenCL, keep the
+CPU batched backend. Generator and bus outages (`--outage-types`) are screened as
 before. A value that is not a whole number from 0 to 1024 exits 2.
 
 `nminus1` alone also takes `--outage-types`: a comma list of `branch`, `gen` and `bus` (default `branch`, the screen
@@ -88,7 +94,7 @@ after the schemes (`SECURE AFTER RAS`, `VIOLATIONS AFTER RAS`, `NOT CONVERGED AF
 loading and voltages, the schemes that operated and one line per action (`ACTION SKIPPED: <reason>` for one that
 could not act). Both tables carry the screen's lost load and generation, reference-move and worsened base-case
 violation lines for their state. The verdict is judged on the state after the schemes: exit 0 only when the base case and every
-contingency are secure after them. The result file adds the summary keys `ras_schemes`, `ras_max_levels`,
+contingency are secure after them, and at least one outage was screened (none screened is NOT EVALUATED, exit 3). The result file adds the summary keys `ras_schemes`, `ras_max_levels`,
 `secure_after_ras`, `violations_after_ras`, `not_converged_after_ras` and `ras_loop`, the columns `ras_fired`,
 `ras_level`, `post_ras_status`, `post_ras_max_loading_pct`, `post_ras_vmin_pu`, `post_ras_vmax_pu` and
 `post_ras_violations` on `outages`, and a `ras_actions` table (`outage,level,scheme,action,kind,element,applied,detail`;

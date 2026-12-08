@@ -67,8 +67,47 @@ public static partial class ContingencyAnalysis
                 throw new ArgumentOutOfRangeException(nameof(branchIndices), i,
                     $"branch index {i} is outside the model's {model.Branches.Count} branches.");
         if (branchIndices is not null) RequireInServiceOutages(model, idx, nameof(branchIndices));
-        var results = new ContingencyResult[idx.Length];
-        if (idx.Length == 0) return results;
+        var sets = new IReadOnlyList<int>[idx.Length];
+        for (int k = 0; k < idx.Length; k++) sets[k] = new[] { idx[k] };   // the same single-element array as before
+        return RunOutageSetsBatched(model, sets, batch, options, lanes, oltcLoop, ct);
+    }
+
+    /// <summary>
+    /// experiment/accel-tier (plan phase 5): <see cref="ScreenBranchesBatched"/> for OUTAGE SETS, one result per set in
+    /// order: each set (a pair from the N-2 / N-1-1 screen, say) is taken out together and solved as
+    /// <see cref="ScreenOutage"/> does, with every Newton step of every set batched through <paramref name="batch"/>.
+    /// The lane / hub mechanics, the fail-loud rules and cancellation are exactly those of ScreenBranchesBatched; on
+    /// the CPU batched backend each result is bit-identical to <c>ScreenOutage(model, set, engine, options)</c> with the
+    /// same engine (<paramref name="oltcLoop"/>: the study engine, else the bare sparse Newton).
+    /// <para>Every index must be a branch of the model and in service (refused by name otherwise, #1034: removing a branch
+    /// that is already out changes nothing, so the intact state would be labelled as that outage). A verify pass drops a
+    /// screened pair whose branch is out of service on the current frame before it gets here.</para>
+    /// </summary>
+    public static IReadOnlyList<ContingencyResult> ScreenOutageSetsBatched(
+        GridModel model, IReadOnlyList<IReadOnlyList<int>> outageSets, IBatchedSparseLinearSolver? batch = null,
+        PowerFlowOptions? options = null, int lanes = -1, bool oltcLoop = true, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(outageSets);
+        batch ??= new CpuBatchedSparseLuSolver();
+        for (int k = 0; k < outageSets.Count; k++)
+        {
+            IReadOnlyList<int> set = outageSets[k] ?? throw new ArgumentException($"outage set {k} is null.", nameof(outageSets));
+            foreach (int i in set)
+                if (i < 0 || i >= model.Branches.Count)
+                    throw new ArgumentOutOfRangeException(nameof(outageSets), i,
+                        $"outage set {k}: branch index {i} is outside the model's {model.Branches.Count} branches.");
+            RequireInServiceOutages(model, set, nameof(outageSets));   // #1034
+        }
+        return RunOutageSetsBatched(model, outageSets, batch, options, lanes, oltcLoop, ct);
+    }
+
+    private static IReadOnlyList<ContingencyResult> RunOutageSetsBatched(
+        GridModel model, IReadOnlyList<IReadOnlyList<int>> outageSets, IBatchedSparseLinearSolver batch,
+        PowerFlowOptions? options, int lanes, bool oltcLoop, CancellationToken ct)
+    {
+        var results = new ContingencyResult[outageSets.Count];
+        if (outageSets.Count == 0) return results;
 
         // One lane per outage at most: an idle lane would only join the hub and leave again. Each lane is a dedicated
         // thread, so an absurd lane count is refused by name rather than starting thousands of threads.
@@ -76,7 +115,7 @@ public static partial class ContingencyAnalysis
             throw new ArgumentOutOfRangeException(nameof(lanes), lanes,
                 $"the batched sweep runs one thread per lane; at most {MaxBatchedLanes} lanes are allowed.");
         int laneCount = lanes <= 0 ? Environment.ProcessorCount : lanes;
-        if (laneCount > idx.Length) laneCount = idx.Length;
+        if (laneCount > outageSets.Count) laneCount = outageSets.Count;
 
         using var hub = new BatchedStepHub(batch, laneCount, ct);
         int next = -1;   // the shared outage cursor (Interlocked): which lane takes which outage changes no number
@@ -92,8 +131,8 @@ public static partial class ContingencyAnalysis
                 {
                     ct.ThrowIfCancellationRequested();
                     int k = Interlocked.Increment(ref next);
-                    if (k >= idx.Length) break;
-                    results[k] = ScreenOutageCore(model, new[] { idx[k] }, solver, options);
+                    if (k >= outageSets.Count) break;
+                    results[k] = ScreenOutageCore(model, outageSets[k], solver, options);
                 }
             }
             finally

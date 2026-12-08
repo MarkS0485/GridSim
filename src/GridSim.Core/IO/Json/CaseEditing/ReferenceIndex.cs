@@ -113,8 +113,56 @@ internal sealed class ReferenceIndex
         (new SchemaLocation("protections.schema.json", "/$defs/protection"), "class"),
     };
 
+    /// <summary>#325: what a reference held by one of the v2 fault-sequence and motor arrays points at.</summary>
+    internal enum SequenceTarget { Bus, Line, Generator }
+
+    /// <summary>
+    /// #325: the references held by the v2 network arrays that are not editor sections (they are carried as text): a
+    /// motor's bus, a <c>lineWindings</c> entry's line, a <c>zeroSequenceMutuals</c> entry's two lines and a
+    /// <c>machineZeroSequence</c> entry's generator, all resolved by the v2 loader (lines by the lines array only,
+    /// generators by name). They are indexed as references (a bus or line they name cannot be deleted, a rename carries
+    /// them along, a generator they name keeps its name) and checked by <see cref="V2CaseChecks"/>.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Array, string Field, SequenceTarget Target)> V2SequenceRefFields = new[]
+    {
+        ("motors", "bus", SequenceTarget.Bus),
+        ("lineWindings", "line", SequenceTarget.Line),
+        ("zeroSequenceMutuals", "lineA", SequenceTarget.Line),
+        ("zeroSequenceMutuals", "lineB", SequenceTarget.Line),
+        ("machineZeroSequence", "generator", SequenceTarget.Generator),
+    };
+
+    /// <summary>One reference of <see cref="V2SequenceRefFields"/>: the network document, the entry, its field and target,
+    /// the entry's node and how messages name it.</summary>
+    internal sealed record SequenceRef(CaseDocument Document, RecordRef Record, string Field, SequenceTarget Target, JsonSourceNode Entry, string What);
+
+    /// <summary>#325: every reference of <see cref="V2SequenceRefFields"/> in the case's existing v2 network files, in
+    /// document order, then array order (an entry without the field is skipped: the schema stage reports it).</summary>
+    internal static IEnumerable<SequenceRef> V2SequenceRefs(CaseSession s)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (CaseDocument d in s.Documents)
+        {
+            if (d.SchemaFile != CaseSession.V2NetworkSchema || !d.Exists) continue;
+            foreach ((string array, string field, SequenceTarget target) in V2SequenceRefFields)
+            {
+                string arrayPointer = "/" + array;
+                if (d.Text.Resolve(arrayPointer) is not { Kind: JsonSourceKind.Array } entries) continue;
+                for (int i = 0; i < entries.Elements.Count; i++)
+                {
+                    JsonSourceNode rec = entries.Elements[i];
+                    if (rec.Kind != JsonSourceKind.Object || rec.FindMember(field, d.KeyComparer) is null) continue;
+                    yield return new SequenceRef(d, new RecordRef(d.Id, arrayPointer, i), field, target, rec, RecordRead.Describe(d, rec, i, arrayPointer));
+                }
+            }
+        }
+    }
+
     private readonly Dictionary<int, List<Referrer>> _bus = new();
     private readonly Dictionary<string, List<Referrer>> _branch = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<Referrer>> _generator = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lineNames = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _generatorNames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<Referrer>> _class = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, RecordRef> _busRecords = new();
     private readonly Dictionary<int, int> _busIdCount = new();
@@ -166,6 +214,17 @@ internal sealed class ReferenceIndex
 
     /// <summary>Every reference to a branch name (empty when none).</summary>
     public IReadOnlyList<Referrer> BranchReferrers(string name) => _branch.TryGetValue(name, out List<Referrer>? l) ? l : Array.Empty<Referrer>();
+
+    /// <summary>#325: every reference to a generator name (a <c>machineZeroSequence</c> entry; empty when none).</summary>
+    public IReadOnlyList<Referrer> GeneratorReferrers(string name) => _generator.TryGetValue(name, out List<Referrer>? l) ? l : Array.Empty<Referrer>();
+
+    /// <summary>#325: line name (the lines collections only, as the v2 loader resolves sequence entries) -> how many lines
+    /// carry it.</summary>
+    public IReadOnlyDictionary<string, int> LineNameCounts => _lineNames;
+
+    /// <summary>#325: generator name -> how many generators carry it (generators may share names; an entry that names
+    /// one must name exactly one).</summary>
+    public IReadOnlyDictionary<string, int> GeneratorNameCounts => _generatorNames;
 
     /// <summary>Every reference to an asset-class name (empty when none).</summary>
     public IReadOnlyList<Referrer> ClassReferrers(string name) => _class.TryGetValue(name, out List<Referrer>? l) ? l : Array.Empty<Referrer>();
@@ -219,6 +278,11 @@ internal sealed class ReferenceIndex
             });
         foreach (RecordCollection c in s.CollectionsOf(CaseRoles.AssetClasses))
             Each(s, c, (r, n, cmp) => { if (RecordRead.Str(n, "name", cmp) is string nm) ix._classRecords.TryAdd(nm, r); });
+        // #325: line and generator names, for the sequence arrays' references.
+        foreach (RecordCollection c in s.CollectionsOf(CaseRoles.Lines))
+            Each(s, c, (r, n, cmp) => { if (RecordRead.Str(n, "name", cmp) is string nm) ix._lineNames[nm] = ix._lineNames.GetValueOrDefault(nm) + 1; });
+        foreach (RecordCollection c in s.CollectionsOf(CaseRoles.Generators))
+            Each(s, c, (r, n, cmp) => { if (RecordRead.Str(n, "name", cmp) is string nm) ix._generatorNames[nm] = ix._generatorNames.GetValueOrDefault(nm) + 1; });
 
         // References, driven by the schema: every bus-reference field of every record of every collection.
         foreach (RecordCollection c in s.Collections)
@@ -253,6 +317,25 @@ internal sealed class ReferenceIndex
                 }
 
                 if (c.Role == CaseRoles.Oltcs) ix._oltcs.Add(rr);
+            }
+        }
+
+        // #325: the references of the v2 motor and fault-sequence arrays (not editor sections: carried as text).
+        foreach (SequenceRef x in V2SequenceRefs(s))
+        {
+            var referrer = new Referrer(x.Record, x.Field, x.What);
+            StringComparer cmp = x.Document.KeyComparer;
+            switch (x.Target)
+            {
+                case SequenceTarget.Bus:
+                    if (RecordRead.Int(x.Entry, x.Field, cmp) is int bus) Add(ix._bus, bus, referrer);
+                    break;
+                case SequenceTarget.Line:
+                    if (RecordRead.Str(x.Entry, x.Field, cmp) is string line) Add(ix._branch, line, referrer);
+                    break;
+                case SequenceTarget.Generator:
+                    if (RecordRead.Str(x.Entry, x.Field, cmp) is string gen) Add(ix._generator, gen, referrer);
+                    break;
             }
         }
 

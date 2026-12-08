@@ -67,8 +67,10 @@ public class ComplianceAttestationTests
     [Fact]
     public void The_verdict_needs_a_release_build_and_every_in_scope_control_achieved()
     {
+        // B189 (#142): a release build names its exact checkout, a full commit; the short commit "abc" this helper used is
+        // not a release under the one release rule (Bug142ReleaseRuleTests pins that case).
         static ComplianceAttestation With(int inScope, int achieved, bool release) =>
-            new("1.95.297", "abc", new string('A', 64), release ? new string('B', 64) : BuildProvenance.SbomUnset,
+            new("1.95.297", "0123456789abcdef0123456789abcdef01234567", new string('A', 64), release ? new string('B', 64) : BuildProvenance.SbomUnset,
                 new string('C', 64), inScope, achieved, release);
 
         Assert.True(With(18, 18, release: true).IsCompliant);

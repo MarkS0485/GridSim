@@ -44,6 +44,9 @@ public sealed record RationalFitResult(RationalFunction Function, double MaxRela
 /// </summary>
 public static class RationalFit
 {
+    /// <summary>#844: the most pole-relocation iterations a fit may request.</summary>
+    internal const int MaxIterations = 1000;
+
     /// <summary>Fit <paramref name="data"/> (complex values at <c>s = j omega[i]</c>) with <paramref name="order"/> real poles.</summary>
     /// <exception cref="ArgumentException">The data are unusable (too few samples, non-increasing frequency, zero or non-finite value).</exception>
     public static RationalFitResult Fit(double[] omega, Complex[] data, int order, int iterations = 20)
@@ -56,6 +59,8 @@ public static class RationalFit
         if (order < 1 || order > 40) throw R("The fit order must be between 1 and 40.");
         if (m < 2 * order + 4) throw R($"Order {order} needs at least {2 * order + 4} samples but {m} were given.");
         if (iterations < 0) throw R("The iteration count must not be negative.");
+        // #844: an upper bound (each iteration is a full relocation and fit, and int.MaxValue wrapped the loop counter).
+        if (iterations > MaxIterations) throw R(FormattableString.Invariant($"The iteration count must not exceed {MaxIterations}."));
         for (int i = 0; i < m; i++)
         {
             if (!(omega[i] > 0) || !double.IsFinite(omega[i]) || (i > 0 && !(omega[i] > omega[i - 1])))

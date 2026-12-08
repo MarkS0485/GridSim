@@ -112,7 +112,7 @@ because it forces the honest question CAF is designed to force: *can you evidenc
   `AuditLogFile`, `AuditAnchor`, `AuditAnchorFile`, `AuditEvent`, `AuditRunRecorder`); `Diagnostics.ProvenanceTag`;
   `Diagnostics.RestrictionReview`; and the physics-conformance audit (`Physics.PhysicsLaws`,
   `Physics.PhysicsFeasibility`, `Physics.PhysicsCheckRegistry`).
-- **Web host controls**: cookie sign-in, the single sign-on (SSO) consumer, the replay-only gate, the trusted-proxy
+- **Web host controls**: cookie sign-in, the replay-only gate, the trusted-proxy
   list, the session cap and the encrypted data-protection key ring (section 5).
 
 ### 1.3 Out of scope (named so the boundary is explicit)
@@ -204,6 +204,8 @@ The seams are enumerated in the seam table of technical ch. 31 and pinned by `Fo
 `GdaReplayLoopTests` and the cross-seam `RestrictionInvariantTests`. `GridBridgeClient` checks each tick against the
 exact 169 h horizon with no clock-skew allowance (an earlier 15-minute allowance accepted frames 168 h 45 min old,
 weaker than every other ingester, and was removed).
+
+Design intent: the guard and its seams are deliberate and load-bearing. Removing a call to the guard from a seam, or the guard itself, fails those tests, so the removal is detected.
 
 ### 3.2 Why it is a security control, not just a policy
 
@@ -492,7 +494,11 @@ workflow publishes five (section 4.3) and made RC-3 and RC-4.
     (`GridSimSourceTree`, from `git status --porcelain`, by the `StampGridSimSourceTree` target in
     `Directory.Build.targets`, which runs only when an SBOM hash is given); a dirty or unrecorded tree builds normally
     but reports `release build  no` with the reason (`NotReleaseReason`). The source-tree state is not part of the
-    build hash. What the check cannot do: it does not prove the hash is that of a real SBOM, or that the build was made
+    build hash. Since 2.1.176 the attestation applies the same release rule as the build status every result
+    header carries (`BuildStatus`): the stamped commit must also be a full git object name (40 or 64 hexadecimal
+    digits), so the binary names one checkout (`ComplianceAttestation.IsExactRelease`). A build stamped with a short
+    or symbolic commit reports `release build  no` with that reason and cannot attest compliance; it used to report
+    `release build  yes` while its results read `UNSUPPORTED BUILD`. What the check cannot do: it does not prove the hash is that of a real SBOM, or that the build was made
     by the workflow, so a local build of a clean, committed tree given any 64-hex value still reports
     `release build  yes`. The design premise that the flag implies a green CI matrix therefore holds only for a build
     made by the workflow; the RC-1 binaries (2.1.000, before this check) carry the flag from a local build. A build
@@ -582,8 +588,7 @@ manifest records `rbac` as Achieved, the status `ComplianceAttestationTests` pin
 What exists at this release:
 
 - **Authentication in the web host.** Cookie sign-in (a challenge answers 401 and a forbid 403, never a redirect)
-  and a single sign-on consumer (`/sso/bridge`, `/sso/land`) that accepts single-use, audience-checked tickets and
-  refuses to act as an authority (`Sso:IsAuthority=true` stops start-up). Pinned by `WebSecurityDoc2Tests`.
+  (pinned by `WebSecurityDoc2Tests`). The estate single sign-on consumer was retired and removed (2026-12-06).
 - **The replay-only gate.** `GridSim:ReplayOnly` (on in the production configuration) leaves `/api` and `/ws/sim`
   unmapped, answers 404 for other dashboards, and makes `SessionManager.Create` refuse
   (`ReplayOnlyRefusedException`). On a production instance the solve surface does not exist, so there is nothing to
@@ -611,7 +616,7 @@ Role-based access-control gate (`GridSim.Core.Security`), enforced by the web ho
 
 - `OperationRole` enum: `Viewer`, `Analyst`, `Operator`, `Administrator` - least-privilege bands.
 - `IdentityContext` (record): the authenticated principal id, role, and a correlation id, taken from the signed-in
-  cookie or SSO claims at the service boundary.
+  cookie's claims at the service boundary.
 - `RoleGuard.Require(IdentityContext, OperationRole)` - a fail-loud gate, mirroring
   `RestrictionReview.AssertPermitted` in spirit (throws a typed `AccessDeniedException`), at the *service* boundary,
   never inside the inner solver loop where it would cost per-iteration overhead and pollute the numerics.
@@ -628,9 +633,10 @@ Role-based access-control gate (`GridSim.Core.Security`), enforced by the web ho
   is configured by `Realtime:*` and runs once at start-up; `GET /api/realtime` only reads it), so there is nothing
   there to authorise. The read-only calls (`/api/cases`, `/api/realtime`, `/api/openapi.json`), the pages,
   `/compliance` and `/health` are not gated.
-- **Who the caller is.** A signed-in caller (the estate cookie or the SSO consumer) holds the highest band among its
+- **Who the caller is.** A signed-in caller (the app's own cookie; the shared estate sign-in cookie was retired on
+  2026-12-06) holds the highest band among its
   role claims whose value is `GridSim.Viewer`, `GridSim.Analyst`, `GridSim.Operator` or `GridSim.Administrator`; the
-  `GridSim.` prefix keeps an estate-wide role given for another application from granting control of GridSim. Any
+  `GridSim.` prefix keeps a role given for another application from granting control of GridSim. Any
   other caller is anonymous and holds `GridSim:AnonymousRole`; a signed-in caller never holds less.
 - **The default, decided on purpose.** `GridSim:AnonymousRole` unset gives an anonymous caller `Operator` when the
   instance answers only loopback names (the default `AllowedHosts`: the documented single-user `dotnet run` use keeps
@@ -1073,7 +1079,7 @@ marks an outcome the host environment or operator organisation owns.
 | A4 | Release signing | One self-signed certificate checked by its pinned thumbprint. RC-1: Authenticode on the three Windows executables and an author signature on the NuGet package, made on the owner's build machine; Linux binaries, `SHA256SUMS.txt` and the SBOM not signed. In the workflow: the Windows CLI, the Windows WPF and Avalonia executables and the NuGet package, skipped with a warning when the signing secret is absent (it is not set; the private key is held by the owner outside the repository) | Achieved in-component for the Windows executables and the package (self-signed certificate: accepted residual, owner decision 2026-11-01) | `RC1.md`; `WorkflowContractTests`, `WorkflowReleaseGateTests` |
 | A4.b | Secure-SDLC attestation | `Diagnostics.SupplyChain.ComplianceManifest` (hand-maintained inventory) + `ComplianceAttestation` (manifest hash bound to the build identity; `IsCompliant` only for a release build with every in-scope control recorded Achieved; since 2.1.008 a release build needs a 64-hex SBOM hash, a known commit and a clean source tree, and any other build is NOT ATTESTED and `compliance verify` exits 1) | Partially achieved (the verdict reads NOT COMPLIANT while four controls are Partially achieved, 14 of 18 Achieved; a local build of a clean tree given any 64-hex value still reports a release build; download integrity rests on workflow steps that did not run for RC-1 and which ran for RC-3 and RC-4; the manifest records `supply-chain` and `secure-sdlc-attestation` Partially achieved since 2.1.008) | `ComplianceAttestationTests`, `BugHunt1101WebTests` (`B176_*`, `B196_*`) |
 | B1 | Secure-configuration baseline | `docs/developer/deploy/`, technical ch. 35, `Site.TrustedProxies`, non-root container, systemd hardening | Achieved in-component (bridge `ws://` refused unless `GridSim:BridgeAllowUnencrypted=true`; `AllowedHosts` host list and security headers with HSTS since 2.1.008, the default CSP covering framing, a script policy optional; `compose.yml` read-only with no capabilities) | `Cf2OpenCodeFindingsTests` (trusted proxies), `BridgeEndpointSettingTests`, `BugHunt1101WebTests` (`B170_*`, `B179_*`) |
-| B2 | Authentication and exposure | Cookie sign-in, SSO consumer (`Sso.EstateSso`), replay-only gate (`GridSim:ReplayOnly`), `/ws/sim` origin check (`GridSim:AllowedOrigins`) behind the `AllowedHosts` list; `pmu-ingest` UDP and `interpose` listeners on loopback by default with sender and client rules | Achieved (as compensating controls) | `WebSecurityDoc2Tests`, `WebHostDoc2Tests`, `BugHunt1101WebTests` (`B170_*`, `B173_*`, `B174_*`) |
+| B2 | Authentication and exposure | Cookie sign-in, replay-only gate (`GridSim:ReplayOnly`), `/ws/sim` origin check (`GridSim:AllowedOrigins`) behind the `AllowedHosts` list; `pmu-ingest` UDP and `interpose` listeners on loopback by default with sender and client rules | Achieved (as compensating controls) | `WebSecurityDoc2Tests`, `WebHostDoc2Tests`, `BugHunt1101WebTests` (`B170_*`, `B173_*`, `B174_*`) |
 | B2 | Role-based access-control gate | `Security.OperationRole`, `IdentityContext`, `RoleGuard.Require`, `AccessDeniedException`; enforced by the web host (`Site.AccessControl`) on `POST /api/solve` (Analyst), `GET /api/topology` (Viewer), every `/ws/sim` control (Operator) and the dashboard's live session and actions (Operator; studies Analyst), from `GridSim.<role>` role claims or `GridSim:AnonymousRole` (default Operator on a loopback-only instance, Viewer otherwise); each denial a `SecurityEventKind.AccessDenied` audit entry when the host has an audit log; replay-only remains the production control | Achieved (the dashboard is gated and a host with `Audit:LogPath` and no resident estimator audits its denials in its own log; a host with no audit log still refuses) | `RoleGuardTests`, `CafB2RoleGateWebTests`, `Rc4FixesSecurityTests`, `AccessDenialAuditOwnLogTests` |
 | B3 | Data-protection keys at rest | `Site.KeyRingProtection` (DPAPI / PKCS#12; certificate password resolved through `ISecretStore`) | Achieved in-component (Linux without a certificate is a deploying-party step) | `WebSecurityDoc2Tests`, `Cf3OpenCodeFindingsTests` |
 | B3 | Secrets management | `Security.ISecretStore` (`EnvironmentSecretStore`, `DirectorySecretStore`, `CompositeSecretStore`, `NullSecretStore`), BCL-only; web `Secrets:Directory` | Achieved (no OS-keychain or vault backend ships) | `SecretStoreTests`, `DirectorySecretStoreTests`, `NoSecretInAuditTests` |
@@ -1268,7 +1274,7 @@ canonical step (`CanonicalWlsStep`, the sparse arithmetic) at every size, so the
 old 200-bus dense / sparse threshold (`CanonicalWlsParityTests`, section 10.4). The dense step that a GPU linear solver
 uses still agrees with the sparse step to solver tolerance rather than to the bit; GPU arithmetic is outside the
 bit-identity contract. Each backend is deterministic run to run and across the SIMD/CPU tiers (the forensic property
-that matters), and the estimator is cross-validated to pandapower at 5.6e-12 pu. It bears on no CAF or NIS outcome and
+that matters), and the estimator is cross-checked against pandapower at 5.6e-12 pu. It bears on no CAF or NIS outcome and
 is recorded here only so it is not mistaken for one.
 
 ---
@@ -1305,7 +1311,7 @@ ones still planned.
   fails loud. `Doc3AuditAnchorTests` pins the anchor file and the `serve` and web host trails;
   `AuditRunRecorderTests` and `EstimationAuditTrailTests` pin what a run records.
 - `FdiaProtectedAnchorTests`, `FdiaCloakedAttackTests` and `FdiaScreenTests`: as listed in 6.3.
-- `WebSecurityDoc2Tests`, `WebHostDoc2Tests`: replay-only gate, SSO tickets, 401 / 403 answers, key-ring protection
+- `WebSecurityDoc2Tests`, `WebHostDoc2Tests`: replay-only gate, 401 / 403 answers, key-ring protection
   modes, session cap.
 - `BridgeClientRobustnessTests`, `ResilienceOptionsTests`, `BridgeEndpointSettingTests`, `HealthProbeTests`: query
   timeout and fault propagation, the resource limits and backoff schedule, the `ws://` opt-in setting, and the SLO

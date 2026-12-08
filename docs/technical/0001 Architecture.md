@@ -8,8 +8,9 @@ tests that pin them. It names types and files and leaves the mathematics to the 
 The shape is simple. `GridSim.Core` holds every capability: the model, the solvers, the estimator, the dynamics, the
 protection layer, the importers and exporters, the evidence engine and the wire codecs. The CLI (`GridSim.Cli`) is the
 only place that selects a compute backend and reads argv; the exporters in Core write the files and the CLI chooses the
-paths. The two dashboards (`GridSim.Web`,
-`GridSim.Wpf`) and the case editor (`GridSim.SchemaEditor`) are presentation only. `GridSim.Gpu` and `GridSim.Gda` are
+paths. The two dashboards (`GridSim.Web` and the Avalonia
+desktop app, `GridSim.App.Desktop` with `GridSim.App` and `GridSim.Ui`) and the case editor (`GridSim.SchemaEditor`) are
+presentation only. `GridSim.Gpu` and `GridSim.Gda` are
 leaves that hold the two things Core is forbidden to hold: device drivers and a Parquet reader.
 
 The contract behind the shape is the one in the repository README: power-flow results are bit-identical across runs,
@@ -27,10 +28,12 @@ converged or not valid is never reported as success. Each cross-cutting rule bel
 | `src/GridSim.Cli` | console exe `gridsim`, `net10.0` | Argv parsing, the unknown-flag gate, every verb, the licence choke point for model loads, backend selection, run metadata, result files, the TCP transports of the interposer. Server GC, concurrent GC and tiered PGO are on for the compute loops. | Core, Gda, Gpu | none |
 | `src/GridSim.Gda` | class library, `net10.0` | Maps the GB data lake (NESO and the DNO LTDS tables) onto a `GridModel`: `Ltds/`, `Neso/`, `Npg/`, `Ukpn/`, `Csv/`, `Geo/`, the case writer and the interposer's quarantine store. Embeds no data. Not packable: it ships inside the CLI. | Core | `Parquet.Net` |
 | `src/GridSim.Gpu` | class library, `net10.0` | The GPU linear-solver backends behind the Core seams: ILGPU (CUDA and OpenCL) and native ROCm/HIP. | Core | `ILGPU`, `ILGPU.Algorithms` |
-| `src/GridSim.Web` | web exe (`Microsoft.NET.Sdk.Web`), `net10.0` | Blazor Server dashboard, the REST API under `/api`, the `/ws/sim` WebSocket, sessions, the resident real-time estimator host, estate SSO consumer, deployment settings. | Core | none |
-| `src/GridSim.Wpf` | WinExe, `net10.0-windows` | The desktop dashboard: view-models, views, and the schematic renderer. Runs on Windows only; `EnableWindowsTargeting` lets it compile on Linux. | Core | none |
+| `src/GridSim.Web` | web exe (`Microsoft.NET.Sdk.Web`), `net10.0` | Blazor Server dashboard, the REST API under `/api`, the `/ws/sim` WebSocket, sessions, the resident estimator host, deployment settings. | Core | none |
+| `src/GridSim.Ui` | class library, `net10.0` | The platform-neutral half of the desktop app: the simulation host (the live and replay play loop), the model catalogue, settings, geography, colour ramps and the tab and dashboard models. It has no user-interface framework in it (`UiProjectNeutralityTests`). | Core | none |
+| `src/GridSim.App` | class library, `net10.0` | The Avalonia windows, views and controls of the desktop app, bound to the `GridSim.Ui` models. | Ui, Scripting | `Avalonia` and its theme, font and Skia packages, `SkiaSharp`, `HarfBuzzSharp`, `CommunityToolkit.Mvvm` |
+| `src/GridSim.App.Desktop` | WinExe, `net10.0` | The desktop entry point for Windows and Linux: the telemetry guard, crash handling and the Avalonia start-up. | App | `Avalonia.Desktop` |
 | `src/GridSim.SchemaEditor` | console exe, `net10.0` | The full-screen text-mode case editor: key map, renderer, views. The format engine it drives is in Core under `IO/Json/Lossless` and `IO/Json/CaseEditing`. Not packable. | Core | none |
-| `tests/GridSim.Tests` | xUnit, `net10.0` | The test suite, including source scans of Cli and Wpf and four linked Cli source files. | Core, Gda, Gpu, Web, SchemaEditor, and Cli with `ReferenceOutputAssembly=false` | `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing` |
+| `tests/GridSim.Tests` | xUnit, `net10.0` | The test suite, including source scans of Cli and the desktop projects and four linked Cli source files. | Core, Gda, Gpu, Web, SchemaEditor, and Cli with `ReferenceOutputAssembly=false` | `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Microsoft.AspNetCore.Mvc.Testing` |
 
 Three things sit outside the solution:
 
@@ -38,9 +41,9 @@ Three things sit outside the solution:
   pandapower and scipy), the documentation tooling (`tools/docs/`: `lint.py`, `capture.ps1`), the
   benchmark and regime shell scripts (`tools/gpu-bench.sh`, `tools/run-gpu.sh`, `tools/run-regime.sh`,
   `tools/transient-suite.sh`, `tools/fetch-cases.sh`) and `tools/gb-reference/`. None of it is built by the solution.
-- `tools/AssetSmoke` is an off-screen WPF smoke harness (Windows only to run) that instantiates every asset page and the
-  map, generation, machine and SCADA views on a solved frame. It is in `GridSim.slnx`, so every build compiles it; it
-  used to sit outside the solution and stopped building unnoticed (D-DOC-201). Nothing runs it automatically.
+- `tools/UiSmoke` is a headless page capture for the Avalonia app: it renders every page of the window to PNG. It is in
+  `GridSim.slnx`, so every build compiles it, and `tests/GridSim.App.Tests/UiSmokeTests.cs` runs its capture routine on a
+small case.
 - The GDA repository, a separate repository, holds the Python builders and the bridge server that sit on the far side of
   the wire ([ch. 9](<0009 GDA integration.md>)). Nothing from the lake is committed here.
 
@@ -50,7 +53,7 @@ Three things sit outside the solution:
                          GridSim.Core
           (Abstractions, Model, PowerFlow, Numerics, Estimation, Dynamics, ...)
         /        |         |          |            \
-   GridSim.Gpu  GridSim.Gda  GridSim.Web  GridSim.Wpf  GridSim.SchemaEditor
+   GridSim.Gpu  GridSim.Gda  GridSim.Web  GridSim.Ui  GridSim.SchemaEditor
         \        /
          GridSim.Cli                (also references Core)
 
@@ -63,21 +66,22 @@ Three things sit outside the solution:
    with `System.Net.WebSockets` directly (`Net/GridBridgeClient.cs`). Anything that needs a NuGet package or a device
    driver goes in a leaf project behind a Core seam.
 2. **Only the CLI and the tests reach `GridSim.Gpu`.** GPU backends meet the solvers only through `ILinearSolver`,
-   `ISparseLinearSolver` and `IBatchedLinearSolver`. `GridSim.Web` and `GridSim.Wpf` do not reference Gpu, so the
+   `ISparseLinearSolver` and `IBatchedLinearSolver`. `GridSim.Web` and the desktop projects do not reference Gpu, so the
    dashboards run the CPU engines only.
 3. **Only the CLI and the tests reach `GridSim.Gda`.** The `gda`, `gda-replay` and `interpose` verbs use it; the
    dashboards read the lake only through the bridge.
-4. **Presentation projects reference Core and nothing else.** Web, Wpf and SchemaEditor run no solver of their own: Web
-   re-projects each `SimFrame` into DTOs on the server (`Web/Projection/FrameProjector.cs`) and Wpf binds views to the
-   frame. Formatting rules, thresholds and fuel and carbon tables that both dashboards use live in `Core/Presentation/`.
-   The rule is not yet complete. Some display arithmetic still lives in the shells, written twice (Wpf view-model and Web
-   service) and off any validated path: THE MACHINE's narrative read-outs (the droop-implied surplus, commanded and
+4. **Presentation projects reference Core and nothing else** (the desktop app adds only `GridSim.Ui` and the Scripting
+   library, and never Web, Gda or Gpu: `AppProjectReferenceTests`). Web, the desktop app and SchemaEditor run no solver of
+   their own: Web re-projects each `SimFrame` into DTOs on the server (`Web/Projection/FrameProjector.cs`) and the desktop
+   app binds views to the frame through the `GridSim.Ui` models. Formatting rules, thresholds and fuel and carbon tables that both dashboards use live in `Core/Presentation/`.
+   The rule is not yet complete. Some display arithmetic still lives in the shells, written twice (desktop tab model and Web
+   service) and off any verified path: THE MACHINE's narrative read-outs (the droop-implied surplus, commanded and
    delivered torque, the Hz.s and regeneration accumulators and the illustrative BESS state of charge, in
-   `Wpf/Views/MachineVm.cs` and `Web/Sessions/MachineService.cs`), the per-unit reactive estimate on the generator pages
+   `Ui/Tabs/Machine/MachineModel.cs` and `Web/Sessions/MachineService.cs`), the per-unit reactive estimate on the generator pages
    (bus injection shared by output), the per-end circuit currents `S / (sqrt(3) x V)`, and the intrinsic-inertia sum on
    FREQUENCY SECURITY (the former NESO RP1 tab). The trip studies (`FrequencyDynamics.Simulate`, `TsgbSizer`, `InertiaEstimator`) are Core calls that the
    shells invoke. Until that arithmetic moves into Core presenters, a desktop or web number of this kind is a display
-   estimate, not a validated Core result.
+   estimate, not a verified Core result.
 5. **Capability lives in Core and Cli.** A verb's arithmetic is a Core call; `Program.cs` parses, calls, formats and sets
    the exit code.
 6. **Internals are opened by name.** Core grants `InternalsVisibleTo` to `GridSim.Tests` and `GridSim.SchemaEditor`; Web
@@ -85,8 +89,8 @@ Three things sit outside the solution:
    internal numerics such as `IWlsStep` this way, without widening the public API.
 7. **One version.** No project sets `<Version>`; `Directory.Build.props` owns it (see Cross-cutting rules).
 
-The tests do not reference `GridSim.Wpf`; `tests/GridSim.Tests/WpfPresentationSourceContractTests.cs` and
-`WpfDeadCodeAndCycleTests.cs` read its source instead. The test project references Cli only to build it
+The tests do not reference the desktop projects; `tests/GridSim.Tests/DesktopPresentationSourceContractTests.cs` and
+`DesktopDeadCodeAndCycleTests.cs` read their source instead (and `tests/GridSim.App.Tests` drives the Avalonia views headless). The test project references Cli only to build it
 (`ReferenceOutputAssembly=false`), and the CLI contract tests read `Program.cs` as text. Four Cli files are the
 exception: `tests/GridSim.Tests/GridSim.Tests.csproj` compiles `InterposeTransport.cs`, `VerbHelp.cs`,
 `CliResultWriter.cs` and `VerbFlags.cs` into the test assembly (`Link="Linked\..."`), so `InterposeTransportTests`,
@@ -185,7 +189,7 @@ takes a `CancellationToken` parameter and aborts between outages.
 |---|---|---|
 | `DenseLuSolver` | `src/GridSim.Core/PowerFlow/DenseLuSolver.cs` | Partial-pivot Gaussian elimination over a flat row-major copy with SIMD row updates (`DenseLuKernels.SubtractScaledRow`): a separate multiply then subtract, never FMA, so it equals the scalar textbook order bit for bit. Throws `InvalidOperationException` on a pivot at or below `NumericTolerances.RelativePivotFloor` (`1e-12`) times max abs of `A`. `Name` is `dense-lu (cpu)`. |
 | `CpuSparseLuSolver` | `src/GridSim.Core/PowerFlow/CpuSparseLuSolver.cs` | The canonical Newton step solver on the CPU. Gilbert-Peierls LU over a minimum-degree ordering (reverse Cuthill-McKee before 2.1.073), caching the ordering while the sparsity pattern is unchanged (a deterministic function of the pattern, so reuse is bit-identical). `Name` is `sparse-lu (cpu)`. |
-| `CpuBatchedLuSolver` | `src/GridSim.Core/PowerFlow/CpuBatchedLuSolver.cs` | Loops `DenseLuSolver.FactorSolveInPlace` across the batch in parallel, each system on its own segment. The reference the GPU batched kernel is validated against. `Name` is `batched-dense-lu (cpu)`. |
+| `CpuBatchedLuSolver` | `src/GridSim.Core/PowerFlow/CpuBatchedLuSolver.cs` | Loops `DenseLuSolver.FactorSolveInPlace` across the batch in parallel, each system on its own segment. The reference the GPU batched kernel is verified against. `Name` is `batched-dense-lu (cpu)`. |
 | `DenseComplexLuSolver`, `RealExpandedComplexSolver`, `SparseComplexBiCgStabSolver` | `src/GridSim.Core/Numerics/ComplexLinearSolvers.cs` | The complex backends that cross-validate. |
 | `GpuDenseLinearSolver` | `src/GridSim.Gpu/GpuDenseLinearSolver.cs` | ILGPU elimination over an augmented `[A\|b]`, selectable by `AcceleratorType` (CUDA or OpenCL, same kernels); defers to `DenseLuSolver` when no such device exists. `EliminateKernel` runs one GPU thread per row; the pivot search (`PivotKernel`) is a one-block, 256-thread shared-memory argmax; a device flag records the first column whose pivot is at or below `NumericTolerances.PivotFloor(aNorm)` (`1e-12` times the matrix scale `aNorm`); the host synchronises exactly twice, once to read that flag and once to read the solution. |
 | `GpuSparseLinearSolver` | `src/GridSim.Gpu/GpuSparseLinearSolver.cs` | ILGPU Jacobi-preconditioned BiCGSTAB with the `4n + 200` iteration cap; returns `null` on breakdown, stagnation, non-convergence or a non-finite result; defers to `CpuSparseLuSolver` when no device exists or a diagonal is missing. |
@@ -379,7 +383,7 @@ limits): `SolveImport`, `BridgeProtocol.JsonOptions` and `MeasurementSet` pin th
 overwrites: `Program.cs` writes directly with `File.WriteAllText`, `StreamWriter` and `File.Create` at 37 sites (for
 example `residuals.csv` and `measurements.json` of `estimate`), the Core exporters (`SolveExport`, `EstimateExport`,
 `FrequencyExport`, `HarmonicExport`, `MeasurementSet.Save`, `AuditLogWriter`, `CrashLog`) write their own files, the case
-editor saves through `CaseCommitter`, and the desktop app writes its settings file (`GridSim.Wpf/AppSettings.cs`). The case editor reads and writes JSON through the lossless text layer
+editor saves through `CaseCommitter`, and the desktop app writes its settings file (`GridSim.Ui/Settings/AppSettings.cs`). The case editor reads and writes JSON through the lossless text layer
 (`IO/Json/Lossless/`), edits it through `CaseSession` and `CaseOps`, and saves only through `SaveGate`
 (schemas, loader, licence) and `CaseCommitter`.
 
@@ -405,8 +409,8 @@ The bridge is a wire-level seam, not a C# interface. The server is in the GDA re
 (`src/GridSim.Core/IO/BridgeProtocol.cs`). One WebSocket carries `topology`, `state`, `result` and `error`
 messages, which the client acts on; any other well-formed type, such as the server's `info`, is a forward-compatible
 no-op in `GridBridgeClient.Dispatch`. Every stream carries a `source`: `live`, `presolved`, `estimated`, `solves` or `raw`; `GridBridgeClient.StartAsync`
-defaults to `presolved`. The WPF source picker offers `presolved`, `estimated` and `live`
-(`GridSim.Wpf/MainWindow.xaml.cs`, `--bridge-source`); the web case id `bridge:<case>@<source>` accepts all five
+defaults to `presolved`. The desktop SRC picker offers `presolved`, `estimated` and `live`
+(`GridSim.Ui/Hosting/BridgeChoices.cs`, `--bridge-source`); the web case id `bridge:<case>@<source>` accepts all five
 (`GridSim.Web/Sessions/SessionManager.cs`), and the landing id of a `GridSim:ReplayOnly` instance is `bridge:gb-full@raw`.
 The server echoes the choice in `StateMessage.Source`, and an `estimated` frame carries a per-frame `EstimateBlock`
 (objective, chi-square verdict, redundancy, removals). The protocol is specified in [ch. 9](<0009 GDA integration.md>).
@@ -429,13 +433,16 @@ These are the pure functions every loop builds on.
 - `Dispatcher` (`src/GridSim.Core/Dispatch/Dispatcher.cs`). `DefaultCapacityFactor(type)` maps a generator type to a
   capacity factor: nuclear `0.90`, biomass `0.70`, hydro `0.40`, pumped storage, storage and battery `0.20`, offshore wind
   `0.45`, onshore wind `0.30`, solar `0.15`, interconnector `0.60`, CCGT and gas `0.50`, OCGT and peaker `0.05`, coal `0.0`,
-  anything else `0.40`. `Balance(model, lossAllowance = 0.02)` sets the first generator on the first slack bus to
-  `max(0, totalDemand * (1 + lossAllowance) - otherGeneration)` and returns a copy; `BalanceDetailed` also returns a note
-  when that target lies outside the marginal plant's `Pmin` and `Pmax`, and never clamps it, because the power flow decides
-  what is feasible. `Dispatcher.Clone` goes through `GridModel.CopyWith`, which carries every model property, including the
+  anything else `0.40`. `Balance(model, lossAllowance = 0.02)` balances each island (buses joined by in-service branches) on its own (D8,
+  #1281): the first generator on the island's first slack bus is set to
+  `max(0, islandDemand * (1 + lossAllowance) - otherIslandGeneration)`, and it returns a copy. An island has no path out,
+  so nothing outside it can supply its demand. An island whose slack bus has no generator gets no target (its slack bus
+  takes the balance in the power flow). `BalanceDetailed` also returns a note when a target lies outside its marginal
+  plant's `Pmin` and `Pmax`, and never clamps it, because the power flow decides what is feasible; `Islands` lists each
+  island's target. `Dispatcher.Clone` goes through `GridModel.CopyWith`, which carries every model property, including the
   out-of-service units.
 - `GridScenario` (`Simulation/GridScenario.cs`). `AtLoad(base, factor)` scales every bus `Pd` and `Qd` and every generator
-  not on the slack bus by `factor`, then re-balances with `Dispatcher.Balance`. `WithSolvedVoltages(base, result)` returns a
+  not on a slack bus by `factor`, then re-balances each island with `Dispatcher.Balance`. `WithSolvedVoltages(base, result)` returns a
   copy whose bus `Vm` and `VaDeg` are the solved values keyed by bus id: a warm start.
 - `LoadProfile.DailyFactor(hour)` (`Simulation/LoadProfile.cs`):
 
@@ -536,7 +543,7 @@ to the console. `RunLive` does not use `LiveSim`.
 ### Live view frame: web and desktop
 
 1. A host creates the feed. The web `SessionManager.Create(caseId, solver)` builds a `SimSession` through
-   `SimSession.CreateLive`, `CreateReplay` or `CreateBridge`; the WPF `MainWindow` builds a `LiveSim` or loads a
+   `SimSession.CreateLive`, `CreateReplay` or `CreateBridge`; the desktop `SimHost` (`GridSim.Ui/Hosting/SimHost.cs`) builds a `LiveSim` or loads a
    `PresolvedReplay` directly. Neither host references Gpu or `SolverBackend`.
 2. `LiveSim` resolves its engine with `SolverSelector.Create(solver, model, sparseThreshold: 1500)` and wraps it in a
    `SteadyStateSolver`. When the resolved engine is sparse Newton (above 1500 buses on `Auto`, or by explicit choice) it runs
@@ -551,8 +558,9 @@ to the console. `RunLive` does not use `LiveSim`.
    frame cursor, with telemetry from the sidecar CSV) and `GridBridgeClient` (rebuilds frames from streamed `state`
    messages against the cached topology). All three feed the same views, so replay and bridge are branches in the shell
    and not separate UIs.
-5. The view layer consumes the frame. WPF: `MainWindow` runs `sim.Step` on a worker task, skips a tick while a solve is in
-   flight, and on the UI thread calls `DashboardViewModel.Update(frame, boundaries, solveMs)`. Web: `SimSession.BuildEnvelope`
+5. The view layer consumes the frame. Desktop: `SimHost.RunAsync` waits one interval, makes the next frame (`sim.Step`, off
+   the UI thread) and delivers it before the next interval starts, and the app calls
+   `DashboardModel.Update(frame, boundaries, solveMs)` on the UI thread. Web: `SimSession.BuildEnvelope`
    hands the frame of a live session to `SessionCycleService.Offer`, calls `FrameProjector.Project` to produce a `FrameEnvelope` of per-tab
    DTOs, and raises `FrameProduced`; the Blazor `Dashboard` page and the `/ws/sim` endpoint (`SimWebSocket` through a
    bounded `SimOutbound` queue that drops the oldest frame) both subscribe to it. The web serialises DTOs and never view
@@ -583,7 +591,7 @@ and parallelises.
    `Results` payloads by the web DTO.
 6. `ResidentCycleService` is the host-agnostic background driver both dashboards wrap: `Offer(frame, baseMs)` runs a cycle
    off the caller's thread, coalesces to the newest frame, publishes `Latest` and the rolling shard coverage, and raises
-   `Updated`. The web `CycleTab.razor` and the WPF `CycleView` render it. The web host gates it with `Cycle:Enabled`
+   `Updated`. The web `CycleTab.razor` and the desktop `CycleView` render it. The web host gates it with `Cycle:Enabled`
    (default `true` for live sessions) and sizes it with `Cycle:WindowMs`, `Cycle:Workers` and `Cycle:Shards`; its default
    worker count is the library default capped at `PresentationLimits.DefaultCycleWorkerCap` (`4`). The CLI
    `cycle` verb is the soak driver and exits 1 if High is ever missed.
@@ -686,7 +694,7 @@ Replay, `gridsim gda-replay`:
 4. A passing `state` message becomes a `SimFrame` through `StateMessage.ToSimFrame(topology, tick)`, and the client raises
    `FrameReceived`, `StateReceived`, `MarketDataReceived`, `EstimateReceived` and the raw-source events. Queries
    (`Query(op, at, params)`) are correlated by `id` and time out after `QueryTimeout` (60 s).
-5. The frame enters the same view path as a live frame (WPF `MainWindow`, web `SimSession.OnBridgeState`).
+5. The frame enters the same view path as a live frame (desktop `BridgeSession`, web `SimSession.OnBridgeState`).
 
 ### Recorded-event gate
 
@@ -786,9 +794,7 @@ The CLI (`Program.cs`), the web host (`GridSim.Web/Program.cs`) and the case edi
 `CultureInfo.DefaultThreadCurrentCulture` and `CultureInfo.CurrentCulture` to `InvariantCulture` before anything else, so
 a comma-decimal host cannot parse `0.5` as `5` or write `1,2340` into a CSV that the invariant reader would then
 mis-column. Flags parse with `NumberStyles.Float` and `InvariantCulture`; `NaN` and `Infinity` are refused as flag values.
-The desktop app (`GridSim.Wpf/App.xaml.cs`, `OnStartup`) does the same before its first window exists, and also sets
-the WPF element language (`FrameworkElement.LanguageProperty`) to the invariant culture, because XAML `StringFormat`
-bindings format with the element language, not the thread culture.
+The desktop app (`GridSim.App/App.axaml.cs`, `PinInvariantCulture`) does the same before its first window exists.
 
 ### Licence gate
 
@@ -897,7 +903,7 @@ $ gridsim case9 --once
 GridSim  -  IEEE 9-bus (WSCC)
 9 buses  9 branches  3 generators  base 100 MVA  60 Hz
 ========================================================================
-Converged (4 NR iters, 0 OLTC passes, max mismatch 1.65E-014 p.u.)
+Converged (4 NR iters, 0 OLTC passes, max mismatch 1.64E-014 p.u.)
 Generator output 0.32 GW  Demand 0.32 GW  Losses 4.6 MW  Inertia 7.5 GVAs
 ...
 Voltage range: 0.996 - 1.040 p.u. (in band)
@@ -915,7 +921,7 @@ Reading it against the architecture:
   `SparseNewtonRaphsonPowerFlow` on `CpuSparseLuSolver`, wrapped in a `SteadyStateSolver`. case9 has 9 buses and 9 in-service
   branches, not buses minus one, so `LooksRadial` is false and the sweep is not considered.
 - `Converged (4 NR iters, 0 OLTC passes, ...)` is `PowerFlowResult.Iterations` and `SteadyStateSolver.OltcPasses`: four
-  Newton passes to a largest mismatch of `1.65E-014` pu against `PowerFlowOptions.Tolerance` of `1e-8`, and no OLTC in the
+  Newton passes to a largest mismatch of `1.64E-014` pu against `PowerFlowOptions.Tolerance` of `1e-8`, and no OLTC in the
   case, so the loop is a single pass. The dense engine returns the same bits on this case (`DenseSparseParityTests`).
 - The balance is checkable by hand from the elided bus table. The loads are 90, 100 and 125 MW, 315 MW in all. The three
   generators supply `71.6 + 163.0 + 85.0 = 319.6` MW, and the difference of `4.6` MW is the `Losses 4.6 MW` figure, whose
@@ -972,9 +978,9 @@ The release number is the single `<Version>` and the suffix is the commit the bi
 | `src/GridSim.Web/Sessions/SessionManager.cs`, `SimSession.cs` | sessions | Feed creation, frame production. |
 | `src/GridSim.Web/Projection/FrameProjector.cs` | `FrameProjector` | `SimFrame` to per-tab DTOs. |
 | `src/GridSim.Web/Api/RestApi.cs`, `SimWebSocket.cs`, `SimOutbound.cs` | API | REST under `/api`, `/ws/sim`. |
-| `src/GridSim.Wpf/MainWindow.xaml.cs`, `DashboardViewModel.cs` | desktop shell | Tick loop, view-model update. |
+| `src/GridSim.Ui/Hosting/SimHost.cs`, `Dashboard/DashboardModel.cs`, `src/GridSim.App/MainWindow.axaml.cs` | desktop shell | Play loop, dashboard model update. |
 | `src/GridSim.SchemaEditor/EntryPoint.cs`, `Ui/` | case editor | Key map, renderer, views. |
-| `tests/GridSim.Tests/` | tests | The suite; contract tests read `Program.cs` and Wpf source. |
+| `tests/GridSim.Tests/` | tests | The suite; contract tests read `Program.cs` and the desktop source. |
 
 ## Limits
 
@@ -988,9 +994,7 @@ The release number is the single `<Version>` and the suffix is the commit the bi
 - The dense estimator step (`DenseWlsStep`, used to solve an estimate only with a GPU linear solver) and the sparse step
   are not bit-identical to each other; on the CPU every WLS and robust estimate takes the sparse step at every size
   (`CanonicalWlsParityTests`).
-- `tools/AssetSmoke` is compiled by every build but run by nothing: no CI job or test starts it, so a page that crashes
-  only at template load is still caught only by running it by hand on Windows.
-- The WPF source picker offers `presolved`, `estimated` and `live` only; `solves` and `raw` are reachable from the web host.
+- The desktop SRC picker offers `presolved`, `estimated` and `live` only; `solves` and `raw` are reachable from the web host.
 
 ## See also
 
@@ -1010,5 +1014,5 @@ The release number is the single `<Version>` and the suffix is the commit the bi
 - [../manual/0001 Getting started.md](<../manual/0001 Getting started.md>) - building and running the projects.
 - [../manual/0029 Extending GridSim.md](<../manual/0029 Extending GridSim.md>) - adding an implementation behind a seam.
 - [../manual/0019 CLI reference.md](<../manual/0019 CLI reference.md>) - the verbs that drive these flows.
-- [../manual/0008 The desktop app.md](<../manual/0008 The desktop app.md>) - the WPF dashboard.
+- [../manual/0008 The desktop app.md](<../manual/0008 The desktop app.md>) - the Avalonia desktop app.
 - [../manual/0033 The case editor.md](<../manual/0033 The case editor.md>) - the case editor.

@@ -61,7 +61,7 @@ internal static class DgsImportCommand
             DgsImportResult r;
             try
             {
-                DgsFile file = DgsTableReader.Read(File.ReadAllText(input));
+                DgsFile file = DgsTableReader.Read(GridSim.Core.IO.InputFile.ReadAllText(input));
                 r = DgsImporter.Import(file, new DgsImportOptions(accept));
             }
             catch (DgsFormatException ex)
@@ -103,8 +103,22 @@ internal static class DgsImportCommand
                 Console.Error.WriteLine($"error: {verb}: nothing could be imported into a bus-branch case (see the report {rp}).");
                 return CliExit.InputError;
             }
-            written.Add(NeverOverwrite.WriteAllText(Path.Combine(full, SubstationsFile), SubstationJson.Write(r.Model)));
-            written.Add(NeverOverwrite.WriteAllText(Path.Combine(full, CaseFile), MatpowerWriter.Write(proj.Model).Text));
+            // #816: the overlay and the case are one set with the report. If either cannot be written, the files of this run
+            // already written are removed again, so no case is left without its overlay and a retry is not refused by them.
+            try
+            {
+                written.Add(NeverOverwrite.WriteAllText(Path.Combine(full, SubstationsFile), SubstationJson.Write(r.Model)));
+                written.Add(NeverOverwrite.WriteAllText(Path.Combine(full, CaseFile), MatpowerWriter.Write(proj.Model).Text));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                foreach (string w in written)
+                {
+                    try { File.Delete(w); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+                Console.Error.WriteLine($"error: {verb}: cannot write: {ex.Message}");
+                return CliExit.InputError;
+            }
             Console.WriteLine($"  {proj.Buses.Count} bus(es), {proj.Model.Branches.Count} branch(es), demand {proj.DemandMwServed.ToString("0.####", Inv)} MW served; wrote {string.Join(", ", written.Select(Path.GetFileName))} in {full}");
             foreach (string w in proj.Warnings) Console.WriteLine($"  warning: {w}");
             if (!r.Complete)

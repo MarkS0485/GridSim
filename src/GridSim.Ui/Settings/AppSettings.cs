@@ -88,6 +88,8 @@ public sealed class AppSettings
     /// </summary>
     private string? _loadedFrom;
 
+    // #154 (B186) pins LF on RESULT and CSV files only. This is the desktop settings file, whose format is
+    // System.Text.Json's defaults (ShellSettingsTests), so it keeps the default newline.
     private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
 
     /// <summary>
@@ -115,7 +117,7 @@ public sealed class AppSettings
         if (!File.Exists(p)) return new AppSettings { _loadedFrom = p };
         try
         {
-            AppSettings? read = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(p));
+            AppSettings? read = JsonSerializer.Deserialize<AppSettings>(GridSim.Core.IO.InputFile.ReadAllText(p));
             if (read is not null) read._loadedFrom = p;
             return read ?? new AppSettings { LoadProblem = $"{p} holds JSON null, not a settings object", _loadedFrom = p };
         }
@@ -138,6 +140,16 @@ public sealed class AppSettings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+            // #617: the WPF window and the Avalonia shell share this file and its fixed temporary name, so two saves at
+            // once could truncate or move each other's temporary file. The write and the move are now made under a
+            // named lock that every process saving THIS file takes (SaveLock), so one save completes before the next
+            // begins. The temporary name stays fixed (APP-23).
+            using SaveLock held = SaveLock.Take(p);
+            if (!held.Acquired)
+            {
+                SaveProblem = $"{p} was not saved: another GridSim window held the settings lock for {SaveLock.WaitSeconds} s";
+                return;
+            }
             // APP-23: write beside the file and move it over, so a failed write (disk full, file held, process killed)
             // leaves the previous settings.json exactly as it was instead of an empty or truncated one.
             string tmp = p + ".tmp";
@@ -157,6 +169,65 @@ public sealed class AppSettings
         {
             // Persisting settings must not stop the window closing; the reason is kept for the caller to report.
             SaveProblem = $"{p} was not saved ({ex.Message})";
+        }
+    }
+
+    /// <summary>
+    /// #617: a cross-process lock for saving one settings file: a named mutex whose name is derived from the file's full
+    /// path (upper-cased on Windows, whose file names ignore case), so every GridSim front end saving the same file takes
+    /// the same lock and saves of different files never wait for each other. Where the platform has no named mutexes the
+    /// save goes ahead unlocked, exactly as before.
+    /// </summary>
+    internal sealed class SaveLock : IDisposable
+    {
+        /// <summary>How long a save waits for another process's save to finish.</summary>
+        internal const int WaitSeconds = 10;
+
+        private readonly System.Threading.Mutex? _mutex;
+
+        private SaveLock(System.Threading.Mutex? mutex, bool acquired)
+        {
+            _mutex = mutex;
+            Acquired = acquired;
+        }
+
+        /// <summary>True when the save may go ahead: the lock is held, or the platform has none.</summary>
+        internal bool Acquired { get; }
+
+        /// <summary>The mutex name for <paramref name="settingsPath"/>.</summary>
+        internal static string MutexName(string settingsPath)
+        {
+            string full = Path.GetFullPath(settingsPath);
+            if (OperatingSystem.IsWindows()) full = full.ToUpperInvariant();
+            byte[] hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(full));
+            return "GridSim.Settings." + Convert.ToHexString(hash, 0, 16);
+        }
+
+        internal static SaveLock Take(string settingsPath)
+        {
+            System.Threading.Mutex mutex;
+            try { mutex = new System.Threading.Mutex(false, MutexName(settingsPath)); }
+            catch (Exception ex) when (ex is PlatformNotSupportedException or System.Threading.WaitHandleCannotBeOpenedException
+                or UnauthorizedAccessException or IOException)
+            {
+                return new SaveLock(null, acquired: true);   // no named lock here: save unlocked, as before #617
+            }
+            bool got;
+            try { got = mutex.WaitOne(TimeSpan.FromSeconds(WaitSeconds)); }
+            catch (System.Threading.AbandonedMutexException) { got = true; }   // a process died holding it: the lock is ours now
+            if (!got)
+            {
+                mutex.Dispose();
+                return new SaveLock(null, acquired: false);
+            }
+            return new SaveLock(mutex, acquired: true);
+        }
+
+        public void Dispose()
+        {
+            if (_mutex is null) return;
+            _mutex.ReleaseMutex();
+            _mutex.Dispose();
         }
     }
 }

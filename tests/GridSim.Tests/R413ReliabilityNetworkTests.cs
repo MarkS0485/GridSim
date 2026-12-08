@@ -441,4 +441,17 @@ public sealed class R413ReliabilityNetworkTests
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(a), System.Text.Json.JsonSerializer.Serialize(b));
         Assert.Equal([0, 1, 2], a.Events.Select(e => e.Branch).ToArray());
     }
+
+    // Sweep analysis-017: a failure group holding an in-service branch the supply tree does not reach (here 4-5, a dead
+    // section with no path to the slack) crashed the study with IndexOutOfRangeException (ServiceRestoration.Plan read
+    // ParentBranch[-1]). It is refused by name, as a load point off the supply is.
+    [Fact]
+    public void A_failure_group_branch_the_supply_does_not_reach_is_refused_by_name()
+    {
+        GridModel m = Model([Slack(), Load(2, 1), Load(3, 1), Load(4, 0), Load(5, 0)], [Line(1, 2), Line(2, 3), Line(4, 5)]);
+        BoundGroups g = Groups(m, ("F", [0, 1, 2], 0));
+        NetworkLoadPoint[] loads = [new("A", 3, 10, null)];
+        var ex = Assert.Throws<ArgumentException>(() => NetworkReliabilityStudy.Run(Request(m, g, [Rates("F", 0.1, 4)], loads, ac: false)));
+        Assert.Contains("branch 2 (4-5) is not supplied from the source", ex.Message, StringComparison.Ordinal);
+    }
 }

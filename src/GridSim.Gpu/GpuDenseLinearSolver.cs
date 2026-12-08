@@ -53,7 +53,6 @@ public sealed class GpuDenseLinearSolver : ILinearSolver
             return;
         }
 
-        var acc = GpuContext.AcceleratorFor(_accel)!;
         int ncol = n + 1;             // augmented: last column holds b
         int rhs = n;                  // column index of the RHS
 
@@ -88,6 +87,15 @@ public sealed class GpuDenseLinearSolver : ILinearSolver
 
         lock (GpuContext.Lock)
         {
+            // #1023: the accelerator is read under the device lock, so a GpuContext.Shutdown cannot dispose it between the
+            // availability check above and its use here; one shut down since that check is a CPU solve, as with no device.
+            Accelerator? acc = GpuContext.AcceleratorUnderLock(_accel);
+            if (acc is null)
+            {
+                GpuSolveCounters.OnHost();
+                new DenseLuSolver().SolveInPlace(a, b);
+                return;
+            }
             using var dAug = acc.Allocate1D<double>(aug.Length);
             using var dPiv = acc.Allocate1D<int>(1);      // pivot row for the current column
             using var dInfo = acc.Allocate1D<int>(1);     // 0 = ok; else (firstSingularCol + 1)

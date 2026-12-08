@@ -109,7 +109,7 @@ public static class ConverterHarmonicSources
     public const string LineCommutatedProfile = "12-pulse-g5";
 
     /// <summary>The orders G5 Table B.3 covers, 2 to 50: the order set a per-converter study analyses.</summary>
-    public static IReadOnlyList<int> StudyOrders { get; } = Enumerable.Range(2, 49).ToArray();   // 2, 3, ..., 50
+    public static IReadOnlyList<int> StudyOrders { get; } = Array.AsReadOnly(Enumerable.Range(2, 49).ToArray());   // 2, 3, ..., 50; #674: read-only
 
     /// <summary>The physical study model (<see cref="HarmonicModelOptions.Study"/>: machines, load damping, balanced
     /// sequences) over <see cref="StudyOrders"/>. Everything but the order set is the default study's.</summary>

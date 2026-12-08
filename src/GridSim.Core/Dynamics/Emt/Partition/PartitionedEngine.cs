@@ -51,11 +51,16 @@ public static class PartitionedEngine
         if (!(duration > 0 && double.IsFinite(duration))) throw Refuse("The run length must be finite and positive.");
         if (no.SampleEvery < 1) throw Refuse("SampleEvery must be at least 1.");
         if (options.Threads < 1) throw Refuse("Threads must be at least 1.");
+        // #835: an undefined base rule ran trapezoidal companions while the result named backward Euler.
+        if (!Enum.IsDefined(no.Rule)) throw Refuse("The integration rule must be a defined value.");
         if (no.EventRule != NodalEventRule.Trapezoidal)
             throw Refuse("A partitioned run needs the trapezoidal event rule: the backward-Euler event step is decided globally (any element switching changes every element's rule), which partitions cannot reproduce bit for bit. Use the single-partition form.");
         double stepsD = Math.Ceiling(duration / dt - 1e-9);
         if (stepsD > 200_000_000.0) throw Refuse("The run would take more than 2e8 steps.");
+        // #836: a run length below 1e-9 of a step rounded to zero steps and returned without advancing.
+        if (stepsD < 1.0) throw Refuse("The run length is shorter than one step.");
         long steps = (long)stepsD;
+        NodalSolver.CheckRetained(steps, no.SampleEvery, probes.Count);
         PartitionPlan plan = LinePartitioner.Plan(model, dt);
 
         IReadOnlyList<NodalNetwork> nets = model.Networks;
@@ -67,7 +72,16 @@ public static class PartitionedEngine
         for (int k = 0; k < probes.Count; k++)
         {
             NodalProbe pr = probes[k];
+            NodalSolver.CheckProbe(pr);
             int found = -1;
+            // dynamics-002 (#81): ground is in every partition and reads 0 in each; it is probed in the first, as the
+            // single-partition solver accepts it (it was refused as 'in more than one partition').
+            if (pr.Kind == NodalProbeKind.NodeVoltage && nets.Count > 0 && nets[0].FindNode(pr.Target) == NodalNetwork.Ground)
+            {
+                owner[k] = 0;
+                runners[0].AddProbe(k, pr);
+                continue;
+            }
             for (int p = 0; p < runners.Length; p++)
             {
                 bool has = pr.Kind == NodalProbeKind.NodeVoltage ? nets[p].FindNode(pr.Target) != -2 : nets[p].Find(pr.Target) is not null;
@@ -196,6 +210,8 @@ public static class PartitionedEngine
             {
                 if (e.IsNonlinear) throw Refuse($"{e.Name}: a nonlinear (Newton) element cannot be partitioned bit for bit; run the network on the single-partition solver.");
                 int fx = e.FixedNode;
+                // #618: the imposed node is checked before it indexes the array (the element's own Validate comes after).
+                if (fx >= _n) throw Refuse(FormattableString.Invariant($"{e.Name}: node id {fx} is out of range (the network has {_n} nodes)."));
                 if (fx >= 0)
                 {
                     if (_fixed[fx]) throw Refuse($"Node '{_net.NodeNames[fx]}' has two ideal voltage sources.");
@@ -217,6 +233,8 @@ public static class PartitionedEngine
                     NodalElement e = _net.Find(p.Target)!;
                     if (p.Kind == NodalProbeKind.ElementCurrent && (p.Channel < 0 || p.Channel >= e.CurrentChannels))
                         throw Refuse($"Probe '{p.Name}': element '{p.Target}' has no current channel {p.Channel}.");
+                    if (p.Kind == NodalProbeKind.ElementState && !e.HasStateProbe)
+                        throw Refuse($"Probe '{p.Name}': element '{p.Target}' has no state to record.");
                     _probeEls[i] = e;
                 }
                 _series[_probes[i].K] = new List<double>();
@@ -298,6 +316,13 @@ public static class PartitionedEngine
                 var x = (double[])_rhs0.Clone();
                 _lu.Solve(x);
                 Array.Copy(x, _v, _n);
+                // #126: fail loud at the first non-finite node voltage, as NodalSolver does.
+                if (NodalSolver.FirstNonFinite(_v) is int bad)
+                {
+                    Status = NodalStatus.NonFinite; FailedAt = t;
+                    Message = FormattableString.Invariant($"node {bad} voltage is not a finite number at t = {t:R} s (step {s}): the run diverged");
+                    return;
+                }
                 foreach (NodalElement e in _els) e.Accept(t, _v);
                 Done = s;
                 if (s % options.SampleEvery == 0 || s == steps) Record(t, s);

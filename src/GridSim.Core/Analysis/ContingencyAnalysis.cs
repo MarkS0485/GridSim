@@ -15,7 +15,14 @@ public sealed record ContingencyResult(
     double MaxVm,
     IReadOnlyList<string> Violations)
 {
-    public bool Secure => Converged && Violations.Count == 0;
+    public bool Secure => Converged && Violations.Count == 0 && !TapsUnsettled;
+
+    /// <summary>
+    /// #1043 (AN-06): true when the OLTC outer loop stopped at its pass cap with no tap at a limit, so the solved state is
+    /// not the regulated one (<see cref="Note"/> says so). Such a row is UNSETTLED: never <see cref="Secure"/>, whatever
+    /// its violation list, because the regulated state it stands for was never reached.
+    /// </summary>
+    public bool TapsUnsettled { get; init; }
 
     /// <summary>
     /// Every violation of the solved state, one entry per violating ELEMENT (each overloaded branch, each overloaded
@@ -502,6 +509,13 @@ public static partial class ContingencyAnalysis
             candidates = RankCandidates(single, candidateCount, 2, out excluded).Select(i => live[i]).ToArray();
         }
 
+        // #68 analysis-002: the ANA-18 limit on the ordered pairs, counted before the n corrective LPs and the pair list are
+        // built (exhaustive mode on a large case built n(n-1) pairs and n LPs with no word about the size).
+        double pairCount = (double)candidates.Length * Math.Max(0, candidates.Length - 1);
+        if (pairCount > MaxCombinations)
+            throw new ArgumentException(FormattableString.Invariant(
+                $"N-1-1: {candidates.Length} candidate branches give {pairCount:G4} ordered outage pairs, more than the {MaxCombinations} one screen takes; screen fewer candidates (a candidate count) instead of every branch."), nameof(exhaustive));
+
         // Corrective operating point per first outage: remove A, redispatch the post-contingency network,
         // then carry that dispatch back onto the full topology so screening {A,B} removes both from it.
         // Computed once per first outage (sequential + deterministic; the LP is pure) and reused for every
@@ -945,6 +959,11 @@ public static partial class ContingencyAnalysis
         GridModel model, IReadOnlyList<int> branchIndices,
         IPowerFlowSolver? solver = null, PowerFlowOptions? options = null)
     {
+        // #1034: a branch already out of service is refused by name (AN-02), as the subset and element screens refuse it:
+        // removing it changes nothing, so the intact state would be labelled as that outage.
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(branchIndices);
+        RequireInServiceOutages(model, branchIndices, nameof(branchIndices));
         solver ??= SolverSelector.CreateNewton(model);   // shared dense/sparse rule (was always dense; R004)
         return ScreenOutageCore(model, branchIndices, solver, options);
     }
@@ -1219,7 +1238,7 @@ public static partial class ContingencyAnalysis
             }
             if (!double.IsPositiveInfinity(worstUnder)) violations.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"undervoltage {worstUnder:F3} p.u."));
             if (!double.IsNegativeInfinity(worstOver)) violations.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"overvoltage {worstOver:F3} p.u."));
-            return new ContingencyResult(label, true, maxLoad, worstBoundary, minVm, maxVm, violations) { Details = details, Note = tapNote };
+            return new ContingencyResult(label, true, maxLoad, worstBoundary, minVm, maxVm, violations) { Details = details, Note = tapNote, TapsUnsettled = tapNote is not null };
         }
 
         // The default: one operational band for every bus (unchanged code, so every existing verdict is unchanged).
@@ -1234,10 +1253,35 @@ public static partial class ContingencyAnalysis
                 details.Add(new ContingencyViolation(ContingencyViolationKind.Overvoltage, r.BusIds[i], r.Vm[i], ""));
         }
 
-        return new ContingencyResult(label, true, maxLoad, worstBoundary, minVm, maxVm, violations) { Details = details, Note = tapNote };
+        return new ContingencyResult(label, true, maxLoad, worstBoundary, minVm, maxVm, violations) { Details = details, Note = tapNote, TapsUnsettled = tapNote is not null };
     }
 
     private static string? JoinNotes(string? a, string? b) => a is null ? b : b is null ? a : a + "; " + b;
+
+    /// <summary>D1 (#1040): the converged pre-outage state of <paramref name="model"/>, or null when it does not solve.</summary>
+    private static PowerFlowResult? SolvePreOutage(GridModel model, IPowerFlowSolver solver, PowerFlowOptions? options)
+    {
+        PowerFlowResult r;
+        try { r = solver.Solve(model, options); }
+        catch (OperationCanceledException) { throw; }   // a cancelled sweep stays cancelled
+        catch (Exception) { return null; }               // no pre-outage state: the caller falls back to the 1 pu estimate, said in the note
+        return r.Converged ? r : null;
+    }
+
+    /// <summary>D1 (#1040, P1): the real power a bus outage removes (MW), and a note when it had to be estimated. A bus with no
+    /// voltage-varying ZIP and Gs exactly 0 loses its Pd (bit for bit; nothing is solved for it). Otherwise it loses its demand
+    /// at the pre-outage solved voltage (<see cref="LoadAtVoltage.RealDemandMw"/>); when that state did not solve, its demand
+    /// at 1 pu (the nominal estimate), said in the note.</summary>
+    private static (double LostMw, string? Note) LostBusLoad(Bus bus, Lazy<PowerFlowResult?> preOutage)
+    {
+        if (bus.Zip is not { VariesWithVoltage: true } && bus.Gs == 0.0) return (bus.Pd, null);
+        PowerFlowResult? pre = preOutage.Value;
+        if (pre is not null)
+            for (int i = 0; i < pre.BusIds.Count; i++)
+                if (pre.BusIds[i] == bus.Id) return (LoadAtVoltage.RealDemandMw(bus, pre.Vm[i]), null);
+        return (LoadAtVoltage.RealDemandMw(bus, 1.0), FormattableString.Invariant(
+            $"the pre-outage state did not solve, so the lost load of bus {bus.Id} is its demand at 1 pu"));
+    }
 
     /// <summary>ANA-11: take out of <paramref name="reduced"/> every DC link, FACTS device, static var compensator, induction
     /// machine and OLTC record that sits on (or controls) the removed bus <paramref name="busId"/>, and name them; null when
@@ -1288,14 +1332,17 @@ public static partial class ContingencyAnalysis
     // =================================================================================================================
 
     /// <summary>
-    /// The single outages of the given kinds, in a fixed order: every branch (branch order), then every in-service
-    /// generator (model order), then every bus (model order). With branches alone this is exactly the historical N-1 list.
+    /// The single outages of the given kinds, in a fixed order: every in-service branch (branch order, AN-02), then every
+    /// in-service generator (model order), then every bus (model order). With branches alone this is exactly the AN-02
+    /// N-1 list of <see cref="ScreenBranches"/>.
     /// </summary>
     public static IReadOnlyList<ElementOutage> SingleOutages(GridModel model, bool branches, bool generators, bool buses)
     {
         ArgumentNullException.ThrowIfNull(model);
         var list = new List<ElementOutage>();
-        if (branches) for (int i = 0; i < model.Branches.Count; i++) list.Add(new ElementOutage(OutageKind.Branch, i));
+        // analysis-001 (#67): AN-02, as ScreenBranches and N-k: an out-of-service branch is not an outage (removing it is the
+        // base case, which was listed and counted as an outage row).
+        if (branches) foreach (int i in InServiceBranchIndices(model)) list.Add(new ElementOutage(OutageKind.Branch, i));
         if (generators) for (int i = 0; i < model.Generators.Count; i++) list.Add(new ElementOutage(OutageKind.Generator, i));
         if (buses) for (int i = 0; i < model.Buses.Count; i++) list.Add(new ElementOutage(OutageKind.Bus, i));
         return list;
@@ -1314,7 +1361,11 @@ public static partial class ContingencyAnalysis
         ArgumentNullException.ThrowIfNull(outages);
         solver ??= SolverSelector.CreateNewton(model);
         var results = new List<ContingencyResult>(outages.Count);
-        foreach (ElementOutage o in outages) results.Add(ScreenElementOutage(model, o, solver, options, dispatch));
+        // D1 (#1040): one pre-outage solve for the list, made only when a bus outage needs it (a voltage-varying ZIP or a
+        // shunt conductance at the bus).
+        IPowerFlowSolver s = solver;
+        var preOutage = new Lazy<PowerFlowResult?>(() => SolvePreOutage(model, s, options));
+        foreach (ElementOutage o in outages) results.Add(ScreenElementOutageShared(model, o, solver, options, dispatch, preOutage));
         return results;
     }
 
@@ -1343,6 +1394,12 @@ public static partial class ContingencyAnalysis
     /// </summary>
     public static ContingencyResult ScreenElementOutage(GridModel model, ElementOutage outage, IPowerFlowSolver? solver = null,
         PowerFlowOptions? options = null, OutageDispatch dispatch = OutageDispatch.ReferenceBus)
+        => ScreenElementOutageShared(model, outage, solver, options, dispatch, preOutage: null);
+
+    /// <summary>The single-outage screen with the pre-outage state shared across a list of outages (D1, #1040); a null
+    /// <paramref name="preOutage"/> is solved here, and only when a bus outage needs it.</summary>
+    private static ContingencyResult ScreenElementOutageShared(GridModel model, ElementOutage outage, IPowerFlowSolver? solver,
+        PowerFlowOptions? options, OutageDispatch dispatch, Lazy<PowerFlowResult?>? preOutage)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(outage);
@@ -1352,6 +1409,7 @@ public static partial class ContingencyAnalysis
             case OutageKind.Branch:
                 if (outage.Index < 0 || outage.Index >= model.Branches.Count)
                     throw new ArgumentOutOfRangeException(nameof(outage), $"branch outage {outage.Index} is outside 0..{model.Branches.Count - 1}.");
+                RequireInServiceOutages(model, new[] { outage.Index }, nameof(outage));   // analysis-001 (#67): AN-02
                 return ScreenOutageCore(model, new[] { outage.Index }, solver, options);
 
             case OutageKind.Generator:
@@ -1405,8 +1463,15 @@ public static partial class ContingencyAnalysis
                 // Named in the row's note. A bus with no such device is screened exactly as before.
                 string? deviceNote = DropDevicesOnBus(ref reduced, bus.Id);
                 if (deviceNote is not null) note = note is null ? deviceNote : note + "; " + deviceNote;
+                // D1 (#1040, P1): the load the outage removes is what the bus consumed in the pre-outage solved state: its ZIP
+                // load at the solved voltage plus its shunt conductance draw Gs V^2 (the shunt leaves with the bus). A bus with
+                // no varying ZIP and Gs 0 loses exactly its Pd, as before, and no pre-outage solve is made for it.
+                IPowerFlowSolver preSolver = solver;
+                preOutage ??= new Lazy<PowerFlowResult?>(() => SolvePreOutage(model, preSolver, options));
+                (double lostLoad, string? lostNote) = LostBusLoad(bus, preOutage);
+                if (lostNote is not null) note = note is null ? lostNote : note + "; " + lostNote;
                 if (noUnitLeft)
-                    return NonConverged(label, Splits(model, reduced)) with { Kind = OutageKind.Bus, LostLoadMw = bus.Pd, LostGenerationMw = lostGen, Note = note };
+                    return NonConverged(label, Splits(model, reduced)) with { Kind = OutageKind.Bus, LostLoadMw = lostLoad, LostGenerationMw = lostGen, Note = note };
                 if (dispatch != OutageDispatch.ReferenceBus)   // N124: share the net lost power (generation less load)
                 {
                     var neighbours = new List<int>();
@@ -1416,12 +1481,12 @@ public static partial class ContingencyAnalysis
                         if (!rb.InService) continue;
                         neighbours.Add(rb.From == bus.Id ? rb.To : rb.From);
                     }
-                    (reduced, string shareNote) = ShareLostPower(reduced, lostGen - bus.Pd, dispatch, neighbours);
+                    (reduced, string shareNote) = ShareLostPower(reduced, lostGen - lostLoad, dispatch, neighbours);
                     note = note is null ? shareNote : note + "; " + shareNote;
                 }
                 int[] original = KeptIndices(model.Branches.Count, removedBranches);
                 ContingencyResult busRow = ScreenStateCore(label, reduced, original, solver, options, postFault: true, before: model);
-                return busRow with { Kind = OutageKind.Bus, LostLoadMw = bus.Pd, LostGenerationMw = lostGen, Note = JoinNotes(note, busRow.Note) };
+                return busRow with { Kind = OutageKind.Bus, LostLoadMw = lostLoad, LostGenerationMw = lostGen, Note = JoinNotes(note, busRow.Note) };
             }
 
             default:
@@ -1737,7 +1802,9 @@ public static partial class ContingencyAnalysis
     /// returns without solving. The margin is <see cref="UnsolvableMarginPu"/>.</para>
     ///
     /// <para><b>Left to the solve, as before</b> (so their results are unchanged): a part with a reference bus; a part
-    /// with a voltage-dependent (ZIP) load (its P specification moves with the voltage); a lossy part whose generation
+    /// with a voltage-dependent (ZIP) load (its P specification moves with the voltage); a part holding a DC-link converter
+    /// (LCC, VSC or multi-terminal), a FACTS device or an induction machine (their real power is in the engines' P
+    /// specification and not in this proof's, analysis-003 #69); a lossy part whose generation
     /// exceeds its demand (the losses might absorb the surplus); a part whose net injection is within the margin (for
     /// example case14's synchronous condenser at bus 8, cut off by branch 7-8: Pg = Pd = 0, so its P equation holds and
     /// the screen still reports the main network solved); and any model with a branch or unit on a bus it does not hold
@@ -1812,9 +1879,20 @@ public static partial class ContingencyAnalysis
             if (br.R != 0.0) anyLoss[r] = true;
         }
 
+        // analysis-003 (#69): the engines put the real power of DC-link converters (LCC, VSC, multi-terminal), FACTS devices and
+        // induction machines into the P specification, which net[] does not hold; a part with one of them is left to the solve,
+        // as a part with a ZIP load is. (A device naming a bus the model does not hold is the engine's to refuse.)
+        var hasDevice = new bool[n];
+        void MarkDevice(int bus) { if (index.TryGetValue(bus, out int di)) hasDevice[Find(di)] = true; }
+        foreach (LccDcLink l in m.LccLinks) { MarkDevice(l.Rectifier.Bus); MarkDevice(l.Inverter.Bus); }
+        foreach (VscDcLink l in m.VscLinks) { MarkDevice(l.First.Bus); MarkDevice(l.Second.Bus); }
+        foreach (MtdcLink l in m.MtdcLinks) foreach (MtdcConverter c in l.Converters) MarkDevice(c.Bus);
+        foreach (FactsDevice f in m.FactsDevices) { MarkDevice(f.SendingBus); MarkDevice(f.TerminalBus); }
+        foreach (InductionMachine im in m.InductionMachines) MarkDevice(im.Bus);
+
         foreach (int r in order)
         {
-            if (hasSlack[r] || hasZip[r] || anyNegativeLoss[r]) continue;
+            if (hasSlack[r] || hasZip[r] || anyNegativeLoss[r] || hasDevice[r]) continue;
             double slack = count[r] * tolerance + UnsolvableMarginPu;
             string? reason = null;
             if (net[r] <= -slack)

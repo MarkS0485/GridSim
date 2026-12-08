@@ -2,7 +2,7 @@
 
 GridSim checks its own answers with code that shares none of its arithmetic. A GridSim verb solves, writes an export
 of its inputs and its answer, and an independent tool (pandapower, NumPy, SciPy) re-derives the answer from the
-recorded inputs. Agreement is the trust signal. Disagreement means the build, the input or the independent tool is
+recorded inputs. Agreement is the trust signal, and the whole record is summarised in [How GridSim is verified](<../validation/how-gridsim-is-verified.md>). Disagreement means the build, the input or the independent tool is
 wrong, and this chapter shows how to tell which. Two verbs audit a state against physical laws without any outside
 tool (`physics-check`, `conformance`); three check the machine rather than the physics (`simdcheck`, `batchsolve`,
 `gpucheck`). The Python sidecars live in `tools/crossval/`. The numbers every instrument is held to are in
@@ -33,7 +33,7 @@ pip install numpy scipy pandapower
 
 The exit-code meanings are not uniform across the instruments, so each one is listed here. Python's own usage-error
 exit is 2 for every script (a bad argument, or a script that cannot open a file). An exit 77 means nothing was
-validated and is never a pass: a CI job that wants "validated" must require 0.
+checked (the sidecar's own message says "Nothing was validated") and is never a pass: a CI job that needs a verified result must require 0.
 
 | Instrument | Exit codes |
 |---|---|
@@ -131,13 +131,16 @@ A case directory loads the way the app loads it (demand folded in, generators di
 
 ### Pitfalls
 
-Pandapower absent. The export is written, the diff is not, and the exit code is 77:
+A second solver's packages absent. The export is written, the diff is not, and the exit code is 77. The sidecar
+checks NumPy before pandapower, and the verb names the interpreter it chose (here one without NumPy):
 
 ```
 $ gridsim crossval case9
-[crossval] solved 'case9' (converged, 4 iters) -> src\GridSim.Cli\bin\Release\net10.0\results\crossval-case9\solve-export.json
-[crossval] sidecar unavailable (python): crossval: pandapower not installed (pip install pandapower)
-           install pandapower to run the diff (pip install pandapower). The export is at src\GridSim.Cli\bin\Release\net10.0\results\crossval-case9\solve-export.json.
+[crossval] solved 'case9' (converged, 5 iters) -> results\crossval-case9\solve-export.json
+[crossval] solve tolerance 1E-14 pu (the tightest of 1e-8 ... 1e-15 that converged; final mismatch 3.668E-015 pu)
+[crossval] Python: D:\Python312\python.exe (from GRIDSIM_PYTHON)
+[crossval] sidecar unavailable (D:\Python312\python.exe): crossval: SKIPPED (exit 77): the Python package 'numpy' is not installed in D:\Python312\python.exe (No module named 'numpy'). Nothing was validated. Install it (pip install numpy) or run this script with an interpreter that has it.
+           install pandapower into that interpreter (pip install pandapower), or point GRIDSIM_PYTHON at one that has it (or activate its virtual environment). The export is at results\crossval-case9\solve-export.json.
 [exit 77]
 ```
 

@@ -59,7 +59,7 @@ public sealed record ShaclReport(ShaclOutcome Outcome, IReadOnlyList<ShaclResult
     public string ToJson()
     {
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true, NewLine = "\n" }))
         {
             w.WriteStartObject();
             w.WriteString("format", "gridsim-shacl-report/1");
@@ -308,6 +308,9 @@ public static class ShaclValidator
                 if (local is "property" or "node" or "not") Survey(t.O, depth + 1);
                 if (local is "and" or "or" or "xone" && shapes.ListOf(t.O) is IReadOnlyList<RdfTerm> members) foreach (RdfTerm m in members) Survey(m, depth + 1);
             }
+            // GPT #582: a property shape has exactly one sh:path; with more, only the first was checked (a false pass).
+            if (shapes.Objects(shape, PathP).Count > 1)
+                NotRunAdd(shape, "sh:path", "a property shape with more than one sh:path is not a well-formed shape; it is not run");
             foreach (RdfTerm path in shapes.Objects(shape, PathP))
                 if (!PathSupported(path)) NotRunAdd(shape, "sh:path " + path, "this path form is not in the subset (a predicate, sh:inversePath and a sequence are)");
         }
@@ -396,6 +399,7 @@ public static class ShaclValidator
                 IReadOnlyList<RdfTerm> paths = shapes.Objects(shape, PathP);
                 bool property = paths.Count > 0;
                 if (property && !PathSupported(paths[0])) return false;
+                if (paths.Count > 1) return false;   // GPT #582: not run (see Survey), never a pass
                 bool complete = true;
                 RdfTerm? path = property ? paths[0] : null;
                 SortedSet<RdfTerm> values = path is RdfTerm pt ? Values(focus, pt) : new SortedSet<RdfTerm> { focus };
@@ -444,7 +448,9 @@ public static class ShaclValidator
                             foreach (RdfTerm v in values)
                             {
                                 long? n = Int(arg);
-                                bool ok = !v.IsBlank && n is long lim && (c == "minLength" ? v.Value.Length >= lim : v.Value.Length <= lim);
+                                // io-025 (#314): SHACL / XPath string length counts characters (code points), not UTF-16 units.
+                                int len = v.IsBlank ? 0 : CodePoints(v.Value);
+                                bool ok = !v.IsBlank && n is long lim && (c == "minLength" ? len >= lim : len <= lim);
                                 if (!ok) Add(char.ToUpperInvariant(c[0]) + c[1..] + "ConstraintComponent", v, $"the value's length is not {c} {arg}");
                             }
                             break;
@@ -580,8 +586,27 @@ public static class ShaclValidator
             _ => false,
         };
 
-        private static double? Number(RdfTerm v) =>
-            v.IsLiteral && double.TryParse(v.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && !double.IsNaN(d) ? d : null;
+        // io-025 (#314): only the XSD numeric lexical forms are numbers: INF / +INF / -INF are the infinities (double.TryParse does not
+        // read them, so a range test failed on them), and text outside the XSD forms ('Infinity', non-ASCII digits) is not a number.
+        // Whitespace around the value is collapsed, as XSD does for the numeric types.
+        private static double? Number(RdfTerm v)
+        {
+            if (!v.IsLiteral) return null;
+            string t = v.Value.Trim(' ', '\t', '\n', '\r');
+            if (t is "INF" or "+INF") return double.PositiveInfinity;
+            if (t == "-INF") return double.NegativeInfinity;
+            if (!Floating.IsMatch(t) || t == "NaN") return null;
+            return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && !double.IsNaN(d) ? d : null;
+        }
+
+        /// <summary>The number of characters (Unicode code points) of <paramref name="s"/>: a surrogate pair counts once.</summary>
+        private static int CodePoints(string s)
+        {
+            int n = 0;
+            for (int i = 0; i < s.Length; i++, n++)
+                if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) i++;
+            return n;
+        }
 
         private static bool RangeOk(RdfTerm v, RdfTerm bound, string c)
         {
@@ -596,11 +621,12 @@ public static class ShaclValidator
             };
         }
 
-        private static readonly Regex DecimalLex = new(@"^[+-]?(\d+(\.\d*)?|\.\d+)$", RegexOptions.CultureInvariant);
-        private static readonly Regex Floating = new(@"^([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|[+-]?INF|NaN)$", RegexOptions.CultureInvariant);
-        private static readonly Regex Integer = new(@"^[+-]?\d+$", RegexOptions.CultureInvariant);
-        private static readonly Regex DateTimeLex = new(@"^-?\d{4,}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$", RegexOptions.CultureInvariant);
-        private static readonly Regex DateLex = new(@"^-?\d{4,}-\d{2}-\d{2}(Z|[+-]\d{2}:\d{2})?$", RegexOptions.CultureInvariant);
+        // io-025 (#314): the XSD lexical spaces use the ASCII digits only ([0-9]; .NET's \d matches every Unicode decimal digit).
+        private static readonly Regex DecimalLex = new(@"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$", RegexOptions.CultureInvariant);
+        private static readonly Regex Floating = new(@"^([+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?|[+-]?INF|NaN)$", RegexOptions.CultureInvariant);
+        private static readonly Regex Integer = new(@"^[+-]?[0-9]+$", RegexOptions.CultureInvariant);
+        private static readonly Regex DateTimeLex = new(@"^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$", RegexOptions.CultureInvariant);
+        private static readonly Regex DateLex = new(@"^-?[0-9]{4,}-[0-9]{2}-[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})?$", RegexOptions.CultureInvariant);
 
         /// <summary>Is <paramref name="lex"/> a valid lexical form of <paramref name="dt"/>? Null for a datatype not checked lexically.</summary>
         private static bool? Lexical(string lex, string dt)

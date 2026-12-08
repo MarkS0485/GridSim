@@ -1,0 +1,5 @@
+<Project>
+  <!-- Deliberately empty. MSBuild uses the nearest Directory.Build.props, so this stops the repository root one
+       (TreatWarningsAsErrors, .NET analysers, NuGet lock files, the version stamps) from applying to the installer
+       project, which is a WiX project and not C#. The version is read from the root file by GridSim.Installer.wixproj. -->
+</Project>

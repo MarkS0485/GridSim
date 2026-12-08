@@ -86,8 +86,9 @@ public static class CgmesBundleInspector
     public static readonly IReadOnlyList<string> ProfileTypes = ["EQ", "TP", "SSH", "SV", "EQ_BD", "TP_BD", "DY", "DL", "GL"];
 
     /// <summary>The types passed to the CIM importer. DL and GL carry no conducting equipment and are only digested.</summary>
-    public static readonly IReadOnlySet<string> ImportedTypes = new HashSet<string>(StringComparer.Ordinal)
-        { "EQ", "TP", "SSH", "SV", "EQ_BD", "TP_BD", "DY" };
+    // GPT #664: a frozen set, so a caller cannot cast it back to a HashSet and change which profiles are imported.
+    public static readonly IReadOnlySet<string> ImportedTypes = System.Collections.Frozen.FrozenSet.ToFrozenSet(
+        new[] { "EQ", "TP", "SSH", "SV", "EQ_BD", "TP_BD", "DY" }, StringComparer.Ordinal);
 
     // The CIM switch classes (Switch and its subclasses), as CimImporter reads them. Kept here rather than exposing the
     // importer's private set; the switch-action tests pin that the two agree on the classes used.

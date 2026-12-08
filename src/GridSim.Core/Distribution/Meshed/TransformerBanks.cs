@@ -81,6 +81,9 @@ public static class TransformerBanks
     public static FrameParts Build(BankSpec s)
     {
         if (string.IsNullOrWhiteSpace(s.Name)) throw new ArgumentException("a bank needs a name.");
+        // #892: an undefined connection fell through every predicate and was built as a delta / delta bank.
+        if (!Enum.IsDefined(s.Connection))
+            throw new ArgumentException($"bank '{s.Name}': connection {(int)s.Connection} is not a bank connection.");
         if (!(double.IsFinite(s.KvLLFrom) && s.KvLLFrom > 0 && double.IsFinite(s.KvLLTo) && s.KvLLTo > 0))
             throw new ArgumentException($"bank '{s.Name}' needs finite rated voltages above 0.");
         if (!(double.IsFinite(s.UnitKva) && s.UnitKva > 0)) throw new ArgumentException($"bank '{s.Name}' needs a unit rating above 0.");

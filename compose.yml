@@ -22,12 +22,6 @@
 #   GRIDSIM_BRIDGE_ENDPOINT   wss:// address of a GDA bridge (empty = the live bridge source is unavailable)
 #   GRIDSIM_BRIDGE_ALLOW_UNENCRYPTED  true to allow a ws:// bridge address, for a bridge on a private network only
 #                             (default false: a ws:// address stops start-up, naming this setting)
-#   GRIDSIM_SSO_ENABLED       true to join a single sign-on estate (default false: every visitor is anonymous)
-#   GRIDSIM_SSO_AUTHORITY     the estate login origin, e.g. https://login.example.com
-#   GRIDSIM_AUTH_APP_NAME     shared data-protection application name of the estate (empty = "GridSim", N087)
-#   GRIDSIM_COOKIE_DOMAIN     shared cookie domain of the estate, e.g. .example.com (empty = host-only cookie)
-#   GRIDSIM_SSO_PUBLIC_ORIGIN this app's public origin, e.g. https://gridsim.example.com, when the proxy does not
-#                             forward X-Forwarded-Proto (empty = the request's own origin; D-DOC-171)
 #   GRIDSIM_KEY_PROTECTION    key ring encryption at rest: auto (default), certificate, none (D-DOC-064). On Linux,
 #                             auto encrypts only when GRIDSIM_KEY_CERT is set and otherwise logs a warning
 #   GRIDSIM_KEY_CERT          path INSIDE the container of a PKCS#12 (.pfx) certificate with its private key (mount it
@@ -95,14 +89,9 @@ services:
       GridSim__Hsts: "${GRIDSIM_HSTS:-true}"
       GridSim__BridgeEndpoint: "${GRIDSIM_BRIDGE_ENDPOINT:-}"
       GridSim__BridgeAllowUnencrypted: "${GRIDSIM_BRIDGE_ALLOW_UNENCRYPTED:-false}"
-      Sso__Enabled: "${GRIDSIM_SSO_ENABLED:-false}"
-      Sso__Authority: "${GRIDSIM_SSO_AUTHORITY:-}"
-      Auth__ApplicationName: "${GRIDSIM_AUTH_APP_NAME:-}"
       Auth__KeysDirectory: /keys
-      Auth__CookieDomain: "${GRIDSIM_COOKIE_DOMAIN:-}"
       Auth__KeyProtection: "${GRIDSIM_KEY_PROTECTION:-}"
       Auth__KeyCertificatePath: "${GRIDSIM_KEY_CERT:-}"
-      Sso__PublicOrigin: "${GRIDSIM_SSO_PUBLIC_ORIGIN:-}"
       GridSim__MaxSessions: "${GRIDSIM_MAX_SESSIONS:-}"
       GridSim__AnonymousRole: "${GRIDSIM_ANONYMOUS_ROLE:-}"
       GridSim__AllowedOrigins: "${GRIDSIM_ALLOWED_ORIGINS:-}"

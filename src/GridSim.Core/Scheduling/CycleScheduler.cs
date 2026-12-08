@@ -24,13 +24,22 @@ public sealed class CycleScheduler
     private readonly JobCostModel _costs;
     private readonly List<AnalysisJob> _high = new();
     private List<AnalysisJob> _low = new();   // rotating pool: front = served-next, back = most-recently-served
+    private readonly AcceleratorLane? _lane;               // experiment/accel-tier: the bulk tier (null = none)
+    private readonly IReadOnlyList<AcceleratorWork> _bulk;  // posted to the lane on every converged frame
     private long _cycle;
 
     /// <param name="options">Window, worker count, budget knobs.</param>
     /// <param name="jobs">The full job set (High and Low). Fixed for the scheduler's lifetime.</param>
     /// <param name="costs">Optional shared cost model (else one is created from the options' alpha).</param>
-    public CycleScheduler(CycleOptions options, IEnumerable<AnalysisJob> jobs, JobCostModel? costs = null)
+    /// <param name="lane">experiment/accel-tier: the accelerator lane the bulk work is posted to (owned by the caller).</param>
+    /// <param name="bulkWork">The bulk work posted to <paramref name="lane"/> on every converged frame (latest frame wins).</param>
+    public CycleScheduler(CycleOptions options, IEnumerable<AnalysisJob> jobs, JobCostModel? costs = null,
+        AcceleratorLane? lane = null, IEnumerable<AcceleratorWork>? bulkWork = null)
     {
+        _lane = lane;
+        _bulk = bulkWork?.ToArray() ?? Array.Empty<AcceleratorWork>();
+        if (_bulk.Count > 0 && lane is null)
+            throw new ArgumentException("Bulk accelerator work needs an AcceleratorLane to run on.", nameof(bulkWork));
         _opt = options ?? throw new ArgumentNullException(nameof(options));
         // GR-841: the options are checked once, here, rather than clamped or misread where they are used.
         if (double.IsNaN(_opt.WindowMs) || _opt.WindowMs < 0)
@@ -50,10 +59,21 @@ public sealed class CycleScheduler
         {
             if (!seenIds.Add(j.Id))
                 throw new ArgumentException($"Two analysis jobs share the id '{j.Id}'; every job id must be unique.", nameof(jobs));
+            // #1285: only High is placed in the High tier, so an undefined priority silently became best-effort Low work.
+            if (!Enum.IsDefined(j.Priority))
+                throw new ArgumentException(FormattableString.Invariant($"Analysis job '{j.Id}' has priority {(int)j.Priority}, which is neither High nor Low."), nameof(jobs));
+            // #1268: the seed is the admission estimate until a run is observed; a NaN one fits every budget comparison and
+            // a negative one gives budget back. Observe already refuses both for measured costs.
+            if (!double.IsFinite(j.SeedCoreMs) || j.SeedCoreMs < 0)
+                throw new ArgumentException(FormattableString.Invariant($"Analysis job '{j.Id}' has seed cost {j.SeedCoreMs} core-ms; it must be a finite number, 0 or more."), nameof(jobs));
             if (j.Priority == JobPriority.High) _high.Add(j);
             else _low.Add(j);
         }
     }
+
+    /// <summary>#1458: the longest window armed as a deadline timer (CancellationTokenSource.CancelAfter takes at most
+    /// uint.MaxValue - 1 ms); a longer finite window runs with no deadline, like +Infinity.</summary>
+    private const double MaxDeadlineMs = uint.MaxValue - 1.0;
 
     /// <summary>
     /// The window the compute budget is formed from. <see cref="CycleOptions.WindowMs"/> = 0 means "no deadline", so it
@@ -105,7 +125,9 @@ public sealed class CycleScheduler
         }
 
         using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(outerCt);
-        if (_opt.WindowMs > 0 && double.IsFinite(_opt.WindowMs))
+        // #1458: a finite window too long for a timer (TimeSpan.FromMilliseconds overflows, CancelAfter refuses more than
+        // ~49.7 days) is no deadline at all, as +Infinity already is; it used to throw here after the cycle was counted.
+        if (_opt.WindowMs > 0 && _opt.WindowMs <= MaxDeadlineMs)
             deadlineCts.CancelAfter(TimeSpan.FromMilliseconds(_opt.WindowMs));
 
         var ctx = new CycleContext
@@ -135,6 +157,12 @@ public sealed class CycleScheduler
             running += est;
         }
 
+        // ---- Bulk tier (experiment/accel-tier) --------------------------------
+        // Posted first so the device works while the CPU tiers do; never waited on. A queued post of the same work is
+        // replaced by this newer frame.
+        if (_lane is not null)
+            foreach (AcceleratorWork w in _bulk) _lane.Post(w, ctx);
+
         // ---- Execute --------------------------------------------------------
         var highSlots = new JobResult?[_high.Count];
         Drain(_high, ctx, respectDeadline: false, budget, highSlots, CancellationToken.None);
@@ -144,16 +172,17 @@ public sealed class CycleScheduler
 
         // ---- Classify + rotate ---------------------------------------------
         var results = new List<JobResult>(_high.Count + _low.Count);
-        int highCompleted = 0;
+        int highCompleted = 0, highSkipped = 0;
         for (int i = 0; i < highSlots.Length; i++)
         {
             JobResult r = highSlots[i] ?? Deferred(_high[i], fromStaleFrame); // High should never defer, but be total
             if (r.Outcome == JobOutcome.Completed) highCompleted++;
+            else if (r.Outcome == JobOutcome.Skipped) highSkipped++;   // #1327: ran and declined; not coverage
             results.Add(r);
         }
 
         var rotateToBack = new HashSet<string>(StringComparer.Ordinal);
-        int lowCompleted = 0, lowCancelled = 0, lowFaulted = 0;
+        int lowCompleted = 0, lowCancelled = 0, lowFaulted = 0, lowSkipped = 0;
         for (int i = 0; i < admittedLow.Count; i++)
         {
             JobResult r = lowSlots[i] ?? Deferred(admittedLow[i], fromStaleFrame); // admitted but never pulled (deadline)
@@ -161,6 +190,7 @@ public sealed class CycleScheduler
             {
                 case JobOutcome.Completed: lowCompleted++; rotateToBack.Add(r.Id); break;
                 case JobOutcome.Faulted: lowFaulted++; rotateToBack.Add(r.Id); break; // attempted; don't retry-storm
+                case JobOutcome.Skipped: lowSkipped++; rotateToBack.Add(r.Id); break; // #1327: ran and declined the model
                 case JobOutcome.Cancelled: lowCancelled++; break;                     // keep front: retry soon
                 default: break;                                                       // Deferred: keep front
             }
@@ -195,13 +225,18 @@ public sealed class CycleScheduler
             LowCompleted: lowCompleted,
             // Everything Low that neither completed, was cancelled at the deadline, nor faulted = deferred
             // (covers both admitted-but-never-pulled and never-admitted jobs). Count is rotation-invariant.
-            LowDeferred: _low.Count - lowCompleted - lowCancelled - lowFaulted,
+            LowDeferred: _low.Count - lowCompleted - lowCancelled - lowFaulted - lowSkipped,
             LowCancelled: lowCancelled,
             BudgetTotalCoreMs: budget.TotalCoreMs,
             BudgetSpentCoreMs: budget.Spent,
             BacklogDepth: BacklogDepth,
             FromStaleFrame: fromStaleFrame,
-            Results: results);
+            Results: results)
+        {
+            HighSkipped = highSkipped,
+            LowSkipped = lowSkipped,
+            AcceleratorResults = _lane?.Drain() ?? Array.Empty<AcceleratorResult>(),
+        };
     }
 
     /// <summary>
@@ -236,7 +271,9 @@ public sealed class CycleScheduler
                 try
                 {
                     payload = job.Run(ctx, token);
-                    outcome = JobOutcome.Completed;
+                    // #1327 (D7): a job that declined the model (a size gate) is Skipped with its reason, not Completed.
+                    if (payload is JobSkipped skipped) { outcome = JobOutcome.Skipped; error = skipped.Reason; }
+                    else outcome = JobOutcome.Completed;
                 }
                 catch (OperationCanceledException)
                 {

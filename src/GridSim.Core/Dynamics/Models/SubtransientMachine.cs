@@ -228,13 +228,13 @@ public static class SubtransientMachine
             ? Xdp : throw new ArgumentOutOfRangeException(nameof(Xdp), "X'd must be > 0.");
         /// <summary>Subtransient d-axis reactance X''d (pu); must be &gt; 0.</summary>
         public double Xdpp { get; } = Xdpp > 0.0
-            ? Xdpp : throw new ArgumentOutOfRangeException(nameof(Xdpp), "X''d must be > 0.");
+            ? NotAbove(Xdpp, Xdp, nameof(Xdpp), "X''d", "X'd") : throw new ArgumentOutOfRangeException(nameof(Xdpp), "X''d must be > 0.");
         /// <summary>Transient q-axis reactance X'q (pu); must be &gt; 0.</summary>
         public double Xqp { get; } = Xqp > 0.0
             ? Xqp : throw new ArgumentOutOfRangeException(nameof(Xqp), "X'q must be > 0.");
         /// <summary>Subtransient q-axis reactance X''q (pu); must be &gt; 0.</summary>
         public double Xqpp { get; } = Xqpp > 0.0
-            ? Xqpp : throw new ArgumentOutOfRangeException(nameof(Xqpp), "X''q must be > 0.");
+            ? NotAbove(Xqpp, Xqp, nameof(Xqpp), "X''q", "X'q") : throw new ArgumentOutOfRangeException(nameof(Xqpp), "X''q must be > 0.");
         /// <summary>Open-circuit d-axis transient time constant T'do (s); must be &gt; 0.</summary>
         public double Tdop { get; } = Tdop > 0.0
             ? Tdop : throw new ArgumentOutOfRangeException(nameof(Tdop), "T'do must be > 0.");
@@ -251,10 +251,17 @@ public static class SubtransientMachine
         /// q-axis saturation scale reads it.</summary>
         public double LeakageReactance { get; } = double.IsFinite(LeakageReactance) && LeakageReactance >= 0.0 && LeakageReactance < Xdpp
             ? LeakageReactance : throw new ArgumentOutOfRangeException(nameof(LeakageReactance), LeakageReactance,
-                $"Xl must be a finite number >= 0 and below X''d (got Xl = {LeakageReactance}, X''d = {Xdpp}).");
+                FormattableString.Invariant($"Xl must be a finite number >= 0 and below X''d (got Xl = {LeakageReactance}, X''d = {Xdpp})."));
         /// <summary>External reactance Xe to the infinite bus (pu); must be &gt;= 0.</summary>
         public double ExternalReactance { get; } = ExternalReactance >= 0.0
             ? ExternalReactance : throw new ArgumentOutOfRangeException(nameof(ExternalReactance), "Xe must be >= 0.");
+
+        // #996: the damper cascade couples through X'd - X''d and X'q - X''q, so a subtransient reactance above its transient
+        // one flips that coupling's sign: not a GENROU / GENSAL machine (IEEE Std 1110 order Xd >= X'd >= X''d, Xq >= X'q >=
+        // X''q). Equality stays allowed (the X'' = X' reduction identity). A valid value passes through unchanged.
+        private static double NotAbove(double subtransient, double transient, string name, string label, string transientLabel) =>
+            subtransient <= transient ? subtransient : throw new ArgumentOutOfRangeException(name, subtransient,
+                FormattableString.Invariant($"{label} must not be above {transientLabel} (got {label} = {subtransient}, {transientLabel} = {transient})."));
     }
 
     /// <summary>Trajectory: one entry per sample of each state and the derived terminal quantities.</summary>
@@ -379,7 +386,7 @@ public static class SubtransientMachine
 
         double ws = 2.0 * Math.PI * f0;
         // DYN-10: checked against the run cap before the cast.
-        double stepRatio = Math.Round(durationSeconds / stepSeconds);
+        double stepRatio = MultiMachineSubtransient.CoveringStepCount(durationSeconds, stepSeconds);   // #927: covers the duration (was Math.Round)
         if (!(stepRatio <= MultiMachineSubtransient.MaxRunSteps))
             throw new ArgumentOutOfRangeException(nameof(durationSeconds), durationSeconds,
                 FormattableString.Invariant($"the run is {stepRatio:R} steps of {stepSeconds:R} s, more than the {MultiMachineSubtransient.MaxRunSteps} a run may take."));

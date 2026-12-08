@@ -173,6 +173,9 @@ public static partial class RmsTransientStability
                 "The RMS no-event run's duration must be positive and finite.");
         if (!(slipLimitRad > 0.0))
             throw new ArgumentOutOfRangeException(nameof(slipLimitRad), slipLimitRad, "The slip limit must be positive.");
+        // #691: positive infinity passed the check above and let every finite rotor separation count as in synchronism.
+        if (!double.IsFinite(slipLimitRad))
+            throw new ArgumentOutOfRangeException(nameof(slipLimitRad), slipLimitRad, "The slip limit must be a finite angle.");
 
         double nominalHz = ResolveNominalHz(model, f0);
         result.RequireConverged("RMS no-event run");

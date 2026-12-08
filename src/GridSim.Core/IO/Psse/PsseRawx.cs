@@ -52,6 +52,15 @@ internal static class PsseRawx
 
     private sealed record Table(List<string> Names, List<List<string?>> Rows);
 
+    /// <summary>#746: refuses an object that names one member twice (exactly), saying where.</summary>
+    private static void RefuseRepeatedMember(JsonElement obj, string where)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonProperty m in obj.EnumerateObject())
+            if (!seen.Add(m.Name))
+                throw new InvalidDataException($"PSS/E RAWX: {where} gives the member '{m.Name}' twice.");
+    }
+
     /// <summary>The revision 35 RAW lines of a RAWX document, the revision it states, and notes.</summary>
     internal static (string[] Lines, int Revision) ToRaw(string json, List<string> notes)
     {
@@ -63,13 +72,25 @@ internal static class PsseRawx
             if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("network", out JsonElement net)
                 || net.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("PSS/E RAWX: the file has no 'network' object.");
+            // #746: a member given twice at the top level ("network") or inside a section ("fields", "data") let the last one
+            // win silently, so the imported case depended on which copy a reader kept. Refused; a repeated SECTION keeps its
+            // own message below.
+            RefuseRepeatedMember(doc.RootElement, "the top level");
 
             var tables = new Dictionary<string, Table>(StringComparer.Ordinal);
             Table? caseId = null;
+            var sectionNames = new Dictionary<string, string>(StringComparer.Ordinal);   // io-003 (#111): key -> the name as written
             foreach (JsonProperty p in net.EnumerateObject())
             {
                 string key = p.Name.Trim().ToLowerInvariant();
-                if (p.Value.ValueKind != JsonValueKind.Object) continue;
+                // io-003 (#111): a section given twice (or differing only in case or blanks) replaced the earlier one.
+                if (!sectionNames.TryAdd(key, p.Name))
+                    throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' is given twice (as '{sectionNames[key]}' too).");
+                // #1388: a section that is not an object (for example "load": null) was skipped as if it were absent,
+                // dropping its records without a word.
+                if (p.Value.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' is not an object; a section is an object with 'fields' and 'data' arrays.");
+                RefuseRepeatedMember(p.Value, $"section '{p.Name}'");
                 if (!p.Value.TryGetProperty("fields", out JsonElement fields) || fields.ValueKind != JsonValueKind.Array
                     || !p.Value.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Array)
                     throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' needs 'fields' and 'data' arrays.");
@@ -77,12 +98,21 @@ internal static class PsseRawx
                 foreach (JsonElement f in fields.EnumerateArray())
                 {
                     if (f.ValueKind != JsonValueKind.String) throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' has a field name that is not text.");
-                    names.Add(PsseFieldRemap.Key(f.GetString() ?? ""));
+                    string fieldKey = PsseFieldRemap.Key(f.GetString() ?? "");
+                    // io-003 (#111): a field listed twice kept the first silently.
+                    if (names.Contains(fieldKey, StringComparer.Ordinal))
+                        throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' lists the field '{f.GetString()}' twice.");
+                    names.Add(fieldKey);
                 }
                 var rows = new List<List<string?>>();
                 if (key == "caseid")
                 {
-                    rows.Add(data.EnumerateArray().Select(Cell).ToList());
+                    List<string?> idCells = data.EnumerateArray().Select(Cell).ToList();
+                    // #1386: the case identification is checked against its field names as every other row is (extra
+                    // values were dropped without a word).
+                    if (idCells.Count > names.Count)
+                        throw new InvalidDataException($"PSS/E RAWX: section '{p.Name}' has {idCells.Count} values for {names.Count} fields.");
+                    rows.Add(idCells);
                     caseId = new Table(names, rows);
                     continue;
                 }

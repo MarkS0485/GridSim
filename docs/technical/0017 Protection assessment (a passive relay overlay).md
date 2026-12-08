@@ -670,6 +670,15 @@ compared with the predicted device.
 `ProtectionSettings` (`src/GridSim.Core/Protection/ProtectionTypes.cs`), an immutable record. Override with
 `new ProtectionSettings() with { TimeOcTms = 0.05 }`.
 
+Every entry point that accepts settings (`ProtectionAssessment.Assess`, `AssessTrajectory`, `AssessThreePhaseFault`,
+`AssessUnbalancedFault` and `ProtectionCascade.Simulate`) checks them first with `ProtectionSettings.Validate`, and each
+`PerAsset` override the same way, named by its asset. Every setting must be a finite number; the pickups, the time
+multipliers, the 49 time constant, the 21 reaches and the nominal frequency must be above 0; the 37 floor, the 21 zone
+times, the 32 pickup, the 46 time and the 21N release must be 0 or above; the 21 angle window must be above 0 and at
+most 180 degrees; and the 21 reaches must not decrease from zone 1 to zone 3. A setting that fails is refused
+(`ArgumentException` naming the setting and its value) before any relay is evaluated. The order of the 27 / 59 and
+81U / 81O pickups is not checked here (`protection-check` refuses a crossed band itself).
+
 | Name | Value | Unit | Meaning | Source symbol | Grade |
 |---|---|---|---|---|---|
 | 27 pickup | 0.80 | pu | Undervoltage. ENA EREC G99 Issue 2 Table 10.1, U/V, V - 20 % (2.5 s delay in the table, not modelled) | `UnderVoltagePu` | Generic |

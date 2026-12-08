@@ -48,6 +48,11 @@ public static class MtdcLinks
         int vc = -1;
         for (int k = 0; k < nc; k++) if (link.Converters[k].Bus == link.VoltageConverterBus) vc = k;
         if (vc < 0) throw Fail(link, $"its voltage converter bus {link.VoltageConverterBus} is not one of its converters");
+        // #795: the voltage converter is named by its AC bus, so a second converter on that bus makes it ambiguous (and the
+        // network injection used to drop that converter's current). The PSS/E reader refuses it; so does the solve.
+        int onVcBus = 0;
+        for (int k = 0; k < nc; k++) if (link.Converters[k].Bus == link.VoltageConverterBus) onVcBus++;
+        if (onVcBus > 1) throw Fail(link, $"{onVcBus} of its converters sit on its voltage converter bus {link.VoltageConverterBus}, so the voltage converter is ambiguous");
         int refBus = busIx[link.Converters[vc].DcBus];
 
         // Conductance matrix of the DC network (kA per kV), links and grounds, in file order.
@@ -78,7 +83,7 @@ public static class MtdcLinks
                     if (!(vb > 0)) throw Fail(link, $"the DC voltage at converter {c.Bus}'s DC bus is {F(vb)} kV");
                     cur[k] = link.Mode == LccMode.Current ? c.Setpoint / 1000.0 : c.Setpoint / vb;
                 }
-                double[] vn = NetworkVoltages(g, nb, refBus, vv, link, cur, busIx);
+                double[] vn = NetworkVoltages(g, nb, refBus, vv, link, cur, busIx, vc);
                 double dv = 0;
                 for (int b = 0; b < nb; b++) dv = Math.Max(dv, Math.Abs(vn[b] - v[b]));
                 Array.Copy(vn, v, nb);
@@ -101,13 +106,18 @@ public static class MtdcLinks
             foreach (double dir in new[] { -1.0, 1.0 })
             {
                 bool moved = false;
+                int moves = 0;
                 while (vconv.TapStep > 0)
                 {
                     double next = best + dir * vconv.TapStep;
                     if (next < vconv.TapMin - 1e-12 || next > vconv.TapMax + 1e-12) break;
                     double e = Math.Abs(VAt(next) - vconv.Setpoint);
                     if (!(e < err)) break;
-                    best = next; err = e; moved = true;
+                    // #796: bounded as the other tap searches (GridModel.Validate refuses a longer range, so a validated
+                    // model never reaches the cap and takes the same steps as before).
+                    if (moves == LccDcLinks.MaxTapPositions)
+                        throw Fail(link, FormattableString.Invariant($"its voltage converter's tap is still moving after {LccDcLinks.MaxTapPositions} steps of {vconv.TapStep:R}; the tap range holds more positions than the search allows (GridModel.Validate refuses such a converter)"));
+                    best = next; err = e; moved = true; moves++;
                 }
                 if (moved) break;
             }
@@ -155,11 +165,11 @@ public static class MtdcLinks
 
     /// <summary>The DC bus voltages with the reference bus held at <paramref name="vRef"/> and the converters' currents
     /// injected (a Gaussian elimination with partial pivoting on the reduced conductance matrix, fixed order).</summary>
-    private static double[] NetworkVoltages(double[,] g, int nb, int refBus, double vRef, MtdcLink link, double[] cur, Dictionary<int, int> busIx)
+    private static double[] NetworkVoltages(double[,] g, int nb, int refBus, double vRef, MtdcLink link, double[] cur, Dictionary<int, int> busIx, int vc)
     {
         var inj = new double[nb];
         for (int k = 0; k < link.Converters.Count; k++)
-            if (link.Converters[k].Bus != link.VoltageConverterBus) inj[busIx[link.Converters[k].DcBus]] += cur[k];
+            if (k != vc) inj[busIx[link.Converters[k].DcBus]] += cur[k];   // #795: the voltage converter by index
         var idx = Enumerable.Range(0, nb).Where(b => b != refBus).ToArray();
         int n = idx.Length;
         var a = new double[n, n + 1];

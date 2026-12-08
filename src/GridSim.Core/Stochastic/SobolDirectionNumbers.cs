@@ -35,13 +35,15 @@ public static class SobolDirectionNumbers
 
     private static readonly Lazy<(uint[][] V, uint[] Polys)> Table = new(Build);
 
-    /// <summary>Direction integers v_1..v_32 (index 0..31) of dimension <paramref name="dim"/> (0-based), each m_j shifted to 32 bits.</summary>
+    /// <summary>Direction integers v_1..v_32 (index 0..31) of dimension <paramref name="dim"/> (0-based), each m_j shifted to 32 bits.
+    /// A copy: #568, the cached array itself was returned, so a caller could change every later sequence (and the
+    /// <see cref="Digest"/>) while <see cref="TableId"/> stayed the same.</summary>
     public static uint[] Directions(int dim)
     {
         if (dim < 0 || dim >= MaxDimension)
             throw DomainRefusal.Mark(new ArgumentOutOfRangeException(nameof(dim), dim,
                 $"The quasi-Monte Carlo dimension must be below {MaxDimension} for table {TableId}."));
-        return Table.Value.V[dim];
+        return (uint[])Table.Value.V[dim].Clone();
     }
 
     /// <summary>The primitive polynomial of dimension <paramref name="dim"/> (full bit mask, bit s set; 0 for dimension 0).</summary>

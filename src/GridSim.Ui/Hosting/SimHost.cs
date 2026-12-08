@@ -93,7 +93,13 @@ public sealed class SimHost
     public double StepMinutes
     {
         get { lock (_gate) return _stepMinutes; }
-        set { lock (_gate) _stepMinutes = value; }
+        set
+        {
+            // #1405: refused once here (LiveSim.Step refuses it too), never stored to fault every later frame.
+            if (!(double.IsFinite(value) && value > 0))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The live step must be a positive, finite number of minutes.");
+            lock (_gate) _stepMinutes = value;
+        }
     }
 
     /// <summary>Playback rate (real-time cadence multiplier): the loop waits <see cref="BasePlaybackMs"/> / rate.</summary>
@@ -103,9 +109,17 @@ public sealed class SimHost
         set
         {
             if (!(value > 0)) throw new ArgumentOutOfRangeException(nameof(value), value, "The playback rate must be a positive number.");
+            // #903: an infinite rate (or one so large the wait rounds to nothing) would make the loop step without pause.
+            if (!(BasePlaybackMs / value >= MinIntervalMs))
+                throw new ArgumentOutOfRangeException(nameof(value), value, $"The playback rate is at most {BasePlaybackMs / MinIntervalMs} (a wait of {MinIntervalMs} ms between frames).");
             lock (_gate) _playbackRate = value;
         }
     }
+
+    private int _loopRunning;   // 1 while RunAsync runs (#902)
+
+    /// <summary>The shortest wait between frames a playback rate may ask for, in milliseconds (#903).</summary>
+    public const double MinIntervalMs = 1.0;
 
     /// <summary>The loop's current wait between frames.</summary>
     public TimeSpan Interval { get { lock (_gate) return TimeSpan.FromMilliseconds(BasePlaybackMs / _playbackRate); } }
@@ -206,13 +220,14 @@ public sealed class SimHost
         GridModel model;
         CaseAssetOverlay? overlay;
         IReadOnlyList<string> notes;
-        // Bug #178: the bundled check is made before the read as well as after it; only both passing exempts the model.
-        bool bundledBefore = IsBundledSource(s);
+        // Bug #178 / #65: the read is recorded and the bundled verdict judged on the bytes it read, so the content parsed
+        // is the content judged (one read; the separate check before the read is gone).
         // Slice 5-view: a v2 case's overlay and notes come back beside the model; a refusal is "Load failed: ..." as for v1.
-        try { (model, overlay, notes) = ReadCase(s); }
+        BundledNetworks.CaseReads reads;
+        try { (model, overlay, notes) = BundledNetworks.LoadRecorded(() => ReadCase(s), out reads); }
         catch (Exception ex) { return new LiveLoadResult(null, null, $"Load failed: {ex.Message}"); }
 
-        GateResult lic = licence.Check(model.BusCount, bundledBefore && IsBundledSource(s));
+        GateResult lic = licence.Check(model.BusCount, reads.Judge(() => IsBundledSource(s)));
         if (!lic.Allowed) return new LiveLoadResult(null, null, lic.Message);
 
         var dynCfg = LiveSim.AuthoredBundleConfig(model);
@@ -346,6 +361,10 @@ public sealed class SimHost
     public async Task RunAsync(Func<HostFrame, Task> deliver, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(deliver);
+        // #902: one loop at a time steps the live simulation (it is stateful: two loops would step it concurrently and
+        // deliver frames out of tick order). A second loop while one runs is refused.
+        if (Interlocked.CompareExchange(ref _loopRunning, 1, 0) != 0)
+            throw new InvalidOperationException("This host already runs a play loop; stop it before starting another.");
         try
         {
             while (!ct.IsCancellationRequested)
@@ -358,6 +377,10 @@ public sealed class SimHost
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Asked to stop: the normal way out.
+        }
+        finally
+        {
+            Volatile.Write(ref _loopRunning, 0);
         }
     }
 

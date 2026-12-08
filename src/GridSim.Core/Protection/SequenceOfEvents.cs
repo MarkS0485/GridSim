@@ -5,7 +5,12 @@ namespace GridSim.Core.Protection;
 /// cross-referencing. Non-branch alarms (bus voltage/frequency) can be logged with <see cref="From"/> =
 /// <see cref="To"/> = 0 and are not matched against the branch-trip cascade.</summary>
 /// <param name="AtSeconds">Time of the alarm, seconds from the event start (t=0).</param>
-/// <param name="Device">ANSI device id as logged, e.g. "51", "50", "21-Z1" (matched loosely).</param>
+/// <param name="Device">ANSI device id as logged, e.g. "51", "50", "21-Z1". A predicted trip is matched first to an alarm
+/// on its branch (the unordered end buses) whose device agrees loosely with the predicted one: the same function number,
+/// ignoring case and any zone or stage suffix after a '-' ("21" agrees with "21-Z2"; "51" does not agree with "51N").
+/// Only when the branch has no such alarm is it matched to any alarm on the branch (the old branch-only rule, kept as
+/// the fallback), and the entry then names both devices. Parallel circuits between the same buses are still told apart
+/// only by device. (#77: the device used to be carried into the report and never compared.)</param>
 /// <param name="From">Branch endpoint bus id (0 = not a branch alarm).</param>
 /// <param name="To">Branch endpoint bus id.</param>
 /// <param name="Description">Free-text alarm description (carried through to the report).</param>
@@ -63,6 +68,17 @@ public static class SequenceOfEvents
     /// <summary>Reconcile <paramref name="predicted"/> against <paramref name="observed"/>.</summary>
     public static SoeCrossReference CrossReference(CascadeResult predicted, IReadOnlyList<AlarmEvent> observed)
     {
+        ArgumentNullException.ThrowIfNull(predicted);
+        ArgumentNullException.ThrowIfNull(observed);
+        // #1408: the alarm log's own rules (AlarmLogCsv) at this boundary too: a NaN time sorted first, matched as an
+        // agreement and hid every later reversal.
+        for (int i = 0; i < observed.Count; i++)
+        {
+            AlarmEvent? a = observed[i];
+            if (a is null) throw new ArgumentException($"Alarm {i} is null.", nameof(observed));
+            if (!double.IsFinite(a.AtSeconds)) throw new ArgumentException($"Alarm {i}: the time {a.AtSeconds} is not a finite number of seconds.", nameof(observed));
+            if (string.IsNullOrWhiteSpace(a.Device)) throw new ArgumentException($"Alarm {i}: the device id is empty.", nameof(observed));
+        }
         // Only branch alarms participate in the branch-trip cross-reference.
         var alarms = observed.Where(a => a.From != 0 && a.To != 0)
             .OrderBy(a => a.AtSeconds)
@@ -71,18 +87,23 @@ public static class SequenceOfEvents
 
         var entries = new List<SoeEntry>();
         // Greedily match each predicted step (in predicted order) to the earliest unmatched alarm on its branch.
-        var matched = new List<(int PredictedOrder, double ObservedAt, string Device, int From, int To)>();
+        var matched = new List<(int PredictedOrder, double ObservedAt, string Device, int From, int To, string ObservedDevice)>();
         foreach (CascadeStep step in predicted.Steps)
         {
             (int f, int t) key = Key(step.From, step.To);
+            // #77: the earliest unmatched alarm on the branch whose device agrees loosely; failing that, the earliest
+            // unmatched alarm on the branch whatever its device (the branch-only rule, as before).
             int hit = -1;
             for (int i = 0; i < alarms.Length; i++)
-                if (!alarms[i].Matched && alarms[i].Key == key) { hit = i; break; }
+                if (!alarms[i].Matched && alarms[i].Key == key && SameDevice(alarms[i].Alarm.Device, step.Device)) { hit = i; break; }
+            if (hit < 0)
+                for (int i = 0; i < alarms.Length; i++)
+                    if (!alarms[i].Matched && alarms[i].Key == key) { hit = i; break; }
 
             if (hit >= 0)
             {
                 alarms[hit].Matched = true;
-                matched.Add((step.Order, alarms[hit].Alarm.AtSeconds, step.Device, step.From, step.To));
+                matched.Add((step.Order, alarms[hit].Alarm.AtSeconds, step.Device, step.From, step.To, alarms[hit].Alarm.Device));
             }
             else
             {
@@ -103,13 +124,13 @@ public static class SequenceOfEvents
             {
                 orderMismatches++;
                 entries.Add(new SoeEntry(SoeMatchKind.OrderMismatch, m.PredictedOrder, m.ObservedAt,
-                    m.Device, m.From, m.To, $"branch {m.From}-{m.To} tripped out of the predicted order"));
+                    m.Device, m.From, m.To, $"branch {m.From}-{m.To} tripped out of the predicted order" + DeviceNote(m.Device, m.ObservedDevice)));
             }
             else
             {
                 agreements++;
                 entries.Add(new SoeEntry(SoeMatchKind.Agreement, m.PredictedOrder, m.ObservedAt,
-                    m.Device, m.From, m.To, $"predicted and observed on branch {m.From}-{m.To}"));
+                    m.Device, m.From, m.To, $"predicted and observed on branch {m.From}-{m.To}" + DeviceNote(m.Device, m.ObservedDevice)));
             }
             prevObserved = m.ObservedAt;
         }
@@ -130,4 +151,24 @@ public static class SequenceOfEvents
     }
 
     private static (int, int) Key(int a, int b) => a <= b ? (a, b) : (b, a); // unordered branch identity
+
+    /// <summary>#77: true when two ANSI device ids agree loosely: the same function number, ignoring case, surrounding
+    /// blanks and any zone or stage suffix after the first '-' ("21" and "21-Z2" agree; "51" and "51N" do not, a neutral
+    /// element being a different function). An empty id agrees with nothing.</summary>
+    internal static bool SameDevice(string? a, string? b)
+    {
+        string fa = Function(a), fb = Function(b);
+        return fa.Length > 0 && string.Equals(fa, fb, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Function(string? device)
+    {
+        string d = (device ?? "").Trim();
+        int dash = d.IndexOf('-', StringComparison.Ordinal);
+        return (dash < 0 ? d : d[..dash]).Trim();
+    }
+
+    // The note on a matched entry whose alarm names another device than the prediction (the branch-only fallback).
+    private static string DeviceNote(string predicted, string observed) =>
+        SameDevice(predicted, observed) ? "" : $" (matched by branch only: the alarm names device {observed}, the prediction {predicted})";
 }

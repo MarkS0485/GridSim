@@ -76,7 +76,7 @@ public sealed class PluginFieldController : IRmsFieldController
     public void Initialize(double fieldVoltagePu)
     {
         if (!double.IsFinite(fieldVoltagePu))
-            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), $"Initial field {fieldVoltagePu} is not finite.");
+            throw new ArgumentOutOfRangeException(nameof(fieldVoltagePu), FormattableString.Invariant($"Initial field {fieldVoltagePu} is not finite."));
         _t = 0.0;
         _e.Initialize(fieldVoltagePu);
     }
@@ -635,8 +635,19 @@ public static class PluginReplay
         UserModelRole.Exciter => new ExciterProbe(model.New<IUserExciter>()),
         UserModelRole.Stabiliser => new StabiliserProbe(model.New<IUserStabiliser>()),
         UserModelRole.Load => new InjectionProbe(model.New<IUserLoad>(), load: true),
-        _ => new InjectionProbe(model.New<IUserInjection>(), load: false),
+        _ => InjectionOrRefused(model),
     };
+
+    /// <summary>The injection probe; #1320: a model held with no role (a contract 1 factory that gave a number no contract 1 role
+    /// has) is refused here even when its instance is an injection, since no adapter binds it, so the replay never passes it.
+    /// The instance is made first, so a model whose instance is no injection keeps the refusal it had.</summary>
+    private static InjectionProbe InjectionOrRefused(PluginModel model)
+    {
+        IUserInjection injection = model.New<IUserInjection>();
+        if (model.Role != UserModelRole.Injection)
+            throw new PluginRefusedException($"plug-in model {model.Id} has role {model.Definition.RoleText}, which no adapter binds; it is refused.");
+        return new InjectionProbe(injection, load: false);
+    }
 
     /// <summary>Run the check; throws <see cref="PluginRefusedException"/> on a difference.</summary>
     public static void Check(PluginModel model, double dt)
@@ -660,6 +671,13 @@ public static class PluginReplay
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException && ex is not PluginRefusedException)
         {
             throw new PluginRefusedException($"plug-in model {id}: the replay check failed: {ex.Message}");
+        }
+        // dynamics3-010 (#337): any other exception the plug-in's code throws in the load-time replay (NullReference,
+        // IndexOutOfRange, DivideByZero, NotImplemented ...) is the plug-in's refusal too, naming the model and the type;
+        // it escaped raw. Out of memory and the refusal itself pass through.
+        catch (Exception ex) when (ex is not (PluginRefusedException or OutOfMemoryException or ArgumentException or InvalidOperationException))
+        {
+            throw new PluginRefusedException($"plug-in model {id}: the replay check failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

@@ -61,14 +61,34 @@ public sealed class DiagramModel
     private readonly Dictionary<string, int> _connectionIndex = new(StringComparer.Ordinal);
     private readonly List<DiagramLabel> _labels = new();
 
+    // #1049: read-only wrappers over the lists, so every change goes through Add / Connect / SetState (which keep the
+    // indexes and bump the version a renderer caches by).
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<DiagramSymbol> _symbolsView;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<DiagramConnection> _connectionsView;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<DiagramLabel> _labelsView;
+
+    /// <summary>An empty diagram.</summary>
+    public DiagramModel()
+    {
+        _symbolsView = _symbols.AsReadOnly();
+        _connectionsView = _connections.AsReadOnly();
+        _labelsView = _labels.AsReadOnly();
+    }
+
     /// <summary>The symbols in drawing order (a later symbol is drawn over, and hit before, an earlier one).</summary>
-    public IReadOnlyList<DiagramSymbol> Symbols => _symbols;
+    public IReadOnlyList<DiagramSymbol> Symbols => _symbolsView;
 
     /// <summary>The connections in drawing order (all drawn under the symbols).</summary>
-    public IReadOnlyList<DiagramConnection> Connections => _connections;
+    public IReadOnlyList<DiagramConnection> Connections => _connectionsView;
 
     /// <summary>The free labels (drawn over everything).</summary>
-    public IReadOnlyList<DiagramLabel> Labels => _labels;
+    public IReadOnlyList<DiagramLabel> Labels => _labelsView;
+
+    /// <summary>#740: true when a symbol has this id (so a layout helper can check its ids before it changes anything).</summary>
+    internal bool HasSymbol(string id) => _symbolIndex.ContainsKey(id);
+
+    /// <summary>#740: true when a connection has this id.</summary>
+    internal bool HasConnection(string id) => _connectionIndex.ContainsKey(id);
 
     /// <summary>Goes up by one on every change.</summary>
     public int Version { get; private set; }
@@ -86,6 +106,12 @@ public sealed class DiagramModel
     public DiagramSymbol Add(DiagramSymbol symbol)
     {
         ArgumentNullException.ThrowIfNull(symbol);
+        // #1050: the taps are copied before they are checked, so the caller's list cannot change them afterwards.
+        if (symbol.Taps is { } callerTaps) symbol = symbol with { Taps = Array.AsReadOnly(callerTaps.ToArray()) };
+        // #1054: an undefined kind, rotation or switch position is refused here, not when the symbol is first drawn.
+        if (!Enum.IsDefined(symbol.Kind)) throw new ArgumentException($"symbol '{symbol.Id}' has an undefined kind ({(int)symbol.Kind})", nameof(symbol));
+        if (!Enum.IsDefined(symbol.Rotation)) throw new ArgumentException($"symbol '{symbol.Id}' has an undefined rotation ({(int)symbol.Rotation})", nameof(symbol));
+        if (!Enum.IsDefined(symbol.State.Switch)) throw new ArgumentException($"symbol '{symbol.Id}' has an undefined switch position ({(int)symbol.State.Switch})", nameof(symbol));
         if (string.IsNullOrEmpty(symbol.Id)) throw new ArgumentException("a symbol needs an id", nameof(symbol));
         if (_symbolIndex.ContainsKey(symbol.Id)) throw new ArgumentException($"duplicate symbol id '{symbol.Id}'", nameof(symbol));
         if (!double.IsFinite(symbol.Position.X) || !double.IsFinite(symbol.Position.Y))
@@ -136,7 +162,8 @@ public sealed class DiagramModel
         string cid = id ?? $"{fromSymbol}.{fromPort}-{toSymbol}.{toPort}";
         if (cid.Length == 0) throw new ArgumentException("a connection needs an id", nameof(id));
         if (_connectionIndex.ContainsKey(cid)) throw new ArgumentException($"duplicate connection id '{cid}'", nameof(id));
-        var c = new DiagramConnection(cid, a, b, OrthogonalRouter.Route(a, b));
+        // #1053: the route is kept as a read-only copy, so it cannot be changed behind the version a renderer caches by.
+        var c = new DiagramConnection(cid, a, b, Array.AsReadOnly(OrthogonalRouter.Route(a, b).ToArray()));
         _connectionIndex[cid] = _connections.Count;
         _connections.Add(c);
         Bump();
@@ -155,6 +182,7 @@ public sealed class DiagramModel
     public void SetState(string symbolId, DiagramState state)
     {
         int i = _symbolIndex.TryGetValue(symbolId, out int at) ? at : throw new KeyNotFoundException($"no symbol '{symbolId}' in the diagram");
+        if (!Enum.IsDefined(state.Switch)) throw new ArgumentOutOfRangeException(nameof(state), state.Switch, "not a switch position");   // #1054
         _symbols[i] = _symbols[i] with { State = state };
         Bump();
     }

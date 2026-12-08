@@ -377,10 +377,8 @@ public sealed class DerAState : IRmsConverterModel
 
         // Advance (simultaneous: every target above is from the start-of-step states).
         double ipNext = WeccBlocks.Lag(_s9, m * ipcmd, p.Tg, dt);
-        double dIp = ipNext - _s9;
-        if (dIp > p.Rrpwr * dt && _s9 >= 0.0) ipNext = _s9 + p.Rrpwr * dt;
-        else if (dIp < -p.Rrpwr * dt && _s9 <= 0.0) ipNext = _s9 - p.Rrpwr * dt;
-        _s9 = ipNext;
+        // The recovery ramp on the active current, on either sign and across zero (#310), as REGC_B.
+        _s9 = WeccBlocks.RecoveryRamp(_s9, ipNext, p.Rrpwr * dt);
         _s3 = WeccBlocks.Lag(_s3, m * iqcmd, p.Tg, dt);
         _s4 = WeccBlocks.Lag(_s4, mult, p.Tv, dt);
         _s2 = WeccBlocks.Lag(_s2, qsel / vp, p.Tiq, dt);

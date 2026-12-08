@@ -157,6 +157,9 @@ public static partial class RmsTransientStability
                 "The RMS event study's duration must be positive and finite.");
         if (!(slipLimitRad > 0.0))
             throw new ArgumentOutOfRangeException(nameof(slipLimitRad), slipLimitRad, "The slip limit must be positive.");
+        // #691: positive infinity passed the check above and let every finite rotor separation count as in synchronism.
+        if (!double.IsFinite(slipLimitRad))
+            throw new ArgumentOutOfRangeException(nameof(slipLimitRad), slipLimitRad, "The slip limit must be a finite angle.");
         if (events.Count == 0 && !relaysOn)
             throw new ArgumentException("The RMS event study needs at least one event (use Study for a single "
                 + "fault-and-clear, or give the disturbances to schedule).", nameof(events));
@@ -178,7 +181,7 @@ public static partial class RmsTransientStability
                     + "solved, undisturbed state).");
             if (ev.AtSeconds > durationSeconds + stageEps)
                 throw new ArgumentOutOfRangeException(nameof(events), ev.AtSeconds,
-                    $"events[{i}] ({ev.Describe()}) is after the end of the run ({durationSeconds} s); it would never happen.");
+                    FormattableString.Invariant($"events[{i}] ({ev.Describe()}) is after the end of the run ({durationSeconds} s); it would never happen."));
         }
 
         SubtransientInit.Prepared p = SubtransientInit.FromSolvedCase(model, result, data);   // N271: sparse
@@ -475,6 +478,118 @@ public static partial class RmsTransientStability
             throw new ArgumentException($"{what}: bus {busId} is not in the model.", paramName);
     }
 
+    /// <summary>
+    /// Bug #384: the rules of an event list that need only the model, checked before any solve, so a caller (the
+    /// dynamics-study runner) refuses an invalid list as an input error before any work instead of learning it from a failed
+    /// run. The same walk, in the same order (time order, input order for equal times), with the same state and the same
+    /// messages as the event walk of <see cref="StudyEvents"/>: buses and branches in the model, a fault's type and
+    /// impedance, a line fault's fraction strictly inside (0, 1) and its branch in service, not tripped and not already
+    /// faulted, a fault on a bus not already faulted, a clearance only of a fault in place, an earth fault only on a model
+    /// whose zero sequence GridSim can represent, one unbalanced fault at a time, a branch trip of an in-service branch not
+    /// already tripped, a reclose only of a tripped branch, and a finite, non-zero load step. Machine trips are not checked
+    /// here: whether a unit is an integrated machine, and whether it is the last connected one, depend on the bound machine
+    /// data and the solved fleet, so the run checks them. Reads nothing but the model and the list; changes nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">An event breaks one of the rules (the message names it as events[i]).</exception>
+    internal static void CheckEventList(GridModel model, IReadOnlyList<RmsEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(events);
+        for (int i = 0; i < events.Count; i++)
+            if (events[i] is null) throw new ArgumentException($"events[{i}] is null.", nameof(events));
+        var ordered = events.Select((ev, index) => (Event: ev, Index: index)).OrderBy(x => x.Event.AtSeconds).ToList();
+        var busIds = new HashSet<int>(model.Buses.Select(b => b.Id));
+        var trippedBranches = new List<int>();
+        var faultedBuses = new List<int>();
+        var seqFaults = new List<ActiveSequenceFault>();
+        foreach ((RmsEvent ev, int i) in ordered)
+        {
+            string what = $"events[{i}] ({ev.Describe()})";
+            switch (ev)
+            {
+                case RmsBusFault f:
+                    RequireBus(busIds, f.BusId, what, nameof(events));
+                    if (faultedBuses.Contains(f.BusId) || seqFaults.Any(s => !s.OnBranch && s.BusId == f.BusId))
+                        throw new ArgumentException($"{what}: bus {f.BusId} is already faulted at that time.", nameof(events));
+                    faultedBuses.Add(f.BusId);
+                    break;
+                case RmsFaultClear c:
+                    RequireBus(busIds, c.BusId, what, nameof(events));
+                    if (!faultedBuses.Remove(c.BusId) && seqFaults.RemoveAll(s => !s.OnBranch && s.BusId == c.BusId) == 0)
+                        throw new ArgumentException($"{what}: there is no fault in place at bus {c.BusId} to clear at that "
+                            + "time (a clearance must follow its fault).", nameof(events));
+                    break;
+                case RmsSequenceFault sf:
+                {
+                    RequireBus(busIds, sf.BusId, what, nameof(events));
+                    Complex zf = SequenceFaultImpedance(sf.Type, sf.FaultResistancePu, sf.FaultReactancePu, what, nameof(events));
+                    if (faultedBuses.Contains(sf.BusId) || seqFaults.Any(s => !s.OnBranch && s.BusId == sf.BusId))
+                        throw new ArgumentException($"{what}: bus {sf.BusId} is already faulted at that time.", nameof(events));
+                    RequireEarthFaultModel(model, sf.Type, what, nameof(events));
+                    RequireOneUnbalancedFault(seqFaults, sf.Type, what, nameof(events));
+                    seqFaults.Add(new ActiveSequenceFault(i, sf, sf.Type, zf, sf.BusId, -1, 0.0));
+                    break;
+                }
+                case RmsBranchSequenceFault bf:
+                {
+                    if (bf.BranchIndex < 0 || bf.BranchIndex >= model.Branches.Count)
+                        throw new ArgumentOutOfRangeException(nameof(events), bf.BranchIndex,
+                            $"{what}: the model has {model.Branches.Count} branches (0 to {model.Branches.Count - 1}).");
+                    Complex zf = SequenceFaultImpedance(bf.Type, bf.FaultResistancePu, bf.FaultReactancePu, what, nameof(events));
+                    if (!(bf.Fraction > 0.0 && bf.Fraction < 1.0))
+                        throw new ArgumentOutOfRangeException(nameof(events), bf.Fraction,
+                            $"{what}: the fraction along the branch must lie strictly between 0 and 1 (at an end, fault the bus).");
+                    if (!model.Branches[bf.BranchIndex].InService)
+                        throw new ArgumentException($"{what}: the branch is out of service in the model.", nameof(events));
+                    if (trippedBranches.Contains(bf.BranchIndex))
+                        throw new ArgumentException($"{what}: the branch is tripped at that time.", nameof(events));
+                    if (seqFaults.Any(s => s.OnBranch && s.BranchIndex == bf.BranchIndex))
+                        throw new ArgumentException($"{what}: the branch is already faulted at that time.", nameof(events));
+                    try { GridSim.Core.Protection.Workflow.FaultAlongLine.Build(model, bf.BranchIndex, bf.Fraction); }
+                    catch (InvalidOperationException ex) { throw new ArgumentException($"{what}: {ex.Message}", nameof(events), ex); }
+                    RequireEarthFaultModel(model, bf.Type, what, nameof(events));
+                    RequireOneUnbalancedFault(seqFaults, bf.Type, what, nameof(events));
+                    seqFaults.Add(new ActiveSequenceFault(i, bf, bf.Type, zf, -1, bf.BranchIndex, bf.Fraction));
+                    break;
+                }
+                case RmsBranchFaultClear bc:
+                    if (bc.BranchIndex < 0 || bc.BranchIndex >= model.Branches.Count)
+                        throw new ArgumentOutOfRangeException(nameof(events), bc.BranchIndex,
+                            $"{what}: the model has {model.Branches.Count} branches (0 to {model.Branches.Count - 1}).");
+                    if (seqFaults.RemoveAll(s => s.OnBranch && s.BranchIndex == bc.BranchIndex) == 0)
+                        throw new ArgumentException($"{what}: there is no fault in place on branch {bc.BranchIndex} to clear at that "
+                            + "time (a clearance must follow its fault).", nameof(events));
+                    break;
+                case RmsBranchTrip b:
+                    if (b.BranchIndex < 0 || b.BranchIndex >= model.Branches.Count)
+                        throw new ArgumentOutOfRangeException(nameof(events), b.BranchIndex,
+                            $"{what}: the model has {model.Branches.Count} branches (0 to {model.Branches.Count - 1}).");
+                    if (!model.Branches[b.BranchIndex].InService)
+                        throw new ArgumentException($"{what}: the branch is already out of service in the model.", nameof(events));
+                    if (trippedBranches.Contains(b.BranchIndex))
+                        throw new ArgumentException($"{what}: the branch is already tripped by an earlier event.", nameof(events));
+                    trippedBranches.Add(b.BranchIndex);
+                    break;
+                case RmsBranchReclose rc:
+                    if (rc.BranchIndex < 0 || rc.BranchIndex >= model.Branches.Count)
+                        throw new ArgumentOutOfRangeException(nameof(events), rc.BranchIndex,
+                            $"{what}: the model has {model.Branches.Count} branches (0 to {model.Branches.Count - 1}).");
+                    if (!trippedBranches.Remove(rc.BranchIndex))
+                        throw new ArgumentException($"{what}: the branch is not tripped at that time (a reclose must follow its trip).", nameof(events));
+                    break;
+                case RmsLoadStep l:
+                    RequireBus(busIds, l.BusId, what, nameof(events));
+                    if (!double.IsFinite(l.DeltaPMw) || !double.IsFinite(l.DeltaQMvar))
+                        throw new ArgumentOutOfRangeException(nameof(events), $"{what}: the load step must be finite.");
+                    if (l.DeltaPMw == 0.0 && l.DeltaQMvar == 0.0)
+                        throw new ArgumentException($"{what}: a load step of zero in both P and Q changes nothing.", nameof(events));
+                    break;
+                default:
+                    break;   // machine trips (and any other kind) are checked by the run itself
+            }
+        }
+    }
+
     /// <summary>R061 rest (CF4): each generator's machine slot in the prepared fleet, or -1 for a unit that is not an
     /// integrated machine. The classification is the one <see cref="MapExcitersToFleet"/> uses, cross-checked against
     /// the prepared fleet's terminal buses, so a drift between the two fails loud.</summary>
@@ -582,7 +697,7 @@ public static partial class RmsTransientStability
                 if (yGen[m] != Complex.Zero && basis.MachineTerminal[m] >= 0 && basis.MachineTerminal[m] < live.Length) live[basis.MachineTerminal[m]] = true;
             foreach (KeyValuePair<int, int> kv in basis.BusIndex.OrderBy(kv => kv.Value))
                 if (kv.Value < live.Length && !live[kv.Value])
-                    throw new InvalidOperationException(FormattableString.Invariant(
+                    throw new RmsRefusedException(FormattableString.Invariant(
                         $"after the branch trip(s) of this event stage (branch index {string.Join(", ", removed.OrderBy(i => i))}) bus {kv.Key} has nothing connected (no branch, load, shunt or machine), so the network cannot be solved; trip the bus with it, or leave the branch in."));
         }
         return new SparseRmsNetwork(basis.BusCount, triplets, basis.MachineTerminal.ToArray(), yGen,

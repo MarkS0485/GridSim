@@ -57,7 +57,7 @@ public class DeploymentDefaultsTests
         string[] sources =
         {
             "src/GridSim.Web/Components/App.razor", "src/GridSim.Web/Components/Layout/MainLayout.razor",
-            "src/GridSim.Web/Program.cs", "src/GridSim.Web/Sso/EstateSso.cs", "src/GridSim.Web/Sso/EstateSsoOptions.cs",
+            "src/GridSim.Web/Program.cs",
         };
         var bad = new List<string>();
         foreach (string f in sources)
@@ -89,18 +89,6 @@ public class DeploymentDefaultsTests
     }
 
     [Fact]
-    public void Single_sign_on_is_off_unless_a_deployment_turns_it_on()
-    {
-        foreach (string f in new[] { "src/GridSim.Web/appsettings.json", "src/GridSim.Web/appsettings.Production.json" })
-        {
-            JsonElement sso = Settings(f).GetProperty("Sso");
-            Assert.False(sso.GetProperty("Enabled").GetBoolean(), $"{f}: Sso:Enabled must default to false");
-            Assert.Equal("", sso.GetProperty("Authority").GetString());
-        }
-        Assert.Contains("Sso__Enabled: \"${GRIDSIM_SSO_ENABLED:-false}\"", Read("compose.yml"), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Production_defaults_to_replay_only()
     {
         // The solve API and /ws/sim have no authorisation yet (F14), so Production must not expose them by default.
@@ -112,11 +100,9 @@ public class DeploymentDefaultsTests
     public void Desktop_app_has_no_default_bridge_server()
     {
         // Test retargeted 2026-10-20 (UI programme 0.2): AppSettings.cs moved to src/GridSim.Ui/Settings/AppSettings.cs
-        // (same class, same settings file); assertions unchanged. Strengthened: the old WPF copy must be gone, so the
-        // desktop app cannot carry a second settings class with a different default.
+        // (same class, same settings file); assertions unchanged.
         string src = Read("src/GridSim.Ui/Settings/AppSettings.cs");
         Assert.Contains("public string BridgeEndpoint { get; set; } = \"\";", src, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(Root(), "src", "GridSim.Wpf", "AppSettings.cs")));
     }
 
     [Fact]

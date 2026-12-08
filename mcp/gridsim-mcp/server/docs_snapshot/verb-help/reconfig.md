@@ -16,7 +16,10 @@ its out-of-service (status 0) branches kept as open switches (every other verb d
 published feeders, such as case33bw's branches 33 to 37, are there to close.
 
 Prints the base losses, each swap (closed, opened, losses after), the final open branches, losses and minimum voltage.
-Exit 0 done. Exit 1 for a start or switchable list it refuses.
+Exit 0 at a local optimum. Exit 3 when the search stops at `--max-swaps` (status SwapLimit): the result is still
+printed and written, but a further swap may still reduce the losses, so it is not a local optimum. Exit 1 for a start
+or switchable list it refuses, or for a `.m` file that changed between its two reads (every bus, generator and
+in-service branch of the second read must equal the gated load).
 
 Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a file through the shared writer ([Result files](#result-files)): the `summary` rows as summary values and every row of the result table as the table `rows`. `--out` is unchanged: it still names its own result table, not a shared-writer file.
 
@@ -25,5 +28,5 @@ Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a f
 | `--switchable` | every non-transformer branch | A comma list of branch indices (from 0) that may be switched. |
 | `--respect-ratings` | off | Reject a configuration with a branch above RATE_A (no value). |
 | `--min-gain-mw` | 1e-6 | Stop when the best swap saves less than this (MW). |
-| `--max-swaps` | 100 | The most swaps to make; reaching it is reported. |
+| `--max-swaps` | 100 | The most swaps to make; reaching it is reported and exits 3. |
 | `--out` | none | Write the result table (`record,element,field,value`) as CSV, or as JSON for a `.json` file. |

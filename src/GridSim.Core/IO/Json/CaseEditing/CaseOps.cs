@@ -17,6 +17,19 @@ internal sealed record OpResult(bool Ok, bool Changed, string Message, RecordRef
     public static OpResult Done(string message, RecordRef? select = null) => new(true, true, message, select);
     public static OpResult NoChange(string message) => new(true, false, message);
     public static OpResult Refused(string message) => new(false, false, message);
+
+    /// <summary>The console editor's undo key, as the operation messages name it ("(U to undo)").</summary>
+    public const string ConsoleUndoKey = "U";
+
+    /// <summary>
+    /// #434: <see cref="Message"/> with its undo hint naming another front end's undo command (the GUI's "Ctrl+Z"), as the
+    /// messages name the console editor's key. A message without the hint is returned as it is.
+    /// </summary>
+    public string MessageFor(string undoKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(undoKey);
+        return Message.Replace("(" + ConsoleUndoKey + " to undo)", "(" + undoKey + " to undo)", StringComparison.Ordinal);
+    }
 }
 
 /// <summary>
@@ -289,9 +302,13 @@ internal static class CaseOps
             case CaseRoles.AssetClasses:
                 return RecordRead.Str(rec, "name", cmp) is string cl ? ix.ClassReferrers(cl) : Array.Empty<ReferenceIndex.Referrer>();
             case CaseRoles.Generators:
+                // #325: a v2 machineZeroSequence entry names a generator too (after the overlay's, as for buses).
+                return RecordRead.Str(rec, "name", cmp) is string gn
+                    ? Join(ix.GeneratorReferrers(gn), ix.OverlayNameReferrers(Overlay.AssetRefTarget.Generator, gn))
+                    : Array.Empty<ReferenceIndex.Referrer>();
             case CaseRoles.Demands:
                 return RecordRead.Str(rec, "name", cmp) is string nm
-                    ? ix.OverlayNameReferrers(role == CaseRoles.Generators ? Overlay.AssetRefTarget.Generator : Overlay.AssetRefTarget.Demand, nm)
+                    ? ix.OverlayNameReferrers(Overlay.AssetRefTarget.Demand, nm)
                     : Array.Empty<ReferenceIndex.Referrer>();
             case CaseRoles.Overlay:
                 return RecordRead.Str(rec, "id", cmp) is string oid ? ix.OverlayRecordReferrers(oid) : Array.Empty<ReferenceIndex.Referrer>();
@@ -562,12 +579,20 @@ internal static class CaseOps
     /// </summary>
     private static string? OverlayNameGuard(CaseSession s, RecordCollection? coll, CaseDocument d, JsonSourceNode obj, string objectPointer, string recordPointer, string field)
     {
-        if (!s.HasOverlay || coll is null || coll.Role is not (CaseRoles.Generators or CaseRoles.Demands)
+        if (coll is null || coll.Role is not (CaseRoles.Generators or CaseRoles.Demands)
             || field != "name" || objectPointer != recordPointer) return null;
-        IReadOnlyList<ReferenceIndex.Referrer> refs = KeyReferrers(coll.Role, d.KeyComparer, obj, ReferenceIndex.Build(s));
+        // #325: a v2 generator's name is also named by machineZeroSequence entries, with or without an overlay.
+        bool sequence = coll.Role == CaseRoles.Generators && d.SchemaFile == CaseSession.V2NetworkSchema;
+        if (!s.HasOverlay && !sequence) return null;
+        ReferenceIndex ix = ReferenceIndex.Build(s);
+        IReadOnlyList<ReferenceIndex.Referrer> refs = KeyReferrers(coll.Role, d.KeyComparer, obj, ix);
         if (refs.Count == 0) return null;
         string what = coll.Role == CaseRoles.Generators ? "generator" : "demand";
-        return $"{refs.Count} asset overlay record(s) refer to this {what} by its name, so it cannot change (a {what} name is not a key and has no Rename); change or remove those references first. Referrers: {ListReferrers(refs)}";
+        int fromSequence = coll.Role == CaseRoles.Generators && RecordRead.Str(obj, "name", d.KeyComparer) is string gn ? ix.GeneratorReferrers(gn).Count : 0;
+        string who = fromSequence == 0 ? "asset overlay record(s)"
+            : fromSequence == refs.Count ? "machineZeroSequence entr(ies)"
+            : "asset overlay record(s) and machineZeroSequence entr(ies)";
+        return $"{refs.Count} {who} refer to this {what} by its name, so it cannot change (a {what} name is not a key and has no Rename); change or remove those references first. Referrers: {ListReferrers(refs)}";
     }
 
     /// <summary>Initial bytes of a file the editor creates: the given JSON in the case's newline and trailing-newline style.</summary>
@@ -827,9 +852,10 @@ internal static class CaseOps
         if (KeyCollision(s, coll.Role, ix, value, r) is string clash) return OpResult.Refused($"Rename refused: {clash}");
         string newLiteral = value.Literal!;
         string oldText = text.RawText(keyMember.Value);
-        if (coll.Role == CaseRoles.Overlay)
+        if (coll.Role is CaseRoles.Overlay or CaseRoles.Lines or CaseRoles.Transformers)
         {
             // Phase 5b: a new overlay id must still be a valid id (the schema's id pattern), checked on the record as renamed.
+            // #955: so must a new line or transformer name (a whitespace-only name passed TryValue and made the case invalid).
             IReadOnlyList<JsonTextEdit> idEdit = JsonTextOps.ReplaceValue(text, keyMember.Value, newLiteral);
             List<SchemaError> added = NewErrors(s, d, text, text.Apply(idEdit).Text, r.Pointer, r.Pointer);
             if (added.Count > 0) return OpResult.Refused($"Rename refused, the record would not be valid: {ShowErrors(added)}");

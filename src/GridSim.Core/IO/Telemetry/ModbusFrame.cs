@@ -94,6 +94,9 @@ public static class ModbusFrame
         int length = (frame[4] << 8) | frame[5];
         byte fc = frame[7];
         if (length != 6 || (fc != 3 && fc != 4)) return false;
+        // #395 final-008: a request is exactly 6 + length bytes, as Parse requires of every frame; trailing bytes (a
+        // second pipelined request, or corruption) are not a request, and Parse then refuses the size.
+        if (frame.Length != 6 + length) return false;
         request = new ModbusReadRequest(
             TransactionId: (frame[0] << 8) | frame[1],
             UnitId: frame[6],

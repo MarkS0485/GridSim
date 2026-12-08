@@ -1,9 +1,7 @@
 # 36. Determinism and reproducibility
 
 GridSim gives the same answer to the same question. Run the same case with the same options on the same build and you
-get the same numbers to the last bit, on any thread count, any CPU instruction-set tier and any operating system. This
-chapter says what you can rely on, how to check it yourself, the three places where it does not hold, and how a release
-tells you when results move. The specification and the tests are in
+get the same numbers to the last bit, on any thread count, any CPU instruction-set tier and any operating system. This chapter says what you can rely on, how to check it yourself in two commands, where the exceptions are, and how a release tells you when results move. The specification and the tests are in
 [technical ch. 46](<../technical/0046 Determinism - specification and evidence.md>), and a short standalone summary for
 reviewers is [Understanding GridSim determinism](<../Understanding GridSim determinism.md>).
 
@@ -95,3 +93,6 @@ lock files, and records its commit in `gridsim --version`.
 - [Technical ch. 8, Provenance and invariants](<../technical/0008 Provenance and invariants.md#determinism-and-bit-identity-as-implemented>)
 - [Benchmarking and GPU](<0028 Benchmarking and GPU.md>)
 - [CLI reference](<0019 CLI reference.md>)
+- [Model passports](<0040 Model passports.md>) - every change to a model recorded exactly, and replayed bit for bit
+- [CLI reference, study-case](<0019 CLI reference.md#study-case>) - `--range` runs part of a study case with each job's result
+  byte-identical to a full run, and `batch.json` holds one hash for the whole batch ([technical ch. 50](<../technical/0050 Compute job contract and batch hash.md>))

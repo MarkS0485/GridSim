@@ -30,9 +30,12 @@ public static class GdaModelWriter
     private static readonly JsonSerializerOptions Opt = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+
+    /// <summary>#868: serialises the publication step of concurrent writes in one process.</summary>
+    private static readonly object PublishGate = new();
 
     /// <param name="model">The model to materialise.</param>
     /// <param name="dir">Output case directory.</param>
@@ -213,6 +216,25 @@ public static class GdaModelWriter
         // "succeeded". The write is now refused, by name and count, before any file is written (the files are staged
         // above and only moved into place after this point). No GDA build and no synthesised GB model carries either, so
         // those writes are unchanged; a model that does carry them cannot be written as JSON v1 without loss.
+        // #479: the coupled devices (HVDC links, FACTS, SVCs, induction machines), transformer flow controls and zero-sequence
+        // mutuals have no JSON v1 file this writer emits, so a model carrying any of them reloaded without them (an SVC's
+        // bus voltage moved from 1.0 to 0.977 pu) while the write "succeeded". Refused by name and count, before any file
+        // is written. No GDA build and no synthesised GB model carries any of them, so those writes are unchanged.
+        var lostDevices = new List<string>();
+        void Lost(int count, string what) { if (count > 0) lostDevices.Add(FormattableString.Invariant($"{count} {what}")); }
+        Lost(model.LccLinks.Count, "LCC HVDC link(s)");
+        Lost(model.VscLinks.Count, "VSC HVDC link(s)");
+        Lost(model.MtdcLinks.Count, "multi-terminal DC link(s)");
+        Lost(model.FactsDevices.Count, "FACTS device(s)");
+        Lost(model.StaticVarCompensators.Count, "static var compensator(s)");
+        Lost(model.InductionMachines.Count, "induction machine(s)");
+        Lost(model.TransformerFlowControls.Count, "transformer flow control(s)");
+        Lost(model.ZeroSequenceMutuals.Count, "zero-sequence mutual coupling(s)");
+        if (lostDevices.Count > 0)
+            throw new InvalidDataException(
+                "The GDA writer refuses to write this model as a JSON v1 case, because it would lose data: the model carries " +
+                string.Join(", ", lostDevices) + ", which this writer does not emit. Nothing was written.");
+
         if (lostTxShunt > 0 || lostZeroSeq > 0)
         {
             var parts = new List<string>();
@@ -237,12 +259,30 @@ public static class GdaModelWriter
         });
         Stage(pending, "onloadtapchanger.json", oltcs);
         Directory.CreateDirectory(dir);
-        foreach ((string file, string json) in pending)
+        // #868: each call stages under its own temporary names (a fixed "<file>.tmp" let two writers of one folder truncate,
+        // move or delete each other's staging file), and writers in one process publish one at a time, so a folder holds
+        // one call's complete member set. A staging file left by a failure is removed.
+        lock (PublishGate)
         {
-            string target = Path.Combine(dir, file);
-            string temp = target + ".tmp";
-            File.WriteAllText(temp, json);
-            File.Move(temp, target, overwrite: true);
+            string stamp = Guid.NewGuid().ToString("N");
+            foreach ((string file, string json) in pending)
+            {
+                string target = Path.Combine(dir, file);
+                string temp = target + "." + stamp + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, json);
+                    File.Move(temp, target, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(temp))
+                    {
+                        try { File.Delete(temp); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort */ }
+                    }
+                }
+            }
         }
         return notes;
     }
@@ -296,6 +336,8 @@ public static class GdaModelWriter
         {
             if (!parent.ContainsKey(br.From) || !parent.ContainsKey(br.To))
                 throw new InvalidOperationException($"Branch '{br.Name}' ({br.From} -> {br.To}) names a bus the model does not have.");
+            // GR-480: an out-of-service branch is not written (GR-822), so it joins no islands in the written case.
+            if (!br.InService) continue;
             int a = Find(br.From), c = Find(br.To);
             if (a != c) { if (a < c) parent[c] = a; else parent[a] = c; }
         }

@@ -151,7 +151,13 @@ public sealed class SteadyStateSolver
     public double? LoadRampFailedAt { get; private set; }
 
     public PowerFlowResult Solve(GridModel model, PowerFlowOptions? options = null, int maxOltcPasses = DefaultMaxOltcPasses)
+        => SolveUnstamped(model, options, maxOltcPasses).StampSolvedFrom(model);   // P3 (#726, #738, #1267): the model it was solved from
+
+    private PowerFlowResult SolveUnstamped(GridModel model, PowerFlowOptions? options, int maxOltcPasses)
     {
+        // #1088: a negative cap used to run zero passes silently; 0 stays the explicit opt-out (as OltcLoopPowerFlow).
+        if (maxOltcPasses < 0)
+            throw new ArgumentOutOfRangeException(nameof(maxOltcPasses), maxOltcPasses, "maxOltcPasses must be 0 or more.");
         // Guard the mutable per-solve state against concurrent use of a shared instance. This is a
         // caller bug (the class is documented single-instance-per-thread), so throw rather than serialise.
         if (Interlocked.CompareExchange(ref _solving, 1, 0) != 0)
@@ -336,7 +342,7 @@ public sealed class SteadyStateSolver
                     LineFlow lf = result.LineFlows[idx];
                     double flow = fc.Kind == TransformerFlowKind.ReactivePower ? lf.QFromMvar : lf.PFromMw;
                     Branch tx = branches is not null ? branches[idx] : current.Branches[idx];
-                    double at = fc.Kind == TransformerFlowKind.ReactivePower ? tx.TapRatio : tx.PhaseShiftDeg;
+                    double at = fc.Kind == TransformerFlowKind.ReactivePower ? EffectiveTap(tx.TapRatio) : tx.PhaseShiftDeg;   // sweep numerics-007: ratio 0 is 1.0, as in the OLTC loop (NUM-06)
                     double Down() => at <= fc.Min ? at : Math.Max(fc.Min, at - fc.Step);
                     double Up() => at >= fc.Max ? at : Math.Min(fc.Max, at + fc.Step);
                     double next = flow < fc.FlowMin ? Down() : flow > fc.FlowMax ? Up() : at;

@@ -152,7 +152,8 @@ internal static class DcOpfCosted
             double[] flow = DcOptimalPowerFlow.FlowsFrom(model, df, pg);
             var over = new List<DcOptimalPowerFlow.LineBinding>();
             foreach (int l in allRated)   // N109: every rated line, as before N109
-                if (Math.Abs(flow[l]) >= model.Branches[l].RateAMva - DcOptimalPowerFlow.BindingToleranceMw)
+                if (model.Branches[l].InService   // GPT #1037: an open branch carries no flow and is never reported
+                    && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - DcOptimalPowerFlow.BindingToleranceMw)
                     over.Add(new DcOptimalPowerFlow.LineBinding(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva));
             return Build(model, curves, pg, demand, feasible: false, over, first.Status, prices: null, first.Failure)
                 with { NetworkConstrained = true, UnrelievableLines = unrelievable };
@@ -262,6 +263,11 @@ internal static class DcOpfCosted
             total += curves[i].CostAt(pg[i]);
             gen += pg[i];
         }
+        // GPT #1307: each coefficient is finite, but a product or sum can still overflow; a feasible dispatch is never
+        // published with a total cost that is not a finite number.
+        if (feasible && !double.IsFinite(total))
+            throw new InvalidDataException(
+                "DC-OPF: the dispatch's total cost is not a finite number; a generator cost curve overflows over its output range.");
         return new DcOptimalPowerFlow.DcOpfResult(dispatch, total, gen, demand, binding, feasible, binding.Count > 0)
         {
             SecurityLpStatus = status,

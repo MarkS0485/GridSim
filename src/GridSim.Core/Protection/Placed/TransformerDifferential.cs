@@ -261,7 +261,13 @@ public static class TransformerDifferential
         int idx = d.Location.BranchIndex;
         Branch br = net.Model.Branches[idx];
         bool hvFrom = HvAtFrom(net.Model, br);
-        TryMatrices(s.VectorGroup, out Compensation mh, out Compensation ml);
+        // #1447: an unsupported vector group is not evaluated (the matrices would be identities: no compensation). A bound
+        // device never gets here with one (Check refuses it); a direct call with a raw device does.
+        if (!TryMatrices(s.VectorGroup, out Compensation mh, out Compensation ml))
+        {
+            reason = $"vector group '{s.VectorGroup}' is not supported (supported: {SupportedGroups})";
+            return null;
+        }
         (int Branch, bool FromEnd) hvAt = s.HvCt is { } hc ? (hc.BranchIndex, hc.AtFromEnd) : (idx, hvFrom);
         (int Branch, bool FromEnd) lvAt = s.LvCt is { } lc ? (lc.BranchIndex, lc.AtFromEnd) : (idx, !hvFrom);
         if (!SideCurrents(fault, net, hvAt.Branch, hvAt.FromEnd, s.RatedMva, out Complex ha, out Complex hb, out Complex hcc, out reason)) return null;

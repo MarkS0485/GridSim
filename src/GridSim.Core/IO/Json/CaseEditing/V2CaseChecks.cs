@@ -16,6 +16,10 @@ namespace GridSim.Core.IO.Json.CaseEditing;
 /// <item>each ZIP triple sums to 1 within <see cref="JsonGridLoader.ZipSumTolerance"/>, as the v1 loader requires;</item>
 /// <item>Phase 5b (2026-10-20): when the manifest lists asset overlay files, each exists inside the case folder and the
 /// set passes <see cref="Overlay.V2AssetChecker"/> against the case, every problem listed.</item>
+/// <item>#325: the motor and fault-sequence arrays resolve as the v2 loader resolves them: a motor's bus exists; a
+/// <c>lineWindings</c> or <c>zeroSequenceMutuals</c> line and a <c>machineZeroSequence</c> generator name exactly one
+/// line (of the lines arrays) or generator; no line carries two <c>lineWindings</c> entries and no generator two
+/// <c>machineZeroSequence</c> entries.</item>
 /// </list>
 /// Warnings (the v1 loader only warns about these, or silently skips them): an OLTC naming no branch, a boundary
 /// branch or protection target naming no branch.
@@ -79,6 +83,38 @@ internal static class V2CaseChecks
         foreach ((string name, int count) in boundaryNames.Where(kv => kv.Value > 1).OrderBy(kv => kv.Key, StringComparer.Ordinal))
             errors.Add(new SaveProblem("case", "", $"{count.ToString(CultureInfo.InvariantCulture)} boundaries are named '{name}'; boundary names must be unique."));
 
+        // #325: the motor and fault-sequence arrays (carried as text, not editor sections), as the v2 loader resolves them.
+        var wound = new Dictionary<string, int>(StringComparer.Ordinal);
+        var earthed = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (ReferenceIndex.SequenceRef x in ReferenceIndex.V2SequenceRefs(s))
+        {
+            StringComparer cmp = x.Document.KeyComparer;
+            string at = x.Record.Pointer + "/" + x.Field;
+            switch (x.Target)
+            {
+                case ReferenceIndex.SequenceTarget.Bus:
+                    if (RecordRead.Int(x.Entry, x.Field, cmp) is int bus && !ix.Buses.ContainsKey(bus))
+                        errors.Add(new SaveProblem(x.Document.FileName, at, $"bus {bus.ToString(CultureInfo.InvariantCulture)} does not exist in any network file of the case."));
+                    break;
+                case ReferenceIndex.SequenceTarget.Line:
+                    if (RecordRead.Str(x.Entry, x.Field, cmp) is string line)
+                    {
+                        if (NamesOne(ix.LineNameCounts, line, "line") is string problem) errors.Add(new SaveProblem(x.Document.FileName, at, problem));
+                        else if (x.Field == "line" && (wound[line] = wound.GetValueOrDefault(line) + 1) == 2)
+                            errors.Add(new SaveProblem(x.Document.FileName, at, $"line '{line}' is named by more than one lineWindings entry."));
+                    }
+                    break;
+                case ReferenceIndex.SequenceTarget.Generator:
+                    if (RecordRead.Str(x.Entry, x.Field, cmp) is string gen)
+                    {
+                        if (NamesOne(ix.GeneratorNameCounts, gen, "generator") is string problem) errors.Add(new SaveProblem(x.Document.FileName, at, problem));
+                        else if ((earthed[gen] = earthed.GetValueOrDefault(gen) + 1) == 2)
+                            errors.Add(new SaveProblem(x.Document.FileName, at, $"generator '{gen}' is named by more than one machineZeroSequence entry."));
+                    }
+                    break;
+            }
+        }
+
         // Names that resolve to no branch: warnings, as in v1.
         foreach (RecordCollection c in s.Collections.Where(c => c.Role is CaseRoles.Oltcs or CaseRoles.Boundaries or CaseRoles.Protections))
         {
@@ -129,6 +165,15 @@ internal static class V2CaseChecks
             s.Documents.Where(d => d.SchemaFile == CaseSession.V2NetworkSchema && d.Exists).Select(d => d.Text.ToElement()));
         foreach (Schema.SchemaError e in Overlay.V2AssetChecker.Check(documents, BundledSchemas.V2Validate, BundledSchemas.OverlayKinds(), targets))
             errors.Add(new SaveProblem(e.File ?? "case", e.Pointer, e.Message));
+    }
+
+    // #325: the v2 loader's rule for a name in a sequence entry: it names exactly one element (its words).
+    private static string? NamesOne(IReadOnlyDictionary<string, int> counts, string name, string what)
+    {
+        int n = counts.GetValueOrDefault(name);
+        if (n == 0) return $"there is no {what} named '{name}' in the case's {what}s.";
+        if (n > 1) return $"{n.ToString(CultureInfo.InvariantCulture)} {what}s are named '{name}'; the entry must name exactly one. Give each a unique name.";
+        return null;
     }
 
     private static void CheckZip(CaseDocument d, string pointer, JsonSourceNode zip, string a, string b, string c, List<SaveProblem> errors)

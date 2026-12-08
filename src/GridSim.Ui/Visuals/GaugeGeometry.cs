@@ -72,8 +72,8 @@ public sealed class GaugeScene
 ///
 /// <para>This is the arithmetic of the WPF <c>Visuals/Gauge.cs</c> <c>OnRender</c>, moved here operation for operation
 /// so the WPF control and the Avalonia control draw from the same numbers: every point, radius, fraction and label is
-/// computed by the same expressions in the same order, so the WPF pixels are unchanged. <c>UiVisualsParityTests</c>
-/// pins this against a verbatim copy of the old WPF code, bit for bit.</para>
+/// computed by the same expressions in the same order, so the WPF pixels are unchanged. <c>UiVisualsParityTests</c> (retired with WPF, 2026-12-01)
+/// pinned this against a verbatim copy of the old WPF code, bit for bit.</para>
 ///
 /// <para>The angles use <see cref="Math.Cos"/> and <see cref="Math.Sin"/>, as the WPF gauge always did. This is
 /// cosmetic screen layout, not a solved number, and this project is not on the deterministic-maths guard's list (the

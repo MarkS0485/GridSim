@@ -258,6 +258,24 @@ public sealed record ReportTemplate(string Title, string? ResultSha256, IReadOnl
                         w.WriteString("xLabel", p.Value.TryGetProperty("xLabel", out JsonElement xl) ? xl.GetString() : "");
                         w.WriteString("yLabel", p.Value.TryGetProperty("yLabel", out JsonElement yl) ? yl.GetString() : "");
                         w.WriteEndObject();
+                        // #1344: every further series gets its own plot block (titled with its name), so a multi-series result
+                        // no longer reports only its first line. A single-series plot writes exactly the one block it did.
+                        if (p.Value.TryGetProperty("series", out JsonElement series) && series.ValueKind == JsonValueKind.Array)
+                            for (int si = 1; si < series.GetArrayLength(); si++)
+                            {
+                                JsonElement s = series[si];
+                                string name = s.ValueKind == JsonValueKind.Object && s.TryGetProperty("name", out JsonElement sn) && sn.ValueKind == JsonValueKind.String
+                                    ? sn.GetString()! : "series " + si.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                string seriesAt = "/plots/" + Esc(p.Name) + "/series/" + si.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                w.WriteStartObject();
+                                w.WriteString("type", "plot");
+                                w.WriteString("title", title + " (" + name + ")");
+                                w.WriteString("x", seriesAt + "/x");
+                                w.WriteString("y", seriesAt + "/y");
+                                w.WriteString("xLabel", p.Value.TryGetProperty("xLabel", out JsonElement xl2) ? xl2.GetString() : "");
+                                w.WriteString("yLabel", p.Value.TryGetProperty("yLabel", out JsonElement yl2) ? yl2.GetString() : "");
+                                w.WriteEndObject();
+                            }
                     });
                 }
             w.WriteEndArray();

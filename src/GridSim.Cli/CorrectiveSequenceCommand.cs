@@ -54,7 +54,7 @@ internal static class CorrectiveSequenceCommand
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
@@ -87,7 +87,7 @@ internal static class CorrectiveSequenceCommand
             string? output = arguments.Count == 4 ? System.IO.Path.GetFullPath(arguments[3]) : null;
             if (output is not null && (File.Exists(output) || Directory.Exists(output)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] bytes = File.ReadAllBytes(input);
+            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
             using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes))) CheckDuplicates(document.RootElement);
             Request request = JsonSerializer.Deserialize<Request>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, Json)
                 ?? throw new InvalidDataException("Study is null.");
@@ -107,7 +107,7 @@ internal static class CorrectiveSequenceCommand
             string loadPolicy = "Incumbent built-in loader";
             if (request.Case.Path is string relative)
             {
-                string path = System.IO.Path.GetFullPath(relative, System.IO.Path.GetDirectoryName(input)!);
+                string path = GridSim.Core.Security.SideFile.Resolve(relative, System.IO.Path.GetDirectoryName(input)!, "case.path");
                 bool native = Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
                 files = Inputs(path, root);
                 loadPolicy = native ? "Native dispatch suppressed" : "Incumbent file loader";

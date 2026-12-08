@@ -200,6 +200,11 @@ public sealed class DenseComplexLuSolver : IComplexLinearSolver
         var a = new Complex[n * n];
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++) a[i * n + j] = aIn[i, j];
+        // GR-1035: the right-hand side must hold exactly n entries. A longer one used to be cut silently to its first
+        // n values (a solution of a different system); a shorter one failed part-way with an incidental index error.
+        ArgumentNullException.ThrowIfNull(bIn);
+        if (bIn.Length != n)
+            throw new ArgumentException($"Dense complex LU: b holds {bIn.Length} entries; the system has {n} unknowns.", nameof(bIn));
         var b = (Complex[])bIn.Clone();
 
         // Scale-invariant near-singular floor (the shared NumericTolerances.RelativePivotFloor, as the real
@@ -278,6 +283,9 @@ public sealed class DenseComplexLu
     {
         int n = _n;
         Complex[] a = _a;
+        ArgumentNullException.ThrowIfNull(bIn);
+        if (bIn.Length != n)   // GR-1035: exactly n entries (a longer b was cut silently)
+            throw new ArgumentException($"Dense complex LU: b holds {bIn.Length} entries; the system has {n} unknowns.", nameof(bIn));
         var b = (Complex[])bIn.Clone();
         for (int col = 0; col < n; col++)
         {
@@ -467,6 +475,32 @@ public sealed class SparseComplexBiCgStabSolver : IComplexLinearSolver
 
     public Complex[]? Solve(ComplexCsr a, Complex[] b)
     {
+        Complex[]? x = SolveCore(a, b, out bool overflowed);
+        if (x is not null || !overflowed) return x;
+        // #1038 (rule 5): the overflow branch. Only a solve that FAILED after a non-finite scalar (||b||, rho, (rhat, v),
+        // (t, t), omega or ||r|| overflowed) comes here: it is solved again with b scaled by a power of two (exact) so its
+        // largest component is in [1, 2), and x scaled back. BiCGSTAB is equivariant under an exact scaling of b, so this
+        // is the arithmetic the unscaled solve would have done had it not overflowed. Every other solve returns above with
+        // the bits it always had.
+        double maxAbs = 0.0;
+        foreach (Complex c in b)
+        {
+            if (!double.IsFinite(c.Real) || !double.IsFinite(c.Imaginary)) return null;
+            maxAbs = Math.Max(maxAbs, Math.Max(Math.Abs(c.Real), Math.Abs(c.Imaginary)));
+        }
+        if (maxAbs == 0.0) return null;
+        int e = Math.ILogB(maxAbs);
+        var bs = new Complex[b.Length];
+        for (int i = 0; i < b.Length; i++) bs[i] = new Complex(Math.ScaleB(b[i].Real, -e), Math.ScaleB(b[i].Imaginary, -e));
+        Complex[]? y = SolveCore(a, bs, out _);
+        if (y is null) return null;
+        for (int i = 0; i < y.Length; i++) y[i] = new Complex(Math.ScaleB(y[i].Real, e), Math.ScaleB(y[i].Imaginary, e));
+        return Finite(y);
+    }
+
+    private Complex[]? SolveCore(ComplexCsr a, Complex[] b, out bool overflowed)
+    {
+        overflowed = false;
         int n = a.N;
         if (n == 0) return Array.Empty<Complex>();
         int maxIter = _maxIter > 0 ? _maxIter : NumericTolerances.DefaultKrylovMaxIterations(n);
@@ -505,12 +539,14 @@ public sealed class SparseComplexBiCgStabSolver : IComplexLinearSolver
         double bnorm = Norm(b);
         // GR-448: x = 0 only for an exactly zero b; a non-zero b whose norm underflows to 0 is a failure (null).
         if (bnorm == 0.0) return Array.TrueForAll(b, bi => bi == Complex.Zero) ? x : null;
+        if (!double.IsFinite(bnorm)) overflowed = true;   // #1038: read only; the arithmetic below is unchanged
 
         Complex rho = Complex.One, alpha = Complex.One, omega = Complex.One;
 
         for (int it = 0; it < maxIter; it++)
         {
             Complex rhoNew = Dot(rhat, r);      // conjugated inner product (rhat, r)
+            if (!IsFinite(rhoNew)) overflowed = true;
             if (rhoNew.Magnitude < NumericTolerances.UnderflowGuard || Complex.IsNaN(rhoNew)) return null;
 
             Complex beta = (rhoNew / rho) * (alpha / omega);
@@ -520,6 +556,7 @@ public sealed class SparseComplexBiCgStabSolver : IComplexLinearSolver
             Mv(ph, v);
 
             Complex rhatV = Dot(rhat, v);
+            if (!IsFinite(rhatV)) overflowed = true;
             if (rhatV == Complex.Zero || Complex.IsNaN(rhatV)) return null;
             alpha = rhoNew / rhatV;
 
@@ -535,11 +572,13 @@ public sealed class SparseComplexBiCgStabSolver : IComplexLinearSolver
 
             Complex tt = Dot(t, t);
             omega = tt == Complex.Zero ? Complex.Zero : Dot(t, s) / tt;
+            if (!IsFinite(tt) || !IsFinite(omega)) overflowed = true;
 
             for (int i = 0; i < n; i++) { x[i] += alpha * ph[i] + omega * sh[i]; r[i] = s[i] - omega * t[i]; }
             rho = rhoNew;
 
             double rnorm = Norm(r);
+            if (!double.IsFinite(rnorm)) overflowed = true;
             if (double.IsNaN(rnorm)) return null;
             if (rnorm / bnorm < _tol) return TrueResidualMeets(x, t) ? Finite(x) : null;
             if (omega == Complex.Zero) return null;
@@ -578,6 +617,8 @@ public sealed class SparseComplexBiCgStabSolver : IComplexLinearSolver
         for (int i = 0; i < a.Length; i++) s += a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary;
         return Math.Sqrt(s);
     }
+
+    private static bool IsFinite(Complex c) => double.IsFinite(c.Real) && double.IsFinite(c.Imaginary);
 
     private static Complex[]? Finite(Complex[] x)
     {

@@ -43,7 +43,9 @@ public sealed class GeographyData
 
     private GeographyData(List<Region> dno, List<Region> gsp, List<AssetMarker> assets)
     {
-        Dno = dno; Gsp = gsp; Assets = assets;
+        // #609: read-only wrappers over the parsed lists, so a caller cannot cast them back, add a marker and leave
+        // MaxAssetMw stale. (The region rings stay arrays: their element type is public API the map and tests use.)
+        Dno = dno.AsReadOnly(); Gsp = gsp.AsReadOnly(); Assets = assets.AsReadOnly();
         double mx = 1;
         foreach (AssetMarker a in assets) if (a.Mw > mx) mx = a.Mw;
         MaxAssetMw = mx;

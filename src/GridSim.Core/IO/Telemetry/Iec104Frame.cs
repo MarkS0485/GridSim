@@ -104,6 +104,9 @@ public static class Iec104Frame
                 apdu.Asdu.CopyTo(b, 6);
                 break;
             case Iec104Format.S:
+                // #344 io3-016: N(R) is 15-bit here too (GR-654 guarded only the I branch).
+                if ((uint)apdu.RecvSeq > 32767)
+                    throw new ArgumentOutOfRangeException(nameof(apdu), $"IEC 104 sequence numbers must be 0..32767 (N(R) {apdu.RecvSeq}).");
                 b[2] = 0x01;
                 b[4] = (byte)((apdu.RecvSeq << 1) & 0xFE);
                 b[5] = (byte)((apdu.RecvSeq >> 7) & 0xFF);

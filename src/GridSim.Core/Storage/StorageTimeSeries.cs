@@ -10,8 +10,12 @@ namespace GridSim.Core.Storage;
 
 /// <summary>A storage plant in a time-series run: where it connects, its AC rating, the chemistry pack behind
 /// its converter, and the dispatch policy that decides what it is asked to do.</summary>
+/// <param name="ChargeConverterEfficiency">D4 (#1025): the converter's charge-path efficiency (AC to DC). Null (the
+/// default) is <paramref name="ConverterEfficiency"/>, the one efficiency both directions used before, so an existing site
+/// runs bit for bit as before.</param>
 public sealed record StorageSite(
-    string Name, int Bus, double RatedMw, PackModel Pack, IStorageDispatchPolicy Policy, double ConverterEfficiency = 0.98);
+    string Name, int Bus, double RatedMw, PackModel Pack, IStorageDispatchPolicy Policy, double ConverterEfficiency = 0.98,
+    double? ChargeConverterEfficiency = null);
 
 /// <summary>The time axis of a run: step count and length, the demand multiplier and (optionally) the energy
 /// price per step, the clock at step 0, and how many chemistry substeps each network step is split into.</summary>

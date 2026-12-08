@@ -68,6 +68,9 @@ public static class ModalAnalysis
 
     public static ModalResult Analyze(SmallSignalModel model, double rhpTol = DefaultRhpTolerance)
     {
+        // #542: NaN or +inf would count no mode as unstable, a negative value a stable one; the threshold is finite and >= 0.
+        if (!(rhpTol >= 0.0) || !double.IsFinite(rhpTol))
+            throw new ArgumentOutOfRangeException(nameof(rhpTol), rhpTol, "The right-half-plane threshold must be a finite number of 0 or more.");
         double[,] a = model.A;
         int n = model.Order;
 

@@ -92,6 +92,12 @@ public static class PhysicsLaws
     private static PhysicsLawReport AuditCore(GridModel model, PowerFlowResult result, double tolMva,
         SynchronismSample? synchronism, SpecifiedInjections? specified)
     {
+        // #510 (D7): a state of a model with coupled devices (HVDC links, FACTS devices, static var compensators, induction
+        // machines) was solved on the AC network the coupling built, each device materialised as the loads, sources and
+        // susceptances it settled at (a compensator at its limit is Bmax, not its initial B). The laws are checked on that
+        // network, so a device's valid contribution is not scored as a missing injection; the original model alone left
+        // every device out (a limited SVC read as a law 8 violation of exactly its reactive output). Same buses, in order.
+        if (result.DeviceAcModel is { } solvedAc && model.HasCoupledDevices && SameBusIds(solvedAc, model)) model = solvedAc;
         double baseMva = model.BaseMva;
 
         // Solved bus voltage phasors and specified injections, keyed by bus id.
@@ -444,6 +450,14 @@ public static class PhysicsLaws
     /// snapshot (NotApplicable); a dynamics run is scored on a real residual: how close the rotor-angle
     /// spread came to the pole-slip limit and the frequency excursion to its band. The residual is the
     /// larger of the two normalised margins, so &lt; 1 means synchronism held with headroom.</summary>
+    // #510: the device-materialised AC model is used only when it has exactly the model's buses, in order.
+    private static bool SameBusIds(GridModel a, GridModel b)
+    {
+        if (a.Buses.Count != b.Buses.Count || a.BaseMva != b.BaseMva) return false;
+        for (int i = 0; i < a.Buses.Count; i++) if (a.Buses[i].Id != b.Buses[i].Id) return false;
+        return true;
+    }
+
     private static LawResult SynchronismLaw(GridModel model, SynchronismSample? sample, double tolMva)
     {
         // D-DOC-188 (October 2026): say plainly that the law was NOT SCORED: a power flow is a steady-state snapshot

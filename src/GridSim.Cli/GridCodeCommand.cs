@@ -57,7 +57,7 @@ internal static class GridCodeCommand
             if (outFull is not null && (File.Exists(outFull) || Directory.Exists(outFull)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
             string studyPath = Path.GetFullPath(input);
-            byte[] bytes = File.ReadAllBytes(studyPath);
+            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(studyPath);
             string dir = Path.GetDirectoryName(studyPath)!;
             using JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes));
             JsonElement r = doc.RootElement;
@@ -68,20 +68,31 @@ internal static class GridCodeCommand
             string label = Str(r, "label");
             if (string.IsNullOrWhiteSpace(label)) throw new InvalidDataException("label must not be empty.");
 
-            string casePath = Path.GetFullPath(Str(r, "case"), dir);
-            GridModel model = load(casePath);
+            // #306: the case is bound as in the other study documents. "case" is a path (as before) or { "path", "sha256" };
+            // with a sha256 the case's identity must match it ("Case SHA256 mismatch. Resolved identity: ..."), and either
+            // way the identity is recorded in the result's provenance as caseSha256, so a result names its network.
+            (string caseRel, string? caseSha) = Bound(r, "case");
+            string casePath = GridSim.Core.Security.SideFile.Resolve(caseRel, dir, "case");
+            (GridModel model, string caseIdentity) = LoadBound(casePath, caseSha, load, root);
             IReadOnlyList<SubtransientInit.MachineData>? data = null;
             string? dynName = null;
             byte[]? dynBytes = null;
             MachineDynamicsSet? dynSet = null;
-            if (r.TryGetProperty("dynData", out JsonElement dd))
+            if (r.TryGetProperty("dynData", out _))
             {
-                string dynPath = Path.GetFullPath(Str(dd, "dynData"), dir);
+                (string dynRel, string? dynSha) = Bound(r, "dynData");
+                string dynPath = GridSim.Core.Security.SideFile.Resolve(dynRel, dir, "dynData");
                 string schemas = Gated.FindV2Schemas(root) ?? throw new InvalidDataException("grid-code: dynData needs the v2 schemas (schemas/v2 beside the program or above it), and none was found.");
-                dynBytes = File.ReadAllBytes(dynPath);
+                dynBytes = GridSim.Core.Security.SideFile.ReadAllBytes(dynPath, GridSim.Core.Security.SideFile.CaseMaxBytes, "dynData");
                 dynName = Path.GetFileName(dynPath);
+                string dynIdentity = SpecialistStudyCli.Hash(dynBytes);
+                if (dynSha is not null && !string.Equals(dynSha, dynIdentity, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("dynData SHA256 mismatch. Resolved identity: " + dynIdentity);
                 MachineDynamicsSet dyn = dynPath.EndsWith(".dyr", StringComparison.OrdinalIgnoreCase)
                     ? Gated.PsseDynamics(dynPath, schemas, model) : MachineDynamicsLoader.Load(dynPath, schemas, model);
+                // The loader reads the file itself: the bytes it read must be the bytes hashed (and checked) above.
+                if (SpecialistStudyCli.Hash(GridSim.Core.Security.SideFile.ReadAllBytes(dynPath, GridSim.Core.Security.SideFile.CaseMaxBytes, "dynData")) != dynIdentity)
+                    throw new IOException("grid-code: the dynData file changed while it was loaded; run it again.");
                 data = MachineData(model, dyn);
                 dynSet = dyn;
             }
@@ -122,13 +133,14 @@ internal static class GridCodeCommand
             {
                 new("studySha256", SpecialistStudyCli.Hash(bytes)),
                 new("case", Path.GetFileName(casePath)),
+                new("caseSha256", caseIdentity),
                 new("requirementsSha256", SpecialistStudyCli.Hash(GridCodeRequirements.Bytes(result.Requirements.Id))),
                 new("engine", GridSim.Core.BuildInfo.InformationalVersion),
             };
             // RC5 WP22: the extension requirements' hash, only when an extension check ran (other results are unchanged).
             if (request.Checks.Any(c => ExtCheckIds.Contains(c.Id, StringComparer.Ordinal)))
                 provenance.Insert(provenance.Count - 1, new("requirementsExtSha256", SpecialistStudyCli.Hash(GridCodeExtRequirements.Bytes(GridCodeExtRequirements.GbId))));
-            if (dynName is not null) provenance.Insert(2, new("dynData", dynName + " sha256 " + SpecialistStudyCli.Hash(dynBytes!)));
+            if (dynName is not null) provenance.Insert(3, new("dynData", dynName + " sha256 " + SpecialistStudyCli.Hash(dynBytes!)));
             string json = GridCodeStudy.Write(result, provenance);
             if (outFull is not null)
             {
@@ -316,6 +328,51 @@ internal static class GridCodeCommand
                     throw new InvalidDataException($"{w}.kind must be generatorTrip or loadStep.");
             }
         }).ToArray();
+
+    // ------------------------------------------------------------------------------------------------ case identity
+
+    /// <summary>#306: a side file named by a path string, or by <c>{ "path", "sha256" }</c> (the identity block of the
+    /// other study documents) which binds it to its exact content. Returns the path and the declared SHA-256 (null for a
+    /// plain path).</summary>
+    private static (string Path, string? Sha256) Bound(JsonElement r, string key)
+    {
+        JsonElement v = r.GetProperty(key);
+        if (v.ValueKind == JsonValueKind.String) return (v.GetString()!, null);
+        if (v.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{key} must be a path (a string) or an object {{ \"path\", \"sha256\" }}.");
+        Keys(v, key, new[] { "path", "sha256" }, Array.Empty<string>());
+        if (v.GetProperty("path").ValueKind != JsonValueKind.String) throw new InvalidDataException($"{key}.path must be a string.");
+        JsonElement s = v.GetProperty("sha256");
+        string? sha = s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+        if (sha is null || sha.Length != 64 || !sha.All(Uri.IsHexDigit))
+            throw new InvalidDataException($"{key}.sha256 must be 64 hexadecimal digits (the SHA-256 of the file).");
+        return (v.GetProperty("path").GetString()!, sha);
+    }
+
+    /// <summary>#306: load the case and resolve its identity as transmission-security does: a single case file is the
+    /// SHA-256 of its bytes; a case folder or a .json case is the SHA-256 of its consumed-file list (each file with its
+    /// SHA-256, <see cref="CaseIdentity"/>), checked again after the load; a name the loader resolves itself (a built-in or
+    /// shipped case) is the SHA-256 of the build identity and the serialised model. A declared SHA-256 must match it.</summary>
+    private static (GridModel Model, string Identity) LoadBound(string casePath, string? declared, Func<string, GridModel> load, string root)
+    {
+        if (!File.Exists(casePath) && !Directory.Exists(casePath))
+        {
+            GridModel builtIn = load(casePath);
+            string id = SpecialistStudyCli.Hash(Encoding.UTF8.GetBytes(GridSim.Core.BuildInfo.InformationalVersion + "\n" +
+                JsonSerializer.Serialize(builtIn, SpecialistStudyCli.ModelJson)));
+            if (declared is not null) TransmissionSecurityCommand.RequireIdentity(declared, id);
+            return (builtIn, id);
+        }
+        List<TransmissionSecurityCommand.InputFile> files = TransmissionSecurityCommand.Inputs(casePath, root);
+        string identity = Directory.Exists(casePath) || casePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            ? SpecialistStudyCli.Hash(Encoding.UTF8.GetBytes(string.Concat(files.Select(f => f.Path + "\t" + f.Sha256 + "\n"))))
+            : files.Single().Sha256;
+        if (declared is not null) TransmissionSecurityCommand.RequireIdentity(declared, identity);
+        GridModel model = load(casePath);
+        if (!files.SequenceEqual(TransmissionSecurityCommand.Inputs(casePath, root)))
+            throw new IOException("grid-code: the case changed while it was loaded; run it again.");
+        return (model, identity);
+    }
 
     // ------------------------------------------------------------------------------------------------ strict JSON
 

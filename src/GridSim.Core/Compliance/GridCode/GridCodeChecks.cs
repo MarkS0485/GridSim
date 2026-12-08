@@ -103,6 +103,24 @@ public static class GridCodeChecks
 
     private static string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
+    // #560 / #797: the unit's own converter trace. One trace at its bus is the unit's (the RMS study aggregates a bus's plain
+    // converter units into one trace, as the checks document). With several traces at the bus (a WECC, FACTS or IEC unit has
+    // its own) the unit's is the one carrying its name; when none or more than one does, the check is NOT EVALUATED instead
+    // of grading the first trace, which may be another unit's.
+    private const string AmbiguousTrace = "the unit's bus carries several converter traces and none is the unit's own by name, so its response cannot be told apart";
+
+    internal static RmsConverterTrace? OwnConverterTrace(IReadOnlyList<RmsConverterTrace>? traces, Generator gen, out bool ambiguous)
+    {
+        ambiguous = false;
+        RmsConverterTrace[] atBus = traces?.Where(c => c.Bus == gen.Bus).ToArray() ?? Array.Empty<RmsConverterTrace>();
+        if (atBus.Length <= 1) return atBus.Length == 1 ? atBus[0] : null;
+        string own = gen.Name ?? $"converter@bus {gen.Bus}";
+        RmsConverterTrace[] named = atBus.Where(c => string.Equals(c.Name, own, StringComparison.Ordinal)).ToArray();
+        if (named.Length == 1) return named[0];
+        ambiguous = true;
+        return null;
+    }
+
     private static GridCodeCheckResult NotEvaluated(string id, string clause, string reason, string unit = "") =>
         new(id, clause, RuleOutcome.NotEvaluated, null, null, null, unit, reason);
 
@@ -143,6 +161,11 @@ public static class GridCodeChecks
     public static IReadOnlyList<GridCodeCheckResult> RocofSettings(double limitHzPerSecond, double windowSeconds, string clause, IReadOnlyList<GridCodeRelayStage> stages)
     {
         ArgumentNullException.ThrowIfNull(stages);
+        // #1355: the study path checks these; a direct caller with a negative limit got a positive margin (a PASS).
+        if (!(limitHzPerSecond > 0.0) || !double.IsFinite(limitHzPerSecond))
+            throw new ArgumentOutOfRangeException(nameof(limitHzPerSecond), limitHzPerSecond, "The RoCoF withstand must be positive and finite.");
+        if (!(windowSeconds > 0.0) || !double.IsFinite(windowSeconds))
+            throw new ArgumentOutOfRangeException(nameof(windowSeconds), windowSeconds, "The measurement window must be positive and finite.");
         const string id = "rocof-settings";
         var list = new List<GridCodeCheckResult>();
         foreach (GridCodeRelayStage s in stages.Where(s => s.Function == "81R"))
@@ -413,6 +436,13 @@ public static class GridCodeChecks
             return new GridCodeCheckResult(id, p.Clause, RuleOutcome.NotEvaluated, vAt, uAt, m, "pu",
                 "the voltage at the PCC went below the line after clearing: the run is more severe than the requirement there, so compliance is not shown")
             { Status = "NOT DEMONSTRATED", AtSeconds = atP, Notes = notes };
+        // #559: a PASS needs the whole recovery window. A run that ends before Trec3 + the post-Trec3 window (to within one
+        // step) has not shown the voltage recover along the line, so it is not evaluated rather than passed on the fault
+        // period alone. (Only a would-be PASS is affected: every verdict above stands on the samples it found.)
+        if (times[^1] - run.Fault.AtSeconds < end - run.StepSeconds - 1e-9)
+            return new GridCodeCheckResult(id, p.Clause, RuleOutcome.NotEvaluated, vAt, uAt, m, "pu",
+                string.Create(CultureInfo.InvariantCulture, $"the run ends {R(times[^1] - run.Fault.AtSeconds)} s after fault inception, before the {R(end)} s the recovery window needs (Trec3 + {R(FrtWindowAfterTrec3Seconds)} s), so ride-through is not shown"))
+            { AtSeconds = at, Notes = notes };
         return new GridCodeCheckResult(id, p.Clause, RuleOutcome.Pass, vAt, uAt, m, "pu", why) { AtSeconds = at, Notes = notes };
     }
 
@@ -468,8 +498,9 @@ public static class GridCodeChecks
         if (preFault?.Problem is string problem)
             return new GridCodeCheckResult(id, clause, RuleOutcome.NotEvaluated, null, null, null, "pu", $"the pre-fault conditions of {preFault.Clause} are not met: {problem}")
             { Status = "NOT DEMONSTRATED", Notes = preFault.Notes };
-        RmsConverterTrace? trace = run.Observed.Result.Converters?.FirstOrDefault(c => c.Bus == gen.Bus);
+        RmsConverterTrace? trace = OwnConverterTrace(run.Observed.Result.Converters, gen, out bool ambiguous);   // #797
         IReadOnlyList<double> times = run.Observed.Buses.TimeSeconds;
+        if (ambiguous) return NotEvaluated(id, clause, AmbiguousTrace, "pu");
         if (trace is null) return NotEvaluated(id, clause, "no converter trace at the unit's bus", "pu");
         if (trace.ActivePowerPu.Count != times.Count)
             throw new InvalidOperationException("internal error: the converter trace and the bus voltage trace have different sample counts.");
@@ -641,7 +672,8 @@ public static class GridCodeChecks
             return NotEvaluated(id, clause, "network variant: a synchronous unit's electrical power is not in the RMS traces (use frequency injection)", "pu (system base)");
         RmsTransientStability.ObservedStudy obs = RmsTransientStability.StudyEventsObserved(model, pf, data, events, new[] { pccBus },
             stepSeconds: stepSeconds, durationSeconds: durationSeconds);
-        RmsConverterTrace? trace = obs.Result.Converters?.FirstOrDefault(c => c.Bus == gen.Bus);
+        RmsConverterTrace? trace = OwnConverterTrace(obs.Result.Converters, gen, out bool ambiguous);   // #560
+        if (ambiguous) return NotEvaluated(id, clause, "network variant: " + AmbiguousTrace, "pu (system base)");
         if (trace is null || trace.ActivePowerPu.Count == 0) return NotEvaluated(id, clause, "no converter trace at the unit's bus", "pu (system base)");
         var busTrace = new RmsBusTrace(obs.Buses.BusIds, obs.Buses.TimeSeconds, obs.Buses.AngleRad.ToArray());
         BusFrequencyResult meter = BusFrequencyMeter.Measure(busTrace, model.FrequencyHz, stepSeconds, events.Select(e => e.AtSeconds).ToArray());

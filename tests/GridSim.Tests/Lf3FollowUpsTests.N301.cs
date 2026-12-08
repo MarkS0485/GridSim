@@ -50,26 +50,13 @@ public sealed partial class Lf3FollowUpsTests
         Assert.Contains("FrequencyRiskPresenter.Rp1NotApplicableReason(NominalHz)", tab);
         Assert.Contains("<Rp1Tab Frame=\"_frame\" NominalHz=\"_session.NominalHz\" />",
             Src("src", "GridSim.Web", "Components", "Pages", "Dashboard.razor"));
-        // WPF: the view-model applies the model nominal every frame and the view binds both visibilities.
-        // Test retargeted 2026-10-20 (UI programme 1.6): src/GridSim.Wpf/Views/NesoRp1Vm.cs moved to
-        // src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs (the two visibilities became the bools IsPageVisible and
-        // IsNotApplicableVisible); the three model assertions are unchanged and the WPF XAML assertions are unchanged
-        // (it is still shipped and binds the same names). Strengthened: the WPF view-model must derive from the model and
-        // turn each bool back into the Visibility the XAML binds, and the Avalonia port of the view
-        // (src/GridSim.App/Tabs/NesoRp1View.axaml) must gate its reason card and its page body on the same two bools.
+        // Desktop: the model (src/GridSim.Ui/Tabs/NesoRp1/NesoRp1Model.cs) applies the model nominal every frame, and the
+        // view (src/GridSim.App/Tabs/NesoRp1View.axaml) gates its reason card and its page body on the two bools
+        // IsPageVisible and IsNotApplicableVisible.
         string vm = Src("src", "GridSim.Ui", "Tabs", "NesoRp1", "NesoRp1Model.cs");
         Assert.Contains("ApplyNominal(f.Model.FrequencyHz);", vm);
         Assert.Contains("FrequencyRiskPresenter.Rp1AppliesAt(nominalHz)", vm);
         Assert.Contains("FrequencyRiskPresenter.Rp1NotApplicableReason(nominalHz)", vm);
-        string adapter = Src("src", "GridSim.Wpf", "Views", "NesoRp1Vm.cs");
-        Assert.Contains("public sealed class NesoRp1Vm : NesoRp1Model", adapter);
-        Assert.Contains("public Visibility PageVisibility => IsPageVisible ? Visibility.Visible : Visibility.Collapsed;", adapter);
-        Assert.Contains("public Visibility NotApplicableVisibility => IsNotApplicableVisible ? Visibility.Visible : Visibility.Collapsed;", adapter);
-        Assert.Contains("[nameof(IsPageVisible)] = nameof(PageVisibility),", adapter);
-        Assert.Contains("[nameof(IsNotApplicableVisible)] = nameof(NotApplicableVisibility),", adapter);
-        string view = Src("src", "GridSim.Wpf", "Views", "NesoRp1View.xaml");
-        Assert.Contains("Visibility=\"{Binding NotApplicableVisibility}\"", view);
-        Assert.Contains("<Grid Grid.Row=\"1\" Visibility=\"{Binding PageVisibility}\">", view);
         string axaml = Src("src", "GridSim.App", "Tabs", "NesoRp1View.axaml");
         Assert.Contains("IsVisible=\"{Binding IsNotApplicableVisible}\"", axaml);
         // Retargeted 2.0.161: 2.0.113 put the page body in a ScrollViewer (PageBodyScroll) that now takes Grid.Row 1, so

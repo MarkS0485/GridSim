@@ -338,7 +338,7 @@ internal sealed class MeasurementModel
                 MeasurementKind.PFlowMw => FlowP(row, vm, va),
                 MeasurementKind.QFlowMvar => FlowQ(row, vm, va),
                 MeasurementKind.IMagPu => CurrentMag(row, vm, va),
-                MeasurementKind.IAngDeg => va[row.A] - DetMath.Atan2(FlowQ(row, vm, va), FlowP(row, vm, va)),
+                MeasurementKind.IAngDeg => CurrentAngle(r, row, vm, va),
                 _ => throw new InvalidOperationException($"Unhandled measurement kind {row.Kind}."),
             };
             // Angle kinds (VaDeg/IAngDeg, held in radians) live on a +/-pi branch cut: a PMU reports the
@@ -350,6 +350,20 @@ internal sealed class MeasurementModel
                 h = ZPu[r] - Math.IEEERemainder(ZPu[r] - h, 2.0 * Math.PI);
             hOut[r] = h;
         }
+    }
+
+    /// <summary>
+    /// Branch current angle at the measured end, ang(I) = Va_end - atan2(Q, P). #721: the angle of a zero current is
+    /// undefined (atan2(0, 0) evaluates to 0, which made h the end bus's angle, a constraint no measurement supports, e.g. on
+    /// an open branch, which is stamped with zero admittance). Below the zero-flow threshold the row predicts the measured
+    /// value itself, so its residual is 0, and <see cref="CurrentAngleRow"/> writes no Jacobian entry: the measurement adds
+    /// nothing to the fit at that state. Every branch carrying current gets exactly the old value.
+    /// </summary>
+    private double CurrentAngle(int r, Row row, double[] vm, double[] va)
+    {
+        double q = FlowQ(row, vm, va), p = FlowP(row, vm, va);
+        if (p * p + q * q <= ZeroFlowMagnitudeSquaredPu) return ZPu[r];
+        return va[row.A] - DetMath.Atan2(q, p);
     }
 
     /// <summary>Branch current magnitude at the measured end: |I| = |S|/|V| = sqrt(P^2 + Q^2) / Vm.</summary>
@@ -565,18 +579,15 @@ internal sealed class MeasurementModel
 
     /// <summary>The Jacobian row of ang(I) = Va_end - atan2(Q, P). d/dx = d(Va_end)/dx - (P dQ/dx - Q dP/dx)/(P^2+Q^2),
     /// where d(Va_end)/dx is 1 on the from-end angle column (absent at a slack). dP/dx, dQ/dx come from the exact
-    /// flow kernels. A branch carrying no flow has an undefined angle and contributes only the Va term.</summary>
+    /// flow kernels. A branch carrying no flow has an undefined angle: #721, its row is empty (it used to keep the Va term,
+    /// a unit constraint on the end bus's angle that no measurement supports).</summary>
     private void CurrentAngleRow<TSink>(TSink sink, int r, Row row, double[] vm, double[] va)
         where TSink : IJacobianSink
     {
         double p = FlowP(row, vm, va), q = FlowQ(row, vm, va);
         double s2 = p * p + q * q;
         int acA = _angleCol[row.A];
-        if (s2 <= ZeroFlowMagnitudeSquaredPu)
-        {
-            if (acA >= 0) sink.Set(r, acA, 1.0);
-            return;
-        }
+        if (s2 <= ZeroFlowMagnitudeSquaredPu) return;   // #721: no angle, no constraint (see CurrentAngle)
 
         var pPairs = new PairSink();
         FlowRow(pPairs, 0, row, real: true, vm, va);

@@ -78,19 +78,38 @@ internal static class ModalFullCommand
             }
 
             if (!Directory.Exists(modelsDir)) { Console.Error.WriteLine($"error: {verb}: --models directory '{modelsDir}' does not exist."); return CliExit.InputError; }
+            // #1372: the --models folder holds machines.json, not system.json, so the start-up classification did not protect
+            // it, and the shared result writer could replace the bindings or a model file this run reads. Every file in it is
+            // an input from here on.
+            CliFiles.DeclareInput(modelsDir);
             string bindPath = Path.Combine(modelsDir, "machines.json");
+            // #438: machines.json and every model file go through SideFile.Resolve before anything opens them, so a link
+            // in the --models folder to a network or device path is refused (OpenRead alone follows any link).
+            try { bindPath = GridSim.Core.Security.SideFile.Resolve("machines.json", modelsDir, "machines.json"); }
+            catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
             if (!File.Exists(bindPath)) { Console.Error.WriteLine($"error: {verb}: {bindPath} does not exist (the {FullMachineBindings.Format} binding of machines to data and models)."); return CliExit.InputError; }
 
             FullMachineBindings bindings;
             try
             {
-                bindings = FullMachineBindings.Parse(File.ReadAllBytes(bindPath), model, id => ResolveModel(modelsDir, id));
+                // #380 studies-016: machines.json and each model file are read under the side-file size limit.
+                bindings = FullMachineBindings.Parse(GridSim.Core.Security.SideFile.ReadAllBytes(bindPath, GridSim.Core.Security.SideFile.DocumentMaxBytes, "machines.json"),
+                    model, id => ResolveModel(modelsDir, id));
             }
             catch (FullBindingException ex) { Console.Error.WriteLine($"error: {verb}: {bindPath}: {ex.Message}"); return CliExit.InputError; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
+            // #370: any other refusal from the bindings reader or a model document it names (a JSON, format or argument fault) is an
+            // input error naming the file, never an internal error.
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or FormatException or ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                Console.Error.WriteLine($"error: {verb}: {bindPath} (or a model document it names) was refused: {ex.Message}");
+                return CliExit.InputError;
+            }
 
             PowerFlowResult pf = SolverBackend.Select(null).NewtonSolver(model).Solve(model);   // shared engine rule (CliEngineChoiceScan)
-            if (!pf.Converged) { Console.Error.WriteLine($"error: {verb}: the power flow did not converge."); return CliExit.InputError; }
+            // studies-008 (#370): a power flow that does not converge is the verdict code (3), as on qv-modal, harmonic-pf and
+            // the transient verbs (CliExit.Verdict); it was exit 1, the input-error code.
+            if (!pf.Converged) { Console.Error.WriteLine($"error: {verb}: the power flow did not converge."); return CliExit.Verdict; }
 
             FullSmallSignalModel fm;
             try { fm = FullModelAssembler.Assemble(model, pf, bindings.Specs); }
@@ -98,7 +117,17 @@ internal static class ModalFullCommand
             catch (InvalidOperationException ex) { Console.Error.WriteLine($"error: {verb}: {ex.Message}"); return CliExit.InputError; }
 
             var options = new FullModalOptions(region, count, denseLimit, gate, force);
-            FullModalResult r = FullModalAnalysis.Analyze(fm, options);
+            FullModalResult r;
+            // #370: the analysis is guarded like the assembly. An argument the analysis refuses is an input error (exit 1); an
+            // eigen solve that cannot finish (a singular shift, a non-finite step) is the verdict code (exit 3), as an
+            // unconverged Arnoldi run already is. Never an internal error.
+            try { r = FullModalAnalysis.Analyze(fm, options); }
+            catch (ArgumentException ex) { Console.Error.WriteLine($"error: {verb}: the modal analysis refused the assembled model: {ex.Message}"); return CliExit.InputError; }
+            catch (Exception ex) when (ex is SingularShiftException or InvalidOperationException or ArithmeticException)
+            {
+                Console.Error.WriteLine($"error: {verb}: the modal analysis could not be completed: {ex.Message}");
+                return CliExit.Verdict;
+            }
             return Report(verb, model, bindings, fm, r);
         }
         catch (UsageException ex)
@@ -119,8 +148,10 @@ internal static class ModalFullCommand
     private static byte[]? ResolveModel(string dir, string id)
     {
         if (id.Contains('/', StringComparison.Ordinal) || id.Contains('\\', StringComparison.Ordinal) || id.Contains("..", StringComparison.Ordinal)) return null;   // a name, never a path
-        string file = Path.Combine(dir, id + ".model.json");
-        if (File.Exists(file)) return File.ReadAllBytes(file);
+        // #307 cli-c-033: nor a drive-relative or rooted one ('C:x' made Path.Combine drop the --models folder on Windows).
+        if (id.Contains(':', StringComparison.Ordinal) || Path.IsPathRooted(id)) return null;
+        string file = GridSim.Core.Security.SideFile.Resolve(id + ".model.json", dir, id + ".model.json");   // #438
+        if (File.Exists(file)) return GridSim.Core.Security.SideFile.ReadAllBytes(file, GridSim.Core.Security.SideFile.DocumentMaxBytes, id + ".model.json");
         return UserModelLibrary.Ids.Contains(id, StringComparer.Ordinal) ? UserModelLibrary.Bytes(id) : null;
     }
 
@@ -146,15 +177,15 @@ internal static class ModalFullCommand
             if (shown++ >= 80) { Console.WriteLine($"  ... {r.Modes.Count - 80} more mode(s) in the result file."); break; }
             string kind = m.Mode.IsOscillatory ? "oscillatory" : "real";
             string top = m.ParticipationAvailable ? TopStates(m, r.States, 3) : "participation unavailable";
-            Console.WriteLine($"{m.Mode.Eigenvalue.Real,14:F4}{m.Mode.Eigenvalue.Imaginary,15:F4}{m.Mode.FrequencyHz,10:F4}{m.Mode.DampingRatio,10:F4}  {(m.InRightHalfPlane ? "yes" : "no"),3}  {m.RelativeResidual,9:E1}  {kind}; {top}");
+            Console.WriteLine(string.Create(Inv, $"{m.Mode.Eigenvalue.Real,14:F4}{m.Mode.Eigenvalue.Imaginary,15:F4}{m.Mode.FrequencyHz,10:F4}{m.Mode.DampingRatio,10:F4}  {(m.InRightHalfPlane ? "yes" : "no"),3}  {m.RelativeResidual,9:E1}  {kind}; {top}"));
         }
         Console.WriteLine();
         FullMode? dominant = r.Modes.FirstOrDefault(m => m.Mode.IsOscillatory);
         if (dominant is not null)
-            Console.WriteLine($"Least-damped oscillatory mode listed: {dominant.Mode.FrequencyHz:F3} Hz, zeta = {dominant.Mode.DampingRatio:F4}" + (dominant.Mode.DampingRatio < 0 ? "  (UNSTABLE)" : dominant.Mode.DampingRatio < 0.05 ? "  (poorly damped)" : ""));
+            Console.WriteLine(string.Create(Inv, $"Least-damped oscillatory mode listed: {dominant.Mode.FrequencyHz:F3} Hz, zeta = {dominant.Mode.DampingRatio:F4}") + (dominant.Mode.DampingRatio < 0 ? "  (UNSTABLE)" : dominant.Mode.DampingRatio < 0.05 ? "  (poorly damped)" : ""));
         Console.WriteLine($"Right-half-plane eigenvalues listed: {r.RhpCount}");
         Console.WriteLine($"Minimum oscillatory damping ratio listed: {(double.IsNaN(r.MinDampingRatio) ? "n/a" : r.MinDampingRatio.ToString("F4", Inv))}");
-        Console.WriteLine($"Largest relative residual ||A v - lambda v|| / ||A||_1: {r.MaxRelativeResidual:E2} (gate {r.ResidualGate:E1})");
+        Console.WriteLine(string.Create(Inv, $"Largest relative residual ||A v - lambda v|| / ||A||_1: {r.MaxRelativeResidual:E2} (gate {r.ResidualGate:E1})"));
         foreach (NotLinearisedController nl in r.NotLinearised)
             Console.WriteLine($"NOT LINEARISED: bus {nl.Bus} {nl.Controller}: {nl.Reason}");
         Console.WriteLine("Comparator: PowerFactory modal analysis comparison is COMPARATOR-UNVERIFIED; no parity with any paid tool is claimed.");
@@ -190,5 +221,5 @@ internal static class ModalFullCommand
 
     private static string TopStates(FullMode m, IReadOnlyList<FullStateLabel> states, int take)
         => string.Join(", ", Enumerable.Range(0, states.Count).OrderByDescending(k => m.Mode.ParticipationByState[k]).ThenBy(k => k).Take(take)
-            .Where(k => m.Mode.ParticipationByState[k] > 1e-6).Select(k => $"{states[k].Name} {100.0 * m.Mode.ParticipationByState[k]:F1}%"));
+            .Where(k => m.Mode.ParticipationByState[k] > 1e-6).Select(k => string.Create(Inv, $"{states[k].Name} {100.0 * m.Mode.ParticipationByState[k]:F1}%")));
 }

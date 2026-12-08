@@ -49,9 +49,11 @@ public static class CgmesWriter
     public static CimImportOptions ReadBackOptions { get; } = new(StartingVoltages: true, ApparentPowerRatings: true);
 
     /// <summary>Read back a document this writer wrote: CIM import with <see cref="ReadBackOptions"/>, bridged on
-    /// <paramref name="baseMva"/> (CGMES carries no system base, so the caller gives the model's).</summary>
-    public static GridModel ReadBack(string rdfXml, double baseMva, string name) =>
-        CimGridModelBridge.ToGridModel(CimImporter.Parse(rdfXml, ReadBackOptions), baseMva, name);
+    /// <paramref name="baseMva"/> (CGMES carries no system base, so the caller gives the model's). GR-501: nor does it carry
+    /// the nominal frequency, so the caller gives the model's as <paramref name="frequencyHz"/>; null keeps the bridge's
+    /// default (50 Hz), as before.</summary>
+    public static GridModel ReadBack(string rdfXml, double baseMva, string name, double? frequencyHz = null) =>
+        CimGridModelBridge.ToGridModel(CimImporter.Parse(rdfXml, ReadBackOptions), baseMva, name, frequencyHz: frequencyHz);
 
     /// <summary>The generator types the CIM exporter and importer carry through a GeneratingUnit subclass.</summary>
     private static readonly HashSet<string> CarriedTypes = new(StringComparer.Ordinal)

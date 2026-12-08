@@ -57,6 +57,8 @@ public static class Iec61660
         foreach (double t in times) if (!(t >= 0.0) || !double.IsFinite(t)) reasons.Add($"time {t} is not a finite number of seconds >= 0");
         if (options.StepS is double sv && (!(sv > 0.0) || !double.IsFinite(sv))) reasons.Add("step must be finite and above 0 s");
         if (options.EndS is double ev && (!(ev > 0.0) || !double.IsFinite(ev))) reasons.Add("end time must be finite and above 0 s");
+        // #1341: an infinite (or NaN, or negative) making rating read as a pass with an infinite margin.
+        if (options.BreakerMakingA is double bmv && (!(bmv >= 0.0) || !double.IsFinite(bmv))) reasons.Add("the breaker making current must be finite and 0 A or more");
         if (reasons.Count > 0) return Fail(DcStatus.Failed, reasons, times);
 
         // Node numbering (reference excluded), in order of first appearance.
@@ -95,7 +97,15 @@ public static class Iec61660
         if (!(end > 0.0) || !double.IsFinite(end)) reasons.Add("the end time cannot be chosen from the network (no resistance); give an end time");
         if (reasons.Count > 0) return Fail(DcStatus.Incomplete, reasons, times);
         foreach (double t in times) if (t > end) { notes.Add($"requested time {t} s is beyond the end time {end} s and is reported at the end"); }
-        long steps = (long)Math.Ceiling(end / h);
+        // #1342: the step count is checked as a double first: end / h can overflow (or exceed a long) for an individually
+        // valid end and step, and the conversion of such a value is undefined.
+        double stepsD = Math.Ceiling(end / h);
+        if (!double.IsFinite(stepsD) || stepsD >= 9.0e18)
+        {
+            reasons.Add($"end / step = {stepsD.ToString("G4", System.Globalization.CultureInfo.InvariantCulture)} steps are needed (limit {MaxSteps}); give a larger step or a shorter end time");
+            return Fail(DcStatus.Incomplete, reasons, times);
+        }
+        long steps = (long)stepsD;
         if (steps > MaxSteps) { reasons.Add($"{steps} steps are needed (limit {MaxSteps}); give a larger step or a shorter end time"); return Fail(DcStatus.Incomplete, reasons, times); }
 
         // ---- prefault: DC steady state with the fault open (inductors short, capacitors charged, motors at their EMF) ----
@@ -108,6 +118,20 @@ public static class Iec61660
             x0 = Lu.Factor(dc).Solve(rhs0);
         }
         catch (InvalidOperationException ex) { return Fail(DcStatus.Incomplete, new[] { "prefault state is singular: " + ex.Message }, times); }
+        // protection-007 (#148): at DC a charged capacitor carries no current. The prefault solve holds it as its uV behind R, so
+        // when other sources hold its node at another voltage it would carry a steady current, and the transient would start from
+        // a state that is not a DC equilibrium (its voltage is reset to uV). Refused, naming the capacitor and both voltages.
+        double sumSrc = 0.0;
+        for (int s = 0; s < nS; s++) sumSrc += Math.Abs(x0[iS + s]);
+        for (int s = 0; s < nS; s++)
+        {
+            DcSource src = net.Sources[s];
+            if (src.Kind != DcSourceKind.Capacitor || !(Math.Abs(x0[iS + s]) > 1e-9 * (1.0 + sumSrc))) continue;
+            double vNode = nodeIx.TryGetValue(src.Node, out int ci) ? x0[ci] : 0.0;
+            reasons.Add(FormattableString.Invariant(
+                $"capacitor {src.Name}: its uV {src.EVolt:R} V is not the voltage the other sources hold at node {src.Node} ({vNode:R} V), so it would carry {x0[iS + s]:R} A before the fault; a charged capacitor carries no DC current (give its uV as the node voltage)"));
+        }
+        if (reasons.Count > 0) return Fail(DcStatus.Incomplete, reasons, times);
         double prefaultV = nodeIx.TryGetValue(net.Fault.Node, out int fi) ? x0[fi] : 0.0;
         if (Math.Abs(prefaultV) < 1e-12) notes.Add("the fault node is at 0 V before the fault: nothing drives a short circuit current there");
 

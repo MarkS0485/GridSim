@@ -4,6 +4,12 @@ namespace GridSim.Core.Dynamics.Emt.Nodal;
 /// of an EMT study (tens of nodes).</summary>
 internal sealed class DenseLu
 {
+    /// <summary>IEEE double unit round-off 2^-52.</summary>
+    internal const double MachineEpsilon = 2.220446049250313e-16;
+
+    /// <summary>Headroom over the n x eps elimination round-off before a pivot counts as negligible (#85).</summary>
+    internal const double NegligiblePivotUlps = 64.0;
+
     private readonly int _n;
     private readonly double[] _lu;
     private readonly int[] _piv;
@@ -22,7 +28,10 @@ internal sealed class DenseLu
         Array.Copy(a, _lu, n * n);
         double scale = 0.0;
         for (int i = 0; i < n * n; i++) scale = Math.Max(scale, Math.Abs(_lu[i]));
-        double floor = scale * 1e-300;
+        // #85: a relative floor of NegligiblePivotUlps x n x eps x max|a|. The old 1e-300 x scale caught only an exact (or
+        // subnormal) zero, so the round-off pivot (~ eps x scale) of a rank-deficient matrix - a floating island of
+        // resistors and inductors - factored "successfully" and Solve returned voltages of order 1e16.
+        double floor = scale * (NegligiblePivotUlps * n * MachineEpsilon);
         for (int c = 0; c < n; c++)
         {
             int p = c;

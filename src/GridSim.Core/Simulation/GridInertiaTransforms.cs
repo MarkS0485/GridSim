@@ -77,9 +77,13 @@ public static class GridInertiaTransforms
 
         // Validate both class names up front (fail loud, same style as AssetClassLibrary.Get).
         AssetClass gfm = spec.Library.Get(gfmClass);
-        _ = spec.Library.Get(gflClass);
+        AssetClass gfl = spec.Library.Get(gflClass);
         if (gfm.Kind != AssetKind.GridFormingInverter)
             throw new InvalidDataException($"GFM class '{gfmClass}' is kind {gfm.Kind}, not a grid-forming inverter.");
+        // #1289: every converter not tagged GFM takes the GFL class, so it must be grid-following (another GFM class would
+        // add virtual inertia to the remainder; another kind would run it with unrelated dynamics).
+        if (gfl.Kind != AssetKind.GridFollowingInverter)
+            throw new InvalidDataException($"GFL class '{gflClass}' is kind {gfl.Kind}, not a grid-following inverter.");
 
         // The converter set: H==0 AND resolves (via the BASE bindings) to an inverter class.
         var converters = m.Generators

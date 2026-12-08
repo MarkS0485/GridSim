@@ -223,7 +223,14 @@ public class PostRc3BatchFTests
     private static (GridModel Live, PowerFlowResult Result) LiveBusA()
     {
         GridModel live = new() { BaseMva = 100, Name = "a", Buses = new[] { new Bus(1, BusType.Slack) }, Generators = new[] { new Generator(1, 0, MBase: 100) }, Branches = Array.Empty<Branch>() };
-        return (live, new NewtonRaphsonPowerFlow().Solve(live));
+        PowerFlowResult solved = new NewtonRaphsonPowerFlow().Solve(live);
+        // #738 (D7, P3): this state was solved from the one-bus live model, and the study pairs it with a different model. A state that
+        // records the model it was solved from is now refused with another model (proof the old pairing was wrong: it
+        // combined the one-bus live model's voltages with a network that was never solved). The path under test, a prefault state that
+        // lacks a bus of the model, is reached by a state that records no model (read from disk or the bridge), so the
+        // state is made one.
+        solved.SolvedFrom = null;
+        return (live, solved);
     }
 
     [Fact]

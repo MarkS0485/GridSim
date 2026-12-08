@@ -108,6 +108,20 @@ public class AnsiShortCircuitTests
         Assert.Equal(Math.Sqrt(1.0 + 2.0 * Math.Exp(-2.0 * Math.PI / r.MomentaryXoverR)), r.MomentaryMf, 12);
     }
 
+    /// <summary>protection-006 (#147): a phase shifter between the one source and the fault bus rotates the transfer impedance
+    /// off the imaginary axis; the source's E/X current is still the whole fault current (it was understated by cos 30 deg).</summary>
+    [Fact]
+    public void Protection006_a_phase_shifter_does_not_shrink_a_source_contribution()
+    {
+        GridModel m = Radial(0.2, 0.01, 0.10);
+        m = m.CopyWith(branches: new[] { new Branch(1, 2, 0.01, 0.10, PhaseShiftDeg: 30.0, IsTransformer: true) });
+        AnsiBusResult r = AnsiDuty.Compute(m, 2, Data(Src(1, "G1", 40, false, 1.0, "1.0")), new AnsiOptions(PartingCycles: 3.0));
+        Assert.Equal(0.3, r.MomentaryXPu, 12);
+        AnsiSourceCurrent s = Assert.Single(r.Sources);
+        Assert.Equal(r.MomentarySymKa, s.MomentaryKa, 9);
+        Assert.Equal(1.0 / 0.3 * IBaseKa, s.MomentaryKa, 9);
+    }
+
     [Fact]
     public void Nacd_is_the_local_share_and_local_generation_blocks_the_interrupting_figure()
     {

@@ -47,6 +47,8 @@ public sealed class NodalValve : NodalElement
         if (anode == cathode) throw new ArgumentException($"{name}: both terminals are the same node.");
         if (!(ron > 0) || !(roff > ron) || !double.IsFinite(roff)) throw new ArgumentException($"{name}: need 0 < Ron < Roff, both finite.");
         if (kind != ValveKind.Diode && gate is null) throw new ArgumentException($"{name}: a {kind} needs a gate function.");
+        // #853: an undefined kind took the gated-diode switching rule.
+        if (!Enum.IsDefined(kind)) throw new ArgumentException($"{name}: the valve kind must be a defined value.");
         _a = anode; _k = cathode; Kind = kind; Ron = ron; Roff = roff; _gate = gate; InitiallyOn = initiallyOn;
         Reset();
     }
@@ -91,6 +93,7 @@ public sealed class NodalValve : NodalElement
         return true;
     }
 
+    internal override void Validate(double dt, int nodeCount) => CheckNodes(nodeCount, _a, _k);
     internal override void Configure(double dt, IntegrationRule rule) { }
     internal override void Reset() { _on = InitiallyOn; _byGate = false; _vak = 0.0; _transitions = 0; }
     internal override void StampMatrix(NodalStamper s) => s.AddConductance(_a, _k, 1.0 / (_on ? Ron : Roff));

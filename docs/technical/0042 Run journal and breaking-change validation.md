@@ -456,7 +456,7 @@ RC-5 checks possible now for anyone who kept their result files.
 ## Scope
 
 A re-run proves bit identity, or measures the difference, between two builds on this machine. It says nothing about
-how either result compares with the real grid. GridSim's core is verified to machine epsilon and validated against
+how either result compares with the real grid. GridSim's core is verified to machine epsilon and cross-checked against
 independent tools; it is not validated against the real grid. These runs cannot be re-run, and the report says why:
 console-only runs (no result file; add `--json`), runs whose inputs are gone with no snapshot, GPU runs (GPU arithmetic
 is outside the bit-identity contract), and the verbs on the never list. The files a dynamics study, model assignments
@@ -472,3 +472,8 @@ A positional case file does not: its label is the case's own name. A bundled
 case is part of the build, so a changed bundled case shows as CHANGED and needs a map entry. Each re-run costs a process
 start, about a tenth of a second. The snapshot store grows until you prune it. The first useful `validate` compares
 RC-5 with the release after it, unless results kept from RC-4 are imported.
+
+## See also
+
+- [Ch. 31, Audit log and diagnostics](<0031 Audit log and diagnostics.md>) - the tamper-evident record of runs.
+- [Ch. 49, Model passports](<0049 Model passports.md>) - the record of how the model each run read came to be.

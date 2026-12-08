@@ -102,8 +102,43 @@ public static partial class FaultAnalysis
         return (pos, neg, v0, dead, index);
     }
 
-    /// <summary>The Zbus column of bus index <paramref name="k"/> of a zero-sequence network: the entries of the component that
-    /// reaches an earthed neutral, 0 elsewhere. <paramref name="grounded"/> says whether the bus's component is earthed.</summary>
+    /// <summary>
+    /// Bug #383: the zero-sequence impedance between buses <paramref name="f"/> and <paramref name="t"/> of an UNEARTHED
+    /// component of <paramref name="zs"/>: the component of f (by the series adjacency) is solved with t's row and column
+    /// removed (t as the reference), and the driving-point impedance at f is returned. Null when t is not in f's component
+    /// (no loop: infinite), when a stamp couples the component to a bus outside it (a mutual coupling across components, which
+    /// the reduced matrix would drop), or when the reduced system cannot be solved or gives a non-finite value.
+    /// </summary>
+    private static Complex? FloatingLoopImpedance(Iec60909.ZeroSequenceNetwork zs, int n, int f, int t)
+    {
+        var comp = new List<int> { f };
+        var seen = new bool[n];
+        seen[f] = true;
+        var queue = new Queue<int>();
+        queue.Enqueue(f);
+        while (queue.Count > 0)
+        {
+            int u = queue.Dequeue();
+            foreach (int w in zs.Adjacency[u])
+                if (!seen[w]) { seen[w] = true; comp.Add(w); queue.Enqueue(w); }
+        }
+        if (!seen[t]) return null;
+        var local = new Dictionary<int, int>(comp.Count);
+        foreach (int b in comp) if (b != t) local[b] = local.Count;
+        var subTrip = new List<(int Row, int Col, Complex V)>(zs.Trip.Count);
+        foreach ((int r, int c, Complex v) in zs.Trip)
+        {
+            if (seen[r] != seen[c]) return null;   // a stamp joins the component to a bus outside it
+            if (local.TryGetValue(r, out int lr) && local.TryGetValue(c, out int lc)) subTrip.Add((lr, lc, v));
+        }
+        var e = new Complex[local.Count];
+        e[local[f]] = Complex.One;
+        Complex z;
+        try { z = FaultNetworkSystem.FromTriplets(local.Count, subTrip).Solve(e)[local[f]]; }
+        catch (Exception ex) when (ex is InvalidOperationException or ArithmeticException or InvalidDataException) { return null; }
+        return double.IsFinite(z.Real) && double.IsFinite(z.Imaginary) ? z : null;
+    }
+
     private static Complex[] ZeroSequenceColumn(Iec60909.ZeroSequenceNetwork zs, int n, int k, out bool grounded)
     {
         var comp = new List<int> { k };
@@ -189,7 +224,10 @@ public static partial class FaultAnalysis
     /// Defined for a branch with no tap (ratio 0 or 1) and no phase shift whose zero-sequence model is a plain series impedance (a
     /// line, or a grounded-wye / grounded-wye transformer without mutual coupling); anything else is refused by name, and so is a
     /// break whose zero-sequence network is not earthed on both sides (an infinite Zs0, which
-    /// <see cref="SeriesFault.OpenConductors"/> does not take) or that leaves a side with no source or load.
+    /// <see cref="SeriesFault.OpenConductors"/> does not take) or that leaves a side with no source or load. Bug #383: when
+    /// neither side is earthed but both ends lie in the same unearthed zero-sequence component (a mesh), Zs0 is finite (the
+    /// zero-sequence current circulates around the loop through the break) and is computed with that component referenced to
+    /// the to bus; only a model that carries winding data takes this path.
     /// </summary>
     public static SeriesBreakNetwork SeriesBreak(
         GridModel model, PowerFlowResult prefault, int branchIndex,
@@ -265,10 +303,26 @@ public static partial class FaultAnalysis
         Iec60909.ZeroSequenceNetwork zs = Iec60909.BuildZeroSequenceNetwork(broken, index, lineZeroSeqRatio);
         Complex[] col0f = ZeroSequenceColumn(zs, n, f, out bool gf);
         Complex[] col0t = ZeroSequenceColumn(zs, n, t, out bool gt);
-        if (!gf || !gt)
-            throw new InvalidOperationException($"series fault: with {label} broken, the {(gf ? $"to-side (bus {br.To})" : $"from-side (bus {br.From})")} of the zero-sequence network reaches no earthed neutral, so the zero-sequence impedance across the break is infinite and SeriesFault.OpenConductors (which needs it finite) does not apply.");
-        // Both sides earthed: Zij is nonzero only when the two buses share a component.
-        Complex zth0 = col0f[f] + col0t[t] - col0f[t] - col0t[f];
+        Complex zth0;
+        if (gf && gt)
+        {
+            // Both sides earthed: Zij is nonzero only when the two buses share a component.
+            zth0 = col0f[f] + col0t[t] - col0f[t] - col0t[f];
+        }
+        else
+        {
+            // Bug #383: a side that reaches no earthed neutral still has a finite zero-sequence impedance across the break when
+            // both ends lie in the SAME unearthed component (a mesh: one of two parallel lines in a delta-isolated section): the
+            // zero-sequence current needs only a closed loop through the break, not an earth return. That component's admittance
+            // matrix has zero row sums (only series stamps; every shunt to earth marks its bus earthed), so the impedance between
+            // the two ends is the driving-point impedance at the from bus with the to bus as the reference (the Laplacian's
+            // reduced inverse). Ends in different components (one earthed, or two floating parts: a radial break) are still
+            // infinite and refused. A model with no winding data at all is refused as before: its zero sequence is not known, and
+            // treating every transformer as a series path would make the whole network one floating mesh.
+            bool windingData = model.Branches.Any(b => b.FromWinding is not null || b.ToWinding is not null);
+            Complex? loop = !gf && !gt && windingData ? FloatingLoopImpedance(zs, n, f, t) : null;
+            zth0 = loop ?? throw new InvalidOperationException($"series fault: with {label} broken, the {(gf ? $"to-side (bus {br.To})" : $"from-side (bus {br.From})")} of the zero-sequence network reaches no earthed neutral, so the zero-sequence impedance across the break is infinite and SeriesFault.OpenConductors (which needs it finite) does not apply.");
+        }
 
         Complex iPre = (v0[f] - v0[t]) / zb1;
         return new SeriesBreakNetwork(branchIndex, br.From, br.To, zth1 + zb1, zth2 + zb1, zth0 + zb0, iPre, model.Buses[f].BaseKv);

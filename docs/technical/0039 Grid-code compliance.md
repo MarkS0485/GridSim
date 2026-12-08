@@ -1,4 +1,4 @@
-# Grid-code compliance
+# 39. Grid-code compliance
 
 The grid-code compliance suite checks one generating unit against the GB Grid Code European Connection Conditions
 (ECC, Issue 6 Revision 33, 11 June 2025) or Commission Regulation (EU) 2016/631 (RfG). It covers fault ride-through,

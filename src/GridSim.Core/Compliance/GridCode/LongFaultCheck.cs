@@ -78,7 +78,11 @@ public static class LongFaultCheck
         int dipSteps = WholeSteps(dipSeconds, stepSeconds, "the dip duration");
         int stageSteps = WholeSteps(stageSeconds, stepSeconds, "the stage length");
         int afterSteps = WholeSteps(afterSeconds, stepSeconds, "the run after clearing");
-        int nStages = (dipSteps + stageSteps - 1) / stageSteps;
+        // #1353: each count fits an int on its own; their sums could wrap. The total is checked in long arithmetic and the
+        // stage count (at most dipSteps) is formed without the int sum.
+        if ((long)atSteps + dipSteps + afterSteps > int.MaxValue)
+            throw new ArgumentException("the dip start, the dip and the run after clearing together exceed the largest number of steps a run can take.");
+        int nStages = (int)(((long)dipSteps + stageSteps - 1) / stageSteps);
         var startStep = new int[nStages + 1];
         for (int j = 0; j < nStages; j++) startStep[j] = atSteps + j * stageSteps;
         startStep[nStages] = atSteps + dipSteps;

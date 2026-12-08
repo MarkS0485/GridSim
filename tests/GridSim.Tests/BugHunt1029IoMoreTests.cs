@@ -39,6 +39,22 @@ public sealed partial class BugHunt1029Tests
         Assert.Equal(g.Generators[0].Pmin, back.Generators[0].Pmin);
     }
 
+    // io-006 (#130): a branch with TapRatio 0 ("no tap") is written with ratio 1 when it is a transformer, so it reads
+    // back as a transformer (ratio 0 is a line to the parser); a line with TapRatio 0 stays a plain line.
+    [Fact]
+    public void Io006_matpower_tap_ratio_zero_is_no_tap()
+    {
+        GridModel m = IeeeCases.Case9();
+        GridModel g = m.CopyWith(branches: m.Branches.Select((b, i) => i == 0 ? b with { TapRatio = 0.0, IsTransformer = true }
+            : i == 1 ? b with { TapRatio = 0.0, IsTransformer = false } : b).ToList());
+        MatpowerWriteResult w = MatpowerWriter.Write(g);
+        Assert.DoesNotContain(w.Notes, n => n.Contains("off-nominal tap", StringComparison.Ordinal));
+        GridModel back = MatpowerParser.Parse(w.Text, "io006");
+        Assert.True(back.Branches[0].IsTransformer);
+        Assert.Equal(1.0, back.Branches[0].TapRatio);
+        Assert.False(back.Branches[1].IsTransformer);
+    }
+
     // BH55: an APPID or PDU length that does not fit the 16-bit header fields is refused, not wrapped.
     [Fact]
     public void BH55_goose_encoder_refuses_values_that_do_not_fit_sixteen_bits()

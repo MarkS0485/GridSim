@@ -118,6 +118,7 @@ public static class PlacedCoordination
         // G2 to G6.
         var checks = new List<PlacedCheck>();
         PowerFlowResult? loadPoint = null;
+        bool tabulatedEarthFaultNotEvaluated = false;   // #841
         for (int i = 0; i < devs.Count; i++)
         {
             PlacedDevice d = devs[i];
@@ -131,14 +132,17 @@ public static class PlacedCoordination
                 if (d.Distance.LoadEncroachment is not null) LoadCheck(bound, d, prefault, ref loadPoint, checks, notEval);
             }
             else if (d.Function is "50N" or "51N")
-                Sensitivity(d, i, results, checks, notEval);
+                tabulatedEarthFaultNotEvaluated |= !Sensitivity(d, i, results, checks, notEval);
             else if (d.Function == "87" && (d.TransformerDifferential is not null || d.BusDifferential is not null))
                 UnitChecks(bound, d, i, results, checks, notEval);
         }
 
         bool anyFail = pairs.Any(p => p.Evaluated && !p.Coordinated) || checks.Any(c => !c.Passed);
         bool any = pairs.Any(p => p.Evaluated) || checks.Count > 0;
-        PlacedVerdict verdict = anyFail ? PlacedVerdict.NotCoordinated : any ? PlacedVerdict.Coordinated : PlacedVerdict.Incomplete;
+        // #841 (P2, a verdict needs evidence): a 50N/51N on a tabulated curve with no instantaneous element has no G5 pickup,
+        // so its earth-fault sensitivity was not checked; with nothing failing the study is Incomplete, not Coordinated.
+        PlacedVerdict verdict = anyFail ? PlacedVerdict.NotCoordinated
+            : any && !tabulatedEarthFaultNotEvaluated ? PlacedVerdict.Coordinated : PlacedVerdict.Incomplete;
         return new PlacedCoordinationResult(requiredMarginSeconds, results, pairs, checks, notEval, verdict);
     }
 
@@ -228,11 +232,17 @@ public static class PlacedCoordination
             first is null ? $"does not operate for any of the {external} external fault(s)" : $"OPERATES for the external fault {first}"));
     }
 
-    private static void Sensitivity(PlacedDevice d, int i, List<PlacedFaultResult> results, List<PlacedCheck> checks, List<NotEvaluatedCheck> notEval)
+    // Returns false only when the device's time element is a tabulated curve and G5 could not be made for want of a pickup
+    // (#841: the verdict then cannot be Coordinated); every other outcome returns true, as before.
+    private static bool Sensitivity(PlacedDevice d, int i, List<PlacedFaultResult> results, List<PlacedCheck> checks, List<NotEvaluatedCheck> notEval)
     {
         double pickup = d.Shots.Count > 0 && CurveLibrary.Standard(d.Shots[0].CurveId) is not null ? d.Shots[0].PickupA
             : d.Instantaneous is { } inst ? inst.PickupA : double.NaN;
-        if (!(pickup > 0.0)) { notEval.Add(new NotEvaluatedCheck(d.Id, "earth-fault sensitivity (G5)", "the device has no equation-curve or instantaneous pickup")); return; }
+        if (!(pickup > 0.0))
+        {
+            notEval.Add(new NotEvaluatedCheck(d.Id, "earth-fault sensitivity (G5)", "the device has no equation-curve or instantaneous pickup"));
+            return !(d.Shots.Count > 0 && CurveLibrary.Standard(d.Shots[0].CurveId) is null);
+        }
         PlacedRow? worst = null; string? at = null;
         foreach (PlacedFaultResult f in results)
         {
@@ -241,9 +251,10 @@ public static class PlacedCoordination
             if (!r.Evaluated || r.FaultDirection != true) continue;
             if (worst is null || r.MeasuredValue < worst.MeasuredValue) { worst = r; at = f.Label; }
         }
-        if (worst is null) { notEval.Add(new NotEvaluatedCheck(d.Id, "earth-fault sensitivity (G5)", "no single-line-to-ground fault beyond the device in the study")); return; }
+        if (worst is null) { notEval.Add(new NotEvaluatedCheck(d.Id, "earth-fault sensitivity (G5)", "no single-line-to-ground fault beyond the device in the study")); return true; }
         double ratio = worst.MeasuredValue / pickup;
         checks.Add(new PlacedCheck("G5", d.Id, worst.Operates, ratio,
             $"smallest |3I0| {F(worst.MeasuredValue)} A sec at {at}, {F(ratio)} x pickup {F(pickup)} A: {(worst.Operates ? "operates" : "DOES NOT OPERATE")}"));
+        return true;
     }
 }

@@ -41,7 +41,7 @@ code style.
 This feature ingests synchrophasors, which in the field are a *live, sub-second*
 telemetry stream - exactly the kind of data the one rule forbids GridSim from
 using to see the present or future of the real GB grid. The design is built so
-the capability is real (a validated C37.118 decoder + PDC + linear/hybrid PMU
+the capability is real (a verified C37.118 decoder + PDC + linear/hybrid PMU
 estimator) while the forbidden operation is structurally impossible.
 
 The three things this design guarantees, mechanically:
@@ -645,7 +645,7 @@ uninformative.
 
 A current phasor carries information the existing `IMagPu` row alone discards: its
 *angle*. To use the full phasor without abandoning the estimator's polar state and
-its validated nonlinear kernels, add **one** measurement kind:
+its verified nonlinear kernels, add **one** measurement kind:
 
 ```
 // added to MeasurementKind (Estimation/MeasurementKind.cs):
@@ -739,7 +739,7 @@ Formed once: `Gain = H^T W H` (constant if the sigma structure is constant), and
 per superframe only the right-hand side `H^T W z` changes. Solve with the existing
 `ILinearSolver` (`DenseLuSolver`, or the sparse backend above the bus threshold) -
 the same solver seam the WLS estimator pivots on, so the linear PMU estimator
-inherits the validated linear algebra and its machine-epsilon behaviour. Because
+inherits the verified linear algebra and its machine-epsilon behaviour. Because
 `H` is constant, the gain can be **factored once** and back-substituted each
 superframe (the natural real-time cadence); the design keeps a cached
 factorisation keyed by the sigma vector, invalidated when the observed-PMU set or

@@ -515,7 +515,9 @@ gridsim nminus1 case118 --batched-lanes 0
   where a branch has none); the base case stays on rating A.
 - `--batched-lanes N` solves the branch outages with the batched contingency sweep on N lanes (0 for one per
   processor). Every number is bit-identical to the default screen; only the speed differs, and a `note:` line on
-  standard error says the batched sweep ran.
+  standard error says the batched sweep ran. The exception is `--gpu=rocm` on a network of up to 200 buses: there the
+  batched steps run on rocSOLVER's batched dense LU and agree with the CPU screen to rounding, not to the bit (see
+  [ch. 28](<0028 Benchmarking and GPU.md>)).
 
 ### Remedial action schemes - RAS
 

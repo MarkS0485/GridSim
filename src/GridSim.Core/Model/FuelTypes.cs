@@ -61,7 +61,17 @@ public enum FuelReader
 /// <param name="Readers">The readers that use this keyword. A reader not listed skips it and carries on down the list.</param>
 /// <param name="Deferred">Null for a keyword every reader uses. Otherwise why a reader skips it: reading it there
 /// would change a synchronous / inertia classification, which belongs to the DEFERRED frequency / inertia pass.</param>
-public sealed record FuelKeyword(string Phrase, FuelKind Kind, IReadOnlyList<FuelReader> Readers, string? Deferred = null);
+public sealed record FuelKeyword(string Phrase, FuelKind Kind, IReadOnlyList<FuelReader> Readers, string? Deferred = null)
+{
+    // #732: a read-only copy of the list given, so the shared reader arrays behind the table cannot be reached and changed.
+    private readonly IReadOnlyList<FuelReader> _readers = SnapshotReaders(Readers);
+
+    /// <summary>The readers that use this keyword (a read-only copy of the list given).</summary>
+    public IReadOnlyList<FuelReader> Readers { get => _readers; init => _readers = SnapshotReaders(value); }
+
+    private static IReadOnlyList<FuelReader> SnapshotReaders(IReadOnlyList<FuelReader> readers) =>
+        readers is null ? null! : Array.AsReadOnly(readers.ToArray());
+}
 
 /// <summary>
 /// THE fuel taxonomy (R305 rest, N020; October 2026). One ordered keyword list turns a generator's free-text fuel or
@@ -106,7 +116,9 @@ public static class FuelTypes
     private const string DeferredInertia = "DEFERRED (frequency / inertia pass): ";
 
     /// <summary>The ordered keyword list. The first keyword that matches (for the reader asking) decides.</summary>
-    public static IReadOnlyList<FuelKeyword> Keywords { get; } =
+    /// <remarks>#732: a read-only wrapper over a private array (and each keyword's <see cref="FuelKeyword.Readers"/> is a
+    /// read-only copy), so no caller can cast the table back to an array and change the classification process-wide.</remarks>
+    public static IReadOnlyList<FuelKeyword> Keywords { get; } = Array.AsReadOnly<FuelKeyword>(
     [
         new("nuclear", FuelKind.Nuclear, All),
         // Pumped storage before storage and hydro. The NESO TEC register writes "Pump Storage" (no "pumped").
@@ -176,7 +188,7 @@ public static class FuelTypes
         new("engine", FuelKind.Recip, All),
         new("oil", FuelKind.Recip, GdaAndEconomics,
             DeferredInertia + "the shells read \"oil\" as non-synchronous Other; the importer as a synchronous reciprocating engine (H = 1 s)."),
-    ];
+    ]);
 
     /// <summary>Classify a free-text fuel / type string for <paramref name="reader"/>. Null, empty or unrecognised gives
     /// <see cref="FuelKind.Other"/>.</summary>

@@ -25,7 +25,7 @@ else
         </div>
 
         @* ---- the current page, matched to its route ---- *@
-        <div @key="_current" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:var(--sp-3);overflow:auto">
+        <div @key="(_current, _sessionEpoch)" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:var(--sp-3);overflow:auto">
             @switch (_current.Page)
             {
                 case AssetPage.Landing:
@@ -98,10 +98,22 @@ else
     private int? _lastFocusBus;
     private AssetRoute? _lastFocusRoute;
 
+    // #704 #919: the dashboard swaps its session (a new case, a new solver) under the same route. The detail pages keep
+    // histories and a bridge query per instance, so the page subtree is keyed by the session as well as the route: a new
+    // session's topology (its identity here) rebuilds the page, never showing the old session's samples or GDA rows.
+    private TopologyDto? _lastTopology;
+    private int _sessionEpoch;
+
     protected override void OnInitialized() => _nav = new AssetNavContext(Push);
 
     protected override void OnParametersSet()
     {
+        if (!ReferenceEquals(Topology, _lastTopology))
+        {
+            _lastTopology = Topology;
+            _sessionEpoch++;
+        }
+
         // Deep-link: a newly-supplied FocusBus opens that substation with a single Back to Home.
         if (FocusBus is int bus && FocusBus != _lastFocusBus)
         {

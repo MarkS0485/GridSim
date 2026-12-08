@@ -579,6 +579,10 @@ public sealed class SchematicControl : Control, ICustomHitTest
         for (int i = 0; i < _boundaries.Count; i++)
         {
             BoundaryRec b = _boundaries[i];
+            // #885: a boundary this frame does not carry (a frame that did not converge carries none) goes back to its
+            // no-flow state, as before the first frame; it never keeps an earlier frame's transfer.
+            b.LoadingPct = 0;
+            b.FlowMw = 0;
             foreach (BoundaryFlow f in flows)
                 if (string.Equals(f.Name, b.Name, StringComparison.OrdinalIgnoreCase))
                 {

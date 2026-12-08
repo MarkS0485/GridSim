@@ -47,7 +47,12 @@ public static class FaultAlongLine
         if (model.ZeroSequenceMutuals.Any(m => m.BranchA == branchIndex || m.BranchB == branchIndex))
             throw new InvalidOperationException($"Branch {branchIndex} has a zero-sequence mutual coupling that a split would break.");
 
-        int newId = model.Buses.Max(b => b.Id) + 1;
+        // #731: the split point takes the next bus ID after the largest; when the largest is int.MaxValue there is none
+        // (the old unchecked + 1 wrapped to int.MinValue), so the fault along the line is refused.
+        int maxId = model.Buses.Max(b => b.Id);
+        if (maxId == int.MaxValue)
+            throw new InvalidOperationException($"Branch {branchIndex}: no bus ID is left above {maxId} for the fault point along the line.");
+        int newId = maxId + 1;
         Bus fromBus = model.Buses.First(b => b.Id == br.From);
         var buses = model.Buses.ToList();
         buses.Add(new Bus(newId, BusType.Pq, BaseKv: fromBus.BaseKv, Vm: 1.0, Name: $"fault {branchIndex}@{fraction.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}"));
@@ -68,6 +73,9 @@ public static class FaultAlongLine
     /// maximum-case currents by Ik''(min) / Ik''(max) from the public duty (exact for a network without converter infeed).</summary>
     public static BranchCurrentTable Currents(GridModel model, int faultBus, ShortCircuitObjective objective = ShortCircuitObjective.Maximum)
     {
+        // #1329: an objective outside the enum used to be read as Maximum here (and as Minimum by the voltage factor).
+        if (objective is not (ShortCircuitObjective.Maximum or ShortCircuitObjective.Minimum))
+            throw new ArgumentOutOfRangeException(nameof(objective), objective, "The short-circuit objective must be Maximum or Minimum.");
         IReadOnlyList<Iec60909.BranchFaultCurrent> list = Iec60909.BranchFaultCurrents(model, faultBus);
         double scale = 1.0;
         if (objective == ShortCircuitObjective.Minimum)

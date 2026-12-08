@@ -132,6 +132,9 @@ public static class PhaseAngleFeed
         PhaseAngleOptions opt = options ?? new PhaseAngleOptions();
         if (opt.SigmaDeg <= 0 || !double.IsFinite(opt.SigmaDeg))
             throw new ArgumentException("PhaseAngleOptions.SigmaDeg must be finite and > 0.", nameof(options));
+        // #1027: a mode outside the enum was projected but never referenced, and came out as the raw angle.
+        if (!Enum.IsDefined(opt.Mode))
+            throw new ArgumentException($"PhaseAngleOptions.Mode {(int)opt.Mode} is not AutoReference, AlreadyReferenced or Raw.", nameof(options));
 
         var byId = new Dictionary<int, Bus>(model.Buses.Count);
         foreach (Bus b in model.Buses) byId[b.Id] = b;

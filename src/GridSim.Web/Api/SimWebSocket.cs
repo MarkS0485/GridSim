@@ -113,7 +113,6 @@ public static class SimWebSocket
         // gets it only when its start frame asks ("assetGraph": true). The flag is per start. N154: the EXPERIMENTAL
         // wave field likewise ("waveField": true; see FrameShape.IncludeWaveField).
         var shape = new FrameShape();
-        void OnFrame(FrameEnvelope f) => outbound.TryWrite(shape.Apply(f));
 
         Task sendLoop = SendLoopAsync(ws, outbound, ct);
         try
@@ -138,6 +137,10 @@ public static class SimWebSocket
                         goto done;
                     }
                 } while (!res.EndOfMessage);
+
+                // GR-484: a client that keeps sending controls but does not read the replies has filled the held error
+                // queue; end the connection (the finally block closes it within CloseSendTimeout) rather than grow it.
+                if (outbound.ErrorOverflow) goto done;
 
                 // D-DOC-178: a frame the server cannot act on is answered with an error frame, never dropped in silence.
                 // Before, a binary frame, text that is not JSON, JSON that is not an object (or is null) and an unknown
@@ -167,7 +170,7 @@ public static class SimWebSocket
                 // before 'start') must surface as a structured error frame, not abort the socket (GS-H6).
                 // GR-721: the client gets the message with any server path replaced (ClientErrorText); the full message
                 // and exception go to the server log.
-                try { await Dispatch(cmd, slot, manager, OnFrame, outbound, shape, access, identity, clientKey); }
+                try { await Dispatch(cmd, slot, manager, outbound, shape, access, identity, clientKey); }
                 catch (Exception ex)
                 {
                     LogDispatchFailure(log, cmd.Action ?? "", ex);
@@ -181,7 +184,7 @@ public static class SimWebSocket
         finally
         {
             outbound.Complete();
-            if (slot.Current is { } session) { session.FrameProduced -= OnFrame; await session.DisposeAsync(); }
+            if (slot.Current is { } session) { slot.Unsubscribe(session); await session.DisposeAsync(); }
             try { await sendLoop; } catch { /* already tearing down */ }
             await CompleteCloseAsync(ws);
         }
@@ -267,6 +270,16 @@ public static class SimWebSocket
     private sealed class SessionSlot
     {
         public SimSession? Current { get; set; }
+
+        /// <summary>#1045: the current session's own frame handler, which tags each frame with that session's generation.</summary>
+        public Action<FrameEnvelope>? OnFrame { get; set; }
+
+        /// <summary>Detach <see cref="OnFrame"/> from <paramref name="session"/> and forget it.</summary>
+        public void Unsubscribe(SimSession session)
+        {
+            if (OnFrame is { } h) session.FrameProduced -= h;
+            OnFrame = null;
+        }
     }
 
     /// <summary>The control actions /ws/sim understands, in the order the unknown-action error lists them.</summary>
@@ -287,7 +300,7 @@ public static class SimWebSocket
     internal static readonly IReadOnlyList<string> Sources = new[] { "live", "replay", "bridge" };
 
     private static async Task Dispatch(Control cmd, SessionSlot slot, SessionManager manager,
-        Action<FrameEnvelope> onFrame, SimOutbound outbound, FrameShape shape, AccessControl access, IdentityContext identity,
+        SimOutbound outbound, FrameShape shape, AccessControl access, IdentityContext identity,
         string? clientKey)
     {
         string action = (cmd.Action ?? "").Trim().ToLowerInvariant();
@@ -309,7 +322,7 @@ public static class SimWebSocket
             // Dispose the old session and EMPTY the slot before anything that can throw (blank case, refused source,
             // or Create throwing on an unknown case / unconfigured bridge), so the connection never keeps driving, or
             // disposes a second time, a session that is already gone.
-            if (slot.Current is { } old) { slot.Current = null; old.FrameProduced -= onFrame; await old.DisposeAsync(); }
+            if (slot.Current is { } old) { slot.Current = null; slot.Unsubscribe(old); await old.DisposeAsync(); }
             // Open a new generation on the socket (R050): the topology slot is re-armed for this start, and
             // any frame the replaced session left in the queue is dropped instead of reaching the client
             // after the new topology. Done before any early return so a failed start's error frame belongs
@@ -330,6 +343,11 @@ public static class SimWebSocket
             // unknown name or a solver for a replay / bridge feed fails loud as an error frame.
             SimSession session = manager.Create(cmd.Case, SolverChoice.Parse(cmd.Solver), clientKey);
             slot.Current = session;   // held at once, so even a failure below leaves it to be disposed with the socket
+            // #1045: the handler carries THIS start's generation. A frame the replaced session emits late (its emit captured
+            // the old delegate before the unsubscribe) keeps its old generation and is dropped at send time; it used to be
+            // tagged with whichever generation was current when it ran, so it reached the client as the new case's.
+            Action<FrameEnvelope> onFrame = f => outbound.TryWrite(shape.Apply(f), generation);
+            slot.OnFrame = onFrame;
             session.FrameProduced += onFrame;
             WireErrorForwarding(session, outbound, generation);   // APP-06: every session kind, not only a bridge
             if (startFps is { } startFpsValue) session.SetSpeed(startFpsValue);
@@ -449,7 +467,9 @@ public static class SimWebSocket
             if (err is null) { lastForwarded = null; return; }
             if (string.Equals(err, lastForwarded, StringComparison.Ordinal)) return;
             lastForwarded = err;
-            outbound.TryWriteError(new ErrorFrame("error", err), generation);
+            // #1366: the session's error text goes through the same path scrubber as a dispatch failure (ClientErrorText);
+            // the full text stays on the session (SimSession.Error).
+            outbound.TryWriteError(new ErrorFrame("error", ClientErrorText.Scrub(err)), generation);
         }
         session.StateChanged += OnState;
     }

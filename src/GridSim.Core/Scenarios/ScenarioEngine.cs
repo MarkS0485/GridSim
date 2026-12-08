@@ -40,11 +40,25 @@ public static class ScenarioEngine
 {
     public static ScenarioMatrix Run(ScenarioSpec spec)
     {
+        // #1055: every axis must hold at least one value; an empty one ran no cell at all and came back as a successful,
+        // empty matrix (and an empty risk curve), as if the requested analysis had run.
+        ArgumentNullException.ThrowIfNull(spec);
+        if (spec.Axes.InertiaGvaS.Count == 0 || spec.Axes.Devices.Count == 0 || spec.Axes.Corners.Count == 0)
+            throw new ArgumentException("The scenario sweep needs at least one inertia level, one device and one corner.", nameof(spec));
         // The inertia axis must be finite and above 0: 0, a negative or a NaN level passed to the simulator (which floors
         // the energy) and came back as a cell graded on whatever it produced.
         foreach (double h in spec.Axes.InertiaGvaS)
             if (!(double.IsFinite(h) && h > 0))
                 throw new ArgumentOutOfRangeException(nameof(spec), h, "Every inertia level on the scenario axis must be a finite number of GVA.s above 0.");
+        // #1382: the cells run at h x 1000 MW.s; a level above double.MaxValue / 1000 overflowed to an infinite inertia
+        // (zero RoCoF, a nominal nadir).
+        foreach (double h in spec.Axes.InertiaGvaS)
+            if (!double.IsFinite(h * 1000.0))
+                throw new ArgumentOutOfRangeException(nameof(spec), h, "An inertia level on the scenario axis overflows when converted to MW.s.");
+        // #923: an undefined corner was run with the nominal parameters and reported under its own (invalid) label.
+        foreach (Corner c in spec.Axes.Corners)
+            if (!Enum.IsDefined(c))
+                throw new ArgumentOutOfRangeException(nameof(spec), c, "Every corner on the scenario axis must be Best, Nominal or Worst.");
 
         // ---- credibility gate: reproduce reality (with the recorded LFDD) before any counterfactual ----
         ReplayResult baseline = ReplayValidator.Validate(spec.Event, spec.BaseConfig, spec.Tolerance);

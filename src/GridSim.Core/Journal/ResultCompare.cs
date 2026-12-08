@@ -39,6 +39,9 @@ public sealed class FieldDifference
     /// <summary>True when a changed value went from exactly 0 to something else (no ratio exists).</summary>
     public bool FromZero { get; set; }
 
+    /// <summary>corerest-006 (#102): true when a changed value went from NaN or an infinity to something else (no ratio exists).</summary>
+    public bool FromNonFinite { get; set; }
+
     /// <summary>For a string field (or the exit code): the transition "old->new" when every changed value made the same
     /// one; null when they differ, or for other kinds.</summary>
     public string? Transition { get; set; }
@@ -180,10 +183,19 @@ public static class ResultCompare
             d.MaxRelDiff = d.MaxRelDiff is double r ? (double.IsNaN(rel) || rel > r ? rel : r) : rel;
             d.MaxUlps = d.MaxUlps is ulong u ? Math.Max(u, ulps) : ulps;
             d.MinAgreeingBits = Math.Min(d.MinAgreeingBits, bits);
-            if (a == 0 || !double.IsFinite(a)) d.FromZero |= b != a;
-            else
+            // corerest-006 (#102): a non-finite old value is its own case (it used to be reported "(from 0)"), and a change
+            // between the two signed zeros has the ratio of their signs (-1 for a sign flip; it recorded no ratio, so a
+            // sign-flip transform claim was judged exceeded although new = -1 x old held).
+            if (!double.IsFinite(a)) d.FromNonFinite |= !b.Equals(a);
+            else if (a == 0 && b == 0)
             {
-                double ratio = b / a;
+                if (double.IsNegative(a) != double.IsNegative(b)) Ratio(-1.0);
+            }
+            else if (a == 0) d.FromZero = true;
+            else Ratio(b / a);
+
+            void Ratio(double ratio)
+            {
                 d.MinRatio = d.MinRatio is double lo ? Math.Min(lo, ratio) : ratio;
                 d.MaxRatio = d.MaxRatio is double hi ? Math.Max(hi, ratio) : ratio;
             }

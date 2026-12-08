@@ -92,7 +92,10 @@ public sealed class GridFormingImpedance : IConverterImpedanceModel
         double? virtualReactancePuOverride = null, double? powerLoopBandwidthHzOverride = null)
     {
         double xv = virtualReactancePuOverride ?? cls.Param(AssetParams.VirtualReactancePu, DefaultVirtualReactancePu);
-        bool measuredXv = xv > 0.0
+        // GR-503: as the grid-following model (R244), any override marks the model CuratedPlaceholder: a typed-in value is
+        // not a recorded measurement, whatever the class's own provenance says.
+        bool anyOverride = virtualReactancePuOverride is not null || powerLoopBandwidthHzOverride is not null;
+        bool measuredXv = !anyOverride && xv > 0.0
             && cls.ProvenanceFor(AssetParams.VirtualReactancePu).Tag is ProvenanceTag.Recorded or ProvenanceTag.DerivedFromRecorded;
         if (xv <= 0.0) xv = ConverterDefaults.GfmVirtualReactancePu;   // literature-typical GFM virtual reactance (pu), CuratedPlaceholder [VERIFY]
 

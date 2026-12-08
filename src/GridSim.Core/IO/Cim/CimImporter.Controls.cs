@@ -167,7 +167,7 @@ public static partial class CimImporter
         {
             if (o.Class != "StaticVarCompensator") continue;
             if (outOfService(o)) continue;
-            string? node = nodesOf(o.Mrid).FirstOrDefault();
+            string? node = OneNodeOf(o, nodesOf(o.Mrid));   // io-022 (#308): refused with several connected terminals
             if (node is null) { notes.Add($"StaticVarCompensator {o.Name} ({o.Mrid}) has no connected terminal; left out."); continue; }
 
             double? cap = o.Number("StaticVarCompensator.capacitiveRating");

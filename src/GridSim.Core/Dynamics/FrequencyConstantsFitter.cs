@@ -57,6 +57,10 @@ public static class FrequencyConstantsFitter
     /// slope gives it a direction to retreat in. The model is not simulated at such a point.</summary>
     public const double OutOfBoundsPenaltyBase = 1e6;
 
+    /// <summary>Objective value of a trial inside the box that the swing integrator refuses (dynamics2-019): the box
+    /// penalty's base, far above any realistic sum of squared Hz errors.</summary>
+    public const double RefusedTrialPenalty = OutOfBoundsPenaltyBase;
+
     /// <summary>See <see cref="OutOfBoundsPenaltyBase"/>: penalty added per unit of distance outside the box.</summary>
     public const double OutOfBoundsPenaltySlope = 1e6;
 
@@ -105,7 +109,12 @@ public static class FrequencyConstantsFitter
             evals++;
             DynamicsConfig cfg = Apply(baseCfg, which, x, out double penalty);
             if (penalty > 0) return penalty; // outside the feasible box - large finite penalty, no simulate
-            FrequencyResponse resp = FrequencyDynamics.Simulate(systemInertiaMwS, baseDemandMw, new[] { lostInfeed }, cfg);
+            // dynamics2-019 (#313): a trial inside the box that the swing integrator refuses (a damping above its stability
+            // bound, or a diverging responder mix) is a bad point for the simplex, not the end of the fit: it gets the box
+            // penalty's base, so the simplex moves away. The fitted point itself must still integrate (simulated below).
+            FrequencyResponse resp;
+            try { resp = FrequencyDynamics.Simulate(systemInertiaMwS, baseDemandMw, new[] { lostInfeed }, cfg); }
+            catch (InvalidOperationException) { return RefusedTrialPenalty; }
             return SumSq(resp, measured, cfg.StepSeconds);
         }
 

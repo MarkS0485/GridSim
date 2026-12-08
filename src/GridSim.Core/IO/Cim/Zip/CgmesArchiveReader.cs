@@ -55,9 +55,15 @@ public static class CgmesArchiveReader
     {
         var docs = new List<(string Path, byte[] Bytes)>();
         var skipped = new List<string>();
-        string[] files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories);
-        if (files.Length > MaxEntries)
-            throw new InvalidDataException($"CGMES folder '{Path.GetFileName(Path.TrimEndingDirectorySeparator(dir))}' holds {files.Length} files (limit {MaxEntries}).");
+        // #1394: the files are counted as they are found, and the walk stops at the first one past the limit (every path
+        // of a huge folder was listed and held before the count was checked).
+        var files = new List<string>();
+        foreach (string f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        {
+            if (files.Count == MaxEntries)
+                throw new InvalidDataException($"CGMES folder '{Path.GetFileName(Path.TrimEndingDirectorySeparator(dir))}' holds more than {MaxEntries} files (limit {MaxEntries}).");
+            files.Add(f);
+        }
         long total = 0;
         foreach (string f in files.OrderBy(x => Path.GetRelativePath(dir, x).Replace('\\', '/'), StringComparer.Ordinal))
         {
@@ -87,11 +93,12 @@ public static class CgmesArchiveReader
         var skipped = new List<string>();
         using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
         long total = 0;
-        Collect(archive, "", 0, docs, skipped, ref total, maxTotalBytes);
+        int count = 0;
+        Collect(archive, "", 0, docs, skipped, ref total, ref count, maxTotalBytes);
         return Build(docs, skipped);
     }
 
-    private static void Collect(ZipArchive archive, string prefix, int depth, List<(string, byte[])> docs, List<string> skipped, ref long total, long maxTotalBytes)
+    private static void Collect(ZipArchive archive, string prefix, int depth, List<(string, byte[])> docs, List<string> skipped, ref long total, ref int count, long maxTotalBytes)
     {
         if (archive.Entries.Count > MaxEntries)
             throw new InvalidDataException($"CGMES archive '{prefix}' has {archive.Entries.Count} entries (limit {MaxEntries}).");
@@ -101,6 +108,10 @@ public static class CgmesArchiveReader
         {
             string name = e.FullName.Replace('\\', '/');
             if (name.EndsWith('/')) continue;   // a directory entry
+            // GPT #580: MaxEntries holds for the whole bundle, the entries of every nested zip counted (it held per archive,
+            // so many nested zips each under the limit could hold any number of documents in all).
+            if (++count > MaxEntries)
+                throw new InvalidDataException($"CGMES archive: the bundle holds more than {MaxEntries} entries in all, nested zips counted (limit, refused at '{prefix}{name}').");
             CheckPath(name);
             if (!seen.Add(name)) throw new InvalidDataException($"CGMES archive: entry '{prefix}{name}' appears twice.");
             string full = prefix + name;
@@ -114,7 +125,7 @@ public static class CgmesArchiveReader
                 total = AddToTotal(total, ms.Length, full, maxTotalBytes);
                 ms.Position = 0;
                 using var nested = new ZipArchive(ms, ZipArchiveMode.Read);
-                Collect(nested, full + "/", depth + 1, docs, skipped, ref total, maxTotalBytes);
+                Collect(nested, full + "/", depth + 1, docs, skipped, ref total, ref count, maxTotalBytes);
             }
             else if (name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
             {
@@ -157,7 +168,7 @@ public static class CgmesArchiveReader
         var entries = new List<CgmesArchiveEntry>();
         foreach ((string path, byte[] bytes) in docs)
         {
-            string text = new UTF8Encoding(false).GetString(bytes).TrimStart('﻿');
+            string text = Utf8Text(bytes, path).TrimStart('﻿');
             IReadOnlyList<string> uris = ProfileUrisOf(text, path);
             CgmesProfileKind kind = CgmesVocabulary.KindOf(uris) ?? CgmesVocabulary.KindOfFileName(path);
             entries.Add(new CgmesArchiveEntry(path, kind, uris, text, bytes));
@@ -168,6 +179,19 @@ public static class CgmesArchiveReader
         var ordered = entries.OrderBy(e => e.Kind == CgmesProfileKind.Unknown ? int.MaxValue : (int)e.Kind)
             .ThenBy(e => e.Path, StringComparer.Ordinal).ToList();
         return new CgmesArchive(ordered, skipped.OrderBy(s => s, StringComparer.Ordinal).ToList());
+    }
+
+    // GPT #581: a document is read as UTF-8, strictly. The lenient decoder replaced invalid bytes (a UTF-16 or Latin-1
+    // document among them) with U+FFFD, silently changing identifiers and names; such a document is now refused by name.
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    private static string Utf8Text(byte[] bytes, string path)
+    {
+        try { return StrictUtf8.GetString(bytes); }
+        catch (DecoderFallbackException)
+        {
+            throw new InvalidDataException($"CGMES archive: '{path}' is not valid UTF-8 (a UTF-16 or other-encoded document is not read; save it as UTF-8).");
+        }
     }
 
     /// <summary>The md:Model.profile URIs of a document, read with DTD processing prohibited.</summary>

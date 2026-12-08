@@ -33,7 +33,8 @@ public sealed class ReplayController
     /// <summary>Wall-clock time each emitted slice should occupy at the current rate.</summary>
     public TimeSpan SlicePeriod => TimeSpan.FromSeconds(1.0 / SlicesPerSecond);
 
-    public void Advance(int n = 1) => Index = Math.Clamp(Index + n, 0, Math.Max(0, Count - 1));
+    // #1413: summed in 64 bits, so a large skip forward clamps to the end (Index + n used to wrap negative and rewind to 0).
+    public void Advance(int n = 1) => Index = (int)Math.Clamp((long)Index + n, 0L, Math.Max(0, Count - 1));
     public void Rewind(int n = 1) => Advance(-n);
     public void Seek(int index) => Index = Math.Clamp(index, 0, Math.Max(0, Count - 1));
     public void SeekFraction(double f) => Seek((int)Math.Round(Math.Clamp(f, 0, 1) * (Count - 1)));
@@ -43,5 +44,9 @@ public sealed class ReplayController
     public void Faster() => SetSpeed(SlicesPerSecond * 2);
     public void Slower() => SetSpeed(SlicesPerSecond / 2);
 
-    private static double Clamp(double s) => Math.Clamp(s, MinSlicesPerSecond, MaxSlicesPerSecond);
+    // #1013: NaN passed Math.Clamp unchanged (both comparisons are false) and SlicePeriod then threw; refused here. An
+    // infinity clamps to a limit as before.
+    private static double Clamp(double s) => double.IsNaN(s)
+        ? throw new ArgumentOutOfRangeException(nameof(s), s, "The playback rate must be a number of slices per second, not NaN.")
+        : Math.Clamp(s, MinSlicesPerSecond, MaxSlicesPerSecond);
 }

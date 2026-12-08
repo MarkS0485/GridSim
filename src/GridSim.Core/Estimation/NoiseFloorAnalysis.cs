@@ -67,6 +67,12 @@ public static class NoiseFloorAnalysis
         double miscalibrationTolerance = DefaultMiscalibrationTolerance,
         int minSamplesPerClass = DefaultMinSamplesPerClass)
     {
+        // #1462: a NaN tolerance flagged nothing, a negative one flagged every class, and a sample minimum of 0 or less
+        // let a class with no usable samples be flagged. Refused before any grouping (the CLI already refuses them).
+        if (!(miscalibrationTolerance >= 0) || !double.IsFinite(miscalibrationTolerance))
+            throw new ArgumentOutOfRangeException(nameof(miscalibrationTolerance), miscalibrationTolerance, "The miscalibration tolerance must be a finite number, 0 or more.");
+        if (minSamplesPerClass < 1)
+            throw new ArgumentOutOfRangeException(nameof(minSamplesPerClass), minSamplesPerClass, "The minimum sample count per class must be 1 or more.");
         var byClass = new Dictionary<(string Source, MeasurementKind Kind), List<double>>();
         int total = 0, skipped = 0;
         foreach (MeasurementResidual r in residuals)

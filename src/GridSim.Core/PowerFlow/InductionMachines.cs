@@ -78,14 +78,29 @@ public static class InductionMachines
         // side, so the direction of the slip is the sign of the shortfall at synchronous speed.
         double dir = f0 < 0 ? 1.0 : -1.0;
         double lo = 0, flo = f0, hi = 0, fhi = f0, best = double.NaN;
+        double prev = 0;            // GR-489: the sample before lo (the left end of a bracketed peak)
+        double pastPeakAt = double.NaN;
         bool found = false;
-        for (double mag = 1e-9; mag <= 1.0; mag *= 2)
+        // numerics2-002 (#257): the doubling from 1e-9 never lands on 1 (its last value at or below 1 is 0.536870912), so the
+        // last step is clamped to |s| = 1, as the doc says; every slip bracketed before is bracketed by the same steps.
+        for (double mag = 1e-9; ; mag = Math.Min(mag * 2, 1.0))
         {
             double sk = dir * mag, fk = Scheduled(m, v, sk) - target;
             if (Math.Sign(fk) != Math.Sign(flo) || fk == 0) { hi = sk; fhi = fk; found = true; break; }
             // Past the peak: the quantity moves back towards (or away from) the schedule without reaching it.
-            if (Math.Abs(fk) > Math.Abs(flo) && lo != 0) break;
+            if (Math.Abs(fk) > Math.Abs(flo) && lo != 0) { pastPeakAt = sk; break; }
+            prev = lo;
             lo = sk; flo = fk;
+            if (mag >= 1.0) break;
+        }
+        // GR-489: the doubling samples can step over a peak that reaches the schedule between two samples (a unimodal
+        // curve can cross the target twice between them). Before refusing, search the bracketed peak itself. This runs
+        // only where the search above found nothing, so every slip it did find is found exactly as before.
+        if (!found && !double.IsNaN(pastPeakAt)
+            && PeakReaches(m, v, target, dir, Math.Abs(prev), Math.Abs(pastPeakAt), out double left, out double reach, out double freach))
+        {
+            lo = dir * left; flo = Scheduled(m, v, lo) - target;
+            hi = reach; fhi = freach; found = true;
         }
         if (!found)
             throw new InvalidOperationException($"induction machine {m.Name} at bus {m.Bus}: no slip on the stable branch meets its schedule of {F(m.ScheduledMw)} MW at {F(v)} pu; the {(dir > 0 ? "motor would stall" : "generator would run away")}.");
@@ -100,6 +115,30 @@ public static class InductionMachines
         }
         if (!double.IsNaN(best)) return best;
         return Math.Abs(flo) <= Math.Abs(fhi) ? lo : hi;
+    }
+
+    /// <summary>GR-489: a ternary search for the peak of the scheduled quantity between slip magnitudes
+    /// <paramref name="a"/> and <paramref name="b"/> (the peak lies strictly inside: the sample at a is no closer to the
+    /// schedule than the next, the sample at b is further). True when some slip there meets the schedule: then
+    /// <paramref name="reach"/> is that slip and <paramref name="left"/> a magnitude on the rising side that still falls
+    /// short, so [left, reach] brackets exactly one crossing, the stable one.</summary>
+    private static bool PeakReaches(InductionMachine m, double v, double target, double dir, double a, double b,
+        out double left, out double reach, out double freach)
+    {
+        // q = the shortfall's sign flipped: negative at both ends, non-negative where the schedule is met.
+        double sg = -Math.Sign(Scheduled(m, v, dir * a) - target);
+        double lo = a, hi = b;
+        for (int k = 0; k < 400; k++)
+        {
+            double c = lo + (hi - lo) / 3, d = hi - (hi - lo) / 3;
+            if (!(lo < c && c < d && d < hi)) break;
+            double fc = Scheduled(m, v, dir * c) - target, fd = Scheduled(m, v, dir * d) - target;
+            if (sg * fc >= 0) { left = lo; reach = dir * c; freach = fc; return true; }
+            if (sg * fd >= 0) { left = c; reach = dir * d; freach = fd; return true; }
+            if (sg * fc < sg * fd) lo = c; else hi = d;
+        }
+        left = reach = freach = double.NaN;
+        return false;
     }
 
     /// <summary>

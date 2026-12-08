@@ -52,6 +52,12 @@ public static class ShortCircuitTrace
     public static TraceResult Run(BoundDeviceSet bound, FaultSpec fault, ShortCircuitObjective objective, double requiredMarginSeconds)
     {
         ArgumentNullException.ThrowIfNull(bound); ArgumentNullException.ThrowIfNull(fault);
+        // #1328: the same interval rule as ProtectionAudit.Run and PlacedCoordination.Run (a negative CTI graded a backup
+        // that clears first as coordinated). #1329: the objective is Maximum or Minimum, never a cast value.
+        if (!(requiredMarginSeconds >= 0.0) || !double.IsFinite(requiredMarginSeconds))
+            throw new ArgumentOutOfRangeException(nameof(requiredMarginSeconds), requiredMarginSeconds, "The coordination time interval must be finite and >= 0 s.");
+        if (objective is not (ShortCircuitObjective.Maximum or ShortCircuitObjective.Minimum))
+            throw new ArgumentOutOfRangeException(nameof(objective), objective, "The short-circuit objective must be Maximum or Minimum.");
         GridModel model = bound.Model;
         FaultNetwork net;
         try { net = fault.Bus is int b ? new FaultNetwork(model, CheckBus(model, b), false, -1, -1) : FaultAlongLine.Build(model, fault.Branch!.Value, fault.Fraction); }

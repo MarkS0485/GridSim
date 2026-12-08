@@ -46,7 +46,7 @@ public static class CrashLog
     /// <summary>
     /// Build the text of a crash log. Separate from <see cref="Write(string, object?, IReadOnlyList{string}?)"/> so it can be tested without touching disk.
     /// </summary>
-    /// <param name="app">Which app crashed, for example <c>gridsim</c> (the CLI) or <c>GridSim.Wpf</c>.</param>
+    /// <param name="app">Which app crashed, for example <c>gridsim</c> (the CLI) or <c>GridSim.App.Desktop</c>.</param>
     /// <param name="error">The unhandled exception object (normally an <see cref="Exception"/>; anything else is
     /// recorded by its type and text).</param>
     /// <param name="args">The command-line arguments, or null when there are none to record.</param>

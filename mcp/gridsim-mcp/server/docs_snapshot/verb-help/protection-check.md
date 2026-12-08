@@ -6,7 +6,10 @@ Passive protection assessment of the solved state with generic relay settings: w
 pickup, time and basis. The solve itself is unchanged. Elements that need a trajectory (frequency derivatives) are
 listed as not evaluated on a steady snapshot. The assessment requires a converged solve: a non-converged state never
 gets a verdict. The verb refuses it with `protection-check: the power flow did not converge (...)` and exit 3. Exit 2
-without a case; exit 1 on a load error.
+without a case; exit 1 on a load error. The pickup flags (`--uv` to `--rocof`) are read and checked before the case is
+loaded or solved: a value that is not a finite number, a pickup of 0 or less, `--ov` not above `--uv`, `--of` not above
+`--uf` or a flag given twice is exit 2 naming the flag, whatever the case (B217: on a case whose power flow does not
+converge it was exit 3, and on any case the check came only after the solve).
 
 With `--fault-bus ID` the same settings are assessed on a balanced three-phase fault at that bus
 (`ProtectionAssessment.AssessThreePhaseFault`: the fault superposed on the converged prefault state, as the `fault`
@@ -40,7 +43,7 @@ D-DOC-088: it used to operate on a line-to-line fault, which has no residual cur
 | `--fault-bus ID` | - | Assess the protection on a balanced three-phase fault at bus ID instead of the steady state. Not with `--cascade`. |
 | `--zf pu` | 0 | With `--fault-bus`: the fault reactance (pu, Zf = j`--zf`, 0 is bolted; printed `Zf=j...`); a negative or non-finite value exits 2. `dist3ph fault --zf` is a resistance instead (D-DOC-166). |
 | `--fault-type` | `3ph` | With `--fault-bus`: `slg`, `ll` or `dlg` assess an unbalanced fault from the [`fault`](#fault) verb's sequence-network study: the earth-fault (`50N`, `51N`, `21N`) and negative-sequence (`46`) elements are evaluated on the sequence currents, the phase elements on the phase currents and voltages built from them. `3ph` is the balanced study. Exit 2 without `--fault-bus` or for another value. On a model with no transformer winding connection anywhere (every MATPOWER and JSON v1 case) `slg` and `dlg` print the verdicts, then say on stderr that the earth-fault verdicts reflect missing data and exit 3. |
-| `--alarms <soe.csv>` | - | With `--cascade`: cross-reference the predicted cascade against a real sequence-of-events log (`SequenceOfEvents.CrossReference`; matched by branch and order, not exact time). Prints agreements, predicted-not-observed, observed-not-predicted and out-of-order trips, divergences first. Exit 3 when the prediction does not reproduce the log; exit 2 without `--cascade`; exit 1 when the file is missing or malformed (named line). |
+| `--alarms <soe.csv>` | - | With `--cascade`: cross-reference the predicted cascade against a real sequence-of-events log (`SequenceOfEvents.CrossReference`; matched by branch and order, not exact time: on a branch, an alarm whose device agrees with the predicted one, the same function number with any zone or stage suffix after `-` ignored (`21` and `21-Z2`), is matched first; failing that, any alarm on the branch, and the entry names both devices). Prints agreements, predicted-not-observed, observed-not-predicted and out-of-order trips, divergences first. Exit 3 when the prediction does not reproduce the log; exit 2 without `--cascade`; exit 1 when the file is missing or malformed (named line). |
 
 The alarm log is CSV with the header `at_s,device,from,to,description`: seconds from the event start (finite), the ANSI
 device id as logged (non-empty), the branch's two end-bus ids (both 0 for a non-branch alarm such as a bus voltage or

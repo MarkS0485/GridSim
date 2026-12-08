@@ -141,8 +141,12 @@ public static class JournalFile
             r.ReadExactly(buffer);
             string text = Utf8.GetString(buffer);
             string[] lines = text.Split('\n');
-            // The last piece is torn (or empty after a final line feed); the first may be cut by the window.
-            for (int i = lines.Length - 2; i >= (start == 0 ? 0 : 1); i--)
+            // The last piece is empty after a final line feed, or torn; the first may be cut by the window.
+            // corerest-004 (#100): a last piece that is a whole entry missing only its line feed (the writer died between
+            // the JSON and the LF, which are one write) counts too. Append closes it with a line feed, which makes it a
+            // readable entry, so skipping it here gave the next entry the same sequence number. A truly torn piece does
+            // not parse and is skipped as before.
+            for (int i = lines.Length - 1; i >= (start == 0 ? 0 : 1); i--)
             {
                 // SEC-05: only an entry of the known schema gives the sequence number (a line of another schema used to,
                 // so one crafted line could set it to anything).
@@ -205,9 +209,16 @@ public static class JournalFile
     /// Read every line of a journal: its segments (oldest first), then the active file. Only lines that end in a line
     /// feed are read; a torn last line is left out. Each line that is not a readable entry is returned with its
     /// error, so the caller can report it as "journal line N unreadable".
+    /// <para>#1446 (rule 6): each file (segment or active file) is held to the input-file limit
+    /// (<see cref="GridSim.Core.IO.InputFile.MaxBytes"/>, 256 MiB, four times the 64 MiB rotation size) unless
+    /// <paramref name="maxFileBytes"/> sets another; a longer file is refused before it is read, with an
+    /// <see cref="IOException"/> naming the file and the limit. Before, a copied, damaged or foreign journal of any size was
+    /// read whole into memory.</para>
     /// </summary>
-    public static IReadOnlyList<JournalLine> Read(string journalPath)
+    public static IReadOnlyList<JournalLine> Read(string journalPath, long? maxFileBytes = null)
     {
+        long limit = maxFileBytes ?? GridSim.Core.IO.InputFileLimits.MaxBytes;
+        if (limit < 0) throw new ArgumentOutOfRangeException(nameof(maxFileBytes), maxFileBytes, "The per-file limit cannot be negative.");
         string full = Path.GetFullPath(journalPath);
         var files = Segments(full).Select(s => s.Path).ToList();
         if (File.Exists(full)) files.Add(full);
@@ -217,6 +228,8 @@ public static class JournalFile
             byte[] bytes;
             using (var r = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
+                // #1446: refused before the allocation, naming the file and the limit.
+                if (r.Length > limit) throw new GridSim.Core.IO.InputFileTooLargeException(Path.GetFileName(f), r.Length, limit);
                 bytes = new byte[r.Length];
                 r.ReadExactly(bytes);
             }

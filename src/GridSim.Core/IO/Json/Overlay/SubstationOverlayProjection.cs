@@ -112,6 +112,11 @@ public static class SubstationOverlayProjection
                     {
                         int bi = branches.FindIndex(b => b.Name == f.Key && (b.From == authored || b.To == authored));
                         if (bi < 0) throw new SubstationTopologyException(new[] { $"{where}: the case has no such branch end." });
+                        // #973: the model's branches carry no line / transformer kind the overlay can match (a line record may
+                        // be a transformer), so a second branch of this name at this bus (a line and a transformer may share a
+                        // name) makes the bay ambiguous; it used to take whichever came first.
+                        if (branches.FindIndex(bi + 1, b => b.Name == f.Key && (b.From == authored || b.To == authored)) >= 0)
+                            throw new SubstationTopologyException(new[] { $"{where}: more than one branch of the case has this name at this bus, so which one the bay switches is ambiguous." });
                         Branch br = branches[bi];
                         bool fromEnd = br.From == authored;
                         if (target is null)
@@ -158,6 +163,20 @@ public static class SubstationOverlayProjection
                 if (type == BusType.Slack) slackPlaced = true;
                 buses[busIndex[id]] = buses[busIndex[id]] with { Type = type };
             }
+        }
+
+        // io3-006 (#327): a bus no split touched whose in-service generators the projection all disconnected (every bay of
+        // their ends open) loses its voltage control as a split bus does: a slack or PV bus becomes PQ (a model left with no
+        // slack then fails loud). A slack kept its type and was solved as an infinite source at its stored voltage.
+        var splitTouched = new HashSet<int>(splits.Select(s => (int)s.AuthoredBus));
+        foreach (Bus b0 in baseModel.Buses)
+        {
+            if (b0.Type == BusType.Pq || splitTouched.Contains(b0.Id)) continue;
+            bool had = baseModel.AllGenerators.Any(g => g.InService && g.Bus == b0.Id);
+            bool has = gens.Any(g => g.InService && g.Bus == b0.Id);
+            if (!had || has) continue;
+            buses[busIndex[b0.Id]] = buses[busIndex[b0.Id]] with { Type = BusType.Pq };
+            dispositions.Add($"bus {b0.Id}: every in-service generator on it is disconnected, so it is no longer {(b0.Type == BusType.Slack ? "the slack" : "voltage-controlled")}; it is a PQ bus.");
         }
 
         GridModel model = baseModel.CopyWith(buses: buses, generators: gens, branches: branches, generatorsAreWholeFleet: true);

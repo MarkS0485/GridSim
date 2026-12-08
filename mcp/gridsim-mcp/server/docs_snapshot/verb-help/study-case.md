@@ -1,6 +1,7 @@
 ### study-case
 
-`gridsim study-case <study-case.json> --out <dir> [--parallel 1] [--max-jobs N]`
+`gridsim study-case <study-case.json> --out <dir> [--parallel 1] [--max-jobs N] [--range FIRST..LAST] [--partition 64] [--verify none] [--sample-per-mille 20]`
+`gridsim study-case <study-case.json> --dry-run [--partition 64]`
 
 Result files: `--json <file.json>` or `--csv <file.csv>` write the result to a file through the shared writer ([Result files](#result-files)); the document is built from the same result this verb prints, and `--json` is the form `gridsim.run` and `gridsim rpc` use. `--out` is unchanged: it still names its output folder, not a shared-writer file.
 
@@ -53,16 +54,38 @@ including the scenario's), `summary.txt`, `derivation.json` (every operation of 
 their expansion stage, and each scenario's element-level changes with before and after values, with the dispositions
 `Applied`, `NotYetEffective` and `Expired`), `run-manifest.json` (`gridsim-studycase-result/1`: every job in order with
 its state, verdict, result path and SHA-256, the master and groups identities, and the case and derivation digests of each
-resolved case) and `evidence.json` (elapsed times and reuse decisions only; the other files are byte-identical between
-runs). Reuse of an earlier job result follows the `planning-study` rules.
+resolved case), `evidence.json` (elapsed times and reuse decisions only; the other files are byte-identical between
+runs), and `batch.json` (`gridsim-studycase-batch/1`, below). Reuse of an earlier job result follows the `planning-study` rules.
+
+Ranges, contracts and the batch hash (compute service phase 0, [technical ch. 50](<../technical/0050 Compute job contract and batch hash.md>)).
+Jobs are numbered 1 to N in the order above. `--range FIRST..LAST` runs only those jobs. Every case is still resolved and
+checked, and each job's `result.json` is byte-identical to the same job in a full run. The run manifest, the summary and
+`batch.json` list only those jobs, and the summary adds the line `range FIRST..LAST of N jobs`.
+
+`batch.json` records the job contract (`gridsim-job/1`), its id, the jobs covered with each result file's SHA-256, and
+the batch hash. The contract holds the study-case, master and groups digests, the build, the .NET major version,
+precision tier A, the partition size and the verification policy. The batch hash is `sha256:` over the line
+`gridsim-batch/1` and one line `<ordinal><TAB><result sha256>` per job, in order.
+
+The batch hash is null unless every listed job completed, so a partial run never reads as a whole one. Taken in order,
+the jobs of several ranges give the same hash as one full run. `--dry-run` resolves and checks the study case. It then
+prints the contract id, the build, the job count and the partition cut, and runs and writes nothing.
 
 Exit 0 when every job completed with its mode's passing status (`SECURE`, `VERIFIED`, or `SUMMARISED` for
 `group-summary`). Exit 3 when the run completed with any other verdict, an `INVALID CASE` or a `FAILED` job, or left jobs
 unattempted. Exit 1 for input it cannot accept (malformed document, digest mismatch, unresolvable target or group member,
-conflict, an unusable output folder). Exit 2 for an invalid invocation.
+conflict, an unusable output folder). Exit 2 for an invalid invocation, with a first line naming the flag and the reason
+(`error: study-case: --parallel expected a whole number from 1 to 64 but got '65'.`) before the usage line. These are invocation errors too, with nothing written: a `--range` that reaches past the last
+job, and `--dry-run` given with `--out`, `--parallel`, `--max-jobs` or `--range`. `--dry-run` exits 0 once the study
+case is accepted.
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--out` | required | Study-case run folder. |
 | `--parallel` | 1 | Jobs run at once (1-64). Results and their order do not depend on it. |
 | `--max-jobs` | all | Attempt at most this many jobs, in declared order; the rest are recorded as not attempted. |
+| `--range` | all | Run only jobs FIRST to LAST (`3..5`; one job is `4..4`). |
+| `--partition` | 64 | Jobs per partition in the job contract (1-100000). It changes the contract id, not a result. |
+| `--dry-run` | off | Print the contract id and the partition cut; run and write nothing. |
+| `--verify` | `none` | The job contract's verification policy (`none`, `sample-2pc`, `full`); it changes the contract id, not a result. |
+| `--sample-per-mille` | 20 | With `--verify sample-2pc`: the sample in the contract (1-999). |

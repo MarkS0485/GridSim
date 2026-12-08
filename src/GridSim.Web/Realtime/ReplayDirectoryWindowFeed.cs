@@ -66,11 +66,37 @@ public sealed class ReplayDirectoryWindowFeed : IRealtimeWindowFeed
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(s));
     }
 
+    /// <summary>#687: the reason a file was skipped, as GET /api/realtime publishes it (anonymously). A filesystem error's
+    /// own text can carry the server's absolute path, so it is reduced to its kind; any other message has the file's full
+    /// path and the window folder replaced by the file name and a placeholder. A validation message keeps its words.</summary>
+    internal static string SkipReason(Exception ex, string file)
+    {
+        if (ex is IOException or UnauthorizedAccessException)
+            return $"the file could not be read ({ex.GetType().Name})";
+        string message = ex.Message;
+        string full = Path.GetFullPath(file);
+        message = message.Replace(full, Path.GetFileName(file), StringComparison.Ordinal)
+                         .Replace(file, Path.GetFileName(file), StringComparison.Ordinal);
+        string? dir = Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(dir)) message = message.Replace(dir, "<window folder>", StringComparison.Ordinal);
+        return message;
+    }
+
     /// <summary>Lazily yield each measurement set in the directory, in filename order.</summary>
     public IEnumerable<MeasurementSet> Windows()
     {
         if (!Directory.Exists(_directory)) yield break;
-        foreach (string file in Directory.EnumerateFiles(_directory, "*.json").OrderBy(f => f, StringComparer.Ordinal))
+        // #694: the listing itself can fail (the folder became unreadable or was removed after startup). That used to throw
+        // out of the hosted estimator's enumeration and could stop the web host; it now ends this pass with the reason
+        // listed beside the skipped files (GET /api/realtime), without the folder's path.
+        string[] files;
+        try { files = Directory.EnumerateFiles(_directory, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            lock (_skippedGate) _skipped.Add($"(window folder): it could not be listed ({ex.GetType().Name}); no window was read");
+            yield break;
+        }
+        foreach (string file in files)
         {
             MeasurementSet? set;
             // A single malformed or foreign JSON file must not crash the whole hosted estimator (the throw
@@ -93,7 +119,7 @@ public sealed class ReplayDirectoryWindowFeed : IRealtimeWindowFeed
             }
             catch (Exception ex)
             {
-                lock (_skippedGate) _skipped.Add($"{Path.GetFileName(file)}: {ex.Message}");
+                lock (_skippedGate) _skipped.Add($"{Path.GetFileName(file)}: {SkipReason(ex, file)}");
                 continue;
             }
             if (!string.Equals(before, after, StringComparison.Ordinal))

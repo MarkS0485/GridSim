@@ -87,10 +87,11 @@ public class ClassicalFaultEdgeToleranceTests
     }
 
     [Fact]
-    public void Case9_bus6_classical_cct_is_334_ms_and_the_cli_style_study_agrees()
+    public void Case9_bus6_classical_cct_is_272_ms_and_the_cli_style_study_agrees()
     {
         // Before N047: 166 steps (0.332 s), because at 167 steps the sample at the clearing instant rounded to "still
-        // faulted". Now 167 steps (0.334 s) holds and 168 (0.336 s) loses synchronism.
+        // faulted"; after N047, 167 steps (0.334 s). #449: renamed from Case9_bus6_classical_cct_is_334_ms_...; since the
+        // #350 re-base (Mark's ruling: MBase = rating) 136 steps (0.272 s) hold and 137 (0.274 s) lose synchronism.
         // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
@@ -101,26 +102,26 @@ public class ClassicalFaultEdgeToleranceTests
         var xdp = new double[model.Generators.Count];
         for (int i = 0; i < xdp.Length; i++) xdp[i] = IeeeCases.Wscc9TransientReactancePu[model.Generators[i].Bus];
         CctBracket b = ClassicalInit.CriticalClearingBracket(model, pf, xdp, 6, holdNonMachines: true);
-        Assert.Equal(167, b.StableSteps);
-        Assert.Equal(168, b.UnstableSteps);
-        Assert.Equal(0.334, b.StableSeconds);
+        Assert.Equal(136, b.StableSteps);
+        Assert.Equal(137, b.UnstableSteps);
+        Assert.Equal(0.272, b.StableSeconds);
         Assert.False(b.NonMonotone);
 
         ClassicalInit.Prepared p = Case9Prepared(6);
-        Assert.True(Run(p, 0.1, 0.1 + 0.334, 0.1 + 0.334 + 5.0).StayedInSynchronism);
-        Assert.False(Run(p, 0.1, 0.1 + 0.336, 0.1 + 0.336 + 5.0).StayedInSynchronism);
+        Assert.True(Run(p, 0.1, 0.1 + 0.272, 0.1 + 0.272 + 5.0).StayedInSynchronism);
+        Assert.False(Run(p, 0.1, 0.1 + 0.274, 0.1 + 0.274 + 5.0).StayedInSynchronism);
     }
 
     [Theory]
     // bus, CCT steps, stable pocket above the first loss (0 = none), after N047 with the N048 search.
-    [InlineData(1, 275, 0)]
-    [InlineData(2, 171, 175)]
-    [InlineData(3, 165, 0)]
-    [InlineData(4, 259, 0)]
-    [InlineData(6, 167, 0)]
-    [InlineData(7, 305, 0)]
-    [InlineData(8, 178, 190)]
-    [InlineData(9, 380, 395)]
+    [InlineData(1, 184, 0)]
+    [InlineData(2, 124, 0)]
+    [InlineData(3, 146, 0)]
+    [InlineData(4, 172, 179)]
+    [InlineData(6, 136, 0)]
+    [InlineData(7, 176, 0)]
+    [InlineData(8, 126, 0)]
+    [InlineData(9, 218, 0)]
     public void Case9_classical_brackets_after_N047_are_pinned(int bus, int steps, int pocket)
     {
         // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
@@ -139,10 +140,12 @@ public class ClassicalFaultEdgeToleranceTests
     }
 
     [Fact]
-    public void Without_the_N048_checks_bus_2_would_land_on_its_pocket()
+    public void Bus_2_has_no_pocket_so_the_bisection_alone_gives_its_cct()
     {
-        // With N047 the bus-2 pocket moves from 174 to 175 steps, onto the bisection's path: the bisection alone
-        // (scanSteps 0) now reports 350 ms, a clearing time above the first loss at 344 ms. The N048 search reports 342.
+        // #449: renamed from Without_the_N048_checks_bus_2_would_land_on_its_pocket. Before the #350 re-base (Mark's ruling:
+        // MBase = rating) bus 2 had a pocket at 175 steps on the bisection's path, so the bisection alone reported 350 ms
+        // above the first loss at 344 ms. On the re-based data bus 2 has no pocket (Case9_classical_brackets_after_N047_are_pinned:
+        // pocket 0), so the bisection alone and the N048 search agree at 124 steps (0.248 s).
         // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
@@ -153,8 +156,8 @@ public class ClassicalFaultEdgeToleranceTests
         var xdp = new double[model.Generators.Count];
         for (int i = 0; i < xdp.Length; i++) xdp[i] = IeeeCases.Wscc9TransientReactancePu[model.Generators[i].Bus];
         CctBracket bisectionOnly = ClassicalInit.CriticalClearingBracket(model, pf, xdp, 2, holdNonMachines: true, scanSteps: 0);
-        Assert.Equal(175, bisectionOnly.StableSteps);
-        Assert.Equal(0.35000000000000003, bisectionOnly.StableSeconds);
-        Assert.Equal(0.342, ClassicalInit.CriticalClearingTimeSeconds(model, pf, xdp, 2, holdNonMachines: true));
+        Assert.Equal(124, bisectionOnly.StableSteps);
+        Assert.Equal(0.248, bisectionOnly.StableSeconds);
+        Assert.Equal(0.248, ClassicalInit.CriticalClearingTimeSeconds(model, pf, xdp, 2, holdNonMachines: true));
     }
 }

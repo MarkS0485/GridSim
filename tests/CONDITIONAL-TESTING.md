@@ -83,3 +83,38 @@ gb-full tests are not gated: the 8 GB minimum system runs them.
    constant does not match the loaded case.
 2. Mark a test that solves it with `[LargeCaseFact(buses, engine)]`, `[LargeCaseTheory(buses, engine)]`, or a
    `[LargeCaseInlineData(buses, engine, ...)]` row. Leave the body as it is.
+
+## Running the suite in shards (small machines)
+
+`tools/tests/run-shards.py` runs `GridSim.Tests` in pieces, one test host at a time, from the manifest
+`tests/shards/shards.json` (classes grouped to about 300 s of summed test time each; the biggest classes run alone).
+Running every shard is the same as running the whole suite: `ShardManifestTests` fails if a test class is in no shard,
+in two shards, or named in a shard but gone.
+
+Build the **whole solution** first (`dotnet build GridSim.slnx -c Release`), not only the test project: the plug-in
+tests load the sample plug-in projects' output and fail without it.
+
+```
+python tools/tests/run-shards.py --list                # shard names, classes and summed seconds
+python tools/tests/run-shards.py --shard s07           # one shard
+python tools/tests/run-shards.py --all                 # every shard in turn, then GridSim.App.Tests and GridSim.Scripting.Tests
+python tools/tests/run-shards.py --all --from s07      # resume from a shard
+python tools/tests/run-shards.py --all --threads 1     # one xUnit thread per host (lowest memory)
+```
+
+On an 8 GB machine use `--threads 1` and run one shard at a time. The largest shards are the big-case classes on their
+own (`R4Emt3WiringTests`, `DenseSparseParityTests`, `Doc16NumericsDeterminismTests`, `ConvertAndValidateTests`); the RAM
+gate above still skips the cases the machine cannot hold. Results go to `TestResults-shards/` (one trx per shard).
+
+**A new test class needs the manifest regenerated**, or `ShardManifestTests` fails. Write the class list with the test
+itself, then regenerate:
+
+```
+set GRIDSIM_DUMP_TEST_CLASSES=classes.txt
+dotnet test tests/GridSim.Tests/GridSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~ShardManifestTests"
+python tools/tests/make_shards.py --classes classes.txt --durations tests/shards/class-durations.csv --out tests/shards/shards.json --target 300 --solo 120 --solo-name DenseSparseParityTests --solo-name R4Emt3WiringTests --solo-name Doc16NumericsDeterminismTests --solo-name ConvertAndValidateTests
+```
+
+`tests/shards/class-durations.csv` holds per-class seconds from a full run (`class,tests,passed,skipped,seconds`); a
+class not in it (or no file at all) weighs 1 s, so the manifest can always be regenerated. The release still runs the
+whole suite in one go; shards are for machines that cannot.

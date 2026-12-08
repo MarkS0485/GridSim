@@ -665,10 +665,19 @@ internal static class NewtonShell
             lossQ += qInj[i];
             finite &= double.IsFinite(vm[i]) & double.IsFinite(va[i]) & double.IsFinite(pInj[i]) & double.IsFinite(qInj[i]);
         }
+        // #1166: the loss totals and the branch flows are published with the status too, so they must be finite for it to
+        // read Converged (finite bus values can overflow in the sums, and a tiny rating makes an infinite loading). The flows
+        // are the same computation as before, only made earlier; a finite result keeps every number and its status. Only a
+        // result that would read Converged is affected (a stopped solve keeps its MaxIterations / Diverged status).
+        IReadOnlyList<LineFlow> lineFlows = ComputeLineFlows(model, indexOf, vm, va);
+        bool aggregatesFinite = double.IsFinite(lossP) & double.IsFinite(lossQ);
+        foreach (LineFlow lf in lineFlows)
+            aggregatesFinite &= double.IsFinite(lf.PFromMw) & double.IsFinite(lf.QFromMvar) & double.IsFinite(lf.PToMw) & double.IsFinite(lf.QToMvar)
+                & double.IsFinite(lf.PLossMw) & double.IsFinite(lf.QLossMvar) & double.IsFinite(lf.LoadingPercent);
 
         // A non-finite state can never be "converged": a NaN mismatch fails the `< tol` test in the loop, but
         // guard here too so a stale/underflowed mismatch can't smuggle a NaN solution out as a good answer.
-        PowerFlowStatus status = !finite ? PowerFlowStatus.NonFinite
+        PowerFlowStatus status = !finite || (converged && !aggregatesFinite) ? PowerFlowStatus.NonFinite
                                : converged ? PowerFlowStatus.Converged
                                : diverged ? PowerFlowStatus.Diverged
                                : PowerFlowStatus.MaxIterations;
@@ -687,7 +696,7 @@ internal static class NewtonShell
             QInjMvar = qInj,
             TotalLossMw = lossP,
             TotalLossMvar = lossQ,
-            LineFlows = ComputeLineFlows(model, indexOf, vm, va),
+            LineFlows = lineFlows,
             SolvedBusTypes = solvedTypes is null ? null : (BusType[])solvedTypes.Clone(),
         };
     }

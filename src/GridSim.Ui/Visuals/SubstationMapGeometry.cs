@@ -63,7 +63,7 @@ public sealed class SubstationMapInput
 /// <para>This is the arithmetic of the WPF <c>Visuals/SubstationMap.cs</c> <c>OnRender</c>, moved here operation for
 /// operation and call for call: <see cref="Compute"/> returns the very drawing calls the old code made, in the same
 /// order, with the same numbers and colours, so the WPF control (which now only replays them) draws the same pixels.
-/// <c>UiAssetVisualsParityTests</c> pins this against a verbatim copy of the old WPF code, bit for bit. The text is
+/// <c>UiAssetVisualsParityTests</c> (retired with WPF, 2026-12-01) pinned this against a verbatim copy of the old WPF code, bit for bit. The text is
 /// formatted with the current culture, as the old interpolated strings were (a decimal comma shows as a comma).</para>
 ///
 /// <para>No trigonometry here; the diagram is straight lines, circles and rounded boxes.</para>

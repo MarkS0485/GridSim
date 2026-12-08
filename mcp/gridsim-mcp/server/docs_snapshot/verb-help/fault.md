@@ -39,7 +39,9 @@ elements on the sequence currents (`50N` residual instantaneous at 1.0 x rated, 
 0.2 x rated and TMS 0.1, `46` negative sequence at 0.2 x rated with 1.0 s, `21N` residual-compensated earth-loop
 distance on lines with the 21 zones; generic values, [VERIFY] against a cited setting policy). A fault bus with no
 earth path in the zero sequence carries no earth current: an SLG fault then gives zero current and a DLG fault is
-solved as LL (both said). A model with no transformer winding connection anywhere (every MATPOWER and JSON v1 case,
+solved as LL (both said); the study is printed and the run exits 3 with stderr `fault: bus N reaches no earthed
+neutral in the zero sequence, so no earth current can flow there and a slg fault is not defined. Exit 3.`, the code
+and words of `fault-simultaneous` for the same fault (2.1.176; it used to exit 0). A model with no transformer winding connection anywhere (every MATPOWER and JSON v1 case,
 so no bundled MATPOWER case) has no earthed neutral at all: `--type slg` and `--type dlg` print the study, then stderr
 says the result reflects missing data and the run exits 3. `--type ll` does not use the zero sequence and exits 0.
 A JSON v2 case can carry the data (N234, October 2026: phase P5 opened for fault sequence data): a transformer's

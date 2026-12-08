@@ -85,14 +85,16 @@ public static class G55StagedAssessment
         G55Technology.SixPulse => Table19SixPulseKva,
         G55Technology.ActiveFrontEnd => Table19ActiveFrontEndKva,
         G55Technology.TwelvePulse => Table19TwelvePulseKva,
-        _ => Table19SinglePhaseKva,
+        G55Technology.SinglePhaseRectifier => Table19SinglePhaseKva,
+        _ => throw new ArgumentOutOfRangeException(nameof(t), t, "Not a G5/5 technology."),   // #1315: RequireEquipment refuses it first
     };
 
     private static double Table21(G55Technology t) => t switch
     {
         G55Technology.SixPulse => Table21SixPulseKva,
         G55Technology.ActiveFrontEnd => Table21ActiveFrontEndKva,
-        _ => Table21TwelvePulseKva,
+        G55Technology.TwelvePulse => Table21TwelvePulseKva,
+        _ => throw new ArgumentOutOfRangeException(nameof(t), t, "Table 21 has no value for this technology."),   // #1315: never reached (stages 2A / 2B leave single-phase out first)
     };
 
     private static double SumKva(IEnumerable<G55Equipment> e, G55Technology t) => e.Where(x => x.Technology == t).Sum(x => x.RatingKva);
@@ -114,6 +116,11 @@ public static class G55StagedAssessment
         foreach (G55Equipment x in e)
             if (!(x.RatingKva > 0.0) || !double.IsFinite(x.RatingKva))
                 throw new ArgumentException(FormattableString.Invariant($"Equipment '{x.Id}': the rating must be finite and above 0 kVA; got {x.RatingKva:R}."), nameof(e));
+        // #1315: a technology outside the enum was graded against a real technology's limits (Table 19 single-phase,
+        // Table 21 twelve-pulse) or turned a mix NOT APPLICABLE; it is refused by name.
+        foreach (G55Equipment x in e)
+            if (!Enum.IsDefined(x.Technology))
+                throw new ArgumentException(FormattableString.Invariant($"Equipment '{x.Id}': technology {(int)x.Technology} is not six-pulse, active-front-end, twelve-pulse or single-phase rectifier."), nameof(e));
     }
 
     private static void RequireSsc(double sscMva)

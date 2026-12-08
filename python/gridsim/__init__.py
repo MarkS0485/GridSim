@@ -18,6 +18,9 @@ running (a pipe, or loopback only) for many calls on a case held by handle. Stan
         case.loads["9"].pd = 0.0           # an edit; studies run on the case as edited
         case.solve().bus(9).vm
 
+    c = gridsim.Compute(server="http://127.0.0.1:8470", token_file="data/user.token")   # gridsim compute
+    job = c.submit("study.json"); c.wait(job); c.fetch(job, "results")
+
 ``from gridsim import psspy`` gives the psspy-style layer (never imported by ``import gridsim``).
 
 See python/README.md and manual chapter 19 ("Python").
@@ -26,6 +29,7 @@ See python/README.md and manual chapter 19 ("Python").
 from ._cli import (ALIASES, SCHEMA, WRITER_VERBS, GridSim, GridSimError, Result, canonical, find_cli, run)
 from ._session import PROTOCOL, CaseHandle, Session, SessionError, SolveResult
 from ._model import PROTOCOL2, Case, ModelSession
+from ._compute import Compute, ComputeStatus
 
 __all__ = ["ALIASES", "SCHEMA", "WRITER_VERBS", "GridSim", "GridSimError", "Result", "canonical", "find_cli", "run",
-           "PROTOCOL", "CaseHandle", "Session", "SessionError", "SolveResult", "PROTOCOL2", "Case", "ModelSession"]
+           "PROTOCOL", "CaseHandle", "Session", "SessionError", "SolveResult", "PROTOCOL2", "Case", "ModelSession", "Compute", "ComputeStatus"]

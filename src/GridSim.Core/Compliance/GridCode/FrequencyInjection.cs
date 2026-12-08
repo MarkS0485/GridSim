@@ -50,6 +50,8 @@ public static class FrequencyInjection
             t[k + 1] = (k + 1) * dt;
         }
         f[n] = fHz(n * dt);
+        // #561: the end sample is read outside the loop (and with no step it is also the first); it is checked the same way.
+        if (!double.IsFinite(f[n])) throw new InvalidOperationException("The injected frequency must be finite.");
         return new FrequencyInjectionTrace(t, f, pm, pm0);
     }
 }

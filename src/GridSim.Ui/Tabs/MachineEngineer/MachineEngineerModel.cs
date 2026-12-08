@@ -16,7 +16,7 @@ namespace GridSim.Ui.Tabs.MachineEngineer;
 // four bytes; for example ProjBrush is now ProjColour), the WPF InspectMachineCommand is the method InspectMachine (the
 // WPF adapter wraps it in its command), and the rows are made through overridable factories so the WPF adapter (which
 // derives from this class and keeps the old brush property names) puts its own rows, with their brushes, in the lists.
-// UiTabsBatch2ParityTests compares every display property, frame for frame, with a verbatim copy of the old code.
+// UiTabsBatch2ParityTests (retired with WPF, 2026-12-01) compared every display property, frame for frame, with a verbatim copy of the old code.
 
 /// <summary>
 /// THE MECHANICAL / PLANT ENGINEER TAB - per-machine, asset-level. "The operator view tells you what
@@ -149,6 +149,7 @@ public class MachineEngineerModel : ObservableModel
         _lakeIntrinsicGvaS = null;
         _prevHour = double.NaN;
         _periodMin = DefaultPeriodMin;
+        Inspector.Close();   // #1002: a drill-down open on the previous case's machine does not survive the switch
     }
 
     private double _prevHour = double.NaN;   // frame clock of the previous Update (hours)
@@ -209,9 +210,19 @@ public class MachineEngineerModel : ObservableModel
         {
             Generator g = gens[gi];
             UiFuelInfo fi = UiFuels.Classify(g.Type);
-            if (!fi.Synchronous) continue;           // the mechanical view is about spinning machines
+            // The mechanical view is about spinning machines. #934 (D7): the physical rule is Core's (GridModel.RotatingInertiaMwS:
+            // every unit but a KNOWN converter technology is rotating mass), so a unit of unknown or blank type with H > 0 is
+            // a spinning machine here too, and its H x MBase counts in the kinetic-energy total as it does in the system
+            // inertia headline. The fuel classification stays presentation only.
+            if (!fi.Synchronous && !(GridModel.RotatingInertiaMwS(g) > 0)) continue;
             double mw = g.Pg;
-            if (mw < MechanicalThresholds.MinSyncMachineMw) continue;   // real transmission units, not sub-MW embedded plant (R211: the shared Core threshold the web uses)
+            if (mw < MechanicalThresholds.MinSyncMachineMw)   // real transmission units, not sub-MW embedded plant (R211: the shared Core threshold the web uses)
+            {
+                // #933: the unit's history still advances while it is below the threshold, so when it comes back its ramp
+                // is graded against the previous frame, not against its output before the gap over one frame's period.
+                _prevPg.Exchange(gi, g);
+                continue;
+            }
             string id = g.Name ?? $"{fi.Name}@{g.Bus}";   // display name only; per-unit state is keyed by gi
 
             bool hasReactive = g.Qg != 0;             // presolved feed has none; true only if a real feed is wired

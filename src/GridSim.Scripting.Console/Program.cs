@@ -72,12 +72,17 @@ public static class Program
         }
     }
 
+    // The options and flags the console knows. An option's value slot holding one of these is a missing value (#1399): taking
+    // "--confine" as a file name would silently run the script unconfined.
+    private static readonly string[] KnownSwitches = ["--base-dir", "--record", "--record-dir", "--confine"];
+
     private static string? Option(List<string> a, string name)
     {
         int i = a.IndexOf(name);
         if (i < 0) return null;
         if (i + 1 >= a.Count) throw new IOException($"{name} needs a value");
         string v = a[i + 1];
+        if (KnownSwitches.Contains(v, StringComparer.Ordinal)) throw new IOException($"{name} needs a value");
         a.RemoveRange(i, 2);
         return v;
     }
@@ -92,10 +97,23 @@ public static class Program
         bool confine = Flag(a, "--confine");
         if (a.Count != 1) { System.Console.Error.Write(Usage); return 2; }
         string file = Path.GetFullPath(a[0]);
+        string? recordPath = record is null ? null : Path.GetFullPath(record);
+        // #830: the run record never replaces the script it records ...
+        if (recordPath is not null && SamePath(recordPath, file))
+            throw new IOException($"--record {record} is the script itself; name another file for the run record");
         byte[] bytes = File.ReadAllBytes(file);
-        RunResult r = Runner.Run(bytes, new RunOptions(baseDir ?? Path.GetDirectoryName(file)!, System.Console.Out,
+        string runBase = baseDir ?? Path.GetDirectoryName(file)!;
+        RunResult r = Runner.Run(bytes, new RunOptions(runBase, System.Console.Out,
             Licence: LicenceGate.Resolve(), ConfineToBaseDirectory: confine));
-        if (record is not null) File.WriteAllBytes(Path.GetFullPath(record), r.RecordBytes);
+        if (recordPath is not null)
+        {
+            // ... nor a file the run read (a case or dynamics file, written relative to the base folder).
+            string fullBase = Path.GetFullPath(runBase);
+            foreach (InputEntry input in r.Session.Inputs)
+                if (SamePath(recordPath, Path.GetFullPath(input.Path, fullBase)))
+                    throw new IOException($"--record {record} is the input \"{input.Path}\" the script read; name another file for the run record");
+            File.WriteAllBytes(recordPath, r.RecordBytes);
+        }
         if (r.Error is { } e)
         {
             System.Console.Error.WriteLine($"{Path.GetFileName(file)}:{e.Pos.Line}:{e.Pos.Column}: {e.Phase.ToString().ToLowerInvariant()} error: {e.Message}");
@@ -103,6 +121,10 @@ public static class Program
         }
         return 0;
     }
+
+    private static bool SamePath(string x, string y) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(x), Path.TrimEndingDirectorySeparator(y),
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private static int CheckFile(string[] rest)
     {
@@ -128,8 +150,8 @@ public static class Program
 
         Directory.CreateDirectory(recordDir);
         string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        string gssPath = Path.Combine(recordDir, $"session-{stamp}{Grammar.Extension}");
-        using var rec = new StreamWriter(new FileStream(gssPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        (string gssPath, FileStream gssStream) = CreateSessionFile(recordDir, stamp);
+        using var rec = new StreamWriter(gssStream, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
 
         var console = new InteractiveConsole(baseDir, text => rec.WriteLine(text));
         console.Session.Licence = LicenceGate.Resolve();
@@ -164,5 +186,24 @@ public static class Program
         File.WriteAllBytes(runPath, done.RunRecordBytes);
         System.Console.Out.WriteLine($"session recorded: {gssPath}\nrun record: {runPath}");
         return 0;
+    }
+
+    /// <summary>A new session file session-STAMP.gss in the folder; when that name is taken (another session started in the same
+    /// second, #829), session-STAMP-2.gss, -3 and so on. Each file is created exclusively, so two processes never share one.</summary>
+    private static (string Path, FileStream Stream) CreateSessionFile(string recordDir, string stamp)
+    {
+        for (int n = 1; ; n++)
+        {
+            string name = n == 1 ? $"session-{stamp}{Grammar.Extension}" : $"session-{stamp}-{n.ToString(CultureInfo.InvariantCulture)}{Grammar.Extension}";
+            string path = Path.Combine(recordDir, name);
+            try
+            {
+                return (path, new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+            }
+            catch (IOException) when (n < 1000 && File.Exists(path))
+            {
+                // taken: try the next suffix
+            }
+        }
     }
 }

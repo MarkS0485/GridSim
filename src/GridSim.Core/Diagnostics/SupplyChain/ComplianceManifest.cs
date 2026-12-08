@@ -44,8 +44,9 @@ public sealed record ComplianceControl(
 /// when a shipped path (a CLI verb, the web host) exercises it and a test evidences that path; a primitive that no host
 /// uses yet is PartiallyAchieved with the gap in its description. The gate then refuses to call a build compliant until
 /// the gap is closed - the same doctrine the estimator applies when it reports <c>Unobservable</c> rather than a
-/// plausible lie. A release build is produced only after the full test matrix passed, so every named evidencing test
-/// was green for it (<see cref="ComplianceAttestation"/>); <c>ComplianceAttestationTests</c> checks every named test
+/// plausible lie. A release made through release.yml is produced only after the full test matrix passed, so every named
+/// evidencing test was green for it; a release build alone does not prove that (bug #196, see
+/// <see cref="ComplianceAttestation"/>). <c>ComplianceAttestationTests</c> checks every named test
 /// class exists and pins exactly which controls are not yet Achieved, so a status change is always deliberate.</para>
 /// </summary>
 public static class ComplianceManifest
@@ -54,7 +55,9 @@ public static class ComplianceManifest
     public const string SchemaTag = "gridsim-compliance/1";
 
     /// <summary>The controls this build attests it provides. Ordered; the order is part of the manifest hash.</summary>
-    public static IReadOnlyList<ComplianceControl> Controls { get; } = new[]
+    // #813: a read-only wrapper over a private array; the bare array could be cast back and a status raised after the
+    // hash was taken, so an attestation's counts and hash disagreed.
+    public static IReadOnlyList<ComplianceControl> Controls { get; } = Array.AsReadOnly(new[]
     {
         new ComplianceControl("guard", "Foundational/D1",
             "Forward-inference 169h data boundary at every dated ingestion seam",
@@ -115,7 +118,7 @@ public static class ComplianceManifest
         new ComplianceControl("secure-sdlc-attestation", "A4.b",
             "Compliance attestation bound to the build identity (version, commit, SDK, SBOM); only a release build (a 64-hex SBOM hash, a known commit and a clean source tree) can attest compliance; download integrity via the provenance attestation (a release build does not by itself prove the full test matrix passed: only a release made through release.yml, which gates on the matrix, does; RC-3 and RC-4 were made through it, RC-1 was not)",
             "ComplianceAttestationTests", ComplianceStatus.PartiallyAchieved),
-    };
+    });
 
     /// <summary>The controls GridSim owns and must therefore have Achieved for a build to be called compliant
     /// (everything that is not deploying-party / out of scope).</summary>

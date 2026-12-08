@@ -14,9 +14,11 @@ namespace GridSim.Web.Api;
 /// </para>
 /// <para>
 /// Staying honest about the disk: each entry remembers a fingerprint of the run's <c>exports</c> folder (the snapshot
-/// files' names, sizes and last-write times, plus the sidecar CSV's). A call whose fingerprint differs (a run
+/// files' names, sizes and last-write times, plus the sidecar CSV's; #589: and each file's identity and change time, so a
+/// replacement that keeps the size and the last-write time is seen too). A call whose fingerprint differs (a run
 /// re-exported in place, a snapshot added or removed) rebuilds the entry, so the cache never serves a topology the
-/// files no longer describe. Taking the fingerprint lists one folder; it does not open any snapshot.
+/// files no longer describe. Taking the fingerprint lists one folder; it reads no snapshot (on Windows it opens each
+/// file's handle only to ask for its identity).
 /// </para>
 /// <para>
 /// <para>
@@ -186,7 +188,16 @@ public sealed class ReplayTopologyCache
     private static string Describe(string file)
     {
         var fi = new FileInfo(file);
+        // #589: name, length and last-write time miss a replacement that keeps all three (a same-size re-export on a file
+        // system with coarse times, or a tool that preserves the time stamp). The file's identity (volume and file index,
+        // or device and inode: a file moved over the old one is a new file) and the change time the system keeps (which a
+        // program cannot set back) are added where they can be read; where they cannot, the metadata alone is used, as
+        // before.
+        string identity = GridSim.Core.IO.FileIdentity.StatusOf(file) is GridSim.Core.IO.FileStatus st
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $":{st.Identity.Volume}:{st.Identity.Index}:{st.ChangeTimeUtcTicks}")
+            : "";
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{fi.Name}:{fi.Length}:{fi.LastWriteTimeUtc.Ticks}");
+            $"{fi.Name}:{fi.Length}:{fi.LastWriteTimeUtc.Ticks}{identity}");
     }
 }

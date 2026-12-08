@@ -59,6 +59,10 @@ public sealed class SclParams
     /// <summary>The SHA-256 of the file's bytes (lower-case hex), or empty when read from text.</summary>
     public string Sha256 { get; init; } = "";
 
+    /// <summary>#1449: the most records (lines, transformers, generators, infeeds, loads and switches together) one sidecar
+    /// may give.</summary>
+    public const int MaxItems = 1_000_000;
+
     /// <summary>Read the sidecar file at <paramref name="path"/> (size-capped).</summary>
     public static SclParams Load(string path)
     {
@@ -82,6 +86,14 @@ public sealed class SclParams
         using (doc)
         {
             var o = new Obj(doc.RootElement, "$", "format", "name", "baseMva", "frequencyHz", "lines", "transformers", "transformers3w", "generators", "infeeds", "loads", "switches");
+            // #1449: the parameter arrays together hold at most MaxItems records, counted before any record is built (the
+            // input-size limit bounds the bytes, not the records a file of tiny objects makes).
+            long items = 0;
+            foreach (string list in new[] { "lines", "transformers", "transformers3w", "generators", "infeeds", "loads", "switches" })
+                if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(list, out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
+                    items += arr.GetArrayLength();
+            if (items > MaxItems)
+                throw new InvalidDataException(FormattableString.Invariant($"$: the parameter arrays hold {items} records; at most {MaxItems} are read."));
             string format = o.Str("format");
             if (format != Format) throw new InvalidDataException($"$.format: expected \"{Format}\" but got \"{format}\".");
             double baseMva = o.NumOr("baseMva", GridModel.DefaultBaseMva);

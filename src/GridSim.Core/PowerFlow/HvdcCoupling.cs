@@ -36,6 +36,28 @@ public static class HvdcCoupling
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(ac);
+        // #510 (D7): remember the AC model each AC solve was run on, so the result can carry the network actually solved
+        // (the devices materialised as loads, sources and susceptances) for the physics audit (With, below).
+        Dictionary<PowerFlowResult, GridModel>? outer = t_solvedOn;
+        var solvedOn = new Dictionary<PowerFlowResult, GridModel>(ReferenceEqualityComparer.Instance);
+        t_solvedOn = solvedOn;
+        try
+        {
+            return SolveCoupled(model, options, (m, o) =>
+            {
+                PowerFlowResult x = ac(m, o);
+                solvedOn[x] = m;
+                return x;
+            });
+        }
+        finally { t_solvedOn = outer; }
+    }
+
+    // #510: the AC model of each AC solve of the coupling in progress on this thread (null outside Solve).
+    [ThreadStatic] private static Dictionary<PowerFlowResult, GridModel>? t_solvedOn;
+
+    private static PowerFlowResult SolveCoupled(GridModel model, PowerFlowOptions? options, Func<GridModel, PowerFlowOptions?, PowerFlowResult> ac)
+    {
         var busIndex = new Dictionary<int, int>(model.Buses.Count);
         for (int b = 0; b < model.Buses.Count; b++) busIndex[model.Buses[b].Id] = b;
         foreach (LccDcLink l in model.LccLinks)
@@ -110,13 +132,14 @@ public static class HvdcCoupling
             catch (InvalidOperationException ex)
             {
                 r ??= ac(Plain(model), options);
-                return With(r, model, prevLcc ?? Array.Empty<LccLinkResult>(), null, ex.Message, null, notConverged: true);
+                // numerics2-004 (#259): the other families' last solved state goes with every failure return (it was dropped).
+                return With(r, model, prevLcc ?? Array.Empty<LccLinkResult>(), null, ex.Message, null, notConverged: true, mtdc: prevMtdc, im: prevIm);
             }
             try { mtdc = model.MtdcLinks.Select(l => MtdcLinks.Solve(l, vm)).ToArray(); }
             catch (InvalidOperationException ex)
             {
                 r ??= ac(Plain(model), options);
-                return With(r, model, lcc, null, null, null, notConverged: true, mtdc: prevMtdc ?? Array.Empty<MtdcLinkResult>(), mtdcNote: ex.Message);
+                return With(r, model, lcc, null, null, null, notConverged: true, mtdc: prevMtdc ?? Array.Empty<MtdcLinkResult>(), mtdcNote: ex.Message, im: prevIm);
             }
             try { im = model.InductionMachines.Select(x => InductionMachines.Solve(x, vm[x.Bus], model.Buses[busIndex[x.Bus]].BaseKv)).ToArray(); }
             catch (InvalidOperationException ex)
@@ -141,7 +164,7 @@ public static class HvdcCoupling
             catch (InvalidOperationException ex)
             {
                 r ??= ac(Plain(model), options);
-                return With(r, model, lcc, null, null, ex.Message, notConverged: true);
+                return With(r, model, lcc, null, null, ex.Message, notConverged: true, mtdc: mtdc, im: im);
             }
 
             acModel = AcModel(model, busIndex, lcc, vscDc, qCapHi, qCapLo, mtdc, factsLimited, factsQ, svcState, svcTarget, im, out devQ);
@@ -154,6 +177,27 @@ public static class HvdcCoupling
                     im: im, inductionNote: model.InductionMachines.Count > 0 ? why : null);
             }
             for (int b = 0; b < r.BusIds.Count; b++) vm[r.BusIds[b]] = r.Vm[b];
+
+            // #259: the device state this AC solve was made with, kept before the rating and FACTS updates below change it, so a
+            // failure return carries every family's results at this solve (VSC and FACTS/SVC were dropped). Copies only: no
+            // number of a settled solve depends on them.
+            double[] solvedScale = (double[])orderScale.Clone();
+            bool[] solvedLimited = (bool[])limited.Clone();
+            bool[] solvedFactsLimited = (bool[])factsLimited.Clone();
+            double[] solvedFactsQ = (double[])factsQ.Clone();
+            SvcState[] solvedSvcState = (SvcState[])svcState.Clone();
+            double[] solvedSvcTarget = (double[])svcTarget.Clone();
+            PowerFlowResult solvedR = r;
+            GridModel solvedAc = acModel;
+            double[] solvedDevQ = devQ;
+            PowerFlowResult Failed(string? vscNote, string? factsNote)
+            {
+                (double[] fShare, double[] sShare) = Shares(model, holders, solvedFactsLimited, solvedSvcState);
+                (FactsResult[] fr, _) = FactsResults(model, busIndex, solvedR, solvedAc, solvedDevQ, solvedFactsLimited, solvedFactsQ, fShare);
+                return With(solvedR, model, lcc, VscResults(model, solvedR, solvedAc, vscDc, solvedScale, solvedLimited, solvedDevQ, busIndex), null, vscNote,
+                    notConverged: true, mtdc: mtdc, facts: fr, svcs: SvcResults(model, busIndex, solvedR, solvedAc, solvedDevQ, solvedSvcState, solvedSvcTarget, sShare),
+                    factsNote: factsNote, im: im);
+            }
 
             // VSC ratings at the solved voltages.
             vscChanged = false;
@@ -174,13 +218,13 @@ public static class HvdcCoupling
                     {
                         // At a fixed power factor Q follows P: both scale onto the rating together, whatever PWF says.
                         if (!power)
-                            return With(r, model, lcc, null, null, $"VSC link {l.Name}: converter at bus {c.Bus} holds the DC voltage at a fixed power factor and its rating of {lim:G6} MVA is exceeded; its active power is set by the link and cannot be reduced", notConverged: true);
+                            return Failed(FormattableString.Invariant($"VSC link {l.Name}: converter at bus {c.Bus} holds the DC voltage at a fixed power factor and its rating of {lim:G6} MVA is exceeded; its active power is set by the link and cannot be reduced"), null);
                         double f = lim / Math.Sqrt(p * p + q * q);
                         red = (p * f, q * f);
                     }
                     else red = VscDcLinks.Reduce(p, q, lim, power ? c.PowerWeight : 1.0);   // the DC voltage converter: reactive only
                     if (red is null)
-                        return With(r, model, lcc, null, null, $"VSC link {l.Name}: converter at bus {c.Bus}: {Math.Abs(p):G6} MW alone exceeds its rating of {lim:G6} MVA and its weighting cannot reduce it enough", notConverged: true);
+                        return Failed(FormattableString.Invariant($"VSC link {l.Name}: converter at bus {c.Bus}: {Math.Abs(p):G6} MW alone exceeds its rating of {lim:G6} MVA and its weighting cannot reduce it enough"), null);
                     limited[2 * k + side] = true;
                     vscChanged = true;
                     if (power && p != 0) orderScale[k] *= red.Value.P / p;
@@ -188,6 +232,12 @@ public static class HvdcCoupling
                     {
                         if (q > 0) qCapHi[2 * k + side] = Math.Min(qCapHi[2 * k + side], red.Value.Q);
                         else qCapLo[2 * k + side] = Math.Max(qCapLo[2 * k + side], red.Value.Q);
+                        // numerics2-003 (#258): the reduced reactive cap can fall below a positive MINQ (or rise above a negative
+                        // MAXQ), and the AC model then got a unit with Qmin > Qmax. The rating cannot be met inside the
+                        // converter's reactive limits: fail loud, naming it, as the other unmeetable ratings above do.
+                        double qHi = Math.Min(c.QmaxMvar, qCapHi[2 * k + side]), qLo = Math.Max(c.QminMvar, qCapLo[2 * k + side]);
+                        if (qLo > qHi)
+                            return Failed(FormattableString.Invariant($"VSC link {l.Name}: converter at bus {c.Bus}: its rating of {lim:G6} MVA needs its reactive power within [{qCapLo[2 * k + side]:G6}, {qCapHi[2 * k + side]:G6}] Mvar, outside its limits MINQ {c.QminMvar:G6} / MAXQ {c.QmaxMvar:G6} Mvar; the rating cannot be met inside them"), null);
                     }
                 }
             }
@@ -202,7 +252,32 @@ public static class HvdcCoupling
                 fail ??= UpdateSvcs(model, busIndex, r, acModel, devQ, svcState, svcTarget, sShare, ref vscChanged);
                 fail ??= SetpointConflict(model, holders, factsLimited, svcState, svcTarget);
                 if (fail is not null)
-                    return With(r, model, lcc, null, null, null, notConverged: true, mtdc: mtdc, factsNote: fail);
+                    return Failed(null, fail);
+            }
+        }
+        // numerics2-001 (#256): the loop checks settlement at the top of each pass, before that pass's AC solve, so the last
+        // (MaxCouplingIterations-th) AC solve was never checked and an alternation that settled on it was reported not settled.
+        // The devices are solved once more at its voltages and the same test is applied; nothing else changes.
+        if (prevLcc is not null && !vscChanged)
+        {
+            LccLinkResult[]? lccEnd = null;
+            MtdcLinkResult[]? mtdcEnd = null;
+            InductionMachineResult[]? imEnd = null;
+            try
+            {
+                lccEnd = model.LccLinks.Select(l => LccDcLinks.SolveLink(l, vm[l.Rectifier.Bus], vm[l.Inverter.Bus])).ToArray();
+                mtdcEnd = model.MtdcLinks.Select(l => MtdcLinks.Solve(l, vm)).ToArray();
+                imEnd = model.InductionMachines.Select(x => InductionMachines.Solve(x, vm[x.Bus], model.Buses[busIndex[x.Bus]].BaseKv)).ToArray();
+            }
+            catch (InvalidOperationException) { lccEnd = null; }
+            if (lccEnd is not null && mtdcEnd is not null && imEnd is not null
+                && LccSettled(prevLcc, lccEnd) && MtdcSettled(prevMtdc!, mtdcEnd) && ImSettled(prevIm!, imEnd))
+            {
+                (double[] fShare, double[] sShare) = Shares(model, holders, factsLimited, svcState);
+                (FactsResult[] fr, string? why) = FactsResults(model, busIndex, r!, acModel!, devQ, factsLimited, factsQ, fShare);
+                return With(r!, model, lccEnd, VscResults(model, r!, acModel!, vscDc, orderScale, limited, devQ, busIndex), null, null, mtdc: mtdcEnd,
+                    facts: fr, svcs: SvcResults(model, busIndex, r!, acModel!, devQ, svcState, svcTarget, sShare), factsNote: why, notConverged: why is not null,
+                    im: imEnd);
             }
         }
         string late = $"the AC/DC alternation did not settle within {LccDcLinks.MaxCouplingIterations} iterations (converter taps, modes or ratings alternating)";
@@ -471,6 +546,20 @@ public static class HvdcCoupling
             foreach (int k in h.Facts) if (!factsLimited[k]) sum += model.FactsDevices[k].RmpctPercent;
             foreach (int k in h.Svcs) if (svcState[k] == SvcState.Regulating) sum += model.StaticVarCompensators[k].RmpctPercent;
             if (sum == 0) continue;   // nothing holds the bus: every device is a fixed injection or at BINIT
+            if (double.IsPositiveInfinity(sum))
+            {
+                // #790: finite RMPCTs whose sum overflows (two of 1e308) made every share 0. They are scaled by the largest
+                // (same proportions, a finite sum); a sum that does not overflow never comes here, so its shares keep their bits.
+                double max = 0;
+                foreach (int k in h.Facts) if (!factsLimited[k]) max = Math.Max(max, model.FactsDevices[k].RmpctPercent);
+                foreach (int k in h.Svcs) if (svcState[k] == SvcState.Regulating) max = Math.Max(max, model.StaticVarCompensators[k].RmpctPercent);
+                double scaled = 0;
+                foreach (int k in h.Facts) if (!factsLimited[k]) scaled += model.FactsDevices[k].RmpctPercent / max;
+                foreach (int k in h.Svcs) if (svcState[k] == SvcState.Regulating) scaled += model.StaticVarCompensators[k].RmpctPercent / max;
+                foreach (int k in h.Facts) if (!factsLimited[k]) f[k] = model.FactsDevices[k].RmpctPercent / max / scaled;
+                foreach (int k in h.Svcs) if (svcState[k] == SvcState.Regulating) s[k] = model.StaticVarCompensators[k].RmpctPercent / max / scaled;
+                continue;
+            }
             foreach (int k in h.Facts) if (!factsLimited[k]) f[k] = model.FactsDevices[k].RmpctPercent / sum;
             foreach (int k in h.Svcs) if (svcState[k] == SvcState.Regulating) s[k] = model.StaticVarCompensators[k].RmpctPercent / sum;
         }
@@ -720,6 +809,8 @@ public static class HvdcCoupling
         FactsResult[]? facts = null, SvcResult[]? svcs = null, string? factsNote = null,
         InductionMachineResult[]? im = null, string? inductionNote = null) => new()
     {
+        // #510 (D7): the AC network this state was solved on, devices materialised (null when it is not known).
+        DeviceAcModel = t_solvedOn is { } on && on.TryGetValue(r, out GridModel? solvedOn) ? solvedOn : null,
         Converged = r.Converged && !notConverged,
         Iterations = r.Iterations,
         MaxMismatch = r.MaxMismatch,

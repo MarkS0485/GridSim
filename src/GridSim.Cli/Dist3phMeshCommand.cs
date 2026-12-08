@@ -174,8 +174,8 @@ internal static class Dist3phMeshCommand
 
         var branches = new List<FrameBranch>();
         k = 0;
-        if (root.TryGetProperty("branches", out JsonElement bl))
-            foreach (JsonElement b in bl.EnumerateArray())
+        if (root.TryGetProperty("branches", out _))
+            foreach (JsonElement b in Arr(root, "branches", "document").EnumerateArray())
             {
                 string w = $"branches[{k++}]";
                 Object(b, w, "name", "from", "to", "wires", "r_ohm", "x_ohm", "shunt_g_siemens", "shunt_b_siemens", "kron_wire");
@@ -187,8 +187,8 @@ internal static class Dist3phMeshCommand
 
         var loads = new List<FrameLoad>();
         k = 0;
-        if (root.TryGetProperty("loads", out JsonElement ll))
-            foreach (JsonElement l in ll.EnumerateArray())
+        if (root.TryGetProperty("loads", out _))
+            foreach (JsonElement l in Arr(root, "loads", "document").EnumerateArray())
             {
                 string w = $"loads[{k++}]";
                 Object(l, w, "name", "node", "connection", "phases", "return_wire", "from", "to", "p_w", "q_var", "nominal_v", "zip");
@@ -218,8 +218,8 @@ internal static class Dist3phMeshCommand
 
         var earthing = new List<EarthingElement>();
         k = 0;
-        if (root.TryGetProperty("earthing", out JsonElement el))
-            foreach (JsonElement e in el.EnumerateArray())
+        if (root.TryGetProperty("earthing", out _))
+            foreach (JsonElement e in Arr(root, "earthing", "document").EnumerateArray())
             {
                 string w = $"earthing[{k++}]";
                 Object(e, w, "node", "wire", "r_ohm", "x_ohm", "grid");
@@ -228,8 +228,8 @@ internal static class Dist3phMeshCommand
 
         var grids = new List<EarthGrid>();
         k = 0;
-        if (root.TryGetProperty("grids", out JsonElement gl))
-            foreach (JsonElement g in gl.EnumerateArray())
+        if (root.TryGetProperty("grids", out _))
+            foreach (JsonElement g in Arr(root, "grids", "document").EnumerateArray())
             {
                 string w = $"grids[{k++}]";
                 Object(g, w, "name", "r_ohm", "x_ohm");
@@ -238,8 +238,8 @@ internal static class Dist3phMeshCommand
 
         var units = new List<FrameTransformerUnit>();
         k = 0;
-        if (root.TryGetProperty("transformers", out JsonElement tl))
-            foreach (JsonElement t in tl.EnumerateArray())
+        if (root.TryGetProperty("transformers", out _))
+            foreach (JsonElement t in Arr(root, "transformers", "document").EnumerateArray())
             {
                 string w = $"transformers[{k++}]";
                 Object(t, w, "name", "windings");
@@ -605,7 +605,15 @@ internal static class Dist3phMeshCommand
             {
                 if (!File.Exists(feederPath)) { Console.Error.WriteLine($"error: feeder file not found: {feederPath}"); return CliExit.InputError; }
                 sha = CaseIdentity.Hash(File.ReadAllBytes(feederPath));
-                FeederAdapterResult ad = MultiPhaseFeederAdapter.FromFeeder(Gated.Dist3ph(feederPath), new FeederAdapterOptions { SwitchZPu = switchZ });
+                GridSim.Core.Distribution.MultiPhaseFeeder feeder = Gated.Dist3ph(feederPath);
+                // #1018: the loader reads the path again, so the hash is taken again after the load: a file replaced in between
+                // is refused rather than solved under the earlier bytes' case_sha256.
+                if (!string.Equals(CaseIdentity.Hash(File.ReadAllBytes(feederPath)), sha, StringComparison.Ordinal))
+                {
+                    Console.Error.WriteLine($"error: dist3ph-mesh: {feederPath} changed while it was being loaded; nothing was solved. Run it again.");
+                    return CliExit.InputError;
+                }
+                FeederAdapterResult ad = MultiPhaseFeederAdapter.FromFeeder(feeder, new FeederAdapterOptions { SwitchZPu = switchZ });
                 if (ad.Frame is null)
                 {
                     Console.Error.WriteLine($"error: dist3ph-mesh: {feederPath}: the feeder cannot be lifted into the phase frame, so nothing was solved ({ad.Unsupported.Count} element(s) not carried):");
@@ -624,7 +632,7 @@ internal static class Dist3phMeshCommand
                 // CLI-08: the verb's own case format is held to the licence's bus limit like every other network (it used to be
                 // solved at any size): one bus per node of the case ("nodes", or the two nodes of a "swer" case), bundled only by
                 // the content rule checked before and after the read.
-                byte[] bytes = GridSim.Core.Licensing.BundledNetworks.BundledAcrossLoad(file!, () => File.ReadAllBytes(file!), out bool meshBundled);
+                byte[] bytes = GridSim.Core.Licensing.BundledNetworks.ReadOnceBundled(file!, out bool meshBundled);   // #65: the bytes judged are the bytes parsed
                 sha = CaseIdentity.Hash(bytes);
                 int meshBuses;
                 using (JsonDocument doc = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes), new JsonDocumentOptions { AllowTrailingCommas = false }))

@@ -178,6 +178,37 @@ public sealed class PowerFlowResult
     /// sweep's voltage-update test was, so a mismatch printed next to it above the tolerance is not read as a
     /// contradiction. Only for a converged result; a caller prints its own non-convergence text.
     /// </summary>
+    /// <summary>
+    /// P3 (deferred decisions D7, December 2026; #726, #738, #1267): the model this state was solved from, recorded by the
+    /// public <c>Solve</c> of each Core power-flow engine (the model the caller handed it, not the engine's internal
+    /// copies) and by the fault studies for their faulted state. A study that pairs the state with a model
+    /// (<see cref="ConvergenceContract.RequireSolvedFrom"/>: protection, fault analysis, AC sensitivities) refuses a model
+    /// with a different <see cref="Model.ModelFingerprint"/>. Null for a state that records none (read from disk or the
+    /// bridge, an estimate, a solver outside Core), which every study accepts exactly as before. Internal, so no
+    /// serialisation of a result writes it and no exported byte changes.
+    /// </summary>
+    internal Model.GridModel? SolvedFrom { get; set; }
+
+    /// <summary>
+    /// #510 (D7): for a model with coupled devices (HVDC links, FACTS devices, static var compensators, induction machines),
+    /// the AC network <see cref="HvdcCoupling"/> actually solved for this state: the model with each device materialised as
+    /// the loads, sources and susceptances it settled at. The physics audit (<see cref="Physics.PhysicsLaws.Audit"/>) checks
+    /// the network laws on it, so a device's valid contribution (a compensator at its susceptance limit) is not scored as a
+    /// missing injection. Null for every other solve. Internal and in memory only.
+    /// </summary>
+    internal Model.GridModel? DeviceAcModel { get; init; }
+
+    /// <summary>P3: the <see cref="Model.ModelFingerprint"/> of the model this state was solved from, or null when the
+    /// state records none (see <see cref="SolvedFrom"/>).</summary>
+    public string? SolvedModelFingerprint() => SolvedFrom?.Fingerprint;
+
+    /// <summary>P3: record <paramref name="model"/> as the model this state was solved from; returns the state.</summary>
+    internal PowerFlowResult StampSolvedFrom(Model.GridModel model)
+    {
+        SolvedFrom = model;
+        return this;
+    }
+
     public string ConvergedLabel()
         => SweepVoltageStepPu is double dv
             ? "converged on the voltage step (|dV| " + dv.ToString("E2", System.Globalization.CultureInfo.InvariantCulture)

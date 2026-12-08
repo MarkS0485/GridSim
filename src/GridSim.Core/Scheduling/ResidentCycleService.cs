@@ -32,14 +32,21 @@ public sealed class ResidentCycleService : IDisposable
     private int _shardsCovered;
     private string? _lastError;
 
-    public ResidentCycleService(GridModel model, CycleOptions options)
+    /// <param name="model">The network.</param>
+    /// <param name="options">Window / worker / budget configuration.</param>
+    /// <param name="accelerator">experiment/accel-tier: opt in to the bulk tier. The service builds the
+    /// <see cref="AcceleratorTier"/> from these options, owns it, and stops it on <see cref="Dispose"/>. Null = no bulk tier.</param>
+    public ResidentCycleService(GridModel model, CycleOptions options, AcceleratorTierOptions? accelerator = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
         IReadOnlyList<AnalysisJob> jobs = AnalysisJobLibrary.Build(model, options);
         ShardsTotal = jobs.Count(j => j.Id.StartsWith("n-1:lp:", StringComparison.Ordinal));
         Workers = options.Workers;
-        _scheduler = new CycleScheduler(options, jobs);
+        Accelerator = accelerator is null ? null : new AcceleratorTier(accelerator);
+        _scheduler = Accelerator is null
+            ? new CycleScheduler(options, jobs)
+            : new CycleScheduler(options, Accelerator.WithVerifyJob(jobs), lane: Accelerator.Lane, bulkWork: Accelerator.BulkWork);
         _token = _cts.Token;
         _factory = SolverSelector.Resolve(model) switch
         {
@@ -48,6 +55,9 @@ public sealed class ResidentCycleService : IDisposable
             _ => () => new NewtonRaphsonPowerFlow(),
         };
     }
+
+    /// <summary>experiment/accel-tier: the bulk tier this service owns, or null when not opted in.</summary>
+    public AcceleratorTier? Accelerator { get; }
 
     /// <summary>Telemetry of the most recently completed cycle (null until the first completes). Published with a
     /// memory barrier: the loop writes it on a pool thread and a UI reads it on its own.</summary>
@@ -94,6 +104,10 @@ public sealed class ResidentCycleService : IDisposable
 
     private void RunLoop()
     {
+        // #763: every exit hands the running flag back under the lock exactly once. The finally below used to clear it
+        // again after the lock was released, so an Offer in that gap could start a new loop whose flag this one then
+        // cleared, letting a third Offer start a second loop alongside it (two loops on the one stateful scheduler).
+        bool released = false;
         try
         {
             while (true)
@@ -102,7 +116,7 @@ public sealed class ResidentCycleService : IDisposable
                 double baseMs;
                 lock (_lock)
                 {
-                    if (_pending is null || _token.IsCancellationRequested) { _running = false; return; }
+                    if (_pending is null || _token.IsCancellationRequested) { _running = false; released = true; return; }
                     frame = _pending;
                     baseMs = _pendingBaseMs;
                     _pending = null;
@@ -115,7 +129,7 @@ public sealed class ResidentCycleService : IDisposable
                 }
                 catch (OperationCanceledException)
                 {
-                    lock (_lock) _running = false;
+                    lock (_lock) { _running = false; released = true; }
                     return;
                 }
                 catch (Exception ex)
@@ -123,7 +137,7 @@ public sealed class ResidentCycleService : IDisposable
                     // Fail loud: publish the failure and stop, rather than let the task die unobserved with the last
                     // cycle's result still on show.
                     Volatile.Write(ref _lastError, $"analysis cycle failed: {ex.GetType().Name}: {ex.Message}");
-                    lock (_lock) _running = false;
+                    lock (_lock) { _running = false; released = true; }
                     try { Updated?.Invoke(); } catch { /* a dead subscriber must not hide the failure further */ }
                     return;
                 }
@@ -139,7 +153,8 @@ public sealed class ResidentCycleService : IDisposable
         }
         finally
         {
-            lock (_lock) _running = false;
+            // Only an exit that has not already handed the flag back (an unexpected throw) clears it here.
+            if (!released) lock (_lock) _running = false;
         }
     }
 
@@ -154,6 +169,7 @@ public sealed class ResidentCycleService : IDisposable
             _cts.Cancel();
             loop = _loop;
         }
+        Accelerator?.Dispose();   // experiment/accel-tier: stop the lane (a screen in progress is cancelled between chunks)
         if (loop is null || loop.IsCompleted) _cts.Dispose();
         else loop.ContinueWith(_ => _cts.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }

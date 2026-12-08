@@ -43,7 +43,7 @@ public static class PsseRawWriter
     /// not written: the writer exists to make round-trip fixtures and prove layouts, and 33 is the oldest layout a
     /// current PSS/E reads. Revision 36 (RC5 WP34) is the revision 35 records with the revision 36 header and an <c>@!</c>
     /// heading line naming the fields of each record group (see <see cref="Revision36"/>).</summary>
-    public static readonly IReadOnlyList<int> WritableRevisions = new[] { 33, 34, 35, 36 };
+    public static readonly IReadOnlyList<int> WritableRevisions = Array.AsReadOnly(new[] { 33, 34, 35, 36 });   // GPT #661: not castable back to the array
 
     /// <summary>Write <paramref name="model"/> as RAW text in <paramref name="revision"/>'s layout.</summary>
     public static PsseWriteResult Write(GridModel model, int revision = 33)
@@ -232,7 +232,10 @@ public static class PsseRawWriter
             sb.Append(br.From).Append(", ").Append(br.To).Append(", '").Append(Ckt(br)).Append("', ").Append(N(br.R, who + " R")).Append(", ")
               .Append(N(br.X, who + " X")).Append(", ").Append(N(br.B, who + " B")).Append(", ");
             if (v34) sb.Append(Q(br.Name ?? "", who + " name")).Append(", ");
-            sb.Append(Ratings(br, who, v34)).Append(", 0, 0, 0, 0, ").Append(br.InService ? 1 : 0).Append(", 1, 0, 1, 1\n");
+            // ST, MET 1, LEN, O1 1, F1 1. #117: LEN is the branch length, written in km (GridSim's LengthKm; PSS/E leaves the
+            // unit to the user); 0 when the model holds none, as before (the reader takes LEN 0 as unknown).
+            string len = br.LengthKm > 0 ? N(br.LengthKm, who + " LEN") : "0";
+            sb.Append(Ratings(br, who, v34)).Append(", 0, 0, 0, 0, ").Append(br.InService ? 1 : 0).Append(", 1, ").Append(len).Append(", 1, 1\n");
         }
         Terminator(sb, "BRANCH", v34 ? "SYSTEM SWITCHING DEVICE" : "TRANSFORMER");
         if (v34) Terminator(sb, "SYSTEM SWITCHING DEVICE", "TRANSFORMER");
@@ -269,8 +272,11 @@ public static class PsseRawWriter
             || br.FromNeutralXPu != 0 || br.ToNeutralXPu != 0);
         if (seqBranches > 0)
             notes.Add($"{seqBranches} branch(es) carry zero-sequence impedances, winding connections or neutral reactances; RAW has no sequence data (it belongs in a SEQ file), so earth-fault studies of the written case differ.");
-        int branchExtras = model.Branches.Count(br => br.LengthKm != 0 || br.Equipment is not null || br.DynamicsClass is not null);
-        if (branchExtras > 0) notes.Add($"{branchExtras} branch(es) carry a length, equipment type or dynamics class that RAW cannot hold; not written.");
+        // #117: a line's length is written (LEN); only a transformer record has no length field.
+        var asLine = new HashSet<int>(lines);
+        int branchExtras = Enumerable.Range(0, model.Branches.Count).Count(k => (model.Branches[k].LengthKm != 0 && (!asLine.Contains(k) || !(model.Branches[k].LengthKm > 0)))
+            || model.Branches[k].Equipment is not null || model.Branches[k].DynamicsClass is not null);
+        if (branchExtras > 0) notes.Add($"{branchExtras} branch(es) carry an equipment type or dynamics class, or a length on a branch written as a transformer (a transformer record has no length field), that RAW cannot hold; not written.");
         Terminator(sb, "TRANSFORMER", "AREA");
         Terminator(sb, "AREA", "TWO-TERMINAL DC");
 
@@ -418,8 +424,12 @@ public static class PsseRawWriter
         if (model.Boundaries.Count > 0) notes.Add($"{model.Boundaries.Count} boundary(ies) not written: RAW has no boundary element.");
         if (model.AssetDynamics is not null || model.Protections is not null) notes.Add("the asset-dynamics and protection bundles are not written: RAW has no place for them.");
 
-        var order = new List<int>(lines);
-        order.AddRange(xfmrs);
+        // #83: only the branches the reader rebuilds: an out-of-service line or transformer is written with ST / STAT 0, which
+        // the reader skips, so listing it made InFileOrder hold a branch the read-back does not (as UcteWriter and
+        // CgmesWriter already leave them out).
+        var order = new List<int>(lines.Count + xfmrs.Count + seriesOrder.Count);
+        foreach (int k in lines) if (model.Branches[k].InService) order.Add(k);
+        foreach (int k in xfmrs) if (model.Branches[k].InService) order.Add(k);
         order.AddRange(seriesOrder);
         return new PsseWriteResult(sb.ToString(), notes, order);
     }

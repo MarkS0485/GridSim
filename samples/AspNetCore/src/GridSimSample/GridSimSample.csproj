@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The GridSim Core + ASP.NET Core integration sample. Every listing in docs/integration comes from this project or
+       its tests. It references GridSim.Core by project reference: Core has no package dependencies, so nothing else
+       arrives with it. The repository's Directory.Build.props applies here too (warnings are errors, lock files). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>GridSimSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Built from GridSimSample.slnx, MSBuild would build the GridSim projects (not in that solution) in their default
+         Debug configuration; keep the solution's configuration so `-c Release` builds them in Release too. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\GridSim.Core\GridSim.Core.csproj" />
+  </ItemGroup>
+
+</Project>

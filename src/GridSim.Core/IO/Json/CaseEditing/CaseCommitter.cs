@@ -36,6 +36,12 @@ internal static class CaseCommitter
         if (changed.Count > 0)
             throw new CaseCommitException($"NOT SAVED: changed on disk since opened: {string.Join(", ", changed)}. Nothing was written.");
 
+        // GR-481: a <file>.gridsim-new that already exists was left by an earlier interrupted save and may hold the only
+        // copy of that save's bytes. Phase 1 would truncate it and a failure would then delete it, so refuse instead.
+        List<string> leftovers = targets.Where(t => t.NewBytes is not null && File.Exists(t.NewPath)).Select(t => Path.GetFileName(t.NewPath)).ToList();
+        if (leftovers.Count > 0)
+            throw new CaseCommitException($"NOT SAVED: {string.Join(", ", leftovers)} already exists (left by an interrupted save); check it and delete or move it, then save again. Nothing was written.");
+
         // Phase 1: write and verify every new file. Nothing is replaced yet.
         try
         {
@@ -85,7 +91,11 @@ internal static class CaseCommitter
         {
             bool exists = File.Exists(d.Path);
             if (exists != d.BaselineExists) { changed.Add(d.FileName); continue; }
-            if (exists && !File.ReadAllBytes(d.Path).AsSpan().SequenceEqual(d.Baseline)) changed.Add(d.FileName);
+            if (!exists) continue;
+            // #952: the read is held to the input-size limit; a file that is over it or cannot be read is not what was opened,
+            // so it is reported as changed (the save is refused, nothing written) instead of the exception escaping the gate.
+            try { if (!GridSim.Core.IO.InputFileLimits.ReadAllBytes(d.Path).AsSpan().SequenceEqual(d.Baseline)) changed.Add(d.FileName); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { changed.Add(d.FileName); }
         }
         return changed;
     }
@@ -122,7 +132,8 @@ internal static class CaseCommitter
 
     private static void DeleteNewFiles(IEnumerable<Target> targets)
     {
-        foreach (Target t in targets)
+        // GR-481: only the new files this commit writes (a removed target's .gridsim-new is never this commit's).
+        foreach (Target t in targets.Where(t => t.NewBytes is not null))
         {
             try { if (File.Exists(t.NewPath)) File.Delete(t.NewPath); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* reported as a leftover at the next open */ }

@@ -87,7 +87,7 @@ public static class PsseRawxWriter
     /// <summary>Indented, with the relaxed encoder: text is escaped only where JSON requires it (quote, backslash, control
     /// characters), so an id such as <c>&amp;1</c> is written as it is, not as <c>&amp;</c>. The output is a file, not HTML,
     /// so the HTML-sensitive characters the default encoder also escapes need no escaping.</summary>
-    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>One RAWX section being built: its field names (the longest row's) and rows of cells (text, number token or null).</summary>
     private sealed class Section

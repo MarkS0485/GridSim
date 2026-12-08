@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using GridSim.Core.Abstractions;
 using GridSim.Core.Model;
 using GridSim.Core.PowerFlow;
@@ -277,8 +276,16 @@ public sealed class QstsEngine
                     if (pct > brMax[b]) brMax[b] = pct;
                     if (pct > s.Limits.LoadingPercent) { brSec[b] += dt; brPctSec[b] += (pct - s.Limits.LoadingPercent) * dt; }
                 }
+                // D1 (#517, P1): the load each bus actually consumed at its solved voltage (LoadAtVoltage, the rule the solver
+                // draws by), not its nominal Pd. A bus with no voltage-varying ZIP returns Pd untouched, so a constant-power
+                // study keeps its bits; the shunt conductance draw stays in the losses (TotalLossMw is the sum of the
+                // injections, which already carries Gs V^2), so it is not added here.
                 double loadMw = 0;
-                foreach (Bus b in solved.Buses) loadMw += b.Pd;
+                for (int i = 0; i < solved.Buses.Count; i++)
+                {
+                    Bus b = solved.Buses[i];
+                    loadMw += i < vm.Length && !double.IsNaN(vm[i]) ? LoadAtVoltage.Mw(b, vm[i]).PMw : b.Pd;
+                }
                 double pvAv = 0, pvSum = 0, pvQSum = 0;
                 for (int u = 0; u < _pvP.Length; u++) { pvAv += PvAvailable(u, t); pvSum += _pvP[u]; pvQSum += _pvQ[u]; }
                 // Total demand excluding the device injections folded into Pd: add back PV, subtract storage discharge.
@@ -288,7 +295,7 @@ public sealed class QstsEngine
                 double source = 0;
                 for (int i = 0; i < r.BusIds.Count; i++)
                     if (_busPos.TryGetValue(r.BusIds[i], out int pos) && _model.Buses[pos].Type == BusType.Slack)
-                        source += r.PInjMw[i] + solved.Buses[pos].Pd;
+                        source += r.PInjMw[i] + LoadAtVoltage.Mw(solved.Buses[pos], r.Vm[i]).PMw;   // D1 (#517): load at the solved V
                 loadMwh += grossLoad * _dtHours; lossMwh += r.TotalLossMw * _dtHours; sourceMwh += source * _dtHours;
                 pvAvMwh += pvAv * _dtHours; pvMwh += pvSum * _dtHours;
                 for (int j = 0; j < _stP.Length; j++)
@@ -432,10 +439,15 @@ public sealed class QstsEngine
                 // with the slack. The ratio is the profile value itself when one profile scales every bus ("all"), so
                 // such a step is exactly AtLoad's model; otherwise it is the scaled total demand over the case's.
                 double ratio = 1.0;
-                int slackBus = -1;
+                HashSet<int>? slackBuses = null;
                 if (_s.GenerationFollowsLoad)
                 {
-                    slackBus = _model.Buses.First(b => b.Type == BusType.Slack).Id;
+                    // protection-016 (#192): a case with no slack bus threw "Sequence contains no matching element" here at
+                    // step 0; it is refused by name (generation follows load re-balances on the slack). Every slack bus's
+                    // units are left unscaled (one per island), not only the first slack's.
+                    slackBuses = _model.Buses.Where(b => b.Type == BusType.Slack).Select(b => b.Id).ToHashSet();
+                    if (slackBuses.Count == 0)
+                        throw new InvalidOperationException($"qsts: generationFollowsLoad needs a slack bus to re-balance on, and case '{_model.Name}' has none.");
                     if (_s.Loads.Count == 1 && _s.Loads[0].Buses is null && _s.Loads[0].ScaleP)
                         ratio = _s.Profile(_s.Loads[0].Profile)!.ValueAt(t);
                     else
@@ -453,7 +465,7 @@ public sealed class QstsEngine
                         double m = pr.ValueAt(t);
                         g[k] = g[k] with { Pg = _genAbsolute[k] ? m : g[k].Pg * m };
                     }
-                    else if (_s.GenerationFollowsLoad && g[k].Bus != slackBus) g[k] = g[k] with { Pg = g[k].Pg * ratio };
+                    else if (slackBuses is not null && !slackBuses.Contains(g[k].Bus)) g[k] = g[k] with { Pg = g[k].Pg * ratio };
                 }
                 gens = g;
                 if (_s.GenerationFollowsLoad)
@@ -643,6 +655,10 @@ public sealed class QstsEngine
                 q = Math.Clamp(q, -sMax, sMax);
                 return (Math.Min(p, Math.Sqrt(Math.Max(0.0, sMax * sMax - q * q))), q);
             }
+            // #1434: watt priority still holds P within the rating. A profile sample above 1 (availability is a fraction,
+            // but only finiteness is checked) gave P above both ratedMw and ratedMva. With a sample of at most 1, P is at
+            // most ratedMw <= ratedMva (the validator), so Min returns p itself and nothing moves.
+            p = Math.Min(p, sMax);
             double qMax = Math.Sqrt(Math.Max(0.0, sMax * sMax - p * p));
             return (p, Math.Clamp(q, -qMax, qMax));
         }
@@ -707,6 +723,9 @@ public sealed class QstsEngine
                 // settle within its cap in this run, the accelerated iteration over all units together
                 // (UpdateContinuousAccelerated). Every run the per-unit loop settles never reaches the switch, so its
                 // numbers are exactly those of the per-unit loop alone.
+                // D4 (#518): the accelerated update below may be the round the cap stops on, and it changes the device set
+                // points before any re-solve; keep the set points r was solved with so that stop can put them back.
+                if (_accelerated) SaveSolvedSetPoints();
                 if (_accelerated ? UpdateContinuousAccelerated(k, t, sb, r) : UpdateContinuous(k, t, sb, r))
                 {
                     cont++; contThisRound++;
@@ -715,7 +734,16 @@ public sealed class QstsEngine
                     bool stalled = !_accelerated && PerUnitLoopStalled(contThisRound);
                     if (contThisRound > _s.MaxContinuousIterations || stalled)
                     {
-                        if (_accelerated) { settled = false; break; }
+                        if (_accelerated)
+                        {
+                            // D4 (#518): the step stops unsettled on the LAST CONSISTENT iterate: the device set points r was
+                            // solved with, not the ones the final update proposed (which no solve evaluated). The record used
+                            // to pair the new PV / storage powers with the previous solve's voltages and flows (0.027 MVAr
+                            // apart on GPT's two-bus volt-var case). A settled step never comes here, so its bits are as before.
+                            RestoreSolvedSetPoints();
+                            settled = false;
+                            break;
+                        }
                         // The per-unit loop did not settle within its cap, or stalled before it (strongly coupled units:
                         // each unit's damping halves on every round its change does not shrink and never recovers, so
                         // units creep). Switch to the accelerated iteration for the rest of the run, with a fresh round
@@ -762,6 +790,26 @@ public sealed class QstsEngine
         }
 
         private bool _capFrozenOutside;
+
+        // D4 (#518): the continuous set points of the last solve, kept before each accelerated update (scratch, reused).
+        private double[] _solvedPvP = Array.Empty<double>(), _solvedPvQ = Array.Empty<double>(), _solvedPvPcap = Array.Empty<double>(), _solvedStP = Array.Empty<double>();
+
+        private void SaveSolvedSetPoints()
+        {
+            if (_solvedPvP.Length != _pvP.Length)
+            {
+                _solvedPvP = new double[_pvP.Length]; _solvedPvQ = new double[_pvQ.Length]; _solvedPvPcap = new double[_pvPcap.Length];
+            }
+            if (_solvedStP.Length != _stP.Length) _solvedStP = new double[_stP.Length];
+            Array.Copy(_pvP, _solvedPvP, _pvP.Length); Array.Copy(_pvQ, _solvedPvQ, _pvQ.Length);
+            Array.Copy(_pvPcap, _solvedPvPcap, _pvPcap.Length); Array.Copy(_stP, _solvedStP, _stP.Length);
+        }
+
+        private void RestoreSolvedSetPoints()
+        {
+            Array.Copy(_solvedPvP, _pvP, _pvP.Length); Array.Copy(_solvedPvQ, _pvQ, _pvQ.Length);
+            Array.Copy(_solvedPvPcap, _pvPcap, _pvPcap.Length); Array.Copy(_solvedStP, _stP, _stP.Length);
+        }
 
         private double[] _vmScratch = Array.Empty<double>();
 
@@ -1427,17 +1475,8 @@ internal static class QstsDeviceDemand
         return b with { Pd = pd, Qd = qd, Zip = new ZipLoad(ap, bp, cp, aq, bq, cq) };
     }
 
+    // D1 (#770): the re-basing rule is shared with the storage fleet's auxiliary demand (LoadAtVoltage.RebaseWithConstant);
+    // the same instructions in the same order, so the QSTS composition keeps its bits and its refusal text.
     private static (double A, double B, double C) Rebase(double a, double bb, double c, double load, double d, double total, int busId, string what)
-    {
-        if (d == 0.0) return (a, bb, c);
-        // R5-12: near-cancellation is refused as exact cancellation is: with |total| below 1e-9 of the load the re-based
-        // A and B would be 1e9 times larger and their product with the demand would be cancellation error.
-        if (total == 0.0 || Math.Abs(total) < 1e-9 * Math.Abs(load))
-        {
-            if (load * a == 0.0 && load * bb == 0.0) return (0.0, 0.0, 1.0);
-            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
-                $"QSTS: at bus {busId} the device injections cancel the {what} load exactly, or to within 1e-9 of it, while its ZIP part still varies with voltage, so the devices cannot be kept at constant power; change the bus's ZIP or the device size slightly."));
-        }
-        return (a * load / total, bb * load / total, (c * load + d) / total);
-    }
+        => LoadAtVoltage.RebaseWithConstant(a, bb, c, load, d, total, busId, what, "QSTS");
 }

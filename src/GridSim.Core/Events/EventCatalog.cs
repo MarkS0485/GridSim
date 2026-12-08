@@ -31,7 +31,7 @@ public static class EventCatalog
     // Internal, not private, so JsonSourceGenEquivalenceTests reads and writes through this very instance.
     internal static readonly EventCatalogJsonContext Json = new(new JsonSerializerOptions
     {
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -85,7 +85,7 @@ public static class EventCatalog
             CatalogTraces.AddOrUpdate(outcome, true);
             resolved.Add(e with { Outcome = outcome });
         }
-        return resolved;
+        return resolved.AsReadOnly();   // #1331: read-only, as Validate returns it
     }
 
     /// <summary>Find one event by id across a catalog file (falls back to the built-ins).</summary>
@@ -99,6 +99,9 @@ public static class EventCatalog
 
     public static void Save(string path, IReadOnlyList<GridEvent> events)
     {
+        // #1409: a catalog this writer saved could be one its own loader refuses (no recordedActions list, a NaN loss time,
+        // an invalid response service). It is checked first, and nothing is written when it fails.
+        ValidateCore(events, utcNow: null, checkHorizon: false);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path, JsonSerializer.Serialize(new CatalogDoc(SchemaId, events), Json.CatalogDoc));
     }
@@ -111,6 +114,12 @@ public static class EventCatalog
     /// cannot be guessed (see <see cref="GridEvent.ExogenousLossEvents"/>).
     /// </summary>
     public static IReadOnlyList<GridEvent> Validate(IReadOnlyList<GridEvent> events, DateTime? utcNow = null)
+        => ValidateCore(events, utcNow, checkHorizon: true);
+
+    // #1409: Save runs every check but the horizon. The horizon is judged against the clock when the catalog is READ (Load
+    // keeps it, unchanged), and a catalog written for a later replay is refused there; everything else a loader would
+    // refuse is refused before the file is written.
+    private static IReadOnlyList<GridEvent> ValidateCore(IReadOnlyList<GridEvent> events, DateTime? utcNow, bool checkHorizon)
     {
         // Ids are matched without regard to case (Get), so two ids that differ only in case are one id: the second
         // could never be selected.
@@ -134,7 +143,7 @@ public static class EventCatalog
                 throw new InvalidDataException("An event in the catalog has no id.");
             if (!seen.Add(e.Id))
                 throw new InvalidDataException($"Event id '{e.Id}' appears more than once in the catalog (ids are compared without regard to case).");
-            ForwardInferenceGuard.RejectFuture(e.WhenUtc, utcNow, $"event '{e.Id}'");
+            if (checkHorizon) ForwardInferenceGuard.RejectFuture(e.WhenUtc, utcNow, $"event '{e.Id}'");
             // The numbers a replay is built from: a NaN loss time sorted first and was applied at t = 0 (or never), a
             // null Losses list failed later on a null, and zero or negative system inertia or demand loaded silently.
             if (e.Losses is null)
@@ -153,7 +162,19 @@ public static class EventCatalog
                         || !(double.IsFinite(rs.TimeConstantS) && rs.TimeConstantS >= 0))
                         throw new InvalidDataException(FormattableString.Invariant(
                             $"Event '{e.Id}': response service {k} ('{rs.What}') needs MW and a dead band of 0 or more, a full-delivery deviation above 0 Hz and a time constant of 0 s or more, all finite (got {rs.Mw} MW, {rs.DeadbandHz} Hz, {rs.FullDeliveryDeviationHz} Hz, {rs.TimeConstantS} s)."));
+                    // protection-013 (#179): the knee too (0 = no knee); the curve's order is judged when the swing is built.
+                    if (!(double.IsFinite(rs.KneeDeviationHz) && rs.KneeDeviationHz >= 0) || !(double.IsFinite(rs.KneeFraction) && rs.KneeFraction >= 0 && rs.KneeFraction <= 1))
+                        throw new InvalidDataException(FormattableString.Invariant(
+                            $"Event '{e.Id}': response service {k} ('{rs.What}') needs a knee deviation of 0 Hz or more and a knee fraction from 0 to 1, both finite (got {rs.KneeDeviationHz} Hz, {rs.KneeFraction})."));
                 }
+            // protection-013 (#179): the outcome a replay is scored against.
+            RecordedOutcome o = e.Outcome;
+            if (!double.IsFinite(o.InitialRocofHzPerS) || !(double.IsFinite(o.NadirHz) && o.NadirHz > 0)
+                || (o.SettleHz is double settle && !(double.IsFinite(settle) && settle > 0))
+                || (o.NadirSeconds is double nadirAt && !(double.IsFinite(nadirAt) && nadirAt >= 0))
+                || !(double.IsFinite(o.LfddMwShed) && o.LfddMwShed >= 0))
+                throw new InvalidDataException(FormattableString.Invariant(
+                    $"Event '{e.Id}': the outcome needs a finite RoCoF, a nadir and a settle frequency above 0 Hz, a nadir time of 0 s or later and LFDD of 0 MW or more (got {o.InitialRocofHzPerS} Hz/s, {o.NadirHz} Hz, {o.SettleHz} Hz, {o.NadirSeconds} s, {o.LfddMwShed} MW)."));
             if (!(double.IsFinite(e.PreEventInertiaMwS) && e.PreEventInertiaMwS > 0))
                 throw new InvalidDataException(FormattableString.Invariant($"Event '{e.Id}': preEventInertiaMwS {e.PreEventInertiaMwS} must be a finite number above 0."));
             if (!(double.IsFinite(e.PreEventDemandMw) && e.PreEventDemandMw > 0))
@@ -178,8 +199,28 @@ public static class EventCatalog
                         $"\"{nameof(RecordedActionKind.DemandDisconnection)}\" (automatic LFDD: never replayed in a counterfactual) " +
                         $"or \"{nameof(RecordedActionKind.OperatorInstruction)}\" (replaces lost energy whatever the nadir: kept " +
                         "in a counterfactual).");
+                // #856: the enum converter still takes an integer, so "kind": 99 loaded; the baseline replayed it and the
+                // counterfactual (which keeps only OperatorInstruction) dropped it. An undefined kind is refused by name.
+                else if (!Enum.IsDefined(a.Kind))
+                    throw new InvalidDataException(
+                        FormattableString.Invariant($"Event '{e.Id}': the recorded action at {a.AtSeconds} s ('{a.What}') has kind {(int)a.Kind}, which is not a recorded-action kind. Set \"kind\" to ") +
+                        $"\"{nameof(RecordedActionKind.DemandDisconnection)}\" or \"{nameof(RecordedActionKind.OperatorInstruction)}\".");
         }
-        return events;
+        // #1331: what passed the checks is published as read-only snapshots (the list, and each event's losses, actions and
+        // services); the caller's lists used to be returned, so a list cast back and changed after validation fed replays
+        // data that never passed. The same values in the same order; the outcome objects are the same instances.
+        var frozen = new GridEvent[events.Count];
+        for (int i = 0; i < events.Count; i++)
+        {
+            GridEvent e = events[i];
+            frozen[i] = e with
+            {
+                Losses = Array.AsReadOnly(e.Losses.ToArray()),
+                RecordedActions = Array.AsReadOnly(e.RecordedActions.ToArray()),
+                ResponseServices = e.ResponseServices is null ? null : Array.AsReadOnly(e.ResponseServices.ToArray()),
+            };
+        }
+        return Array.AsReadOnly(frozen);
     }
 
     /// <summary>

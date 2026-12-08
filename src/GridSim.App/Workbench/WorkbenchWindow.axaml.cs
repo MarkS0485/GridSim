@@ -50,7 +50,65 @@ public sealed partial class WorkbenchWindow : Window
         DiagramView.ViewModel = ViewModel.Diagram;
         ViewModel.Diagram.PropertyChanged += (_, _) => ShowDiagramState();
         ViewModel.Refreshed += (_, _) => ShowState();
+        Closing += OnClosing;
         ShowState();
+    }
+
+    // ---------------------------------------------------------------- unsaved diagram edits (#883)
+
+    /// <summary>#883 (D7): how the Save / Discard / Cancel question is asked when unsaved diagram edits would be lost (closing
+    /// the window, or opening another case); the default is the Author dialog over this window. A test replaces it.</summary>
+    public Func<string, Task<GridSim.App.Assets.DirtyChoice>> AskUnsaved { get; set; } = null!;
+
+    private Task<GridSim.App.Assets.DirtyChoice> AskUnsavedAsync(string message) =>
+        (AskUnsaved ??= m => new GridSim.App.Assets.AuthorDialogs(this).AskSaveDiscardCancelAsync(m))(message);
+
+    /// <summary>
+    /// #883 (D7): the diagram's edits live only in memory until its Save, so before they would be lost ask Save / Discard /
+    /// Cancel. True to go on: nothing unsaved, the edits saved (the document no longer dirty), or the user chose Discard.
+    /// False to stay: Cancel, or a save that did not write (its message is in the diagram status line).
+    /// </summary>
+    public async Task<bool> ResolveUnsavedDiagramAsync(string action)
+    {
+        SldViewModel d = ViewModel.Diagram;
+        if (!d.IsDirty) return true;
+        GridSim.App.Assets.DirtyChoice choice = await AskUnsavedAsync(
+            $"The diagram has edits that are not saved. Save them before {action}?").ConfigureAwait(true);
+        switch (choice)
+        {
+            case GridSim.App.Assets.DirtyChoice.Save:
+                d.Save();
+                ShowDiagramState();
+                return !d.IsDirty;
+            case GridSim.App.Assets.DirtyChoice.Discard:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // Set once the unsaved edits have been saved or discarded, so the second (real) close does not ask again.
+    private bool _closeAfterUnsavedResolved;
+
+    /// <summary>The Save / Discard / Cancel question a close began (null unless the window was closed with unsaved edits).</summary>
+    public Task? UnsavedClosing { get; private set; }
+
+    // #883: a close by the user (the window's close button, Alt+F4) with unsaved diagram edits is cancelled while the
+    // question is open; on Save or Discard the window then closes itself, on Cancel it stays. A close made by code (Close())
+    // is not asked about: its caller decides, as before.
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closeAfterUnsavedResolved || e.IsProgrammatic || !ViewModel.Diagram.IsDirty) return;
+        e.Cancel = true;
+        if (UnsavedClosing is not { IsCompleted: false }) UnsavedClosing = ResolveThenClose();
+    }
+
+    private async Task ResolveThenClose()
+    {
+        if (!await ResolveUnsavedDiagramAsync("closing the workbench").ConfigureAwait(true)) return;
+        _closeAfterUnsavedResolved = true;
+        // Queued, not called inline, so the close never runs inside the Closing event that began it.
+        Avalonia.Threading.Dispatcher.UIThread.Post(Close);
     }
 
     /// <summary>The command id of File / Workbench... (A6).</summary>
@@ -203,7 +261,7 @@ public sealed partial class WorkbenchWindow : Window
         {
             string full = Path.GetFullPath(path);
             if (File.Exists(full) || Directory.Exists(full)) { ViewModel.Diagram.StatusText = "Not exported: that path already exists."; return; }
-            File.WriteAllText(full, svg, new System.Text.UTF8Encoding(false));
+            WorkbenchViewModel.WriteNewText(full, svg);
             ViewModel.Diagram.StatusText = "Diagram exported to " + full;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -214,12 +272,26 @@ public sealed partial class WorkbenchWindow : Window
 
     // ---------------------------------------------------------------- events
 
-    private void Open_Click(object? sender, RoutedEventArgs e)
+    private async void Open_Click(object? sender, RoutedEventArgs e)
     {
         string path = PathBox.Text?.Trim() ?? "";
         if (path.Length == 0) { ViewModel.StatusText = "Type a path first."; ShowState(); return; }
-        ViewModel.TryLoad(path);
+        await OpenAsync(path).ConfigureAwait(true);
+    }
+
+    /// <summary>Open <paramref name="path"/> in the workbench, first asking Save / Discard / Cancel when the diagram has
+    /// unsaved edits (#883); on Cancel nothing is opened. False when it was cancelled or the load failed.</summary>
+    public async Task<bool> OpenAsync(string path)
+    {
+        if (!await ResolveUnsavedDiagramAsync("opening another case").ConfigureAwait(true))
+        {
+            ViewModel.StatusText = "Not opened: the diagram still has unsaved edits.";
+            ShowState();
+            return false;
+        }
+        bool loaded = ViewModel.TryLoad(path);
         ShowState();
+        return loaded;
     }
 
     private void Tree_SelectionChanged(object? sender, SelectionChangedEventArgs e)

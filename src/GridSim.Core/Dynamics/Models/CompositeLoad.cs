@@ -37,6 +37,11 @@ public sealed record CompositeLoadData(int BusId, double PMw, double QMvar, doub
     private const int InitIterations = 200, SolveIterations = 100;
     private const double InitTolerance = 1e-14, SolveTolerance = 1e-13;
 
+    /// <summary>#652: the message of an internal network solve that hit its iteration cap unconverged (shared with
+    /// <see cref="CompositeLoadExtended"/>).</summary>
+    internal static string NotConverged(string who, double lastChange)
+        => FormattableString.Invariant($"{who}: NOT CONVERGED: the composite load's internal network solution did not settle in {SolveIterations} iterations (last far-end voltage change {lastChange:R} pu, tolerance {SolveTolerance:R} pu); the unconverged iterate is not used.");
+
     /// <summary>The internal network at a bus voltage, in system pu (shared by the initialisation and the run).</summary>
     internal sealed class Network
     {
@@ -44,6 +49,7 @@ public sealed record CompositeLoadData(int BusId, double PMw, double QMvar, doub
         internal Complex Zf, Ymotor;
         internal StaticLoadCharacteristic Sp = StaticLoadCharacteristic.ConstantPower, Sq = StaticLoadCharacteristic.ConstantPower;
         internal double Ps0, Qs0;   // the static load at the initial far-end voltage (system pu)
+        internal string Who = "CMLD";   // #652: the load's label, named when the internal solution does not converge
 
         /// <summary>The static load's power at far-end |V| = <paramref name="vm"/>.</summary>
         internal Complex StaticPower(double vm)
@@ -54,12 +60,17 @@ public sealed record CompositeLoadData(int BusId, double PMw, double QMvar, doub
         }
 
         /// <summary>Solve the substation and far-end voltages for bus voltage <paramref name="vh"/> and motor EMF source
-        /// <paramref name="source"/> (= E' Ymotor, system pu); returns (V_L, V_F, the current drawn from the bus).</summary>
+        /// <paramref name="source"/> (= E' Ymotor, system pu); returns (V_L, V_F, the current drawn from the bus).
+        /// #652 (deferred decision D2, P2): an iteration that reaches its cap without the far-end voltage settling to
+        /// <see cref="SolveTolerance"/> is NOT CONVERGED and throws <see cref="InvalidOperationException"/> naming the load;
+        /// its last iterate used to be returned as if solved. Every solve that converged returns exactly what it did.</summary>
         internal (Complex Vl, Complex Vf, Complex Ih) Solve(Complex vh, Complex source, Complex vfGuess)
         {
             Complex vlp = vh / N;
             Complex yt = Complex.One / new Complex(0.0, Xt), yf = Complex.One / Zf;
             Complex vf = vfGuess, vl = Complex.Zero;
+            bool converged = false;
+            double change = double.NaN;
             for (int it = 0; it < SolveIterations; it++)
             {
                 double vm = vf.Magnitude;
@@ -70,10 +81,12 @@ public sealed record CompositeLoadData(int BusId, double PMw, double QMvar, doub
                 Complex det = a11 * a22 - a12 * a12;
                 Complex b1 = yt * vlp, b2 = source;
                 Complex nl = (b1 * a22 - a12 * b2) / det, nf = (a11 * b2 - a12 * b1) / det;
-                double change = (nf - vf).Magnitude;
+                change = (nf - vf).Magnitude;
                 vl = nl; vf = nf;
-                if (change < SolveTolerance) break;
+                if (change < SolveTolerance) { converged = true; break; }
             }
+            if (!converged)
+                throw new InvalidOperationException(NotConverged(Who, change));
             Complex ih = (vlp - vl) * yt / N;
             return (vl, vf, ih);
         }
@@ -117,7 +130,7 @@ public sealed record CompositeLoadData(int BusId, double PMw, double QMvar, doub
         {
             N = TransformerTap, Xt = TransformerX * zb, Bl = (SubstationShuntB + FeederShuntFraction * FeederShuntB) / zb,
             Bf = (1.0 - FeederShuntFraction) * FeederShuntB / zb, Zf = new Complex(FeederR, FeederX) * zb, Vlow = LowVoltagePu,
-            StaticFraction = 1.0 - MotorFraction, Sp = StaticP, Sq = StaticQ,
+            StaticFraction = 1.0 - MotorFraction, Sp = StaticP, Sq = StaticQ, Who = who,
         };
         double tanPhi = Math.Sqrt(1.0 - StaticPowerFactor * StaticPowerFactor) / Math.Abs(StaticPowerFactor) * Math.Sign(StaticPowerFactor);
         double ph = PMw / baseMva;

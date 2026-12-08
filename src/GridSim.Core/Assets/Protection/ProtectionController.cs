@@ -126,8 +126,31 @@ public sealed class ProtectionController : IActiveAssetDynamics
         _openBranches.Clear();
     }
 
+    /// <summary>D4 (#1293): every field a step or <see cref="SetDemandScale"/> moves (the stages, the measurement history,
+    /// the held branches and sheds), for a caller that must put a rejected step back (<see cref="RestoreState"/>).</summary>
+    internal object CaptureState() =>
+        (_stages.Select(s => s.Eval.CaptureState()).ToArray(), _delay.Capture(), new Dictionary<string, int>(_openBranches, StringComparer.Ordinal),
+            _shedMw, _tripped, _demandScale, (double[])_shedByStage.Clone());
+
+    /// <summary>D4 (#1293): put a state captured by <see cref="CaptureState"/> back.</summary>
+    internal void RestoreState(object state)
+    {
+        (ProtectionEvaluator.State[] stages, MeasurementDelay.State delay, Dictionary<string, int> open, double shed, bool tripped, double scale, double[] byStage) =
+            ((ProtectionEvaluator.State[], MeasurementDelay.State, Dictionary<string, int>, double, bool, double, double[]))state;
+        for (int i = 0; i < _stages.Length; i++) _stages[i].Eval.RestoreState(stages[i]);
+        _delay.Restore(delay);
+        _openBranches.Clear();
+        foreach (KeyValuePair<string, int> kv in open) _openBranches[kv.Key] = kv.Value;
+        _shedMw = shed; _tripped = tripped; _demandScale = scale;
+        Array.Copy(byStage, _shedByStage, _shedByStage.Length);
+    }
+
     public AssetActuation Update(in AssetStepContext ctx)
     {
+        // #901: refused before the measurement history is pushed, so a bad step length moves no state at all.
+        if (!(ctx.DtSeconds >= 0.0) || !double.IsFinite(ctx.DtSeconds))
+            throw new ArgumentOutOfRangeException(nameof(ctx), ctx.DtSeconds,
+                $"Protection class '{ClassName}' at bus {Bus}: the step length (DtSeconds) must be a finite number of seconds, 0 or more.");
         _delay.Push(ctx.ClockSeconds, ctx.LocalHz, ctx.LocalRocofHzPerS, ctx.LocalPhaseDeg);
         // GR-620: a detection latency the full 512-sample history cannot hold is refused, not silently shortened.
         if (_delay.TruncatesLatency(ctx.ClockSeconds, _detectionLatencyS))
@@ -137,7 +160,8 @@ public sealed class ProtectionController : IActiveAssetDynamics
                 + FormattableString.Invariant($"{MeasurementDelay.Capacity}-sample measurement history holds at this substep ")
                 + FormattableString.Invariant($"({ctx.DtSeconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} s); shorten the latency or lengthen the substep."));
         (double fMeas, double rocofMeas, double _) = _delay.Read(ctx.ClockSeconds, _detectionLatencyS);
-        double phaseStep = _delay.PhaseStep(ctx.ClockSeconds, System.Math.Max(ctx.DtSeconds, 0.02));
+        // #497: the phase window ends on the delayed sample, as the frequency and RoCoF reads above (detection latency).
+        double phaseStep = _delay.PhaseStep(ctx.ClockSeconds, System.Math.Max(ctx.DtSeconds, 0.02), _detectionLatencyS);
 
         double trippedInfeedThisStep = 0.0;
         bool trippedNow = false;

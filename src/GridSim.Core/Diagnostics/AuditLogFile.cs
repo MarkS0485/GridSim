@@ -231,6 +231,10 @@ public static class AuditLogFile
     /// <summary>The size of each read when a log is verified from a stream (GR-859).</summary>
     private const int StreamChunkBytes = 64 * 1024;
 
+    /// <summary>SEC-16: the longest line (without its line feed) the verifier accepts as one entry. #1373: the writer
+    /// refuses an entry whose line is longer, rather than append one that every later open would reject.</summary>
+    internal const int MaxEntryBytes = 4 * 1024 * 1024;
+
     /// <summary>
     /// Verify raw file bytes: the whole format and chain check. Stops at the first broken entry, because once
     /// the chain is broken nothing after that point can be trusted. GR-859: the same streaming pass as
@@ -262,7 +266,6 @@ public static class AuditLogFile
         }
 
         var chain = new ChainVerifier(anchor, keepEntries);
-        const int MaxEntryBytes = 4 * 1024 * 1024;   // SEC-16
         byte[] chunk = new byte[StreamChunkBytes];
         // The bytes of the line being assembled across reads (a line may span any number of chunks).
         byte[] line = new byte[256];

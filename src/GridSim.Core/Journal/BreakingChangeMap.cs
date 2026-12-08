@@ -91,6 +91,7 @@ public static class ClaimCheck
             ? $"abs {ReplayReport.Number(f.MaxAbsDiff)} rel {ReplayReport.Number(f.MaxRelDiff)}"
               + (f.MinRatio is double lo ? $" new/old [{lo.ToString("R", inv)},{f.MaxRatio!.Value.ToString("R", inv)}]" : "")
               + (f.FromZero ? " (from 0)" : "")
+              + (f.FromNonFinite ? " (from a non-finite value)" : "")
             : f.Transition ?? f.Kind + " x" + f.Count.ToString(inv);
         if (claims.Count == 0) { f.Verdict = ClaimVerdict.Unexplained; return; }
         f.ExplainedBy = string.Join(";", claims.Select(c => c.Id).Distinct());
@@ -112,7 +113,7 @@ public static class ClaimCheck
         BreakingChangeClaim c = claims[0].Claim;
         if (c.Kind == "transform")
         {
-            bool holds = f.Kind == "number" && !f.FromZero && f.MinRatio is double rlo && f.MaxRatio is double rhi
+            bool holds = f.Kind == "number" && !f.FromZero && !f.FromNonFinite && f.MinRatio is double rlo && f.MaxRatio is double rhi
                 && InRange(rlo, c.FactorMin!.Value, c.FactorMax!.Value) && InRange(rhi, c.FactorMin!.Value, c.FactorMax!.Value);
             f.Verdict = holds ? ClaimVerdict.Explained : ClaimVerdict.ExceedsClaim;
             return;
@@ -232,13 +233,17 @@ public sealed class BreakingChangeMap
     /// RC5 (2.1.122): the IDs among <paramref name="candidates"/> (as <see cref="Explain"/> gives them) whose qualitative
     /// claim on the field <c>(exit code)</c> covers the transition <paramref name="recordedExit"/> to
     /// <paramref name="replayExit"/>, in ID order. Breaking changes with no bound (<see cref="UnboundedChanges.IsUnbounded"/>)
-    /// are left out, as they are in the claim check. <c>breaking-change validate</c> asks this before it reports a re-run
+    /// are left out, as they are in the claim check, and so are broad-scope candidates (a <c>*</c> verb that nothing in
+    /// the job matched). <c>breaking-change validate</c> asks this before it reports a re-run
     /// that newly exits 1 or 2 as CANNOT-REPLAY: a breaking change that claims such a refusal explains it instead.
     /// </summary>
     public IReadOnlyList<string> ExitClaims(IReadOnlyList<string> candidates, int recordedExit, int replayExit)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        var ids = candidates.Select(c => c.Split(' ')[0]).ToHashSet(StringComparer.Ordinal);
+        // A broad-scope candidate ("B154 (broad scope)": a * verb that nothing in the job matched) is a weak explanation and
+        // never claims a refusal: B95 and B154 claim exit 2 on every verb, so every refused re-run read as AMBIGUOUS.
+        var ids = candidates.Where(c => !c.EndsWith(" (broad scope)", StringComparison.Ordinal))
+            .Select(c => c.Split(' ')[0]).ToHashSet(StringComparer.Ordinal);
         string from = recordedExit.ToString(CultureInfo.InvariantCulture), to = replayExit.ToString(CultureInfo.InvariantCulture);
         return Entries.Where(b => ids.Contains(b.Id) && !UnboundedChanges.IsUnbounded(b)
                 && b.Claims.Any(c => c.Kind == "qualitative" && ClaimCheck.Matches(c.Field, "(exit code)")

@@ -42,6 +42,10 @@ public sealed class LineThermalDynamics : IPassiveAssetDynamics
     public PlantStateUpdate Advance(in AssetStepContext ctx)
     {
         double dt = ctx.DtSeconds;
+        // #901: a negative tick moved the lag away from its drive and a NaN one poisoned the thermal state for good.
+        if (!(dt >= 0.0) || !double.IsFinite(dt))
+            throw new ArgumentOutOfRangeException(nameof(ctx), dt,
+                $"Asset class '{ClassName}' (branch '{BranchName}'): the tick length (DtSeconds) must be a finite number of seconds, 0 or more.");
         // Thermal state chases loading^2 (heating ~ I^2 R); a first-order lag stepped exactly (ThermalLag, #190: the
         // old explicit Euler with tau = max(dt, 60 tauMin) lost the lag entirely once a tick reached tau).
         double drive = ctx.LoadingFraction * ctx.LoadingFraction;

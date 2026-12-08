@@ -55,7 +55,8 @@ public sealed record RmsErrorControlSegment(double FromSeconds, double ToSeconds
 /// <typeparam name="T">The run's result type.</typeparam>
 /// <param name="Run">The returned run (the finer of the last pass's two runs).</param>
 /// <param name="Schedule">Its step schedule: running it on <see cref="RmsStepSchedule"/> again gives the same bits.</param>
-/// <param name="ToleranceMet">True when every segment's scaled error is at most the safety factor.</param>
+/// <param name="ToleranceMet">True when every segment's scaled error is at most the safety factor and every segment's step is
+/// at or above the smallest step (CBH-016).</param>
 /// <param name="MaxScaledError">The largest scaled error of the last pass.</param>
 /// <param name="Passes">Refinement passes taken.</param>
 /// <param name="Runs">Full runs made (two per pass).</param>
@@ -107,6 +108,9 @@ public sealed record RmsErrorControlResult<T>(T Run, RmsStepSchedule Schedule, b
 /// </summary>
 public static class RmsErrorControl
 {
+    /// <summary>#747: the most grid segments a run may be cut into (duration / <see cref="RmsErrorControlOptions.SegmentSeconds"/>).</summary>
+    internal const double MaxSegments = 1_000_000;
+
     /// <summary>2.1.126: the status line a result carries wherever the error-controlled step was used.</summary>
     public const string ExperimentalNote = "EXPERIMENTAL: the error-controlled step is opt-in and not part of the verified contract; its error figure is a first-order step-doubling estimate, not a bound, and a run can cost up to 2 x maxPasses full simulations (24 with the defaults)";
 
@@ -126,6 +130,11 @@ public static class RmsErrorControl
         if (!(durationSeconds > 0.0) || !double.IsFinite(durationSeconds))
             throw new ArgumentOutOfRangeException(nameof(durationSeconds), durationSeconds, "The duration must be a finite number of seconds above 0.");
 
+        // #747: the segment grid is enumerated (and per-segment arrays allocated) before any run, so a tiny segment against a
+        // long duration asked for an unbounded number of them. Refused above a fixed budget; every schedule below it is the same.
+        if (!(durationSeconds / options.SegmentSeconds <= MaxSegments))
+            throw new ArgumentException(FormattableString.Invariant(
+                $"SegmentSeconds ({options.SegmentSeconds} s) cuts the {durationSeconds} s run into more than {MaxSegments} segments; use longer segments."), nameof(options));
         double[] bounds = Boundaries(durationSeconds, eventSeconds, options.SegmentSeconds);
         int segs = bounds.Length - 1;
         var level = new int[segs];
@@ -169,7 +178,18 @@ public static class RmsErrorControl
                 string? note = !anyOver ? null
                     : !refined ? $"the tolerance is not met: {CountOver(err, options.SafetyFactor)} segment(s) still exceed it at the smallest step ({Num(options.MinStepSeconds)} s)"
                     : $"the tolerance is not met after {passes} passes (the pass cap)";
-                return new RmsErrorControlResult<T>(fineRun, fine, !anyOver, worst, passes, runs, report, note) { CoarseRun = coarseRun };
+                // CBH-016 (bug hunt 2026-11-28): the first levels come from the largest step alone, so a segment can start
+                // (and, never coarsened, stay) below the smallest step: limits with no power-of-two step between them for
+                // the segment, or a segment shorter than twice the smallest step (two close events). The returned run
+                // uses that step, so it is reported, never a silent success.
+                int belowMin = 0;
+                foreach (RmsErrorControlSegment g in report) if (g.StepSeconds < options.MinStepSeconds) belowMin++;
+                if (belowMin > 0)
+                {
+                    string low = $"{belowMin} segment(s) use a step below the smallest step ({Num(options.MinStepSeconds)} s): no power-of-two division of the segment lies between the smallest and the largest step, or the segment is shorter than twice the smallest step";
+                    note = note is null ? $"the tolerance is not met: {low}" : $"{note}; {low}";
+                }
+                return new RmsErrorControlResult<T>(fineRun, fine, !anyOver && belowMin == 0, worst, passes, runs, report, note) { CoarseRun = coarseRun };
             }
         }
     }
@@ -181,9 +201,9 @@ public static class RmsErrorControl
         return c;
     }
 
-    /// <summary>The segment boundaries: 0, every multiple of the segment length below the end, every event time after 0
-    /// and before the end, and the end; sorted, with a grid point within a millionth of a segment of an event time dropped
-    /// (the event time is kept).</summary>
+    /// <summary>The segment boundaries: 0, every multiple of the segment length below the end, every distinct event time
+    /// after 0 and before the end (each its own boundary, however close to another), and the end; sorted, with a grid point
+    /// within a millionth of a segment of an event time dropped (the event time is kept).</summary>
     internal static double[] Boundaries(double durationSeconds, IReadOnlyList<double> eventSeconds, double segmentSeconds)
     {
         double tol = segmentSeconds * MultiMachineSubtransient.StageTimeToleranceSteps;
@@ -205,9 +225,12 @@ public static class RmsErrorControl
         }
         all.AddRange(events);
         all.Sort();
-        // Two event times closer than the tolerance: keep the first (the kernel lands both on that sample).
+        // CBH-017 (bug hunt 2026-11-28): every distinct event time keeps its own boundary. Two events closer than a
+        // millionth of a segment used to be merged on the claim that the kernel lands both on the first one's sample, but
+        // the kernel's landing window is a millionth of the STEP, far narrower, so the second event waited a whole step
+        // (6.25 ms for events 50 ns apart). Grid points near an event are still dropped above; events are never merged.
         var kept = new List<double>(all.Count + 1);
-        foreach (double b in all) if (kept.Count == 0 || b - kept[^1] > tol) kept.Add(b);
+        kept.AddRange(all);
         kept.Add(durationSeconds);
         return kept.ToArray();
     }

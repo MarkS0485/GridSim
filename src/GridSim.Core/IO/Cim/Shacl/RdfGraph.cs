@@ -88,7 +88,9 @@ public sealed class RdfGraph
     private int _blank;
 
     public int Count => _triples.Count;
-    public IReadOnlyList<RdfTriple> Triples => _triples;
+    // GPT #645: Triples and About are read-only (live) views, so a caller cannot cast them back to the lists and add a
+    // triple the set and the indexes do not hold.
+    public IReadOnlyList<RdfTriple> Triples => _triples.AsReadOnly();
 
     /// <summary>A fresh blank node.</summary>
     public RdfTerm NewBlank() => RdfTerm.Blank("b" + (_blank++).ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -123,7 +125,7 @@ public sealed class RdfGraph
     }
 
     /// <summary>Every triple with subject <paramref name="s"/> (in insertion order).</summary>
-    public IReadOnlyList<RdfTriple> About(RdfTerm s) => _bySubject.TryGetValue(s, out var l) ? l : Array.Empty<RdfTriple>();
+    public IReadOnlyList<RdfTriple> About(RdfTerm s) => _bySubject.TryGetValue(s, out var l) ? l.AsReadOnly() : Array.Empty<RdfTriple>();
 
     /// <summary>Every subject of a triple with predicate <paramref name="p"/>, sorted.</summary>
     public IReadOnlyList<RdfTerm> SubjectsOf(RdfTerm p) => new SortedSet<RdfTerm>(_triples.Where(t => t.P == p).Select(t => t.S)).ToList();
@@ -149,7 +151,9 @@ public sealed class RdfGraph
     }
 
     /// <summary>Resolve <paramref name="reference"/> against <paramref name="baseIri"/> (absolute, fragment, empty or a
-    /// path relative to the base's last segment; no dot-segment removal).</summary>
+    /// path relative to the base's last segment). #1395: a relative path with a "." or ".." segment has its dot segments
+    /// removed from the merged path (RFC 3986 5.2.2 and 5.2.4), so "../equipment#x" and the equivalent normalised reference
+    /// name one node; a reference with no dot segment resolves exactly as before.</summary>
     public static string Resolve(string baseIri, string reference)
     {
         if (HasScheme(reference)) return reference;
@@ -158,7 +162,74 @@ public sealed class RdfGraph
         string noFrag = hash >= 0 ? baseIri[..hash] : baseIri;
         if (reference[0] == '#') return noFrag + reference;
         int slash = noFrag.LastIndexOf('/');
-        return (slash >= 0 ? noFrag[..(slash + 1)] : noFrag + "/") + reference;
+        string merged = (slash >= 0 ? noFrag[..(slash + 1)] : noFrag + "/") + reference;
+        return HasDotSegment(reference) ? RemoveDotSegmentsInPath(merged) : merged;
+    }
+
+    private static readonly char[] QueryOrFragment = ['?', '#'];
+    private static readonly char[] AuthorityEnd = ['/', '?', '#'];
+
+    /// <summary>#1395: true when the path of <paramref name="reference"/> (before any '?' or '#') has a "." or ".." segment.</summary>
+    private static bool HasDotSegment(string reference)
+    {
+        int end = reference.IndexOfAny(QueryOrFragment);
+        string path = end >= 0 ? reference[..end] : reference;
+        foreach (string segment in path.Split('/'))
+            if (segment is "." or "..") return true;
+        return false;
+    }
+
+    /// <summary>#1395: <paramref name="iri"/> with RFC 3986 remove_dot_segments applied to its path: the part after the
+    /// scheme (and "//authority" when present) up to the first '?' or '#'.</summary>
+    private static string RemoveDotSegmentsInPath(string iri)
+    {
+        int pathStart = 0;
+        if (HasScheme(iri))
+        {
+            pathStart = iri.IndexOf(':', StringComparison.Ordinal) + 1;
+            if (string.CompareOrdinal(iri, pathStart, "//", 0, 2) == 0)
+            {
+                int authorityEnd = iri.IndexOfAny(AuthorityEnd, pathStart + 2);
+                pathStart = authorityEnd >= 0 ? authorityEnd : iri.Length;
+            }
+        }
+        int pathEnd = iri.IndexOfAny(QueryOrFragment, pathStart);
+        if (pathEnd < 0) pathEnd = iri.Length;
+        return iri[..pathStart] + RemoveDotSegments(iri[pathStart..pathEnd]) + iri[pathEnd..];
+    }
+
+    /// <summary>RFC 3986 5.2.4 remove_dot_segments, step for step.</summary>
+    internal static string RemoveDotSegments(string path)
+    {
+        string input = path;
+        var output = new StringBuilder();
+        while (input.Length > 0)
+        {
+            if (input.StartsWith("../", StringComparison.Ordinal)) input = input[3..];                 // A
+            else if (input.StartsWith("./", StringComparison.Ordinal)) input = input[2..];             // A
+            else if (input.StartsWith("/./", StringComparison.Ordinal)) input = input[2..];            // B: "/./x" -> "/x"
+            else if (input == "/.") input = "/";                                                       // B
+            else if (input.StartsWith("/../", StringComparison.Ordinal)) { input = input[3..]; DropLastSegment(output); }   // C
+            else if (input == "/..") { input = "/"; DropLastSegment(output); }                       // C
+            else if (input is "." or "..") input = "";                                                 // D
+            else
+            {
+                // E: move the first segment (with its leading '/', up to the next '/') to the output.
+                int next = input.IndexOf('/', input[0] == '/' ? 1 : 0);
+                if (next < 0) next = input.Length;
+                output.Append(input, 0, next);
+                input = input[next..];
+            }
+        }
+        return output.ToString();
+    }
+
+    private static void DropLastSegment(StringBuilder output)
+    {
+        int last = -1;
+        for (int i = output.Length - 1; i >= 0; i--)
+            if (output[i] == '/') { last = i; break; }
+        output.Length = last >= 0 ? last : 0;
     }
 
     private static bool HasScheme(string s)

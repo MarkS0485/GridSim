@@ -96,17 +96,23 @@ public sealed partial class CaseEditor
     public int Revision { get; private set; }
 
     /// <summary>Every accepted attribute change, in order.</summary>
-    public IReadOnlyList<CaseEdit> Edits => _edits;
+    /// <remarks>#565: a read-only view of the log (it follows later edits); the list itself could be cast back and edited,
+    /// forging or erasing entries.</remarks>
+    public IReadOnlyList<CaseEdit> Edits => _edits.AsReadOnly();
 
     /// <summary>The elements of a kind, in model order.</summary>
-    public IReadOnlyList<ElementKey> Elements(ElementKind kind) => kind switch
+    /// <remarks>#565: a read-only view, as <see cref="Edits"/>; the key lists could be cast back and reordered without
+    /// the key index or the model.</remarks>
+    public IReadOnlyList<ElementKey> Elements(ElementKind kind) => (kind switch
     {
         ElementKind.Bus => _buses,
         ElementKind.Generator => _generators,
         ElementKind.Load => _loads,
         ElementKind.Branch => _branches,
-        _ => _shunts,
-    };
+        ElementKind.Shunt => _shunts,
+        // #1425: an undefined kind used to list the shunts as if they were the kind asked for.
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "not an element kind"),
+    }).AsReadOnly();
 
     /// <summary>The element of that key; refused naming the kind when there is none.</summary>
     public ElementKey Find(ElementKind kind, string key)
@@ -161,6 +167,16 @@ public sealed partial class CaseEditor
                 if (name == "type") ElementAttributes.BusTypeOf(v);
             }
             catch (ArgumentException ex) { throw new CaseEditException($"{ElementKinds.Name(kind)} '{key}': {ex.Message}; got {v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}."); }
+            // corerest-027 (#223): GridModel.Validate does not check these, so the editor does (a refused value changes nothing).
+            string? range = (kind, name) switch
+            {
+                (ElementKind.Branch, "tap") when v < 0 => "a tap ratio cannot be negative (0 means the nominal ratio)",
+                (ElementKind.Branch, "rate_a" or "rate_b" or "rate_c") when v < 0 => "a rating cannot be negative (0 means no limit)",
+                (ElementKind.Generator, "mbase") when !(v > 0) => "a machine base must be above 0 MVA",
+                _ => null,
+            };
+            if (range is not null)
+                throw new CaseEditException($"{ElementKinds.Name(kind)} '{key}': {range}; got {v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}.");
         }
 
         var buses = Model.Buses.ToArray();
@@ -236,8 +252,11 @@ public sealed partial class CaseEditor
                         "r" => br with { R = v },
                         "x" => br with { X = v },
                         "b" => br with { B = v },
-                        "tap" => br with { TapRatio = v },
-                        "shift_deg" => br with { PhaseShiftDeg = v },
+                        // GPT #1424: an off-nominal ratio or a phase shift makes the branch a transformer, as Add infers
+                        // it, so reconfiguration never switches it as a plain line. A ratio of 0 or 1 or a zero shift
+                        // leaves the branch type as it was.
+                        "tap" => br with { TapRatio = v, IsTransformer = br.IsTransformer || (v != 0.0 && v != 1.0) },
+                        "shift_deg" => br with { PhaseShiftDeg = v, IsTransformer = br.IsTransformer || v != 0.0 },
                         "rate_a" => br with { RateAMva = v },
                         "rate_b" => br with { RateBMva = v },
                         "rate_c" => br with { RateCMva = v },
@@ -259,6 +278,11 @@ public sealed partial class CaseEditor
             log.Add(new CaseEdit(Revision + 1, kind, k.Key, name, before, v));
         }
 
+        // corerest-027 (#223): an edit of pmin or pmax that leaves pmin above pmax is refused (judged after every value is
+        // applied, so one Set may move both).
+        if (kind == ElementKind.Generator && names.Overlaps(["pmin", "pmax"]) && fleet[k.Index].Pmin > fleet[k.Index].Pmax)
+            throw new CaseEditException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{ElementKinds.Name(kind)} '{key}': pmin {fleet[k.Index].Pmin:R} would be above pmax {fleet[k.Index].Pmax:R}; nothing was changed."));
         HashSet<string> all = Errors(view);
         var errors = new HashSet<string>(all, StringComparer.Ordinal);
         errors.ExceptWith(_originalErrors);
@@ -363,6 +387,28 @@ public sealed class LoadFlowView
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(result);
+        // #1305: the result must be this model's. Its branch flows are read by model index, so a result of another model
+        // (other branch count, or other branches at an index) used to be shown as this model's flows. A result with no
+        // flows at all (nothing was solved) is still accepted, as before.
+        if (result.LineFlows.Count != 0)
+        {
+            if (result.LineFlows.Count != model.Branches.Count)
+                throw new ArgumentException(
+                    $"the result carries {result.LineFlows.Count} branch flow(s) but the model has {model.Branches.Count} branch(es); it is not this model's result.", nameof(result));
+            for (int i = 0; i < model.Branches.Count; i++)
+            {
+                var f = result.LineFlows[i];
+                var br = model.Branches[i];
+                bool same = (f.From == br.From && f.To == br.To) || (f.From == br.To && f.To == br.From);
+                if (!same)
+                    throw new ArgumentException(
+                        $"the result's branch flow {i} joins buses {f.From}-{f.To} but the model's branch {i} joins {br.From}-{br.To}; it is not this model's result.", nameof(result));
+            }
+        }
+        var modelBuses = new HashSet<int>(model.Buses.Select(b => b.Id));
+        foreach (int id in result.BusIds)
+            if (!modelBuses.Contains(id))
+                throw new ArgumentException($"the result solves bus {id}, which is not a bus of the model; it is not this model's result.", nameof(result));
         Model = model;
         Result = result;
         for (int i = 0; i < result.BusIds.Count; i++) _busRow[result.BusIds[i]] = i;

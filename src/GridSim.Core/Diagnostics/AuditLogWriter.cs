@@ -211,6 +211,11 @@ public sealed class AuditLogWriter : IDisposable
             string hash = AuditLog.ComputeHash(sequence, runUtc, stateUtc, provenance, summary, _headHash);
             var entry = new AuditLogEntry(sequence, runUtc, stateUtc, provenance, summary, _headHash, hash);
             byte[] line = AuditLogFile.EncodeLine(entry);
+            // #1373: the verifier refuses a line longer than this (the line feed excluded); written, it would make every
+            // later open fail. Refused before anything is written, so the file and the chain are unchanged.
+            if (line.Length - 1 > AuditLogFile.MaxEntryBytes)
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"The audit entry would be {line.Length - 1} bytes, longer than the {AuditLogFile.MaxEntryBytes} bytes an entry may be; shorten the summary."), nameof(summary));
 
             try
             {

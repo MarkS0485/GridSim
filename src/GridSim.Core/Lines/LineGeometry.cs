@@ -25,12 +25,20 @@ public sealed record LineGeometry(
         static Exception R(string m) => DomainRefusal.Mark(new ArgumentException(m));
         if (Conductors is null || Conductors.Count == 0) throw R("The geometry has no conductors.");
         if (!(double.IsFinite(FrequencyHz) && FrequencyHz > 0)) throw R("The frequency must be finite and positive.");
+        // #638: an undefined method skipped the resistivity check, was solved as perfect ground and labelled earth-integral.
+        if (!Enum.IsDefined(Method)) throw R(FormattableString.Invariant($"The earth-return method {(int)Method} is not one of {string.Join(", ", Enum.GetNames<EarthReturnMethod>())}."));
         if (Method == EarthReturnMethod.EarthIntegral && !(double.IsFinite(EarthResistivityOhmM) && EarthResistivityOhmM > 0))
             throw R("The earth resistivity must be finite and positive.");
+        // #556: w mu0 / rho underflowing to 0 (a tiny frequency over a huge resistivity) gave the earth-return quadrature a
+        // first panel of width 0, and it never advanced (the solve hung).
+        if (Method == EarthReturnMethod.EarthIntegral && !(2.0 * Math.PI * FrequencyHz * EarthReturn.Mu0 / EarthResistivityOhmM > 0))
+            throw R("The frequency is too low for the earth resistivity: w mu0 / rho underflows to 0, outside the earth-return integral's range.");
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var c in Conductors)
         {
             if (string.IsNullOrEmpty(c.Name) || !names.Add(c.Name)) throw R("Conductor names must be non-empty and unique.");
+            // #638: an undefined role was put with the ground wires and Kron-eliminated.
+            if (!Enum.IsDefined(c.Role)) throw R(FormattableString.Invariant($"Conductor {c.Name}: the role {(int)c.Role} is neither Phase nor GroundWire."));
             if (!double.IsFinite(c.XM)) throw R($"Conductor {c.Name}: x is not finite.");
             if (!(double.IsFinite(c.HeightM) && c.HeightM > 0)) throw R($"Conductor {c.Name}: the height above ground must be positive.");
             if (!(double.IsFinite(c.ResistanceOhmPerKm) && c.ResistanceOhmPerKm >= 0)) throw R($"Conductor {c.Name}: the resistance must be finite and not negative.");

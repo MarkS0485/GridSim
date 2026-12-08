@@ -31,7 +31,7 @@ internal static class SpecialistStudyCli
         var o = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true,
+            WriteIndented = true, NewLine = "\n",
             Converters = { new JsonStringEnumConverter(allowIntegerValues: false), new FiniteDoubleWriter() }
         };
         return o;
@@ -67,7 +67,7 @@ internal static class SpecialistStudyCli
             string? output = arguments.Count == 4 ? Path.GetFullPath(arguments[3]) : null;
             if (output is not null && (File.Exists(output) || Directory.Exists(output)))
                 throw new IOException("Result path already exists; use a new path for this invocation.");
-            byte[] bytes = File.ReadAllBytes(input);
+            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
             using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes))) CheckDuplicates(document.RootElement);
             (object result, int exit) = body(new Invocation(input, bytes, output));
             string json = JsonSerializer.Serialize(result, OutputJson);

@@ -55,6 +55,9 @@ public static class P28Assessment
     /// </summary>
     public static double? TransferCoefficient(double fromKv, double toKv)
     {
+        // #264 protection-027: NaN fell into the 400 kV level and 0 or a negative voltage read as LV; refused as PlanningLevels does.
+        if (!(fromKv > 0.0) || !double.IsFinite(fromKv)) throw new ArgumentOutOfRangeException(nameof(fromKv), fromKv, "The voltage must be finite and above 0 kV.");
+        if (!(toKv > 0.0) || !double.IsFinite(toKv)) throw new ArgumentOutOfRangeException(nameof(toKv), toKv, "The voltage must be finite and above 0 kV.");
         int f = Level(fromKv), t = Level(toKv);
         if (f == t) return 1.0;
         if (t > f) return 0.0;
@@ -89,6 +92,9 @@ public static class P28Assessment
             if (!(p >= 0.0) || !double.IsFinite(p)) throw new ArgumentOutOfRangeException(nameof(pst), p, "A Pst must be finite and not negative.");
             sum += p * p * p;
         }
+        // #1459: a cube sum that overflowed (a Pst above about 5e102) is taken again relative to the largest Pst; every
+        // finite sum returns exactly as before.
+        if (!double.IsFinite(sum)) return G55Limits.ScaledPowerSum(pst, 3.0, pst.Count, nameof(pst));
         return DetMath.Pow(sum / pst.Count, 1.0 / 3.0);
     }
 

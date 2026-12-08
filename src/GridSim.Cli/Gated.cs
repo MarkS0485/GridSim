@@ -245,7 +245,7 @@ internal static class Gated
         Enforce(path, model);
         // The diagnostic parse takes the same frequency, so the "nominal frequency not given ... assumed 50 Hz" note is
         // printed only when no frequency was declared.
-        ReportParseNotes(path, MatpowerParser.ParseWithDiagnostics(File.ReadAllText(path), Path.GetFileNameWithoutExtension(path), frequencyHz));
+        ReportParseNotes(path, MatpowerParser.ParseWithDiagnostics(GridSim.Core.IO.InputFile.ReadAllText(path), Path.GetFileNameWithoutExtension(path), frequencyHz));
         if (frequencyHz is not null) DeclaredFrequencyApplied = true;
         return model;
     }
@@ -354,7 +354,7 @@ internal static class Gated
         if (raw is null || !SameFleet(raw.Model, model))
             throw new InvalidDataException($"'{path}' is a PSS/E DYR file, which names machines by the bus and ID of a PSS/E .raw case; this run's case is not the .raw file's network.");
         string file = Path.GetFileName(path);
-        PsseDyrResult dyr = PsseDyrReader.Read(File.ReadAllText(path), raw, Path.GetFileNameWithoutExtension(path),
+        PsseDyrResult dyr = PsseDyrReader.Read(GridSim.Core.IO.InputFile.ReadAllText(path), raw, Path.GetFileNameWithoutExtension(path),
             new PsseDyrOptions { AllowUnmodelled = AllowUnmodelled, SourceName = file, ExtendedLibrary = DyrExtended });
         DyrLoaded = true;
         foreach (string note in dyr.Notes) Console.Error.WriteLine($"note: {file}: {note}");
@@ -494,7 +494,7 @@ internal static class Gated
         double? frequencyHz = _declaredFrequencyHz;   // N187: the declared --frequency-hz, as in Matpower
         GridModel model = Unloadable(path, "MATPOWER case file", () =>
         {
-            parsed = MatpowerParser.ParseWithDiagnostics(File.ReadAllText(path), Path.GetFileNameWithoutExtension(path), frequencyHz);
+            parsed = MatpowerParser.ParseWithDiagnostics(GridSim.Core.IO.InputFile.ReadAllText(path), Path.GetFileNameWithoutExtension(path), frequencyHz);
             return MatpowerUnitNormalizer.Normalize(parsed.Model);
         });
         Enforce(path, model);
@@ -515,9 +515,10 @@ internal static class Gated
         => PsseRawParser.ParseFile(path, new PsseReadOptions { ApplyTapControl = true, ApplyShuntControl = true }).Model;
 
     /// <summary>Export pack: read back a CGMES file <c>convert</c> has just written, with the SV starting voltages and the
-    /// ratings, on the source model's system base (CGMES carries none). An internal check: no licence count.</summary>
-    public static GridModel ReadBackCgmes(string path, double baseMva)
-        => GridSim.Core.IO.Cim.CgmesWriter.ReadBack(File.ReadAllText(path), baseMva, Path.GetFileNameWithoutExtension(path));
+    /// ratings, on the source model's system base and (GR-501) at its frequency (CGMES carries neither). An internal check:
+    /// no licence count.</summary>
+    public static GridModel ReadBackCgmes(string path, double baseMva, double frequencyHz)
+        => GridSim.Core.IO.Cim.CgmesWriter.ReadBack(File.ReadAllText(path), baseMva, Path.GetFileNameWithoutExtension(path), frequencyHz);
 
     /// <summary>RC5 WP34: read back a UCTE-DEF file <c>convert</c> has just written, at the source model's frequency
     /// (UCTE-DEF carries none). An internal check: no licence count. Kept here so <see cref="Ucte"/> and this method are
@@ -610,7 +611,7 @@ internal static class Gated
         RequireFile(path, "three-phase feeder file");
         // N339: a gridsim-dist3ph/2 file goes to the v2 reader; every other file to the v1 reader exactly as before
         // (LoadAny hands it the same text, so its results and messages are unchanged).
-        // Bug #178: bundled only when the content checks before and after the load both pass.
+        // Bug #178 / #65: bundled only when the bytes the load read are the shipped content.
         GridSim.Core.Distribution.MultiPhaseFeeder feeder = BundledNetworks.BundledAcrossLoad(path,
             () => GridSim.Core.Distribution.MultiPhaseJsonLoader.LoadAny(path), out bool feederBundled);
         GateResult r = _gate.Check(feeder.Model.Buses.Count, feederBundled);
@@ -628,23 +629,23 @@ internal static class Gated
     /// </summary>
     private static GridModel Unloadable(string path, string what, Func<GridModel> load)
     {
-        // Bug #178: the bundled check is made BEFORE the load too, and Enforce makes it again after; the model counts as
-        // bundled only when both pass, so a file swapped while it was parsed is not exempt from the bus limit.
-        bool bundledBefore = IsBundledPath(path);
+        // Bug #178 / #65: the load is recorded (BundledNetworks.LoadRecorded) and Enforce judges the bytes it read, so the
+        // content parsed is the content judged: a file swapped while it was parsed, and swapped back, is not exempt from
+        // the bus limit. The case is read once (the separate check before the load is gone).
         GridModel model;
-        try { model = load(); }
+        BundledNetworks.CaseReads reads;
+        try { model = BundledNetworks.LoadRecorded(load, out reads); }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException)
         {
             throw new CaseLoadException($"cannot load {what} '{path}': {ex.Message}", ex);
         }
-        BundledBeforeLoad.AddOrUpdate(model, new System.Runtime.CompilerServices.StrongBox<bool>(bundledBefore));
+        LoadReads.AddOrUpdate(model, reads);
         return model;
     }
 
-    // Bug #178: each loaded model's bundled verdict from BEFORE its load, read by Enforce (weak keys: a model that is
-    // dropped takes its entry with it). A model with no entry was not loaded through Unloadable: Enforce then has only
-    // its after-load check.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GridModel, System.Runtime.CompilerServices.StrongBox<bool>> BundledBeforeLoad = new();
+    // #65: each loaded model's recorded reads, judged by Enforce (weak keys: a model that is dropped takes its entry with
+    // it). A model with no entry was not loaded through Unloadable: Enforce then judges the files as they are now.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GridModel, BundledNetworks.CaseReads> LoadReads = new();
 
     /// <summary>
     /// Turn a MATPOWER argument into the file to load. In order:
@@ -711,9 +712,12 @@ internal static class Gated
 
     private static void Enforce(string path, GridModel model)
     {
-        // Bug #178: bundled only when the check before the load (Unloadable) and this one after it both pass.
-        bool before = !BundledBeforeLoad.TryGetValue(model, out System.Runtime.CompilerServices.StrongBox<bool>? box) || box.Value;
-        GateResult r = _gate.Check(model.BusCount, before && IsBundledPath(path));
+        // #65: judged on the bytes the load read (Unloadable), so the verdict is about the content that was parsed.
+        bool bundled = LoadReads.TryGetValue(model, out BundledNetworks.CaseReads? reads)
+            ? reads.Judge(() => IsBundledPath(path))
+            : IsBundledPath(path);
+        LoadReads.Remove(model);   // the bytes are not kept past the verdict
+        GateResult r = _gate.Check(model.BusCount, bundled);
         if (r.Allowed) return;
         throw new GateRefusedException(r.Message);   // GR-190: was Environment.Exit(2)
     }

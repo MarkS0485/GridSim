@@ -107,9 +107,9 @@ residuals are consistent with the declared sigmas; FAIL triggers bad-data
 identification. NaN without redundancy. See
 [06-state-estimation](<0006 State estimation.md>).
 
-**Chi-square pill [GS].** The per-frame chi-square verdict shown on the WPF bridge
-status bar when replaying `source=estimated` - driven by the state message's
-`estimate.chiPassed` (`src/GridSim.Wpf/MainWindow.xaml.cs`, bridge status pill;
+**Chi-square pill [GS].** The per-frame chi-square verdict shown on the desktop bridge
+status pill when replaying `source=estimated` - driven by the state message's
+`estimate.chiPassed` (`src/GridSim.Ui/Hosting/BridgeSession.cs`, bridge status pill;
 `BridgeProtocol.EstimateBlock.ChiPassed`). The quality indicator a
 measurement-fitted frame carries and a demand-scaled re-solve cannot.
 
@@ -199,7 +199,7 @@ system inertia.
 opt-in: ETYS 2025 describes *today's* network, so applying its real circuits
 to a historical day injects reinforcements that did not exist then - the 2019
 event day regressed from 46/46 chi-square-clean periods to 32/46 under the overlay.
-Until the overlay is era-aware, the validated synthetic+curated spine is the
+Until the overlay is era-aware, the verified synthetic+curated spine is the
 default (`GDA NetworkModel/spine/build_spine.py:apply_etys_circuits`). See
 **Spine overlay**.
 

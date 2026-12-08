@@ -28,10 +28,21 @@ public static class HarmonicKclCheck
         HarmonicModelOptions? options = null,
         double tol = 1e-8)
     {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(result);
         HarmonicModelOptions opt = options ?? new HarmonicModelOptions();
         int n = model.BusCount;
         var index = new Dictionary<int, int>(n);
         for (int i = 0; i < n; i++) index[model.Buses[i].Id] = i;
+        // #792: a source on a bus the model lacks was dropped, and with every source dropped each order was skipped and the
+        // untouched residual 0 read as "holds": a result checked against the wrong model passed. Refused, as the
+        // penetration solve itself refuses such a source, and so is a result whose voltages do not fit the model.
+        var unknown = sources.Where(s => !index.ContainsKey(s.Bus)).Select(s => s.Bus).Distinct().Order().ToList();
+        if (unknown.Count > 0)
+            throw new ArgumentException(FormattableString.Invariant($"Harmonic KCL check: harmonic source(s) on bus(es) {string.Join(", ", unknown)}, which are not in the model."), nameof(sources));
+        if (result.Voltage.Length != result.Orders.Count || result.Voltage.Any(v => v is null || v.Length != n))
+            throw new ArgumentException(FormattableString.Invariant($"Harmonic KCL check: the result's voltages do not hold one vector of {n} bus voltages per analysed order; it is not a result for this model."), nameof(result));
 
         double maxRes = 0.0;
         int worstOrder = 0;
@@ -67,7 +78,7 @@ public static class HarmonicKclCheck
         return new LawResult(PhysicsCheckRegistry.HarmonicKclLaw, PhysicsCheckRegistry.ExperimentalLaws[PhysicsCheckRegistry.HarmonicKclLaw],
             "harmonic penetration balances: Y(h) V(h) = I(h) at every order",
             holds ? LawStatus.Holds : LawStatus.Violated, maxRes, "pu", tol,
-            holds ? $"harmonic KCL balanced to {maxRes:E2} pu"
-                  : $"harmonic KCL residual {maxRes:E2} pu at order {worstOrder}");
+            holds ? FormattableString.Invariant($"harmonic KCL balanced to {maxRes:E2} pu")
+                  : FormattableString.Invariant($"harmonic KCL residual {maxRes:E2} pu at order {worstOrder}"));
     }
 }

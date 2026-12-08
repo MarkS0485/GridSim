@@ -211,9 +211,19 @@ public static class ReliabilityStudy
             new("ENS", ensSum, "MWh/yr", "sum(L_j U_j)"),
             new("AENS", aens, "MWh/(customer.yr)", "ENS / sum(N_j)"),
         ];
+        // #1468: finite rates and times can still overflow in a product or a sum; such figures are refused, never reported
+        // as a COMPLETE result (the CLI wrote them as null).
+        if (!Finite(maxLambdaR)) throw new ArgumentException("A failure rate x repair time product overflows (not finite); check the rates and times.");
+        foreach (LoadPointReliability p in points)
+            if (!Finite(p.InterruptionsPerYear) || !Finite(p.OutageHoursPerYear) || !Finite(p.HoursPerInterruption) || !Finite(p.EnergyNotSuppliedMwhPerYear))
+                throw new ArgumentException($"Load point '{p.Id}': the failure figures overflow (not finite); check the rates and times.");
+        foreach (ReliabilityIndex ix in indices)
+            if (!Finite(ix.Value)) throw new ArgumentException($"The {ix.Name} index overflows (not finite); check the rates and times.");
         bool complete = missing.Count == 0 && indices.All(i => i.Value is not null || i.Name == "CAIDI");
         return new(complete ? "COMPLETE" : "INCOMPLETE", indices, points, missing, customers, maxLambdaR, Scope);
     }
+
+    private static bool Finite(double? v) => v is not double x || double.IsFinite(x);
 
     private static void Validate(ReliabilityRequest request)
     {

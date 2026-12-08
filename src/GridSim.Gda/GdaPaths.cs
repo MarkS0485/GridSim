@@ -208,6 +208,9 @@ public sealed class GdaPaths
             .OrderByDescending(f => TryParseDateFromName(f)!.Value)
             // Stable tiebreak so equal-dated files resolve deterministically (newest name wins).
             .ThenByDescending(f => f, StringComparer.OrdinalIgnoreCase)
+            // #477: two names equal ignoring case (they can coexist on a case-sensitive file system) kept the order the
+            // folder listed them in; the ordinal comparison settles them. Every pair the first comparer splits is as before.
+            .ThenByDescending(f => f, StringComparer.Ordinal)
             .First();
     }
 }

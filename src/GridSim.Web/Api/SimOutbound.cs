@@ -34,10 +34,20 @@ public sealed class SimOutbound
     // slow client under back-pressure can never have an error evicted by the drop-oldest channel (technical 0034: "answered
     // with an error frame, never dropped"). A marker item in the channel wakes the send loop.
     private readonly Queue<Item> _errors = new();
+    private bool _completed;           // GR-484: set by Complete; no error is held after it
+    private bool _errorOverflow;       // GR-484: an error found MaxHeldErrors already waiting
     private static readonly object ErrorWake = new();
     private long _generation;          // bumped by every BeginSession; 0 before the first start
     private object? _topology;         // the current generation's topology, once known
     private bool _topologyDelivered;   // true once that topology has been handed to the send loop
+
+    /// <summary>GR-484: the most error frames held for a client that is not reading them. One more refuses the error and
+    /// sets <see cref="ErrorOverflow"/>; the socket handler then closes the connection rather than hold errors without
+    /// limit (an error is never dropped from an open connection in silence, GR-227: the connection ends instead).</summary>
+    public const int MaxHeldErrors = 256;
+
+    /// <summary>GR-484: true once an error frame was refused because <see cref="MaxHeldErrors"/> were already waiting.</summary>
+    public bool ErrorOverflow { get { lock (_lock) return _errorOverflow; } }
 
     /// <summary>The channel the send loop drains.</summary>
     public ChannelReader<Item> Reader => _channel.Reader;
@@ -75,12 +85,15 @@ public sealed class SimOutbound
 
     /// <summary>Queue an ERROR frame for the current generation (or <paramref name="generation"/>): it is held outside the
     /// drop-oldest channel and sent before the next frame, so it cannot be discarded under back-pressure (GR-227).
-    /// Returns false only when the channel is completed.</summary>
+    /// Returns false when the channel is completed, or (GR-484) when <see cref="MaxHeldErrors"/> errors are already
+    /// waiting, which sets <see cref="ErrorOverflow"/>.</summary>
     public bool TryWriteError(object msg, long? generation = null)
     {
         long g;
         lock (_lock)
         {
+            if (_completed) return false;
+            if (_errors.Count >= MaxHeldErrors) { _errorOverflow = true; return false; }
             g = generation ?? _generation;
             _errors.Enqueue(new Item(g, msg));
         }
@@ -90,7 +103,11 @@ public sealed class SimOutbound
     }
 
     /// <summary>Close the channel; the send loop finishes once it has drained.</summary>
-    public void Complete() => _channel.Writer.TryComplete();
+    public void Complete()
+    {
+        lock (_lock) _completed = true;
+        _channel.Writer.TryComplete();
+    }
 
     /// <summary>
     /// Record the topology for <paramref name="generation"/>. Ignored when that generation has already been

@@ -84,7 +84,7 @@ internal static class CgmesStudyCommand
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        WriteIndented = true,
+        WriteIndented = true, NewLine = "\n",
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
         Converters = { new JsonStringEnumConverter() },
@@ -126,7 +126,7 @@ internal static class CgmesStudyCommand
                     throw new IOException($"Output path '{target}' already exists; use a new path for this invocation.");
             if (output is not null && export is not null && string.Equals(output, export, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("--out and --export name the same file.");
-            byte[] bytes = File.ReadAllBytes(input);
+            byte[] bytes = GridSim.Core.IO.InputFile.ReadAllBytes(input);
             using (JsonDocument document = JsonDocument.Parse(GridSim.Core.IO.Utf8Json.WithoutBom(bytes))) CheckDuplicates(document.RootElement);
             Request request = JsonSerializer.Deserialize<Request>(GridSim.Core.IO.Utf8Json.WithoutBom(bytes).Span, Json) ?? throw new InvalidDataException("Study is null.");
             if (request.SchemaVersion != 1 || request.Bundle is null || request.Voltage is null || request.Bundle.Profiles is null

@@ -21,7 +21,9 @@ public interface IProtectionRelay
 /// the sequence-quantity elements last.</summary>
 public static class ProtectionRegistry
 {
-    public static IReadOnlyList<IProtectionRelay> All { get; } = new IProtectionRelay[]
+    // #718: published through a read-only wrapper, so a caller cannot cast it back to the array and change the relays every
+    // later assessment in the process runs.
+    public static IReadOnlyList<IProtectionRelay> All { get; } = Array.AsReadOnly(new IProtectionRelay[]
     {
         new UnderVoltageRelay(),
         new OverVoltageRelay(),
@@ -37,7 +39,7 @@ public static class ProtectionRegistry
         new VectorShiftLomRelay(),
         new DifferentialRelay(),
         new GroundFaultRelay(),
-    };
+    });
 }
 
 /// <summary>Shared helper: track operating verdicts and the single closest non-operating one.</summary>
@@ -768,10 +770,21 @@ public sealed class GroundFaultRelay : IProtectionRelay
                 System.Numerics.Complex comp = k0 * 3.0 * i0;
                 foreach ((System.Numerics.Complex v, System.Numerics.Complex ip, char ph) in new[] { (va, ia, 'a'), (vb, ib, 'b'), (vc, ic, 'c') })
                 {
+                    // protection-002 (ANA-02 for 21N): an earth loop whose voltage has collapsed (a bolted earth fault at
+                    // the relay's own bus) is not measured. V_p is rounding noise there (about 1e-17 pu) with an arbitrary
+                    // angle, so its zone and direction would be decided by the last bits of the solve. The phase-to-phase
+                    // element applies the same test (DistanceRelay, nominal sqrt(3) pu); an earth loop's nominal is 1 pu.
+                    if (v.Magnitude <= ProtectionContext.MinDistanceLoopVoltageFraction) continue;
                     System.Numerics.Complex iloop = ip + comp;
                     if (!(iloop.Magnitude > ProtectionContext.MinApparentPowerPu)) continue;
                     System.Numerics.Complex z = v / iloop;
-                    double ang = Math.Abs(DetMath.Phase(z) * 180.0 / Math.PI - DetMath.Phase(z1l) * 180.0 / Math.PI);
+                    // protection-001 (#61): the angle difference is wrapped to (-180, 180] as the phase element wraps it (ANA-02):
+                    // a loop 110 degrees off the line read as 250. For a difference already within 180 degrees the wrap
+                    // subtracts 0, so the angle is the same bits as before.
+                    double dAng = DetMath.Phase(z) * 180.0 / Math.PI - DetMath.Phase(z1l) * 180.0 / Math.PI;
+                    dAng -= 360.0 * Math.Floor((dAng + 180.0) / 360.0);
+                    if (dAng == -180.0) dAng = 180.0;
+                    double ang = Math.Abs(dAng);
                     bool fwd = ang <= s.DistanceAngleWindowDeg;
                     double zl = z1l.Magnitude, zm = z.Magnitude;
                     int zone = 0; double reach = 0, time = 0;

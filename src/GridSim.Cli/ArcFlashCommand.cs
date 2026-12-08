@@ -41,6 +41,10 @@ internal static class ArcFlashCommand
             if (!(busKv > 0) || Math.Abs(busKv - q.Equipment.SystemVoltageKv) > VoltageMatchTolerance * q.Equipment.SystemVoltageKv)
                 throw new InvalidDataException($"The IEC 60909 fault bus {sc.Bus} has base voltage {busKv:R} kV, which does not match the equipment " +
                     $"voltage {q.Equipment.SystemVoltageKv:R} kV (tolerance {VoltageMatchTolerance:P1}); the fault duty would be for another voltage level.");
+            // GPT #1340: the duty is computed on the case's impedances, which are on the case's nominal frequency.
+            if (model.FrequencyHz != q.Equipment.FrequencyHz)
+                throw new InvalidDataException($"The IEC 60909 fault case has nominal frequency {model.FrequencyHz:R} Hz, which does not match the equipment " +
+                    $"frequency {q.Equipment.FrequencyHz:R} Hz; the fault duty would be for another system frequency.");
             caseProvenance = new { kind, caseSha256 = identity };
         }
         else
@@ -70,14 +74,14 @@ internal static class ArcFlashCommand
         if ((c.Path is null) == (c.BuiltIn is null)) throw new InvalidDataException("boltedFault.iec60909.case must give exactly one of path or builtIn.");
         if (c.Path is string relative)
         {
-            string path = System.IO.Path.GetFullPath(relative, System.IO.Path.GetDirectoryName(studyPath)!);
+            string path = GridSim.Core.Security.SideFile.Resolve(relative, System.IO.Path.GetDirectoryName(studyPath)!, "boltedFault.iec60909.case.path");
             if (Directory.Exists(path) || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("boltedFault.iec60909.case.path: v1 takes a single case file (.m, .raw or .uct); a native JSON case is not supported.");
-            byte[] before = File.ReadAllBytes(path);
+            byte[] before = GridSim.Core.Security.SideFile.ReadAllBytes(path, GridSim.Core.Security.SideFile.CaseMaxBytes, "boltedFault.iec60909.case.path");
             string identity = SpecialistStudyCli.Hash(before);
             Require(c.Sha256, identity);
             GridModel model = load(path);
-            if (SpecialistStudyCli.Hash(File.ReadAllBytes(path)) != identity) throw new IOException("The case file changed during loading.");
+            if (SpecialistStudyCli.Hash(GridSim.Core.Security.SideFile.ReadAllBytes(path, GridSim.Core.Security.SideFile.CaseMaxBytes, "boltedFault.iec60909.case.path")) != identity) throw new IOException("The case file changed during loading.");
             return (model, identity, "file sha256");
         }
         string name = c.BuiltIn!;

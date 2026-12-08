@@ -754,6 +754,24 @@ public sealed class BridgeTests
         Assert.Null(rig.Run.LastFrame);   // the reconnect dropped the old frame; the future tick never became one
     }
 
+    // #997: a bridge source whose connect failed left the ASSETS tab declaring the previous local case, so AUTHOR was still
+    // offered for that case while Run showed the failed bridge selection. The bridge is declared as soon as it is chosen.
+    [AvaloniaFact]
+    public void Bug997_a_failed_bridge_connect_still_declares_the_bridge_to_the_assets_tab()
+    {
+        using var server = new FakeBridgeServer();
+        using var rig = new BridgeRig(server, allowUnencrypted: false);   // the connect is refused before any socket opens
+        Await(rig.Vm.LoadCaseAsync(rig.Case9));
+        PumpUntil(() => rig.Run.LastFrame is { Model.BusCount: 9 }, "a case9 frame");
+        Assert.NotEqual(GridSim.Ui.Assets.Index.AssetSourceKind.Bridge, rig.Vm.Tabs.Assets.Source.Kind);
+
+        Await(rig.Vm.LoadCaseAsync(rig.Source));
+        PumpFor(300);
+        Assert.False(rig.Bridge.IsActive);
+        Assert.Equal(GridSim.Ui.Assets.Index.AssetSourceKind.Bridge, rig.Vm.Tabs.Assets.Source.Kind);
+        Assert.False(rig.Vm.Tabs.Assets.CanAuthor);
+    }
+
     // ================================================================ transport security
 
     [AvaloniaFact]

@@ -27,7 +27,7 @@ Solve the WSCC 9-bus benchmark:
 gridsim case9 --once
 ```
 
-A healthy run reports `Converged` after 4 Newton iterations with a final mismatch of about 1.65E-014 p.u., total
+A healthy run reports `Converged` after 4 Newton iterations with a final mismatch of about 1.64E-014 p.u., total
 losses of 4.64 MW, and exits 0. A solve that does not converge exits 3. If your numbers differ, something is wrong
 with the build, not the case.
 

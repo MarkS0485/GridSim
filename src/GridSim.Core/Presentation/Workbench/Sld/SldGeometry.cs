@@ -86,20 +86,21 @@ public sealed class SldGeometry
           .Append(WorkbenchText.Canon(Bounds.Right)).Append('\t').Append(WorkbenchText.Canon(Bounds.Bottom)).Append('\n');
         foreach (SldSymbol s in Symbols)
         {
-            sb.Append("symbol\t").Append(s.Id).Append('\t').Append(s.Kind).Append('\t').Append(s.InService ? "1" : "0").Append('\t')
+            sb.Append("symbol\t").Append(WorkbenchText.Field(s.Id)).Append('\t').Append(s.Kind).Append('\t').Append(s.InService ? "1" : "0").Append('\t')
               .Append(WorkbenchText.Canon(s.Box.Left)).Append('\t').Append(WorkbenchText.Canon(s.Box.Top)).Append('\t')
               .Append(WorkbenchText.Canon(s.Box.Right)).Append('\t').Append(WorkbenchText.Canon(s.Box.Bottom)).Append('\n');
             foreach (SldPort p in s.Ports)
-                sb.Append("port\t").Append(p.Id).Append('\t').Append(WorkbenchText.Canon(p.X)).Append('\t').Append(WorkbenchText.Canon(p.Y)).Append('\n');
+                sb.Append("port\t").Append(WorkbenchText.Field(p.Id)).Append('\t').Append(WorkbenchText.Canon(p.X)).Append('\t').Append(WorkbenchText.Canon(p.Y)).Append('\n');
         }
         foreach (SldConnection c in Connections)
         {
-            sb.Append("connection\t").Append(c.Id).Append('\t').Append(c.FromPort).Append('\t').Append(c.ToPort);
+            sb.Append("connection\t").Append(WorkbenchText.Field(c.Id)).Append('\t').Append(WorkbenchText.Field(c.FromPort)).Append('\t').Append(WorkbenchText.Field(c.ToPort));
             foreach (SldPoint p in c.Points) sb.Append('\t').Append(WorkbenchText.Canon(p.X)).Append(',').Append(WorkbenchText.Canon(p.Y));
             sb.Append('\n');
         }
-        foreach (string o in Omitted) sb.Append("omitted\t").Append(o).Append('\n');
-        foreach (SldCrossing x in Crossings) sb.Append("crossing\t").Append(x.Connection).Append('\t').Append(x.Symbol).Append('\n');
+        // final-015 (#402): ids and notes are free text from the file: written as escaped fields.
+        foreach (string o in Omitted) sb.Append("omitted\t").Append(WorkbenchText.Field(o)).Append('\n');
+        foreach (SldCrossing x in Crossings) sb.Append("crossing\t").Append(WorkbenchText.Field(x.Connection)).Append('\t').Append(WorkbenchText.Field(x.Symbol)).Append('\n');
         return sb.ToString();
     }
 

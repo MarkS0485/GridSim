@@ -1,4 +1,5 @@
 using System.Numerics;
+using GridSim.Core.Abstractions;
 using GridSim.Core.Model;
 using GridSim.Core.Numerics;
 using GridSim.Core.PowerFlow;
@@ -449,8 +450,14 @@ public static class AcScopf
             }
         }
 
-        PowerFlowResult pf = ContingencyAnalysis.CreateStudySolver(m).Solve(m, ContingencyAnalysis.StudyOptions);
+        IPowerFlowSolver solver = ContingencyAnalysis.CreateStudySolver(m);
+        PowerFlowResult pf = solver.Solve(m, ContingencyAnalysis.StudyOptions);
         if (!pf.Converged) return new AcScopfScreen(id, false, false, "the post-outage power flow does not converge");
+        // #203: the OLTC loop solves on its own clones and moves taps (and R / X under an impedance-correction table, the
+        // angle under a flow control), so the branch flows are stamped from the model it solved, not from the case's taps.
+        // With no OLTC or flow control that model is m itself.
+        GridModel solved = solver is OltcLoopPowerFlow loop && loop.RegulatedModel is { } regulated
+            && regulated.Branches.Count == m.Branches.Count ? regulated : m;
 
         var index = new Dictionary<int, int>(nb);
         for (int i = 0; i < pf.BusIds.Count; i++) index[pf.BusIds[i]] = i;
@@ -470,7 +477,8 @@ public static class AcScopf
             if (!br.InService) continue;
             double rate = AcOpfExtended.PostRating(br, rating);
             if (!(rate > 0) || rate >= 1e10) continue;
-            BranchStamp s = AdmittanceStamp.Branch(br.R, br.X, br.B, br.TapRatio, br.PhaseShiftDeg);
+            Branch sb = solved.Branches[k];
+            BranchStamp s = AdmittanceStamp.Branch(sb.R, sb.X, sb.B, sb.TapRatio, sb.PhaseShiftDeg);
             Complex vf = v[index[br.From]], vt = v[index[br.To]];
             Complex sf = vf * Complex.Conjugate(s.Yff * vf + s.Yft * vt) * model.BaseMva;
             Complex st = vt * Complex.Conjugate(s.Ytf * vf + s.Ytt * vt) * model.BaseMva;
