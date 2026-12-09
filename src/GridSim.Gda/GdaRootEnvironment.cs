@@ -1,7 +1,7 @@
 namespace GridSim.Gda;
 
 /// <summary>
-/// D06 (): which environment variable names the GDA lake root when the caller gives
+/// D06: which environment variable names the GDA lake root when the caller gives
 /// no explicit <c>--root</c>.
 ///
 /// <para>The GDA estate's own convention is <c>GDA_DATA_ROOT</c> (its server configuration sets it, and its Python

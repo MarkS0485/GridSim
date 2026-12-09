@@ -135,7 +135,7 @@ public static class HarmonicSourceLibrary
     // omitted. G5 uses these profiles for its Stage 1C / 2A assessments of each technology. They are still typical
     // profiles, not a measured converter, so Make() tags them CuratedPlaceholder like the rest of the library; what the
     // grounding adds is a citable source for the SHAPE. The idealised "6-pulse" / "12-pulse" spectra above are NOT
-    // replaced: a study names "6-pulse-g5", "12-pulse-g5" or "afe-g5". Since N131 () "6-pulse-g5" is also the
+    // replaced: a study names "6-pulse-g5", "12-pulse-g5" or "afe-g5". Since N131 "6-pulse-g5" is also the
     // default synthetic source (DefaultSyntheticSourceType below); "6-pulse" keeps its 1/h meaning.
 
     /// <summary>G5 Issue 5 Table B.3, six-pulse three-phase converter (THDI printed as 0.3441, which these rounded
@@ -175,7 +175,7 @@ public static class HarmonicSourceLibrary
         new HarmonicComponent(35, 0.1), new HarmonicComponent(37, 0.1),
     };
 
-    // ---- N131 (): the DEFAULT synthetic source ---------------------------------
+    // ---- N131: the DEFAULT synthetic source ---------------------------------
     // Every study that injects a synthetic source because the user named none (the CLI `harmonics` verb without
     // --spectra / --converter-sources, `experimental harmonic-kcl`, the cycle's harmonics job and the web HARMONICS tab's
     // default choice) used the idealised 1/h six-pulse spectrum. It understates the cited G5 Issue 5 Table B.3 six-pulse

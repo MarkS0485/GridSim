@@ -14205,3 +14205,13 @@ changed; RC6.md lists the changed tests.
   result, an outcome or an exit code is labelled above, B223 to B267.
 - Offline allowlist: `gridsim compute` and the compute client are user-started network features that connect only to
   the server the user names (technical ch. 35).
+
+## [2.1.187]
+
+### Fixed
+- gb-full, gb-synthetic and the MATPOWER GB networks count as bundled networks again: the shipped-content manifest
+  carries the current hashes of their READMEs, so they are not held to the licence tier's bus limit. Two sentences in
+  those READMEs that had lost words are restored, and empty brackets left in source comments are removed.
+
+### Changed
+- Tests: the pinned hash of the breaking-change map moves with the reworded titles of three of its entries.

@@ -16,7 +16,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N108 (): below scale 1.0 `synth --scale` shrinks each zone's demand, embedded
+/// N108: below scale 1.0 `synth --scale` shrinks each zone's demand, embedded
 /// plant and transmission fleet with its 11 kV layer, so a small scale is a smaller GB that solves; at 1.0 and above the
 /// network is unchanged.
 /// </summary>

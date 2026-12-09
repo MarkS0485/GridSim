@@ -146,7 +146,7 @@ public sealed record EstimationOptions
     /// <summary>Trust cap on one step's voltage-magnitude components (pu).</summary>
     public double MaxVmStepPu { get; init; } = 0.1;
 
-    // N057 (): the power-flow routing threshold went to 0 (always sparse); the estimator keeps the old 200-bus
+    // N057: the power-flow routing threshold went to 0 (always sparse); the estimator keeps the old 200-bus
     // crossover through its own constant, so every estimate takes exactly the dense / sparse step it took before.
     /// <summary>At or below this bus count the observability gate is the dense gain-rank proof; above it, the sparse
     /// diagnosis (200 buses, <see cref="SolverSelector.DenseSparseCrossoverBuses"/>). Since the 2026-10-15 decision it
@@ -316,7 +316,7 @@ public sealed class WlsStateEstimator
 
     private readonly ILinearSolver _linear;
 
-    // ---- N078 (): what counts as chi-square redundancy -------------------------
+    // ---- N078: what counts as chi-square redundancy -------------------------
     //
     // The chi-square consistency test compares J(x^) = sum r_i^2 / sigma_i^2 with the chi-square quantile at
     // m - s degrees of freedom: every row beyond the s states is one independent check on the fit. A `prior-solved` row

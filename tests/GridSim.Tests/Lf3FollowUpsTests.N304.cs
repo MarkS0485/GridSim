@@ -52,7 +52,7 @@ public sealed partial class Lf3FollowUpsTests
     }
 
     [Theory]
-    // Moved 2026-10 (LF6 N318 (), ruled by main; source NERC PRC-024-3
+    // Moved 2026-10 (LF6 N318, ruled by main; source NERC PRC-024-3
     // (S294) Table 3, Quebec instantaneous trips at 55.5 / 66.0 Hz about 60 Hz, i.e. -4.5 / +6.0 Hz): the symmetric 5 Hz
     // bound refused a real +6.0 Hz over-frequency stage, so the rule is now direction-aware (UF / LFDD strictly below
     // the nominal, OF strictly above it, each within 10 Hz on its own side). Before / after of each row:

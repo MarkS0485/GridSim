@@ -63,7 +63,7 @@ exist only here (the builder writes none).
 
 Before the regeneration (N192) the folder was an older copy: its 14 corridor names carried an en dash (`NSC` U+2013
 `SSC 400`, now `NSC-SSC 400`), and it alone marked Moyle, IFA and BritNed line-commutated. Two builder changes made the
-copy and the builder agree ():
+copy and the builder agree:
 
 - **N203, line-commutated links.** The builder marks Moyle, IFA and BritNed as line-commutated (LCC) HVDC links:
   `"converterFaultCurrentPu": 0` (no fault current, and the line-commutated harmonic profile). The other

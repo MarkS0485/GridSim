@@ -17,7 +17,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N109 (): the security DC-OPF names and leaves out the rated lines no dispatch can
+/// N109: the security DC-OPF names and leaves out the rated lines no dispatch can
 /// relieve (as the corrective redispatch leaves out what no generator can move), and lists them in the result.
 /// </summary>
 public sealed class N109UnrelievableLinesTests

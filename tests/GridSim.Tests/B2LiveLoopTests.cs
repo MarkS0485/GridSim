@@ -10,7 +10,7 @@ namespace GridSim.Tests;
 /// restored like manual trips), R231 (a battery pack keeps ageing after a reset), R253 grid-following part (an inverter
 /// re-arms its compute latency after each excursion), N273 (the live loop, web and desktop take the nominal frequency and
 /// the frequency bands from the model) and the live parts of N291 (the live step guard; bands not fixed GB values in the
-/// shared flags). () covers every behaviour change. One partial file per
+/// shared flags). It covers every behaviour change. One partial file per
 /// item (B2LiveLoopTests.&lt;item&gt;.cs). Where an item can leave a path unchanged, the region proves it bit for bit.
 /// </summary>
 public sealed partial class B2LiveLoopTests

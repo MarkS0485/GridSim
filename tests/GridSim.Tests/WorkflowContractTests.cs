@@ -135,7 +135,7 @@ public class WorkflowContractTests
     }
 
     /// <summary>
-    /// F13 (): the Windows CLI binary is Authenticode-signed and the NuGet package signed, with the certificate
+    /// F13: the Windows CLI binary is Authenticode-signed and the NuGet package signed, with the certificate
     /// read from repository secrets BY NAME (never a value in the repository). GR-359: with the secrets absent the
     /// release builds unsigned and says so in the log, unless the repository variable GRIDSIM_ALLOW_UNSIGNED_RELEASE is
     /// 'false', when it fails before it builds.

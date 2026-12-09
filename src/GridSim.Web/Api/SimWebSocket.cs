@@ -242,7 +242,7 @@ public static class SimWebSocket
         public bool IncludeAssetGraph { get; set; }
 
         /// <summary>
-        /// N154 (): the EXPERIMENTAL per-bus wave field (the map's WAVE animation,
+        /// N154: the EXPERIMENTAL per-bus wave field (the map's WAVE animation,
         /// 229,908 bytes of JSON per frame on gb-full, the same tick after tick) is sent only when the start frame asks
         /// (<c>"waveField": true</c>), exactly as <c>assetGraph</c> already is. A documented wire change: before, every
         /// /ws/sim state frame carried it. The in-app dashboard does not read /ws/sim (the Blazor map gets the field

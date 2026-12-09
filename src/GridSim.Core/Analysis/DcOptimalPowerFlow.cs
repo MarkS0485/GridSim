@@ -73,7 +73,7 @@ public static class DcOptimalPowerFlow
     public sealed record LineBinding(int Branch, string Name, double FlowMw, double RateMw);
 
     /// <summary>
-    /// N109 (): how far a rated line's DC flow must miss its rating, over EVERY
+    /// N109: how far a rated line's DC flow must miss its rating, over EVERY
     /// dispatch in the units' output ranges, before the line is called unrelievable and left out of the security LP
     /// (MW). It is ten times <see cref="BoundedSimplex.PhaseOneFeasibilityTolerance"/> (1e-7, the most total infeasibility
     /// an LP may keep and still be called feasible), so a line left out could never have been met by an LP the solver
@@ -530,7 +530,7 @@ public static class DcOptimalPowerFlow
     }
 
     /// <summary>
-    /// N109 (): split the rated lines into those the security LP keeps and those no
+    /// N109: split the rated lines into those the security LP keeps and those no
     /// dispatch can relieve. For rated line r (model branch rated[r]) the DC flow at a dispatch is
     /// f0 + sum_i a(r, i) Pg_i, with a(r, i) the PTDF sensitivity of the line to generator i's bus. Over every unit
     /// anywhere in [Pmin_i, Pmax_i] (the balance row dropped, so a superset of the LP's feasible set) its range is

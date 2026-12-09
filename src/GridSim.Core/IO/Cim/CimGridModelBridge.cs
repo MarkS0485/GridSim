@@ -43,7 +43,7 @@ namespace GridSim.Core.IO.Cim;
 /// tap x n_k (the star point's base is winding 1's rating) and the star point starts at 1 / tap of winding 1. The
 /// magnetising susceptance <c>PowerTransformerEnd.b</c> is the branch's shunt susceptance (b x ratedU^2 / baseMVA, half
 /// at each end); N307 (LF3 2026-10): the magnetising conductance g is represented the same way, as end-bus
-/// shunt conductance placed where the branch puts each half of b (it used to be listed as not represented). Call (), from the ENTSO-E
+/// shunt conductance placed where the branch puts each half of b (it used to be listed as not represented). Call from the ENTSO-E
 /// conformity models' published SV: without the rated ratio the MiniGrid solves 4 to 5 % off its SV voltages and with
 /// it to 1e-5 pu; the SmallGrid's one transformer with b reproduces its SV only with b split half to each end (the
 /// IEEE-118 origin of that model is a pi branch). A transformer whose ratings equal its bus bases and whose b is zero

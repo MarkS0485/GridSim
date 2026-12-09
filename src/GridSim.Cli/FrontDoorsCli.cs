@@ -183,7 +183,7 @@ internal static class FrequencyFitCli
 
     /// <summary>
     /// The recorded pre-event frequency: the last sample strictly before the loss instant, or null when the trace starts
-    /// at or after the loss (the model then starts at nominal, its historical behaviour). EE call (): the swing
+    /// at or after the loss (the model then starts at nominal, its historical behaviour). EE call: the swing
     /// model's services and governor respond to the ABSOLUTE frequency, so a trace that was already 0.05 Hz low before the
     /// loss is fitted from where it really started (<see cref="DynamicsConfig.InitialFrequencyHz"/>, the replay's own rule,
     /// gb-2023-12-22), not from 50 Hz with the offset blamed on the damping.

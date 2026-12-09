@@ -10,7 +10,7 @@ namespace GridSim.Core.Presentation;
 /// web TSGB card and the WPF compare sized it to 0.125 Hz/s (<see cref="FrequencyLimits.RocofLimitHzPerS"/>) and
 /// <see cref="FrequencyLimits.StatutoryLowHz"/>, so one loss gave two different answers on two tabs of one dashboard; the
 /// trip tab also hard-coded its 48.8 / 49.5 / 1.0 / 0.5 grade cuts and reference lines.</para>
-/// <para><b>Decision ().</b> The device is sized to the targets the other two surfaces and the CLI (`trip`,
+/// <para><b>Decision.</b> The device is sized to the targets the other two surfaces and the CLI (`trip`,
 /// `gda` TSGB lines) already use: RoCoF at most <see cref="FrequencyLimits.RocofLimitHzPerS"/> (0.125 Hz/s, the
 /// legacy loss-of-mains setting, the strictest RoCoF any GB relay was ever set to: the conservative design target this
 /// app's inertia thesis, the dynamic MIF and the RP1 tab all quote) and the nadir held at the statutory low edge (ESQCR

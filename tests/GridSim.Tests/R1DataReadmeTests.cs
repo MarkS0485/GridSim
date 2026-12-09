@@ -17,7 +17,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Decisions R1 (), data READMEs: N147 / N148 / N190 (gb-full) and N191 / N192 (gb-synthetic).
+/// Decisions R1, data READMEs: N147 / N148 / N190 (gb-full) and N191 / N192 (gb-synthetic).
 /// Each test pins the figures the README quotes against the data, so a data change shows up here.
 /// </summary>
 public sealed class R1DataReadmeTests

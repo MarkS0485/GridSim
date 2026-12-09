@@ -16,7 +16,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N184 (): GDA name joins. NGED generation joins its demand primaries on the
+/// N184: GDA name joins. NGED generation joins its demand primaries on the
 /// canonical primary key; NPg demand joins a node by site name and nearest voltage within 5 % when its exact
 /// (name, voltage) key names none.
 /// </summary>

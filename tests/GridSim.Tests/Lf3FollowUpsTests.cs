@@ -11,7 +11,7 @@ namespace GridSim.Tests;
 /// left in web / WPF display text), N283 (crossval_h0.py reads the responsiveCap export field), N306 (CIM exporter shunt
 /// control, SwitchFlows on a controlled result, EquivalentInjection capability curve, CGMES 3.0 boundary base in the
 /// node-breaker view) and N307 (shared remote voltage control by reactive range; transformer magnetising conductance).
-/// () covers every behaviour change. One partial file per item
+/// It covers every behaviour change. One partial file per item
 /// (Lf3FollowUpsTests.&lt;item&gt;.cs).
 /// </summary>
 public sealed partial class Lf3FollowUpsTests

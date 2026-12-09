@@ -254,7 +254,7 @@ public static class AnalysisJobLibrary
                 return new JobSkipped(FormattableString.Invariant(
                     $"skipped (size): {m.BusCount} buses is over the harmonics bus limit {opt.HarmonicsBusLimit} (CycleOptions.HarmonicsBusLimit)"));
             int srcBus = m.Buses.OrderByDescending(b => b.Pd).FirstOrDefault()?.Id ?? m.Buses[0].Id;
-            // N131 (): the default synthetic source is the cited G5 Issue 5 Table B.3
+            // N131: the default synthetic source is the cited G5 Issue 5 Table B.3
             // six-pulse profile (it was the idealised 1/h six-pulse spectrum, which understates it).
             var sources = new[] { HarmonicSourceLibrary.Make(HarmonicSourceLibrary.DefaultSyntheticSourceType, srcBus, fundamentalCurrentPu: HarmonicsSourceCurrentPu) };
             // N075: fail loud if the source ever carries an order the study does not analyse (the G5 six-pulse orders

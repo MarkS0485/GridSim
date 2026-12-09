@@ -293,7 +293,7 @@ public static class NpgSource
         @"\s+T\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// N184 (): the largest relative gap between a demand row's voltage and the node
+    /// N184: the largest relative gap between a demand row's voltage and the node
     /// voltage it may join by site name. 5 %: NPg publishes transformer secondaries at 11.5 kV where the load table says
     /// 11.0 (a 4.3 % gap) for the same busbar. The nearest node voltage wins, so a site with nodes at two close voltages
     /// joins the nearer one. Measured on the full lake (October 2026, site name with the trailing " T&lt;n&gt;" dropped):
@@ -325,7 +325,7 @@ public static class NpgSource
     }
 
     /// <summary>
-    /// N184 (): the node a load row joins. Exactly as before when its own
+    /// N184: the node a load row joins. Exactly as before when its own
     /// (name, voltage) key names a circuit or transformer node (34 of the 657 positive-load rows on the full lake, so
     /// those rows are unchanged). Otherwise the load's site name (<see cref="SiteName"/>, with a trailing " T&lt;n&gt;"
     /// also dropped) is looked up among the nodes' site names, and the node whose voltage is closest to the load's,

@@ -249,7 +249,7 @@ public static class EventCatalog
                     new(0.1, -150, "distributed generation vector-shift trip (Ofgem 2.4.2)", ProvenanceTag.Recorded),
                     new(0.5, -737, "Hornsea 1 deload 799->62 MW (Ofgem 2.4.3)", ProvenanceTag.Recorded),
                     new(1.0, -244, "Little Barford steam turbine trip (Ofgem 2.4.4)", ProvenanceTag.Recorded),
-                    // Moved 2026-10 (LF6 N317 (); source National Grid ESO
+                    // Moved 2026-10 (LF6 N317; source National Grid ESO
                     // interim LFDD report of 16 August 2019, docs/reference S192, Table 1 "Timeline of Events", PDF p.11;
                     // ESO technical report appendices S191 Appendix I Table 1, PDF p.62): at 3.0 s -> 1.0 s. Both ESO tables
                     // put this loss at 16:52:34, the SAME second as the Little Barford steam-turbine trip above (the "~500MW
@@ -456,7 +456,7 @@ public static class EventCatalog
             // "largest-credible-loss", which 1320 MW is not, so it now names what it is. The step size, the id (quoted by
             // the manual, the tests and users' scripts) and every number are unchanged; only the title text moves (here
             // and in data/events/gb-events.json, which D-DOC-179 keeps field-for-field equal to this list).
-            // Decision (): the event stays at 1320 MW rather than moving to 1800 MW. A normal infeed loss is the
+            // Decision: the event stays at 1320 MW rather than moving to 1800 MW. A normal infeed loss is the
             // more frequent secured event and the one this placeholder outcome was written against; the infrequent
             // 1800 MW case can be authored in a catalog (--catalog) without changing a built-in every capture quotes.
             new(

@@ -31,7 +31,7 @@ public sealed partial class LF4LeftoversTests
     [Fact]
     public void N237_the_2019_replay_states_that_its_nadir_time_is_not_reproduced()
     {
-        // Moved 2026-10 (LF6 N317 (); source ESO S192 Tables 1, 3 and 4): the
+        // Moved 2026-10 (LF6 N317; source ESO S192 Tables 1, 3 and 4): the
         // 2019 event now carries the recorded response, and its simulated nadir is the LFDD instant (76.0 s against the
         // recorded 75.9 s), so the CURRENT event has no timing note (pinned in Lf6CalibrationBoundsTests.N317). This test
         // keeps checking the N237 mechanism on the event as it was (generic governor, 1 %/Hz damping, RoCoF trip at 3.0 s),

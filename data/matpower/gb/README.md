@@ -112,7 +112,7 @@ from neso.energy (not reachable from the build environment), and NESO's redistri
 on the pages, so they are not bundled. GridSim now has a PowerFactory DGS importer (`gridsim dgs-import`, RC4 R4-11 part C), written from
 the public DGS format description and tested only on synthetic hand-written files: it carries the provenance tag
 `FormatFromPublicDescription`, refuses what it cannot confirm, and lists every unsupported class by name. (This replaces the earlier
-stance that an importer would be written only against a real exported file; the decision 5 supersedes it for the build.)
+stance that an importer would be written only against a real exported file; decision 5 supersedes it for the build.)
 Acceptance on a real project (an import that reproduces the CGMES and RAW import of the same project), the DGS write and round
 trip, and the migration report on real data remain AWAITING FILES.
 

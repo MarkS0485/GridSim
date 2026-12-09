@@ -28,7 +28,7 @@ public static class SolverSelector
 {
     /// <summary>
     /// The power-flow routing threshold: Newton solves are dense up to this many buses and sparse above. Since N057
-    /// () it is 0, so EVERY CPU Newton power flow routes to the sparse engine
+    /// It is 0, so EVERY CPU Newton power flow routes to the sparse engine
     /// (a model with at least one bus is above 0), as MATPOWER solves every size sparse.
     /// <para>Why: both engines have shared the sparse-LU step since 1.95.001, so the two are bit-identical on the CPU
     /// and the choice is speed and memory only. Re-bench (S4 solver stream, Release, warm, median ms dense / sparse,

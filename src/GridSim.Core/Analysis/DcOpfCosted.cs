@@ -101,7 +101,7 @@ internal static class DcOpfCosted
         if (enforceLineLimits)
             for (int l = 0; l < model.Branches.Count; l++) if (model.Branches[l].RateAMva > 0) rated.Add(l);
 
-        // N109 (): leave out, and report, the rated lines no dispatch can relieve,
+        // N109: leave out, and report, the rated lines no dispatch can relieve,
         // by the same screen as the fuel-type path (DcOptimalPowerFlow.ScreenUnrelievable: every unit anywhere in its
         // range, the balance row dropped). With none left out, rated is the same list object as before, so the LP is the
         // one solved before N109. allRated keeps every rated line for the overload report of a non-optimal solve.

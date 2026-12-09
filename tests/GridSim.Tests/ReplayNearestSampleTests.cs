@@ -68,7 +68,7 @@ public class ReplayNearestSampleTests
     public void Bundled_trace_rmse_is_bit_identical_to_the_linear_scan_code(string id, long rmseBitsBefore, int scoredBefore)
     {
         GridEvent ev = EventCatalog.Get(id);
-        // Moved 2026-10 (LF6 N317 (); source ESO S192 Tables 1 and 3): the
+        // Moved 2026-10 (LF6 N317; source ESO S192 Tables 1 and 3): the
         // 2019 event now carries the recorded response (six services, the 700 MW/Hz demand effect, the RoCoF-protection
         // trip at 1.0 s instead of 3.0 s), which moves its simulated trajectory and so its RMSE against the trace
         // (0x3FC39F50E4EFD314 = about 0.1533 Hz before; about 0.099 Hz after, by an offline replica). This test is about

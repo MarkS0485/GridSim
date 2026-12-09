@@ -10,7 +10,7 @@ namespace GridSim.Tests;
 /// dwell / confirm times), R139 / R149 (one operational band; the SCADA alarm band named as such), R148 (the TRIP / DEVICE
 /// sizing targets are the named GB limits), N041 (the RoCoF frequency-event lamp uses the post-ALoMCP 1 Hz/s setting in
 /// both shells), N157 (NESO "Bioenergy" and NGED "(not CHP)" fuel strings) and N297 (screening, LFDD blocks, asset
-/// protection stages and the what-if tabs at the model's nominal). () covers
+/// protection stages and the what-if tabs at the model's nominal). It covers
 /// every behaviour change; every moved pin carries "Moved 2026-10 (B4 &lt;id&gt;, ...)". One partial file per item
 /// (B4GbLossThresholdsTests.&lt;item&gt;.cs).
 /// </summary>

@@ -1530,7 +1530,7 @@ bool once = TakeSwitch(rest, "--once");   // Bug #73 (B220): a repeat is refused
 // limits (MATPOWER VMIN / VMAX, JSON vminPu / vmaxPu) where the case gives them, and the operational band (0.94-1.06 pu)
 // on any side a bus leaves unset.
 //
-// N092 (): this is now the DEFAULT. PSS/E ACCC, PowerWorld and MATPOWER's OPF all
+// N092: this is now the DEFAULT. PSS/E ACCC, PowerWorld and MATPOWER's OPF all
 // judge buses against the per-bus limits carried in the data; the global statutory band is the fallback. Until then it
 // was opt-in through --bus-vlimits (F17), because every MATPOWER file carries those columns and using them moves
 // verdicts on 9 bundled cases (re-pinned under the decision; table in the r1-defaults notes).
@@ -2544,7 +2544,7 @@ if (rest.Count > 0 && rest[0].Equals("export", StringComparison.OrdinalIgnoreCas
             "output path (usage: gridsim export [<case>] [<out.json>] [--dir <folder>] [--frames N]).");
         Environment.Exit(2);
     }
-    // N079 (): the default output goes under results/ in the current directory (it was beside the executable).
+    // N079: the default output goes under results/ in the current directory (it was beside the executable).
     string outPath = exportOut ?? DefaultResultsPath("gridviz.json");
     GridModel m = LoadSelected("export", SelectCase("export", exportCase, rest, baseDir, "data/uk", () => LoadUkDefault(baseDir)));
     VizScene scene;
@@ -3446,7 +3446,7 @@ void RunExport(GridModel m, string caseLabel, string? outPath, bool jac, bool bf
     // file or folder name, less a .m / .json extension (case14-solve.json); a built-in name is used as it was. The
     // export's meta block still records the argument exactly as given.
     string safe = string.Concat(ExportFileStem(caseLabel).Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
-    // N079 (): under results/ like every other default output (it was exports/ in the current directory).
+    // N079: under results/ like every other default output (it was exports/ in the current directory).
     string path = outPath ?? DefaultResultsPath("exports", $"{safe}-solve.json");
     var meta = new GridSim.Core.IO.SolveExportMeta(
         caseLabel, backend.Description, RunInfo.GitCommit, DateTime.UtcNow.ToString("o"),
@@ -5809,7 +5809,7 @@ void RunHarmonics(List<string> a, string root, bool export, string? exportPath)
         Environment.ExitCode = 2;
         return;
     }
-    // N131 (): the synthetic default source is the cited G5 Issue 5 Table B.3
+    // N131: the synthetic default source is the cited G5 Issue 5 Table B.3
     // six-pulse profile (HarmonicSourceLibrary.DefaultSyntheticSourceType, "6-pulse-g5"); before, it was the idealised
     // 1/h six-pulse spectrum, which understates the G5 profile (5th 20 % vs 31.4 %). --synth-spectrum ideal keeps the 1/h
     // spectrum available; --synth-spectrum g5 names the default. It shapes the synthetic source only, so with --spectra or
@@ -7667,7 +7667,7 @@ static IReadOnlyList<string> FleetConclusions(int nA, double rocofA, double nadi
     return lines;
 }
 
-// N079 (): every verb's DEFAULT output goes under results/ in the CURRENT directory,
+// N079: every verb's DEFAULT output goes under results/ in the CURRENT directory,
 // as the CLI reference (manual ch. 19) has always said. Before, most verbs wrote their default output beside the
 // executable (AppContext.BaseDirectory: bin/Release/net10.0 under `dotnet run`), a few in the current directory
 // itself (emt-out, harmonic-export.json, exports/<case>-solve.json) and bench into docs/; only gda-replay, transient,
@@ -8859,7 +8859,7 @@ void RunGda(List<string> a)
         Environment.ExitCode = CliExit.Usage;
         return;
     }
-    // D06 (): an explicit --root wins; otherwise GDA_DATA_ROOT (the GDA estate's
+    // D06: an explicit --root wins; otherwise GDA_DATA_ROOT (the GDA estate's
     // own convention) is read first and GDA_ROOT is the fallback. A variable that is set but names no folder is
     // refused naming the variable (exit 1, an input error); its value is never printed.
     string? root = FlagString(a, "--root");
@@ -9392,7 +9392,7 @@ void RunDcOpf(List<string> a, string root)
             repIslands?.Row(isl.ReferenceBus, isl.BusCount, isl.LoadMw, isl.GenMw, isl.HasGeneration, isl.Feasible, isl.SecurityLpStatus?.ToString());
         }
     }
-    // N109 (): rated lines that no dispatch can bring within their rating are left out
+    // N109: rated lines that no dispatch can bring within their rating are left out
     // of the security LP (as the corrective redispatch leaves out what no generator can move) and named here, whatever
     // the outcome, with the range of flows any dispatch could give them. They stay overloaded at the dispatch below, so
     // "secure" never covers them. Printed only when there are some, so every other run's output is unchanged; the result
@@ -9424,7 +9424,7 @@ void RunDcOpf(List<string> a, string root)
             Console.WriteLine($"  INFEASIBLE: generation capability cannot meet demand ({m.Generators.Sum(g => g.Pmax):N1} MW of in-service capability for {res.TotalLoadMw:N1} MW of demand).");
         // F19: the cost-curve solver says when it stopped without an optimum (rather than proving infeasibility).
         if (res.SolverFailure is { } why) Console.WriteLine($"  solver: {why} (status {res.SecurityLpStatus?.ToString() ?? "n/a"})");
-        // N172 (): an infeasible dispatch is a VALIDATION failure, not an input
+        // N172: an infeasible dispatch is a VALIDATION failure, not an input
         // error. The case loaded and the LP ran; the answer is "no secure dispatch exists", which PLAN rule 3 gives exit
         // 3 (as a NOT SECURE contingency verdict or a non-converged solve). It exited 1 (input error) before.
         Environment.ExitCode = 3;
@@ -9553,7 +9553,7 @@ void RunCpf(List<string> a, string root)
     GridModel? m = LoadAnalysisCase(a, root, "cpf", "gridsim cpf <case> [--step 0.25] [--min-step 1e-3] [--max-steps 200] [--pv-out <file.csv>]");
     if (m is null) return;
 
-    // N161 (): every point is solved exactly as `stress` solves its load points, so
+    // N161: every point is solved exactly as `stress` solves its load points, so
     // the two loadability verbs share one definition of a converged point: the contingency study option set
     // (ContingencyAnalysis.StudyOptions: 100 iterations, generator reactive limits on, 1e-8 pu) through the shared Newton
     // engine on the selected backend, wrapped in the on-load tap changer loop (skipped when the model has no OLTCs).
@@ -10839,7 +10839,7 @@ void RunAcOpf(List<string> a, string root)
     StageTimer.Merged("build", "assemble", "factor", "solve");
     StageTimer.Count("iterations", r.Iterations);   // the outer loss-correction iterations
     Console.WriteLine($"ACOPF (DC dispatch + AC loss loop) - {m.Name} ({m.BusCount} buses)  [not a full AC-OPF: no voltage, reactive-power or AC branch-flow limits]");
-    // N109 (): the final DC pass left out rated lines no dispatch can relieve; name
+    // N109: the final DC pass left out rated lines no dispatch can relieve; name
     // them whatever the outcome (they stay over their rating at the dispatch below). Printed only when there are some.
     if (r.UnrelievableLines.Count > 0)
     {
@@ -11687,7 +11687,7 @@ void RunIec60909(List<string> a, string root)
     };
     double tb = FlagDouble(a, "--tb", 0.10);
     double tk = FlagDouble(a, "--tk", 1.0);
-    // N134 (): --peak-method b|c chooses the peak factor of a duty: b (the default, IEC 60909-0 Method B,
+    // N134: --peak-method b|c chooses the peak factor of a duty: b (the default, IEC 60909-0 Method B,
     // unchanged) or c (Method C, the equivalent frequency method NESO uses, ETYS Appendix D, S242 p.4).
     // N353 (CF5): CF4 gave the unbalanced duties (ll, slg, dlg) Method C on their own sequence loops
     // (Iec60909.LineToLine / SingleLineToGround / DoubleLineToGround take peakFactorMethod), so --peak-method c is no longer
@@ -12942,7 +12942,7 @@ void RunExperimental(List<string> a, string root)
         GridModel? m = Load(CaseArg());
         if (m is null) return;
         int srcBus = m.Buses.OrderByDescending(b => b.Pd).FirstOrDefault()?.Id ?? m.Buses[0].Id;
-        // N131 (): the default synthetic source is the G5 Issue 5 Table B.3 six-pulse profile, as in 'harmonics'.
+        // N131: the default synthetic source is the G5 Issue 5 Table B.3 six-pulse profile, as in 'harmonics'.
         var src = new[] { HarmonicSourceLibrary.Make(HarmonicSourceLibrary.DefaultSyntheticSourceType, srcBus, fundamentalCurrentPu: GridSim.Cli.CliDefaults.DefaultHarmonicSourcePu) };
         HarmonicModelOptions hopt = HarmonicModelOptions.Study;
         HarmonicPenetrationResult pen;
@@ -17547,7 +17547,7 @@ void RunRmsStability(GridModel model, string label, bool screen, int? faultBusAr
         }
         else if (screen)
         {
-            // N048 / N068 (): ONE bracket search per fault bus. The number is the
+            // N048 / N068: ONE bracket search per fault bus. The number is the
             // bracket's stable end, which is exactly what CriticalClearingTimeSeconds returns (that method is
             // CriticalClearingBracket(...).StableSeconds with the same arguments), and the same search gives the
             // NON-MONOTONE flag. Before N068 the search ran twice (once through CriticalClearingTimeSeconds for the number,

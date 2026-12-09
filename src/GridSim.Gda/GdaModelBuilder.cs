@@ -43,7 +43,7 @@ public sealed record LtdsDataset(
     public IReadOnlyList<string> SourceNotes { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// N184 (): join embedded generation to demand primaries on the canonical
+    /// N184: join embedded generation to demand primaries on the canonical
     /// primary-name key (<see cref="GdaModelBuilder.CanonicalPrimaryKey"/>) instead of the whitespace-and-case key.
     /// NGED's generation table names a primary "Wigston Magna 33 11 kV S Stn" where its demand table says
     /// "Wigston Magna 11", so the plain key placed 3 of its 897 generation rows; the canonical key places 308. Set by
@@ -1355,7 +1355,7 @@ public static class GdaModelBuilder
     }
 
     /// <summary>
-    /// N184 (): the canonical key of a primary substation name, so the two NGED
+    /// N184: the canonical key of a primary substation name, so the two NGED
     /// vocabularies meet. The generation table writes "Wigston Magna 33 11 kV S Stn" or "Harbury 11 kV S Stn"; the demand
     /// table writes "Courthouse Green 11", "Cox Street 6.6" or "Pyle 33kV". Steps, in order:
     /// <list type="number">

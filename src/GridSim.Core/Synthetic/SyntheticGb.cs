@@ -417,7 +417,7 @@ public static class SyntheticGb
             Spread(z11, zone.DemandMw * f11);
             Spread(z66, zone.DemandMw * (z66.Count > 0 ? f66 : 0));
 
-            // N108 (): below scale 1.0 the zone's demand shrinks with its network.
+            // N108: below scale 1.0 the zone's demand shrinks with its network.
             // The factor is the zone's 11 kV secondaries built at this scale over those it would get at 1.0, so the
             // average demand per secondary (and per 30 MVA 33/11 kV transformer) stays at its scale-1.0 level and a
             // small scale is a smaller GB rather than GB's whole load on fewer transformers (N051). Every demand bus of

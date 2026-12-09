@@ -38,7 +38,7 @@ public sealed record AcOpfResult(
     /// <see cref="AcOpfResult.Dispatch"/> is pass 0's infeasible dispatch. False otherwise.</summary>
     public bool StoppedAtInfeasibleFirstPass { get; init; }
 
-    /// <summary>N109 (): the rated lines the LAST DC-OPF pass left out because no
+    /// <summary>N109: the rated lines the LAST DC-OPF pass left out because no
     /// dispatch can relieve them (<see cref="DcOptimalPowerFlow.DcOpfResult.UnrelievableLines"/>); they stay over their
     /// rating at <see cref="Dispatch"/>, so a caller must report them. Empty when there are none.</summary>
     public IReadOnlyList<DcOptimalPowerFlow.UnrelievableLine> UnrelievableLines { get; init; } = Array.Empty<DcOptimalPowerFlow.UnrelievableLine>();
