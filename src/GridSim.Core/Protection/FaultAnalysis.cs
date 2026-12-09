@@ -807,7 +807,7 @@ public static partial class FaultAnalysis
     }
 
     /// <summary>
-    /// Bug hunt 2026-11-01 (#164): a converter's output at the PREFAULT operating point, (P MW, Q MVAr), for its prefault
+    /// Defect sweep 2026-11-01 (#164): a converter's output at the PREFAULT operating point, (P MW, Q MVAr), for its prefault
     /// current. The superposition <c>V = V0 + Z (iNow - i0)</c> needs i0 to be the current that produced V0, and the
     /// scheduled <see cref="Generator.Pg"/> / <see cref="Generator.Qg"/> is that output only where the power flow
     /// honours the schedule. Where the power flow SETS a quantity it is read from the solve
@@ -851,7 +851,7 @@ public static partial class FaultAnalysis
     }
 
     /// <summary>
-    /// Bug hunt 2026-11-01 (#166): a fault source's rating (MVA) for the operating-point fault studies. A unit with
+    /// Defect sweep 2026-11-01 (#166): a fault source's rating (MVA) for the operating-point fault studies. A unit with
     /// <c>MBase &lt;= 0</c> (the MATPOWER "not given") was rated at the system base without a word, so a 1000 MVA unit
     /// stored with MBase 0, X''d 0.2, on a 100 MVA base fed 5 pu at its terminals instead of 50 pu, while
     /// <see cref="ShortCircuit.Iec60909"/> refuses the same unit (GR-603). It is now refused here too, naming the unit;

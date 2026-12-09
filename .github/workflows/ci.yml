@@ -64,7 +64,7 @@ concurrency:
 permissions:
   contents: read
 
-# Build telemetry off on every leg (Mark, 2026-10-20): Avalonia's opt-out switch. Directory.Build.targets also
+# Build telemetry off on every leg (2026-10-20): Avalonia's opt-out switch. Directory.Build.targets also
 # replaces Avalonia.BuildServices' AvaloniaStats target with an empty one; AvaloniaTelemetryOptOutTests pins both.
 env:
   AVALONIA_TELEMETRY_OPTOUT: '1'

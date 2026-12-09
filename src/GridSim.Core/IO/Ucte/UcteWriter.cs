@@ -122,7 +122,7 @@ public static class UcteWriter
             if (source.Model.Buses.Count != model.Buses.Count || Enumerable.Range(0, model.Buses.Count).Any(i => source.Model.Buses[i].Id != model.Buses[i].Id)
                 || source.BranchKeys.Count != model.Branches.Count)
                 throw new InvalidDataException("UCTE-DEF writer: the source read does not match the model (its buses, in order, and its branch count must be the model's); write without the source to synthesise node codes.");
-            // GPT #599: the source's status, order and coupler kind are taken by branch position, so each branch must still
+            // #599: the source's status, order and coupler kind are taken by branch position, so each branch must still
             // join the ends its source branch joined (a reordered list used to give one branch another's status).
             if (source.Model.Branches.Count != model.Branches.Count)
                 throw new InvalidDataException($"UCTE-DEF writer: the source read has {source.Model.Branches.Count} branch(es) in its model for the model's {model.Branches.Count}; give the read the model came from.");

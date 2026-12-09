@@ -7,7 +7,7 @@ using GridSim.Core.PowerFlow;
 
 namespace GridSim.Core.Dynamics.Distributed;
 
-/// <summary>Where the distributed model's inter-domain synchronising stiffness came from (R025, October 2026 review,
+/// <summary>Where the distributed model's inter-domain synchronising stiffness came from (R025, October 2026,
 /// stream B1).</summary>
 public enum CouplingSource
 {
@@ -27,7 +27,7 @@ public enum CouplingSource
 }
 
 /// <summary>
-/// R025 (October 2026 review, stream B1): how the inter-domain coupling was obtained, so a report can say whether the
+/// R025 (October 2026, stream B1): how the inter-domain coupling was obtained, so a report can say whether the
 /// per-domain nadirs and RoCoFs rest on the network or on the uniform heuristic. Before R025 the fallback was silent.
 /// </summary>
 /// <param name="Source">Where the stiffness came from.</param>
@@ -57,7 +57,7 @@ public sealed record CouplingReport(CouplingSource Source, string Reason, int Dr
 /// </summary>
 public static class DomainCoupling
 {
-    // ---- Named thresholds (October 2026 review, R159, H hygiene stream). Values unchanged. ----
+    // ---- Named thresholds (October 2026, R159, H hygiene stream). Values unchanged. ----
 
     /// <summary>A branch whose |X| (pu) is at or below this counts as having no reactance; a model with no branch above
     /// it (a bare test model) falls back to the uniform target-mode stiffness.</summary>
@@ -74,7 +74,7 @@ public static class DomainCoupling
 
     /// <summary>
     /// The synchronising stiffness matrix (as <see cref="SynchronisingMatrix"/>) together with where it came from.
-    /// R025 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): (1) buses that no machine
+    /// R025 (October 2026, stream B1): (1) buses that no machine
     /// bus is connected to are dropped before the reduction (as the power-flow island partition does), so one isolated
     /// bus anywhere in a large model (common after topology edits) no longer aborts the reduction and silently swaps the
     /// physical coupling for the heuristic; (2) when the heuristic is still used, the report says so and why; (3) the
@@ -132,7 +132,7 @@ public static class DomainCoupling
     }
 
     /// <summary>
-    /// R060 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): how a power step at
+    /// R060 (October 2026, stream B1): how a power step at
     /// <paramref name="busId"/> is shared among the swing-mass domains at the instant it happens, as fractions that add to
     /// one, in <paramref name="masses"/> order, with a plain-English statement of the rule that placed it.
     ///

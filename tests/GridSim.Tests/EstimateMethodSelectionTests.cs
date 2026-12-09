@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R062 (October 2026 review, part): SchweppeGm and Qr were reachable from the API only. Every EstimationMethod member
+/// R062 (October 2026, part): SchweppeGm and Qr were reachable from the API only. Every EstimationMethod member
 /// must be selectable from `gridsim estimate --method`; source-level (the test project does not reference the CLI).
 /// </summary>
 public class EstimateMethodSelectionTests

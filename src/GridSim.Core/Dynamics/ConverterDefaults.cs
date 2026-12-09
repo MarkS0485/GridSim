@@ -2,7 +2,7 @@ namespace GridSim.Core.Dynamics;
 
 /// <summary>
 /// The default control parameters GridSim's three converter representations fall back to when an asset class
-/// (or a caller) does not author them (October 2026 review, WS13: R138, R140, R164, R172).
+/// (or a caller) does not author them (October 2026, WS13: R138, R140, R164, R172).
 ///
 /// <para><b>One device, three models.</b> A grid-following converter appears as an average-value EMT model
 /// (<see cref="Emt.ThreePhaseConverter"/>), as a dq admittance in the impedance scan
@@ -10,7 +10,7 @@ namespace GridSim.Core.Dynamics;
 /// (<see cref="SmallSignal.LinearInverterModel"/>). Before this table each model carried its own bare literals.
 /// They are named here, side by side, WITHOUT changing any value, so the differences are visible in one place.</para>
 ///
-/// <para><b>One PLL default (R138, October 2026 review; stream B5; Ruling R1: Mark delegated EE calls 2026-10-04).</b>
+/// <para><b>One PLL default (R138, October 2026; stream B5).</b>
 /// The three models used to fall back to three differently tuned PLLs (EMT 20 Hz, impedance 5 Hz, small-signal 5 Hz;
 /// damping 0.707, 0.707 and 1.0), so an EMT run, an impedance scan and a modal result of one unauthored device were not
 /// comparable. All three now take <see cref="PllBandwidthHz"/> (20 Hz) and <see cref="PllDampingRatio"/> (0.707), and
@@ -100,7 +100,7 @@ public static class ConverterDefaults
     /// <see cref="Impedance.GridFormingImpedance"/>). Value unchanged.</summary>
     public const double GfmDefaultSyncResistancePu = 0.30;
 
-    // R140 (October 2026 review, stream B5; Ruling R1: Mark delegated EE calls 2026-10-04): three constants are gone.
+    // R140 (October 2026, stream B5): three constants are gone.
     // GfmDampingToSyncResistanceScale (0.01, MW/Hz read as pu) and GfmSynInertiaToTauScale (1e-4, MW.s/Hz read as
     // seconds) were the unit-inconsistent scalings; the power loop is now derived on the converter's rating (droop
     // m_p = S / (D f0), virtual inertia constant H_v = J f0 / (2 S); GridFormingImpedance). GfmMinSyncResistancePu (0.05)

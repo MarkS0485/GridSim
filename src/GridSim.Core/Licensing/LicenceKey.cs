@@ -11,7 +11,7 @@ namespace GridSim.Core.Licensing;
 /// The payload is canonical pipe-delimited UTF-8:
 /// <c>v2|email|org|type|buslimit|issuedDays|expiresDays|licenseId|majorVersion</c> (dates = days since 1970-01-01 UTC).
 ///
-/// F27 (Ruling R1, 2026-10-04): <c>majorVersion</c> is the GridSim major version the key was issued for (LICENSE.md
+/// F27 (2026-10-04): <c>majorVersion</c> is the GridSim major version the key was issued for (LICENSE.md
 /// section 1 sells a licence per major version). It sits inside the signed bytes, so it cannot be edited without
 /// breaking the signature. Every key this class encodes is a <c>v2</c> key. Keys issued before the binding are
 /// <c>v1</c> keys (the same fields without <c>majorVersion</c>); they are still read, as keys for

@@ -42,7 +42,7 @@ internal static class Gated
     /// <summary>The active gate, for the <c>licence</c> verb and any status reporting.</summary>
     public static LicenceGate Gate => _gate;
 
-    // N187 (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the nominal frequency
+    // N187 (D2 nominal frequency, October 2026): the nominal frequency
     // declared on the command line with --frequency-hz, or null. A MATPOWER file carries no system frequency, so without
     // the flag a .m case is assumed to be 50 Hz (MatpowerParser.AssumedFrequencyHz, stated in a parse note); a 60 Hz case
     // (the IEEE and WSCC test systems, most of the MATPOWER library) needs the flag for its dynamic studies (modal, EMT,
@@ -218,7 +218,7 @@ internal static class Gated
     /// Parse a MATPOWER <c>.m</c> file, repair raw engineering units, then enforce the licence on the final model
     /// unless it is a bundled case. This is the ONE place the CLI loads a <c>.m</c> file.
     ///
-    /// R021 (October 2026 review): the unit repair (<see cref="MatpowerUnitNormalizer.Normalize"/>, which turns a raw
+    /// R021 (October 2026): the unit repair (<see cref="MatpowerUnitNormalizer.Normalize"/>, which turns a raw
     /// ohm / kW distribution feeder such as <c>case33bw</c> into per-unit / MW) used to be wrapped around some call
     /// sites and not others, so the same file was solved normalised by the bare-case path but in ohms-as-pu by
     /// crossval, stress, chain, nminus1-sweep, cycle, losses and bench. Normalising here, once, makes every verb solve

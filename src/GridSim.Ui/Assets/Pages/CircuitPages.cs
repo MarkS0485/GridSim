@@ -28,7 +28,7 @@ internal static class CircuitInfo
     /// <see cref="LadderToleranceKv"/>, otherwise the voltage's own kV (rounded to a whole kV).
     /// </summary>
     /// <remarks>
-    /// ASSETS fix S10 (2026-10-20, Mark approved fixing the quirks as their own slices; plan section 7 Q11, recommendation
+    /// ASSETS fix S10 (2026-10-20; plan section 7 Q11, recommendation
     /// (b) "GB ladder for GB cases, exact kV elsewhere"). Before this fix EVERY base voltage snapped to the nearest GB
     /// level, so an international 220 kV bus read "275 kV", 300 kV read "275 kV", and 345, 380, 500 and 750 kV all read
     /// "400 kV" (two different real levels then shared one band and one chip). Now:

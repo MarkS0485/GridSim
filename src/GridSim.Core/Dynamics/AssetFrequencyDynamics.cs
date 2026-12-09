@@ -115,7 +115,7 @@ public static class AssetFrequencyDynamics
                 // fleet predictor keys off the UNFLOORED forming denominator and start-of-step states.
                 double fStart = f;
                 double dampTotal = resp.FormingDampingTotalMwPerHz;
-                // Bug hunt 2026-10-29, finding 13 (decided, documented): under Forming with a non-empty fleet this batch
+                // Defect sweep 2026-10-29, finding 13 (decided, documented): under Forming with a non-empty fleet this batch
                 // engine and the live AssetAwareFrequencyIntegrator are NOT the same discretisation. Here the fleet is
                 // sampled once per outer step, from the responder states of the previous step, and its power is held
                 // across the sub-steps; the live engine advances the responders first and samples the fleet every

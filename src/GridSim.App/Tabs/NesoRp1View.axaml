@@ -33,7 +33,7 @@
       </DockPanel>
     </Border>
 
-    <!-- ============ N301 (LF3, Ruling R1): the page does not apply to a case whose nominal is not 50 Hz ============
+    <!-- ============ N301 (LF3): the page does not apply to a case whose nominal is not 50 Hz ============
          RP1 is a NESO GB 50 Hz product page. On such a case the body below is hidden and this one-line reason
          (the same text as the web Rp1Tab) is shown instead; the model still computes every figure. -->
     <Border x:Name="NotApplicableCard" Grid.Row="1" Classes="Card" Padding="14,10" VerticalAlignment="Top"

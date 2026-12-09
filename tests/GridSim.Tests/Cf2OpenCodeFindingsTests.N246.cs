@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N246 rest (CF2, October 2026; Ruling R1): law 9 (synchronism) is scored on the RMS <c>stability --rms --clear</c> path
+/// N246 rest (CF2, October 2026): law 9 (synchronism) is scored on the RMS <c>stability --rms --clear</c> path
 /// too, from the RMS run's own trajectory on the machine set the RMS verdict judges, with the same 180 degree
 /// out-of-step criterion and wording as the classical path (CF1). The steady-state NOT SCORED text now names that verb.
 /// </summary>

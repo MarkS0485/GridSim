@@ -32,7 +32,7 @@ namespace GridSim.Core.Analysis;
 /// own reference bus, chosen the way the AC power flow's island pre-pass (<see cref="PowerFlow.IslandPartition"/>)
 /// chooses one: the island's slack bus if it has one (the first in model order), otherwise the bus of its largest
 /// generator by |Pg| (the first in model order among ties), and when every unit is at Pg = 0 the bus of its largest
-/// Pmax (#119, the AC rule of bug hunt finding 8). One difference: an island whose units all have Pmax &lt;= 0
+/// Pmax (#119, the AC rule of defect sweep finding 8). One difference: an island whose units all have Pmax &lt;= 0
 /// (synchronous condensers only) is blacked out by the AC pre-pass; here it keeps its first generator bus. The island
 /// holding the overall slack keeps exactly the reference this class always used. Every reference row and column
 /// is removed from B', which is then block diagonal and factored once. A PTDF column means "inject at the bus,

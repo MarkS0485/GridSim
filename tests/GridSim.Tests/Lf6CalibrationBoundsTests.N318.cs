@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N318 (LF6; ruled by main under Ruling R1): the protection frequency setting rule is direction-aware. An under-frequency
+/// N318 (LF6; ruled by main under): the protection frequency setting rule is direction-aware. An under-frequency
 /// (ufTripHz) or LFDD (lfddStageHz) setting must lie strictly below its settings nominal (settingsNominalHz, absent:
 /// 50 Hz), an over-frequency (ofTripHz) setting strictly above it, each no more than 10 Hz away on its own side. It admits
 /// the widest real settings (Quebec, NERC PRC-024-3 Table 3: 55.5 / 66.0 Hz about 60 Hz) and still refuses the 50 / 60 Hz

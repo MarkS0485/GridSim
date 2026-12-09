@@ -20,7 +20,7 @@ namespace GridSim.Ui.Tabs.NesoRp1;
 /// (docs/reference S052, s.4.1 p.10: "The minimum inertia of 102 GVA.s is based on a future largest loss of 1800 MW";
 /// s.7.1) treats 1,800 MW as the future largest loss, so it is now shown plainly as that, and the 3,600 MW cluster is
 /// labelled "correlated cluster (not secured)" instead of "design basis". Labels only: every number is unchanged.</para>
-/// <para>Q1 (2026-10, Mark: "ground it in the real rules"): the credible loss and the LFDD grade ladder now come from
+/// <para>Q1 (2026-10, "ground it in the real rules"): the credible loss and the LFDD grade ladder now come from
 /// the ONE Core presenter <see cref="FrequencyRiskPresenter"/>, shared with the web RP1 / OPERATOR projections. The
 /// credible loss is the largest single secured unit: NESO's Frequency Risk and Control Report 2025 (March 2025,
 /// Executive summary p.4, s.6.2 and s.7.1) secures all BMU-only events and does NOT secure simultaneous events. This
@@ -196,7 +196,7 @@ public class NesoRp1Model : ObservableModel
     private string _narrative = "-"; public string Narrative { get => _narrative; set => Set(ref _narrative, value); }
     private string _clock = "-"; public string Clock { get => _clock; set => Set(ref _clock, value); }
 
-    // ---- N301 (October 2026, stream LF3; Ruling R1): where the page applies ----
+    // ---- N301 (October 2026, stream LF3): where the page applies ----
     // RP1 is a NESO GB 50 Hz product page (purchased time to the absolute 49.2 Hz, GB RoCoF / MIF). On a case whose
     // nominal is not 50 Hz the page body is collapsed and the shared one-line reason shown instead (the same rule and
     // text the web Rp1Tab uses, FrequencyRiskPresenter.Rp1AppliesAt / Rp1NotApplicableReason). Every figure below is

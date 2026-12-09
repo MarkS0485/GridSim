@@ -6,7 +6,7 @@ using Xunit;
 
 namespace GridSim.Tests;
 
-/// <summary>GPT bug hunt, Core/Model batch: GridModel.Validate, the node-breaker model and its projection, the switching
+/// <summary>defect sweep, Core/Model batch: GridModel.Validate, the node-breaker model and its projection, the switching
 /// scenario, the fuel taxonomy and the impedance correction table refuse (or report) what used to pass silently.</summary>
 public class ModelBatchGuardTests
 {

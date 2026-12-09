@@ -24,7 +24,7 @@ Code: `tests/GridSim.Tests/MachineCapacity.cs`. Tests of the gate itself: `Machi
 - **Releases run everything.** The release workflow sets `GRIDSIM_TEST_MAX_BUSES=all`, so no release is validated
   with a test left out by the gate.
 
-This is Mark's ruling of 2026-10-12 on the constitutional test rule (CONTRIBUTING.md). It does not loosen the rule, because
+This is the project's policy of 2026-10-12 on the constitutional test rule (CONTRIBUTING.md). It does not loosen the rule, because
 it changes only when a test applies. A machine that cannot run a test skips it, and the validation stands wherever
 the hardware can run it.
 

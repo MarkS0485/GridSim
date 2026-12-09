@@ -25,8 +25,8 @@ public static class IeeeCases
         new Dictionary<int, double> { [1] = 0.0608 * 247.5 / 100, [2] = 0.1198 * 192.0 / 100, [3] = 0.1813 * 128.0 / 100 };
 
     /// <summary>
-    /// Nominal frequency (Hz) of the WSCC 9-bus system: 60 Hz. N017 / R269 (D2 nominal frequency, October 2026; Ruling R1:
-    /// Mark delegated EE calls 2026-10-04). Sources: P. M. Anderson and A. A. Fouad, "Power System Control and Stability",
+    /// Nominal frequency (Hz) of the WSCC 9-bus system: 60 Hz. N017 / R269 (D2 nominal frequency, October 2026:
+    ///). Sources: P. M. Anderson and A. A. Fouad, "Power System Control and Stability",
     /// 2nd ed., IEEE Press / Wiley 2003, ch. 2 "The Elementary Mathematical Model" (chapter title confirmed from the
     /// Library of Congress contents; the example number, given here from memory as Example 2.6, is unverified) (the
     /// nine-bus system, the WSCC three-machine equivalent of the Western US grid, integrated with the synchronous speed
@@ -40,7 +40,7 @@ public static class IeeeCases
 
     /// <summary>
     /// Nominal frequency (Hz) of the two-area four-machine case: 60 Hz, the frequency of the Kundur two-area system it is
-    /// structured on. N017 / R269 (D2, October 2026; Ruling R1). Sources: P. Kundur, "Power System Stability and Control",
+    /// structured on. N017 / R269 (D2, October 2026). Sources: P. Kundur, "Power System Stability and Control",
     /// McGraw-Hill 1994, Example 12.6 (the two-area system; that Example 12.6 is the two-area system is CONFIRMED
     /// 2026-10-11, N276, by the IEEE PES PSDP task force "Report on the 2-area, 4-generator system", Version 5, 2014,
     /// which says its data "corresponds to that presented in Example 12.6 of" Kundur); IEEE PES Technical Report TR-18,
@@ -56,7 +56,7 @@ public static class IeeeCases
     /// The WSCC 9-bus system (MATPOWER <c>case9</c>): 3 generators, 3 loads, 100 MVA base, 345 kV. A small,
     /// well-documented benchmark for load flow.
     ///
-    /// <para><b>N199 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): a built-in case equals its MATPOWER
+    /// <para><b>N199 (October 2026): a built-in case equals its MATPOWER
     /// file.</b> This case used to be typed out here by hand, and the hand copy had drifted from
     /// <c>data/matpower/lib/case9.m</c>: it carried no per-bus voltage limits (the file gives 0.9 to 1.1 pu on every
     /// bus), no generator Pmin (the file gives 10 MW per unit), no RATE_B / RATE_C ratings (the file repeats RATE_A) and
@@ -110,7 +110,7 @@ public static class IeeeCases
     /// MVA (0.0246 pu on the system base) would give 1.0465 at 0.93 degrees; buses 2 and 3 likewise give the book's
     /// 1.0502 at 19.73 and 1.0170 at 13.17 degrees only with 0.1198 and 0.1813 pu on 100 MVA. So MBase is the 100 MVA
     /// base of the data.</para>
-    /// <para>#350, how it is carried (Mark, 2026-12-01: industry norms apply). MBase stays each machine's rating, because
+    /// <para>#350, how it is carried (2026-12-01: industry norms apply). MBase stays each machine's rating, because
     /// the dynamic models read their per-unit data on it: a governor's VMAX of 1.5 pu means 1.5 x the rating (a 100 MVA
     /// MBase would cap the 163 MW unit at 150 MW, and its standard TGOV1 would refuse to start), and IEC 60909 takes the
     /// generator's x''d on its rated power S_rG. The published H and X'd are converted onto the rating: H = E / rating

@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Job number 1 of the October 2026 fix programme (Mark's ruling 2): the DENSE and SPARSE Newton-Raphson
+/// Job number 1 of the October 2026 fix programme (the decision 2): the DENSE and SPARSE Newton-Raphson
 /// engines must give BIT-IDENTICAL results. Not "close", not "within 1e-12": the same IEEE-754 bit patterns
 /// for every voltage, angle, injection and line flow, the same iteration count, the same convergence verdict
 /// and the same diagnostics. GridSim picks an engine by network size (SolverSelector), so any difference

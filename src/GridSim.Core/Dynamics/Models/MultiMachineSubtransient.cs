@@ -786,7 +786,7 @@ public static class MultiMachineSubtransient
             {
                 for (int i = 0; i < n; i++)
                 {
-                    // Bug hunt 2026-10-29, finding 27: a tripped machine's field is held, as on the fieldControllers path
+                    // Defect sweep 2026-10-29, finding 27: a tripped machine's field is held, as on the fieldControllers path
                     // below. It has no terminal (its current is 0, so the "terminal voltage" here would read |E''|) and
                     // stepping its SEXS drove the field from a meaningless error. Never true without machineTrips, so
                     // every run without trips is unchanged.

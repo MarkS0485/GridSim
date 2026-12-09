@@ -28,7 +28,7 @@ public static class TrueResidual
             num += d * d;
             den += b[i] * b[i];
         }
-        // CBH-001 (bug hunt 2026-11-28): the plain sums of squares underflow for entries below about 1e-154 and overflow
+        // CBH-001 (defect sweep 2026-11-28): the plain sums of squares underflow for entries below about 1e-154 and overflow
         // above about 1e154. Both sums at zero read as "b is zero and so is the residual", and an overflowed ||b|| made any
         // residual look relatively zero, so an unsolved system was accepted. Those cases are decided on the vectors scaled
         // by their largest entry; every sum in the ordinary range takes the plain test exactly as before.

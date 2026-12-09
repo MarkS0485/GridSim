@@ -131,7 +131,7 @@ public static class ReplayValidator
         // event carries is checked before anything is simulated; an event with none of them replays exactly as before.
         RequireReplayInputs(ev);
         RequireUsableTolerance(tol);
-        // CF6 (main's ruling on N359): the gate itself accepts a placeholder or synthetic event (a design-basis study input);
+        // CF6 (the decision on N359): the gate itself accepts a placeholder or synthetic event (a design-basis study input);
         // only output presented as a replay of history refuses one (RequireRecordedReplay, called by replay-event), and every
         // study output inherits the weaker tag (EffectiveProvenance).
 
@@ -252,7 +252,7 @@ public static class ReplayValidator
 
         FrequencyAssessment assess = FrequencyLimits.Assess(sim);
 
-        // N237 (October 2026, stream LF4; Ruling R1): the headline gate scores the nadir VALUE. gb-2019-08-09 matched it
+        // N237 (October 2026, stream LF4): the headline gate scores the nadir VALUE. gb-2019-08-09 matched it
         // (48.82 vs 48.80 Hz) with the simulated nadir at about 14 s, the model's first arrest, while the recorded 48.8 Hz
         // is the LFDD dip at 75.9 s (the real first arrest was a shallower 49.1 Hz at about 25 s). Reporting that as
         // "Reproduced" without a word presented a value coincidence as a reproduced trajectory. When the record gives the
@@ -396,7 +396,7 @@ public static class ReplayValidator
         // Align the recorded loss instant (nearest sample to WhenUtc) to the sim's first event time.
         double firstLossAt = ev.ToFrequencyEvents().FirstOrDefault()?.AtSeconds ?? 0.0;
         DateTime simEventTime = sim.Points[0].Time.AddSeconds(firstLossAt);
-        // R286 (October 2026 review, S5): the nearest-sample lookup was a linear scan of the whole upsampled trace for
+        // R286 (October 2026, S5): the nearest-sample lookup was a linear scan of the whole upsampled trace for
         // every simulated sample (O(N_sim x N_rec): 7,926 x about 15,000 on gb-2023-12-22). On a trace whose times
         // never decrease (every NESO trace, checked here once) it is a binary search that returns provably the same
         // index (see NearestIndexSorted); an out-of-order trace keeps the linear scan.
@@ -540,7 +540,7 @@ public static class ReplayValidator
     }
 
     /// <summary>
-    /// CF6 (main's ruling on N359 / CF6-F3): every provenance tag a replay reads from the event, in a fixed order: the
+    /// CF6 (the decision on N359 / CF6-F3): every provenance tag a replay reads from the event, in a fixed order: the
     /// event's own tag, its recorded outcome, each loss, each recorded action, each response service and the demand effect.
     /// </summary>
     public static IEnumerable<GridSim.Core.Diagnostics.ProvenanceTag> ProvenanceParts(GridEvent ev)
@@ -556,7 +556,7 @@ public static class ReplayValidator
     }
 
     /// <summary>
-    /// CF6 (main's ruling on N359 / CF6-F3, Ruling R1): the event's EFFECTIVE provenance, the weakest tag of all its parts
+    /// CF6 (the decision on N359 / CF6-F3): the event's EFFECTIVE provenance, the weakest tag of all its parts
     /// (<see cref="ProvenanceParts"/>, <see cref="GridSim.Core.Diagnostics.ProvenanceTrust.Weakest"/>): a figure computed
     /// from the event can carry no more trust than its weakest input. A Recorded event whose loss steps are placeholders is
     /// therefore effectively CuratedPlaceholder. The built-in recorded events (gb-2019-08-09, gb-2023-12-22) carry Recorded
@@ -576,7 +576,7 @@ public static class ReplayValidator
         EffectiveProvenance(ev) is GridSim.Core.Diagnostics.ProvenanceTag.Recorded or GridSim.Core.Diagnostics.ProvenanceTag.DerivedFromRecorded;
 
     /// <summary>
-    /// CF6 (main's ruling on N359, Ruling R1; narrows CF6's first form of this rule, which refused placeholder events in
+    /// CF6 (the decision on N359; narrows CF6's first form of this rule, which refused placeholder events in
     /// EVERY event verb): output presented as a REPLAY, a reproduction of a recorded event (<c>replay-event</c>), needs an
     /// event sourced from a record. An event whose effective provenance (<see cref="EffectiveProvenance"/>, the weakest of
     /// its parts) is not Recorded or DerivedFromRecorded (CuratedPlaceholder, Synthetic or Interpolated, or a Recorded event

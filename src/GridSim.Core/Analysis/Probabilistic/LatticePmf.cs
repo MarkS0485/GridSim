@@ -94,7 +94,7 @@ public sealed class LatticePmf
         return new LatticePmf(step, 0.0, kmin, m, false);
     }
 
-    /// <summary>CBH-024 (bug hunt 2026-11-28): the largest lattice index, 2^53. Up to it every index is a double exactly, so
+    /// <summary>CBH-024 (defect sweep 2026-11-28): the largest lattice index, 2^53. Up to it every index is a double exactly, so
     /// the value Constant + index x step and the mean are formed from the true index. Beyond it the conversion rounded the
     /// index (a point mass at 1 on a 1e-19 step saturated at long.MaxValue, mean 0.92) and a convolution's index sum could
     /// wrap; such a lattice is refused (use a coarser step).</summary>

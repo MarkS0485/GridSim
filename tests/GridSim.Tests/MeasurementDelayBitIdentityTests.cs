@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R006 (October 2026 review): <c>MeasurementDelay</c> (the transport-delay buffer behind every grid-following
+/// R006 (October 2026): <c>MeasurementDelay</c> (the transport-delay buffer behind every grid-following
 /// inverter and protection controller) used to walk its whole 512-sample queue twice per update. It is now a ring
 /// buffer read by binary search. These tests drive the new buffer and the ORIGINAL queue implementation (kept
 /// verbatim below as <see cref="ReferenceDelay"/>) with the same pushes and compare every <c>Read</c> and

@@ -44,7 +44,7 @@ public sealed partial class B1SwingKernelTests
         // demand. Initial RoCoF 50 / (2 x 200 000) x 500 = 0.0625 Hz/s (under the legacy 0.125); the droop-and-damping
         // steady state is 500 / (300 + 6000 / 2.5) = 0.185 Hz, and the 8 s governor lag overshoots it (x 1.71), so the peak
         // is about 50.32 Hz.
-        // Moved 2026-10 (C2, final batch; B1 R081, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (C2, final batch; B1 R081): the
         // test's own setup. At +800 MW the overshoot (x 1.71 of the 0.296 Hz steady state) peaks at 50.50767428801575 Hz,
         // past 50.5, so the run is not the 'operational only' case the test names; the model is symmetric (-800 MW gives a
         // nadir of 49.49232571198425 = 100 - peak) and settles at 50.2963 = 800 / 2700, so the code is right. Before ->

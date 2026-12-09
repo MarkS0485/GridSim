@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "load",
   "title": "Load (demand)",
-  "description": "Demand characteristics: power factor, Q/P ratio and the ZIP voltage dependence. Omitted for want of a unit: load self-damping DynamicsConfig.DampingPctPerHz (percent of demand per Hz; default 1.0): NOT DECLARED (finding for Mark): the closed unit vocabulary has no unit for %/Hz, so the parameter cannot be declared without inventing or misstating a unit.",
+  "description": "Demand characteristics: power factor, Q/P ratio and the ZIP voltage dependence. Omitted for want of a unit: load self-damping DynamicsConfig.DampingPctPerHz (percent of demand per Hz; default 1.0): NOT DECLARED: the closed unit vocabulary has no unit for %/Hz, so the parameter cannot be declared without inventing or misstating a unit.",
   "params": {
     "powerFactor": {
       "type": "number",

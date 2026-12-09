@@ -384,7 +384,7 @@ internal sealed class SparseLuFactorization
     /// <code>
     ///     hDense[hCol[p]] = hVal[p] (each p, in order); x = Solve(hDense); q = 0; q += hVal[p] * x[hCol[p]] (each p, in order)
     /// </code>
-    /// while doing only the work that can change the answer (October 2026 review, R010/R117). The reference
+    /// while doing only the work that can change the answer (October 2026, R010/R117). The reference
     /// paid, per call, two fresh n-length allocations, two full O(n) permutation passes and full forward and
     /// back sweeps over every column of L and U, whatever the sparsity of h. This evaluator differs from it in
     /// exactly four ways, each of which provably leaves every bit of q unchanged:

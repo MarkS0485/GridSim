@@ -448,7 +448,7 @@ public static class PsseDyrReader
                     var p = new List<(string Name, object Value)>();
                     var derived = new Dictionary<string, string>(StringComparer.Ordinal);
                     if (!Controller(crec, unitName, p, derived, issues)) continue;
-                    // DYN-02 (ruling 15): an exciter with one SE of 0 is read as the curve starting at that point; said here.
+                    // DYN-02 (decision 15): an exciter with one SE of 0 is read as the curve starting at that point; said here.
                     if (slot == "exciter" && SaturationStartsAtZeroPoint(p))
                         notes.Add($"{crec.Model} for {unitName} (line {crec.Line}): one saturation point has SE 0, read as the curve that starts there "
                             + "(A = E of that point, B through the other point).");
@@ -849,7 +849,7 @@ public static class PsseDyrReader
             p.Add(("xqpPu", V(r, 9, "X'q"))); p.Add(("xdppPu", V(r, 10, "X''d"))); p.Add(("xqppPu", V(r, 10, "X''d")));
             p.Add(("xlPu", V(r, 11, "Xl"))); p.Add(("saturationS10", V(r, 12, "S(1.0)"))); p.Add(("saturationS12", V(r, 13, "S(1.2)")));
             derived["xqppPu"] = "GENROU takes X''q = X''d.";
-            // DYN-02 (ruling 15): S(1.0) = 0 with S(1.2) above 0 is the curve that starts at 1.0 pu.
+            // DYN-02 (decision 15): S(1.0) = 0 with S(1.2) above 0 is the curve that starts at 1.0 pu.
             if (V(r, 12, "S(1.0)") == 0 && V(r, 13, "S(1.2)") > 0)
                 derived["saturationS10"] = "S(1.0) is 0 and S(1.2) above 0: read as the curve that starts at 1.0 pu (A = 1, B through the 1.2 point).";
             return;
@@ -867,7 +867,7 @@ public static class PsseDyrReader
             issues.Add($"GENSAL saturation for {unit} (line {r.Line}): PSS/E saturates the d axis only, GridSim's machine both axes");
     }
 
-    /// <summary>DYN-02 (ruling 15): true when a mapped exciter's two saturation points have exactly one SE of 0 (the parameters
+    /// <summary>DYN-02 (decision 15): true when a mapped exciter's two saturation points have exactly one SE of 0 (the parameters
     /// whose names end in Se1 and Se2).</summary>
     private static bool SaturationStartsAtZeroPoint(List<(string Name, object Value)> p)
     {

@@ -13,7 +13,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Regression tests for the IO / protocol defects from the adversarial review (Wave 6), plus the two
+/// Regression tests for the IO / protocol defects from the review (Wave 6), plus the two
 /// test-gap findings (JsonGridLoader's asset branch and MatpowerUnitNormalizer had zero coverage).
 /// </summary>
 public class Wave6IoTests
@@ -39,7 +39,7 @@ public class Wave6IoTests
         string case33 = Path.Combine(DataDir, "matpower", "dist", "case33bw.m");
         Assert.True(File.Exists(case33), $"bundled file missing: {case33}");   // GR-404: the file is committed (BundledDataPresenceTests checks it), so a missing one fails instead of passing silently
 
-        // Moved 2026-10 (N165, authorised by Mark's 2026-10-02 best-judgement ruling): ParseFile now normalises a raw
+        // Moved 2026-10 (N165 2026-10-02 best-judgement decision): ParseFile now normalises a raw
         // feeder by default, so the raw model this test inspects is asked for explicitly (AsWritten); the expectation
         // is unchanged. Before: MatpowerParser.ParseFile(case33). After: ParseFile(case33, MatpowerUnitHandling.AsWritten).
         GridModel raw = MatpowerParser.ParseFile(case33, MatpowerUnitHandling.AsWritten);

@@ -64,7 +64,7 @@ public sealed record WatchListReport(IReadOnlyList<WatchItem> Items)
 /// </summary>
 public static class WatchList
 {
-    // ---- Named constants (October 2026 review, WS13 R157). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R157). Values unchanged.
 
     /// <summary>Default branch loading (fraction of RateA) at which a thermal item is raised.</summary>
     public const double DefaultThermalWatchFraction = 0.85;

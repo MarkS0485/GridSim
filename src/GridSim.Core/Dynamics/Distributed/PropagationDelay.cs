@@ -28,7 +28,7 @@ public static class PropagationDelay
     private const double RefInertiaDensityMwSPerKm = 200.0;
     private const double RefWaveSpeedKmPerS = 1000.0;
 
-    // Floor (MW.s per km) on the inertia density before the wave-speed proxy divides by it (October 2026 review, R159:
+    // Floor (MW.s per km) on the inertia density before the wave-speed proxy divides by it (October 2026, R159:
     // named, value unchanged). It only keeps sqrt(rho_ref / rho) finite for a fleet with no inertia; the result is
     // clamped to [MinWaveSpeedKmPerS, MaxWaveSpeedKmPerS] straight after.
     private const double MinInertiaDensityMwSPerKm = 1e-6;
@@ -47,7 +47,7 @@ public static class PropagationDelay
 
     /// <summary>
     /// As <see cref="Compute"/>, plus the indices (in <paramref name="masses"/> order) of the domains that have no located
-    /// member bus. R240 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): Bus.X / Bus.Y are
+    /// member bus. R240 (October 2026, stream B1): Bus.X / Bus.Y are
     /// optional layout coordinates that default to (0, 0), so "no coordinate" could not be told from the origin, and every
     /// bus without one pulled its domain's centroid towards (0, 0) (the south-west corner of the normalised GB box, out at
     /// sea). A bus at exactly (0, 0) is now treated as having no position: it is left out of its domain's centroid, a domain

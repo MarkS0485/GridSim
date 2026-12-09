@@ -4,7 +4,7 @@ namespace GridSim.Core.Analysis;
 
 /// <summary>
 /// The security-constrained DC-OPF linear program solved WITHOUT the dense matrices, giving bit-for-bit the
-/// answer of the dense reference (October 2026 review, R005).
+/// answer of the dense reference (October 2026, R005).
 ///
 /// THE PROBLEM. <see cref="DcOptimalPowerFlow"/> used to build the LP as a dense (1 + L) x (G + L) matrix (one
 /// balance row, one thermal row per rated line; G dispatch columns, L line slacks) and hand it to the dense
@@ -137,7 +137,7 @@ internal sealed class DcOpfSecuritySimplex
         LpStatus status = s.Run(p);
         var x = new double[s._n];
         Array.Copy(s._val, x, s._n);
-        // CBH-020 (bug hunt 2026-11-28): the dense reference checks an Optimal point against the problem it claims to solve
+        // CBH-020 (defect sweep 2026-11-28): the dense reference checks an Optimal point against the problem it claims to solve
         // (BoundedSimplex.VerifyOptimalPoint, after a drifted basis shipped a point outside its bounds) and throws when it
         // fails; this class, which must return what the reference returns, had no such check, so a ratio test that skipped
         // a sub-tolerance rate let a slack leave its bound by 3x and the point came back Optimal. The same check, the same

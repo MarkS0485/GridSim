@@ -81,7 +81,7 @@ public class CimConformityBenchmarkTests
         Branch t2 = CimGridModelBridge.ToGridModel(net, notes: notes).Branches.Single();
         double n2 = 10.5 / 10.0;
         Assert.Equal((-0.0002 * 120.0 * 120.0 + 0.0 * 10.5 * 10.5) / 100.0 / (n2 * n2), t2.B);
-        // Moved 2026-10 (LF3 N307, Ruling R1: Mark delegated the EE calls 2026-10-04; ruled by main): the magnetising
+        // Moved 2026-10 (LF3 N307; ruled by main): the magnetising
         // conductance is now represented, half at each end like b (PSS/E and PowerFactory carry the iron loss). Before:
         // Assert.Contains(notes, n => n.Contains("Transformer T2: its magnetising conductance") && n.Contains("not represented"));
         // After: the note says it is represented, and the end buses carry it as Gs (checked in Lf3FollowUpsTests.N307).

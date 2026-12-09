@@ -5,7 +5,7 @@ namespace GridSim.Core.Dynamics;
 /// <param name="FastResponseMw">Device fast frequency response (MW) the search settled on.</param>
 /// <param name="AchievedRocofHzPerS">Peak RoCoF (Hz/s) of the design event with the device fitted.</param>
 /// <param name="AchievedNadirHz">Nadir (Hz) of the design event with the device fitted.</param>
-/// <param name="Feasible">R254 (October 2026 review): true when the device actually holds the nadir target
+/// <param name="Feasible">R254 (October 2026): true when the device actually holds the nadir target
 /// (<see cref="AchievedNadirHz"/> &gt;= the target). The fast-response search grows its upper bracket a bounded number
 /// of times (<see cref="TsgbSizer.MaxBracketGrowths"/>); when even the largest bracket cannot lift the nadir to the
 /// target, the bisection settles on that bracket and the sizes are what the search tried, NOT a device that secures
@@ -28,7 +28,7 @@ public sealed record TsgbSizing(
 /// </summary>
 public static class TsgbSizer
 {
-    // ---- Named search constants (October 2026 review, R173, H hygiene stream). Values unchanged. ----
+    // ---- Named search constants (October 2026, R173, H hygiene stream). Values unchanged. ----
 
     /// <summary>Smallest starting upper bracket (MW) of the fast-response search; the bracket starts at
     /// max(this, loss).</summary>

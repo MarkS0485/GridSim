@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N149 (CF3, October 2026; Ruling R1): ENA EREC G5 Issue 5 s.3.29 p.17 (docs/reference S139): active-front-end
+/// N149 (CF3, October 2026): ENA EREC G5 Issue 5 s.3.29 p.17 (docs/reference S139): active-front-end
 /// converters "may be classified as resonant plant due to their internal impedance". With
 /// <see cref="HarmonicModelOptions.ActiveFrontEndReactancePu"/> set, every unit of the active-front-end harmonic class is
 /// stamped in Y(h) as a shunt R + jhX (on its rating, converted to the system base): a Norton equivalent instead of an

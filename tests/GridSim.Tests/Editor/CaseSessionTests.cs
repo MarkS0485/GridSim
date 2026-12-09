@@ -412,7 +412,7 @@ public class CaseSessionTests
     public void A_shared_gb_full_transformer_name_renames_only_that_record_and_is_refused_once_a_boundary_refers_to_it()
     {
         using var copy = new TempCopy(CaseDir("gb-full"));
-        // Moved 2026-10 (N190, Ruling R1, Mark delegated 2026-10-04): the bundled gb-full no longer carries duplicated
+        // Moved 2026-10 (N190): the bundled gb-full no longer carries duplicated
         // names (its 58 shared SGT names were made unique, names only). Before: the test took the first shared name of
         // the bundled data as it stood. After: it restores one of the former duplicates in its temporary copy (the
         // second Barking row gets its old name back), so the editor rule it pins is exercised exactly as before.

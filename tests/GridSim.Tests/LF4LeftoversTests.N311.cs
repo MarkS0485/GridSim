@@ -7,7 +7,7 @@ namespace GridSim.Tests;
 /// <summary>
 /// LF4 (October 2026, leftovers stream). One partial file per finding.
 ///
-/// N311 (Ruling R1: Mark delegated EE calls 2026-10-04, ruled by main): <see cref="FormingMode.Droop"/> is a pure P-f
+/// N311 (ruled by main): <see cref="FormingMode.Droop"/> is a pure P-f
 /// droop former (the power loop of REGFM_A1) and carries NO virtual inertia. Before N311 every swing engine used
 /// <see cref="DynamicsConfig.VirtualInertiaMwS"/> for Droop exactly as for Vsm, so "droop with inertia" silently ran a
 /// VSM. Now a Droop config with a virtual inertia other than 0 is refused by name (Core and CLI).

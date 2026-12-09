@@ -37,7 +37,7 @@ public static class PresentationConstants
     /// "grid as one machine" rpm read-outs scale it by f / f_nominal.</summary>
     public const double TwoPoleSyncRpm = 3000.0;
 
-    /// <summary>N273 (October 2026 review, stream B2): a two-pole machine's synchronous speed (rpm) at
+    /// <summary>N273 (October 2026, stream B2): a two-pole machine's synchronous speed (rpm) at
     /// <paramref name="nominalHz"/>: 60 x f / 1 pole pair, so 3,000 rpm at 50 Hz (60.0 x 50.0 is exactly 3000.0, the
     /// constant above) and 3,600 rpm at 60 Hz. The live read-outs scale it by f / f_nominal of the frame's own model.</summary>
     public static double TwoPoleSyncRpmAt(double nominalHz) => 60.0 * nominalHz;

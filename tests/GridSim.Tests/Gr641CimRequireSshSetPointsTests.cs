@@ -5,7 +5,7 @@ namespace GridSim.Tests;
 
 /// <summary>
 /// GR-641: a load or machine missing from a document's SSH profile drew or produced nothing (its p / q read as 0) even
-/// when other objects carried SSH values. The owner's decision: an opt-in parse option first,
+/// when other objects carried SSH values. The decision: an opt-in parse option first,
 /// CimImportOptions.RequireSshSetPoints (off by default). Pinned: off, the missing load reads 0 as before; on, it is
 /// refused naming the object and the missing attribute; a missing q is refused too; a synchronous machine without its
 /// set-point is refused; an EQ-only document (no set-point anywhere) is never refused; a complete document reads the

@@ -444,7 +444,7 @@ public class Doc9RealtimeDistributionTests
     /// <summary>The ensemble filter's Step as it was before D-DOC-113 / D-DOC-117, verbatim (diagonal-only sampling, in
     /// place). The reference the new filter must equal bit for bit on every diagonal Q.
     ///
-    /// <para>Moved 2026-10 (LF4 N264, Ruling R1: Mark delegated EE calls 2026-10-04, and Mark's determinism rule): the one
+    /// <para>Moved 2026-10 (LF4 N264, and the determinism rule): the one
     /// edit to the verbatim copy is the random stream. Before: one System.Random(seed) for the whole run. After: window k
     /// draws from System.Random(EnsembleKalmanStateEstimator.WindowSeed(seed, k)), the per-window stream the filter now
     /// uses so that a failed window cannot shift later ones (window 0's stream is the seed itself, so window 0 is
@@ -696,7 +696,7 @@ public class Doc9RealtimeDistributionTests
     public void D113_the_sampler_takes_the_old_statement_for_a_diagonal_q_and_l_g_for_a_correlated_one()
     {
         // Diagonal: x_i += sqrt(max(q_ii, 0)) g_i, in state order.
-        // Moved 2026-10 (LF4 N264, Ruling R1: fail loud): q_11 was -1.0 here, pinning that a negative variance reads as 0;
+        // Moved 2026-10 (LF4 N264: fail loud): q_11 was -1.0 here, pinning that a negative variance reads as 0;
         // a negative diagonal entry is now refused by name (LF4LeftoversTests.N264). It is 0.0 now, which gives the same
         // expected value 2.0 + 0.0 * -1.2 = 2.0 bit for bit, so the statement under test is unchanged.
         var qd = new double[3, 3];

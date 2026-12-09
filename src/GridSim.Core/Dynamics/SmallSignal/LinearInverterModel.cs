@@ -89,7 +89,7 @@ public static class LinearInverterModel
     /// <see cref="AssetParams.PllBandwidthHz"/>, defaulting to <c>1/(2*pi*detectionLatencyS)</c>. States:
     /// [PllSpeed = f_est, PllFrequencyRate = its rate, DroopActuatorLag] (R085: the rate was labelled PllAngle).
     ///
-    /// <para>R138 (October 2026 review; stream B5; Ruling R1: Mark delegated EE calls 2026-10-04): the bandwidth and the
+    /// <para>R138 (October 2026; stream B5): the bandwidth and the
     /// damping follow one rule shared with the impedance and EMT models. Bandwidth: the class's
     /// <see cref="AssetParams.PllBandwidthHz"/> when authored; else the delay stand-in 1/(2 pi latency) when the class gives
     /// a usable detection latency; else the one PLL default <see cref="ConverterDefaults.PllBandwidthHz"/> (20 Hz; was a

@@ -3,8 +3,7 @@ using GridSim.Core.Dynamics.Forming;
 namespace GridSim.Core.Dynamics;
 
 /// <summary>
-/// THE one swing kernel of the centre-of-inertia frequency family (October 2026 review, R080; stream B1; Ruling R1: Mark
-/// delegated EE calls 2026-10-04). It owns every responder state of the swing equation and the order in which their
+/// THE one swing kernel of the centre-of-inertia frequency family (October 2026, R080; stream B1). It owns every responder state of the swing equation and the order in which their
 /// powers are added, so the seven engines of the family compute the same physics from one copy:
 /// <list type="bullet">
 /// <item><see cref="FrequencyDynamics.Simulate"/> (batch, lumped);</item>
@@ -33,7 +32,7 @@ namespace GridSim.Core.Dynamics;
 /// of ignoring it. (The fleet engines refused grid-forming from R263 / R080 until N291, stream B5, routed them through the
 /// forming step with the fleet's summed fast response in the device slot.)</para>
 ///
-/// <para>Bit-identity (Mark's determinism rule): every state update and every sum below is the expression the engines
+/// <para>Bit-identity (the determinism rule): every state update and every sum below is the expression the engines
 /// used, operand for operand and in the same order (the B1 notes and <c>B1SwingKernelTests</c> carry the verbatim old
 /// loops and compare them bit for bit). Where an engine used to leave a term out (the live integrators had no standing
 /// imbalance and no services), the kernel adds an exact +0.0 in its place: x + (+0.0) is x for every x except -0.0, and

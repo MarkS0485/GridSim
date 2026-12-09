@@ -36,7 +36,7 @@ public class PmuMeasurementSetMapperTests
     [Fact]
     public void Maps_voltage_and_current_phasors_to_measurement_rows()
     {
-        // Moved 2026-10 (Q4, authorised by Mark): this test used to expect the PMU's 0.1 rad and -0.2 rad to pass
+        // Moved 2026-10 (Q4): this test used to expect the PMU's 0.1 rad and -0.2 rad to pass
         // through unchanged as slack-referenced VaDeg / IAngDeg rows, i.e. it encoded the R295 defect. C37.118
         // angles are UTC-referenced (IEEE C37.118.1-2011 section 4.2: measured against a nominal-frequency cosine
         // synchronised to UTC), so a slack-referenced row is the difference from a named reference voltage channel.

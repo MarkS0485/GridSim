@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R251 (ruling Q9, 2026-10-02): machine saturation follows the PSS/E GENROU convention. S(1.0), S(1.2) are
+/// R251 (decision Q9, 2026-10-02): machine saturation follows the PSS/E GENROU convention. S(1.0), S(1.2) are
 /// saturation FACTORS (Se stays the dimensionless curve through them); the field-current increment that enters the
 /// field balance is x * Se(x) = B * (x - A)^2. These tests pin:
 ///   - the increment at the two fit points: 1.0 * S(1.0) and 1.2 * S(1.2) (0.10 and 0.36 for a 0.10 / 0.30 curve,
@@ -71,7 +71,7 @@ public class SaturationFieldIncrementTests
         (_, _, List<SubtransientInit.MachineData> saturated) = Case9(sat);
         SubtransientInit.Prepared p0 = SubtransientInit.FromSolvedCase(model, pf, plain);
         SubtransientInit.Prepared p1 = SubtransientInit.FromSolvedCase(model, pf, saturated);
-        // Moved 2026-10 (B3 N045, Ruling R1: Mark delegated EE calls 2026-10-04; source: Siemens PTI PSS/E Model Library,
+        // Moved 2026-10 (B3 N045; source: Siemens PTI PSS/E Model Library,
         // GENROU block diagram): saturation is now evaluated on |psi''| = |E''| and applied to BOTH axes. Two pins encoded
         // the old d-axis-only convention and move:
         //   (1) "the flux state does not depend on saturation" (p0.Eqp0 == p1.Eqp0): with q-axis saturation the q-axis

@@ -65,7 +65,7 @@ public sealed record ResponseService(
     double KneeDeviationHz = 0.0, double KneeFraction = 0.0);
 
 /// <summary>
-/// N317 (October 2026, stream LF6; Ruling R1, Mark delegated EE calls 2026-10-04): the demand effect the record gives for
+/// N317 (October 2026, stream LF6): the demand effect the record gives for
 /// the event, as MW of demand reduction per Hz of frequency fall. Demand varies with frequency (synchronous motors draw
 /// slightly less when the frequency is low), and a system operator can state how much for the system as it was: National
 /// Grid ESO's 9 August 2019 report (docs/reference S192, Tables 3 and 4 footnote) gives "approximately 350MW at 49.5 Hz"

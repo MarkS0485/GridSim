@@ -37,7 +37,7 @@ public static class CgmesArchiveReader
     /// bytes) and as a parsed tree (several times the text), so a bundle at the limit can ask for roughly 8 to 12 GiB: the
     /// limit stops a bomb, it does not make every accepted bundle fit a small machine. The largest bundle in the repository
     /// expands to about 15 MB.</summary>
-    public const long MaxTotalBytes = 512L * 1024 * 1024;   // R2-12 (ruling 17): 512 MiB (was 1 GiB)
+    public const long MaxTotalBytes = 512L * 1024 * 1024;   // R2-12 (decision 17): 512 MiB (was 1 GiB)
 
     public static CgmesArchive ReadFile(string zipPath)
     {
@@ -108,7 +108,7 @@ public static class CgmesArchiveReader
         {
             string name = e.FullName.Replace('\\', '/');
             if (name.EndsWith('/')) continue;   // a directory entry
-            // GPT #580: MaxEntries holds for the whole bundle, the entries of every nested zip counted (it held per archive,
+            // #580: MaxEntries holds for the whole bundle, the entries of every nested zip counted (it held per archive,
             // so many nested zips each under the limit could hold any number of documents in all).
             if (++count > MaxEntries)
                 throw new InvalidDataException($"CGMES archive: the bundle holds more than {MaxEntries} entries in all, nested zips counted (limit, refused at '{prefix}{name}').");
@@ -181,7 +181,7 @@ public static class CgmesArchiveReader
         return new CgmesArchive(ordered, skipped.OrderBy(s => s, StringComparer.Ordinal).ToList());
     }
 
-    // GPT #581: a document is read as UTF-8, strictly. The lenient decoder replaced invalid bytes (a UTF-16 or Latin-1
+    // #581: a document is read as UTF-8, strictly. The lenient decoder replaced invalid bytes (a UTF-16 or Latin-1
     // document among them) with U+FFFD, silently changing identifiers and names; such a document is now refused by name.
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 

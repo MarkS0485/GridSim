@@ -17,7 +17,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N109 (Ruling R1, Mark delegated 2026-10-04): the security DC-OPF names and leaves out the rated lines no dispatch can
+/// N109 (): the security DC-OPF names and leaves out the rated lines no dispatch can
 /// relieve (as the corrective redispatch leaves out what no generator can move), and lists them in the result.
 /// </summary>
 public sealed class N109UnrelievableLinesTests
@@ -139,7 +139,7 @@ public sealed class N109UnrelievableLinesTests
         {
             GdaModelWriter.WriteDirectory(m, dir, addGridInfeed: false);
             CliProcess.Result r = CliProcess.RunBuilt("dcopf", dir);
-            // Exit 3: a jointly infeasible dispatch is a validation failure (N172, Ruling R1, merged with N109 at 1.95.146).
+            // Exit 3: a jointly infeasible dispatch is a validation failure (N172, merged with N109 at 1.95.146).
             Assert.True(r.ExitCode == 3, r.ToString());
             Assert.Contains("(security LP Infeasible)", r.StdOut, StringComparison.Ordinal);
             Assert.DoesNotContain("cannot be brought within rating", r.StdOut, StringComparison.Ordinal);

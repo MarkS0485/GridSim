@@ -29,12 +29,12 @@ public enum LpStatus
 /// </summary>
 public static class BoundedSimplex
 {
-    // ---- Named constants (October 2026 review, WS13 R180). NAMING ONLY: every value is exactly the literal it
+    // ---- Named constants (October 2026, WS13 R180). NAMING ONLY: every value is exactly the literal it
     // ---- replaced. These numbers steer the pivot path (which column enters, which row leaves, when the basis is
     // ---- refactorised), so changing any of them changes which vertex ties are broken how and can move the
     // ---- reported optimum in its last digits (or pick a different optimal vertex of a degenerate LP). The
     // ---- review's suggestions (derive them from tol; scale the Phase I test by max(1, ||b||_inf); a relative
-    // ---- pivot floor) are therefore left for Mark.
+    // ---- pivot floor) are therefore left for the maintainer.
 
     /// <summary>Default reduced-cost / feasibility tolerance of <see cref="Solve"/>.</summary>
     public const double DefaultTolerance = 1e-9;

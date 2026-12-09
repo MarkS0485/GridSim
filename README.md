@@ -1139,7 +1139,7 @@ Anyone who asks today receives a Network Operator (DNO) licence, which has no re
 **mark@gridsimdigitaltwin.co.uk**. Issuing licences gratis today is not a promise that it will always be so. GridSim ships with a
 licence mechanism so that the terms above can be applied if that is ever needed, for example to support its development.
 
-The licence covers the software, not Mark's time. Help is given when he can; support, custom work or other commitments
+The licence covers the software, not the author's time. Help is given when he can; support, custom work or other commitments
 on your terms need a separate agreement and compensation. What helps most is use: run it, and send results and bug
 reports (see below).
 

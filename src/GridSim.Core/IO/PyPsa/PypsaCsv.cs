@@ -19,7 +19,7 @@ internal static class PypsaCsv
     /// <summary>One data row: the fields in header order and the 1-based line number in the file (for messages).</summary>
     internal sealed record Row(string[] Fields, int Line);
 
-    /// <summary>GPT #598: the most data rows one file may hold. The byte limit alone let a near-limit file of tiny rows
+    /// <summary>#598: the most data rows one file may hold. The byte limit alone let a near-limit file of tiny rows
     /// grow into gigabytes of row, field and string objects; PyPSA networks hold tens of thousands of rows per file.</summary>
     public const int MaxRows = 1_000_000;
 
@@ -35,7 +35,7 @@ internal static class PypsaCsv
             throw new FileNotFoundException($"PyPSA file not found: '{path}' (full path {Path.GetFullPath(path)}).", path);
         string file = Path.GetFileName(path);
         string text = GridSim.Core.IO.InputFileLimits.ReadAllText(path, Encoding.UTF8).TrimStart('﻿');
-        // GPT #598: the lines are read one at a time (a StringReader ends a line at CR LF, CR or LF, as the split did)
+        // #598: the lines are read one at a time (a StringReader ends a line at CR LF, CR or LF, as the split did)
         // rather than split into one array of every line first.
         using var reader = new StringReader(text);
         int lineNo = 0;

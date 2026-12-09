@@ -654,7 +654,7 @@ public class CimTopologyProcessorTests
     /// <summary>
     /// The topology processor against the ENTSO-E CGMES 2.4.15 conformity test configurations (CAS 1.1.3, data
     /// 4.0.3: the copies powsybl-core keeps under cgmes/cgmes-conformity/src/main/resources/conformity/
-    /// cas-1.1.3-data-4.0.3). They are not bundled (their licence is for Mark to decide; see the CIM1 notes), so this
+    /// cas-1.1.3-data-4.0.3). They are not bundled (their licence is for the maintainer to decide; see the CIM1 notes), so this
     /// runs only when GRIDSIM_CGMES_CONFORMITY_DIR names that directory, and otherwise returns without checking
     /// anything (xunit 2 has no runtime skip). Published values (the models' own TP profiles): MiniGrid node-breaker
     /// 103 ConnectivityNodes, 90 switches, 13 TopologicalNodes; SmallGrid node-breaker 1225, 1107, 118. The switch

@@ -18,7 +18,7 @@ using Xunit.Abstractions;
 namespace GridSim.Tests;
 
 /// <summary>
-/// DOC-16, the numerics and determinism remainder of the docs-session findings (October 2026; Mark's determinism rule
+/// DOC-16, the numerics and determinism remainder of the docs-session findings (October 2026; the determinism rule
 /// 2026-10-04: the same bits on every solver, seam, CPU tier and OS). One region per item:
 /// <list type="bullet">
 /// <item>N233: the fault network is one engine (sparse) at every size; the dense LU survives only as a test oracle.</item>

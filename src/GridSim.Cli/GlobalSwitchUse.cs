@@ -6,7 +6,7 @@ namespace GridSim.Cli;
 // The global switches (manual ch. 19, "Global switches") are parsed and taken off the argument list before any verb
 // runs, so the per-verb flag gate (VerbFlags) accepts them on every verb. Most are read by a few verbs only; on any other
 // verb they used to be accepted and silently ignored ("gridsim pf case9 --once" ran pf as if --once were not there).
-// The owner's decision is a warning, not a refusal: the run goes on, and stderr says the switch had no effect.
+// The decision is a warning, not a refusal: the run goes on, and stderr says the switch had no effect.
 //
 // The table below lists, for each switch the warning covers, the verbs whose code reads it (found from Program.cs: the
 // variables each switch sets and the verbs that use them). Switches a verb refuses outright (--asset-dynamics and the

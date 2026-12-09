@@ -102,7 +102,7 @@ public class S4LastFollowUpsDataTests
     // uniquely in the bundled data by N190
     // =============================================================================================================
 
-    // Moved 2026-10 (N190, Ruling R1, Mark delegated 2026-10-04): the bundled gb-full data now carries unique names
+    // Moved 2026-10 (N190): the bundled gb-full data now carries unique names
     // (names only; every other field of every row is unchanged, literal text compared). Before: 58 duplicated names
     // over 133 rows (47 class-A names x 2 identical rows, 11 class-B names over 39 rows). After: 0 duplicated names;
     // the second row of each class-A pair is "<name>#2" (the GDA export's own suffix for a parallel unit) and every

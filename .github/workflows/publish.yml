@@ -9,7 +9,7 @@ name: Publish packages
 # candidate. Do not set the variable without the owner's say-so: shipping GridSim as a consumable library needs a safe
 # way to handle licences first, and broader validation. Only job `push` holds the `packages: write` permission.
 #
-# F25 (Ruling R1, 2026-10-04): GridSim.Core is the only NuGet package that ships. GridSim.Gda is not a
+# F25 (2026-10-04): GridSim.Core is the only NuGet package that ships. GridSim.Gda is not a
 # release artefact (GDA is a model the author uses, not a product; its project is marked IsPackable=false),
 # so it is neither packed nor pushed. The pack step refuses any other package.
 #
@@ -76,7 +76,7 @@ on:
 permissions:
   contents: read   # the push permission (packages: write) is held by job `push` alone
 
-# Build telemetry off on every leg (Mark, 2026-10-20): Avalonia's opt-out switch. Directory.Build.targets also
+# Build telemetry off on every leg (2026-10-20): Avalonia's opt-out switch. Directory.Build.targets also
 # replaces Avalonia.BuildServices' AvaloniaStats target with an empty one; AvaloniaTelemetryOptOutTests pins both.
 env:
   AVALONIA_TELEMETRY_OPTOUT: '1'

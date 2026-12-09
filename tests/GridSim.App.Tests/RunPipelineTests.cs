@@ -505,7 +505,7 @@ public sealed class RunPipelineTests
             // Phase 1.5: the map's View menu joins the Run menu with the first loaded case (MapTests checks its items).
             // Test retargeted 2026-10-20 (UI programme integration): Help now stays the last menu (MenuOrders.Last), so
             // the Run and View menus join before it, not after; the assertion is unchanged in strength (the whole bar, in
-            // order) and the expected order is the WPF-sensible one Mark asked for.
+            // order) and the expected order is the WPF-sensible one.
             Assert.Equal(new[] { "_File", "_Run", "_View", "_Help" }, Menus());
             MenuItem runMenu = w.FindControl<Menu>("MenuBar")!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "_Run");
             Assert.Equal(new[] { "Play or pause", "Step once", "Solver", "Step size", "Finer step", "Coarser step", "Speed" },

@@ -155,7 +155,7 @@ public class Dist3phDeltaWyeTransformerTests
         Assert.Equal(-30.0, pos[0].Phase * 180.0 / Math.PI, 12);
     }
 
-    // Moved 2026-10 (N168, 1.95.252, the R059 / N062 rule: Mark's 2026-10-02 best-judgement ruling, as for the "d-gy"
+    // Moved 2026-10 (N168, 1.95.252, the R059 / N062 rule: the 2026-10-02 best-judgement decision, as for the "d-gy"
     // loader case): step-up delta / grounded-wye transformers are now modelled and validated against the IEEE 4 Node Test
     // Feeder's published D-GrY step-up results, so a step-up "d-gy" loads. The test keeps checking that a transformer the
     // loader does not model is refused by name. Before: a step-up d-gy refused naming "step-down", and the "d-d" message

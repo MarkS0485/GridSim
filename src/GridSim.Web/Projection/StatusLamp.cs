@@ -54,7 +54,7 @@ public static class StatusLamp
     public static (string Cls, string Text) Evaluate(HeadlineDto? headline, bool anyBoundaryOverloaded)
         => Evaluate(headline, anyBoundaryOverloaded, FrequencyBands.Gb);
 
-    /// <summary>N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): as above, with the
+    /// <summary>N273 (October 2026, stream B2): as above, with the
     /// FREQUENCY EVENT test made against <paramref name="bands"/>, the operational band of the session's own case (the
     /// GB +/-0.2 Hz about its nominal). With <see cref="FrequencyBands.Gb"/> it is exactly the rule above.</summary>
     public static (string Cls, string Text) Evaluate(HeadlineDto? headline, bool anyBoundaryOverloaded, FrequencyBands bands)
@@ -70,7 +70,7 @@ public static class StatusLamp
         if (!headline.Converged && !headline.NotSolved) return NotConverged;
 
         // Frequency: the shared strict deviation test (Q10), or a RoCoF above the GB loss-of-mains setting.
-        // N041 (B4, October 2026; Ruling R1; source EREC G99 Issue 2 Table 10.1 and Ofgem's DC0079 decision, see
+        // N041 (B4, October 2026; source EREC G99 Issue 2 Table 10.1 and Ofgem's DC0079 decision, see
         // StatusLampRules.RocofEventHzPerS): the shared RoCoF rule, 1 Hz/s, the same in the desktop lamp. Before:
         // |RoCoF| >= 0.125 Hz/s (the legacy pre-ALoMCP setting), web only.
         if (StatusLampRules.IsFrequencyDeviationEvent(headline.FrequencyHz, bands)

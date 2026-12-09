@@ -164,7 +164,7 @@ public partial class Doc16NumericsDeterminismTests
         GridModel m = name switch { "14" => IeeeCases.Case14(), "57" => IeeeCases.Case57(), _ => IeeeCases.Case118() };
         PowerFlowResult truth = new SparseNewtonRaphsonPowerFlow().Solve(m, new PowerFlowOptions { EnforceQLimits = true });
         MeasurementSet set = SyntheticMeasurements.Sample(m, truth, new SyntheticMeasurementOptions { NoiseScale = 1.0 });
-        // Test changed 2026-10-19: 1.95.299 (Mark's ruling 2026-10-15, GR-066/383/418) moved every CPU WLS estimate onto
+        // Test changed 2026-10-19: 1.95.299 (the decision 2026-10-15, GR-066/383/418) moved every CPU WLS estimate onto
         // the one canonical SPARSE step (CanonicalWlsStep), so production is no longer the dense LU this test pins per
         // tier, and the two differ in the last bits of J (the 2026-10-19 run, dense Scalar arm vs production:
         // case14 80.01052231478428 vs 80.01052231478407, case57 407.14427112449533 vs 407.1442711244965, case118

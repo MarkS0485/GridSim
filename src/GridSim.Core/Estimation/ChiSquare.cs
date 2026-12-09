@@ -14,7 +14,7 @@ internal static class ChiSquare
 {
     /// <summary>The p-quantile of the chi-square distribution with <paramref name="dof"/> degrees of
     /// freedom; NaN when dof &lt;= 0 (no redundancy - the test is meaningless). Exact at 1 and 2 degrees of freedom; from 3
-    /// on it is the Wilson-Hilferty cube approximation. Its relative error against the exact quantile (bug hunt
+    /// on it is the Wilson-Hilferty cube approximation. Its relative error against the exact quantile (defect sweep
     /// 2026-10-29, finding 74, measured): -0.51 %, -0.33 %, -0.24 % at p = 0.95 and +0.21 %, +0.22 %, +0.20 % at p = 0.99,
     /// for 3, 4 and 5 degrees of freedom (7.7750 against 7.8147 at 3 and 0.95), falling as the degrees of freedom grow.
     /// Fine for a bad-data verdict; a threshold compared with a printed table differs at the third significant digit.</summary>

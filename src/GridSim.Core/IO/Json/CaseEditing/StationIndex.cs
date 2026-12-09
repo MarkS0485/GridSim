@@ -3,7 +3,7 @@ using GridSim.Core.IO.Json.Lossless;
 namespace GridSim.Core.IO.Json.CaseEditing;
 
 /// <summary>
-/// One station: the generating units sharing an effective type and a name (Mark's decision D3: stations are the
+/// One station: the generating units sharing an effective type and a name (decision D3: stations are the
 /// existing names grouped by fuel type; no schema change). <see cref="Name"/> is null for units with no name.
 /// </summary>
 /// <param name="Type">The effective type (the generator's type, or ccgt when absent, as the loader reads it).</param>

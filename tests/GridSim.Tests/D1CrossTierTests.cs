@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// D1 (October 2026, Mark's determinism rule 2026-10-04: "a 1 bit change is enough to break machine epsilon"): the
+/// D1 (October 2026, the determinism rule: "a 1 bit change is enough to break machine epsilon"): the
 /// three paths the inertia re-appraisal found tier-dependent (R279 / R113 / R125) now give the same bits at every
 /// vector width. Each test drives every tier's arm through the R102 explicit-tier seam (Vector512 / Vector256 /
 /// Vector128 run in software where the CPU lacks them: slow but exact) and requires EXACT equality across the four
@@ -250,7 +250,7 @@ public class D1CrossTierTests
     /// normal mode; the suite runs this in normal, DOTNET_EnableAVX2=0 and DOTNET_EnableHWIntrinsic=0 mode, where the
     /// production overloads select the AVX2, SSE and scalar arms, so passing in all three is the cross-mode proof.
     /// </summary>
-    // Test changed 2026-10-19: the two estimate digests re-captured. 1.95.299 (Mark's ruling 2026-10-15, GR-066/383/418)
+    // Test changed 2026-10-19: the two estimate digests re-captured. 1.95.299 (the decision 2026-10-15, GR-066/383/418)
     // solves every CPU WLS estimate through the canonical sparse step instead of the dense LU at or below 200 buses; its
     // changelog says these small-case pins move in their last bits and are re-captured at the batch run. Before -> after:
     // case14 EBE934B45EFB4EB38E0C10102756A7FE169CD9B5875FF02895773EFBC34211B4 -> A738A99014DFCDE76CC58DC6F4C270E43A8ED875D257D0255F9DF570AEC580CC,

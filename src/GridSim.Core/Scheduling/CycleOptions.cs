@@ -20,7 +20,7 @@ public sealed record CycleOptions
     /// <summary>
     /// RESERVED, NOT IMPLEMENTED: the intended opt-in to drain cycle N-1's Low backlog against the previous frame
     /// (marked <see cref="CycleContext.FromStaleFrame"/>) while cycle N's base solve runs. Nothing implements the
-    /// pipelined drain yet, so <see cref="CycleRunner"/> refuses <c>true</c> (R096, October 2026 review: the option
+    /// pipelined drain yet, so <see cref="CycleRunner"/> refuses <c>true</c> (R096, October 2026: the option
     /// and the CLI's <c>cycle --pipeline</c> flag were accepted and silently ignored).
     /// </summary>
     public bool PipelineBacklog { get; init; } = false;

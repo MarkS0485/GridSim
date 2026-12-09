@@ -145,7 +145,7 @@ public sealed class FastDecoupledPowerFlow : IPowerFlowSolver
                 for (int k = 0; k < pq.Count; k++) fQ[k] /= vm[pq[k]];
                 double[] dVm = bppLu!.Solve(fQ);
                 for (int k = 0; k < pq.Count; k++) vm[pq[k]] += dVm[k];
-                // CBH-015 (bug hunt 2026-11-28): a magnitude step can cross zero (from a start angle near 180 degrees to the
+                // CBH-015 (defect sweep 2026-11-28): a magnitude step can cross zero (from a start angle near 180 degrees to the
                 // slack). The negative magnitude then stood for the phasor turned by pi, a ZIP current or impedance term
                 // computed from the signed value turned the load into generation, and the run could converge with Vm < 0.
                 // The same phasor is held as a positive magnitude at the angle turned by pi, so every later step and the ZIP

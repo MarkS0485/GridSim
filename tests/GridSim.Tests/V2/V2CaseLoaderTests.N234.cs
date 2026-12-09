@@ -9,8 +9,7 @@ using static GridSim.Tests.V2.V2TestSupport;
 namespace GridSim.Tests.V2;
 
 /// <summary>
-/// N234 (October 2026, LF2; JSON v2 phase P5 opened for fault sequence data ONLY, ruled by main under Mark's
-/// delegation, Ruling R1): a v2 case can carry generator X''d / X2 and transformer windings, zero-sequence impedance and
+/// N234 (October 2026, LF2; JSON v2 phase P5 opened for fault sequence data ONLY): a v2 case can carry generator X''d / X2 and transformer windings, zero-sequence impedance and
 /// neutral reactance, so an earth fault from a case no longer exits 3 for want of data the case could not hold. Every
 /// test here is new.
 /// </summary>
@@ -137,7 +136,7 @@ public sealed partial class V2CaseLoaderTests
     [Fact]
     public void N234_iec60909_earth_fault_from_a_v2_case_with_windings_no_longer_exits_3()
     {
-        // The CLI behaviour the ruling changes: before N234 the only way to load this case was without its windings, and
+        // The CLI behaviour the decision changes: before N234 the only way to load this case was without its windings, and
         // the earth fault exited 3 ("carries no transformer winding connections at all"). With the windings it runs.
         using var f = new Fixture(N234Manifest, N234Lf(N234Network));
         CliProcess.Result r = CliProcess.RunBuilt("iec60909", f.ManifestPath, "--bus", "2", "--type", "slg");
@@ -229,11 +228,11 @@ public sealed partial class V2CaseLoaderTests
         using var f = new Fixture(network: Network.Replace("\"ratingMva\": 1000 }", "\"ratingMva\": 1000, \"inService\": false }", StringComparison.Ordinal));
         string msg = f.Refusal();
         Assert.Contains("an out-of-service line", msg, StringComparison.Ordinal);
-        // Moved 2026-10 (DOC-17 D-DOC-162, Ruling R1, Mark delegated 2026-10-04): the reason quoted plan wording. Before:
-        // "(network fields other than fault sequence data reach the model in a later, Mark-gated phase of JSON v2 (P5 is
+        // Moved 2026-10 (DOC-17 D-DOC-162): the reason quoted plan wording. Before:
+        // "(network fields other than fault sequence data reach the model in a later, gated phase of JSON v2 (P5 is
         // open for sequence data only))". After: "(of the network fields v1 cannot hold, the v2 loader reads only fault
         // sequence data so far)". Same fact (sequence data is the one part open), said for a user.
         Assert.Contains("(of the network fields v1 cannot hold, the v2 loader reads only fault sequence data so far)", msg, StringComparison.Ordinal);
-        Assert.DoesNotContain("Mark-gated", msg, StringComparison.Ordinal);
+        Assert.DoesNotContain("gated phase", msg, StringComparison.Ordinal);
     }
 }

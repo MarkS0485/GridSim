@@ -23,7 +23,7 @@ namespace GridSim.Core.Diagnostics;
 /// <c>ReplayValidator.EffectiveProvenance</c>, <see cref="Weakest"/>) is Recorded or DerivedFromRecorded
 /// (<c>ReplayValidator.RequireRecordedReplay</c>, called by replay-event, refusing by name); the study verbs (scenario,
 /// fleet, evidence, h0-study) accept a placeholder or synthetic event and their outputs inherit the weaker tag (main's
-/// ruling on CF6-F3 / F4);</item>
+/// decision on CF6-F3 / F4);</item>
 /// <item>a VoLL figure keeps its policy tag (<c>AvoidedCost.VollBaseProvenance</c>): <c>--voll-source</c> records the
 /// citation but no longer raises the tag, and <c>AvoidedCost.FromLfddAvoided</c> refuses a raised VoLL tag through
 /// <see cref="RequireNotRaised"/>;</item>
@@ -98,7 +98,7 @@ public static class ProvenanceTrust
     }
 
     /// <summary>
-    /// CF6 (main's ruling on N359 / CF6-F3): the weakest of several input tags, the tag a datum built from all of them
+    /// CF6 (the decision on N359 / CF6-F3): the weakest of several input tags, the tag a datum built from all of them
     /// may carry (trust only moves down). The lowest <see cref="Rank"/> wins; when two DIFFERENT tags share the lowest
     /// rank (Interpolated and Synthetic, both 2) the result is <see cref="ProvenanceTag.CuratedPlaceholder"/> (rank 1),
     /// the same rule as <c>AvoidedCost.Weakest</c>, so the answer never claims either one's meaning for the other. Every

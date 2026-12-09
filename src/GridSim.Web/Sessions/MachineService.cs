@@ -65,7 +65,7 @@ public sealed class MachineService
         PowerFlowResult r = f.Result;
         double hz = f.FrequencyHz;
         double loss = r.TotalLossMw;
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the torque story is told against the
+        // N273 (October 2026, stream B2): the torque story is told against the
         // frame's own nominal (the model's FrequencyHz; 50.0, the constant, for every GB case, so every number below is
         // bit-identical there). A fresh or reset history starts its trend at that nominal.
         double nominalHz = m.FrequencyHz;

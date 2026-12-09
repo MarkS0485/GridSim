@@ -127,7 +127,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 // ---- Data protection and the app's own cookie ----------------------------------------------------------------------
-// D8 (2026-12-06): the shared estate sign-in cookie reader is retired and removed (Mark), as the estate single sign-on
+// D8 (2026-12-06): the shared estate sign-in cookie reader is retired and removed , as the estate single sign-on
 // was. Auth:ApplicationName, Auth:CookieName and Auth:CookieDomain are no longer read: the data-protection application
 // name is always the product name (SiteSettings.DefaultApplicationName, "GridSim"), the cookie always
 // .AspNetCore.Identity.Application and host-only. Those were the defaults, so a standalone deployment behaves exactly

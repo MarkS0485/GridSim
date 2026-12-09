@@ -108,7 +108,7 @@ def test_phase1_scenario_over_stdio(tmp_path):
     assert tools["tunables_list"].annotations.read_only_hint is True
     for name in ("solve_pf", "study", "run_verb", "reproduce_check"):
         assert "tuning" in tools[name].input_schema["properties"], name
-    # The validation and rebuild tools are Mark-only: not listed unless their options are on.
+    # The validation and rebuild tools are maintainer-only: not listed unless their options are on.
     assert not {"compare", "crossval_single", "divergence_triage", "build_regression", "rebuild_on_demand",
                 "caselab_run", "caselab_status", "caselab_findings", "caselab_reproduce", "caselab_propose"} & set(tools)
     assert {"lesson_per_unit", "lesson_pv_pq", "lesson_reactive_limits", "lesson_n_minus_1", "lesson_fault_level",

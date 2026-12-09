@@ -8,7 +8,7 @@ namespace GridSim.Core.Presentation;
 /// the web projections (<c>TabProjections.Rp1</c> / <c>Operator</c>, <c>FuelBreakdown</c>) and the WPF view-models
 /// (<c>NesoRp1Vm</c>, <c>OperatorVm</c>). Before October 2026 (Q1 / R304) the two shells disagreed: the web used the
 /// largest single unit, the WPF the larger of that unit and the largest correlated interconnector group.
-/// <para><b>The rule, grounded in the GB documents (Q1 ruling: "ground it in the real rules").</b> Source: NESO,
+/// <para><b>The rule, grounded in the GB documents (Q1 decision: "ground it in the real rules").</b> Source: NESO,
 /// <i>Frequency Risk and Control Report 2025</i>, "The Report - For Consultation", March 2025 (the FRCR the NETS SQSS
 /// requires NESO to produce):</para>
 /// <list type="bullet">
@@ -29,7 +29,7 @@ namespace GridSim.Core.Presentation;
 /// redefines the credible loss. This is the web rule, pinned by
 /// <c>WebProjectionAntiDriftTests.Rp1_CredibleLoss_IsTheSqssSecuredLargestLoss</c>; the WPF moved to it.</para>
 /// <para><b>What the documents do not set.</b> No document in the repository defines a grade ladder on purchased
-/// time; the thresholds below are presentation judgement (Mark's Q10 / Q1 "best judgement"), anchored to the 49.2 Hz
+/// time; the thresholds below are presentation judgement, anchored to the 49.2 Hz
 /// secured-event limit above (FRCR 2025 s.7.1) via <see cref="StabilityMetrics.LfddWorkingSetpointHz"/>. The unified
 /// ladder is the WPF four-step NORMAL / WATCH / ADVISORY / WARNING ladder with its falling-trend escalation; its
 /// colour levels keep the web's existing cuts exactly (green at or above 5 s, amber at or above 2 s, red below).</para>
@@ -132,7 +132,7 @@ public static class FrequencyRiskPresenter
     /// A unit at zero or negative output (idle, or absorbing: a pump, a charging battery, an exporting link) is not an
     /// infeed and cannot be a loss of infeed. A grid infeed (<see cref="Model.FuelKind.GridInfeed"/>: the upstream
     /// network equivalent at a model boundary) is not a unit and is skipped. Returns (0, "-") when nothing generates.
-    /// <para><b>N039 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04).</b> Before, only SYNCHRONOUS
+    /// <para><b>N039 (B4, October 2026).</b> Before, only SYNCHRONOUS
     /// units were searched, so a 2,000 MW offshore wind farm or a 2,000 MW interconnector import was never the credible
     /// loss even when it was the biggest single infeed. The documents define the secured set by the unit, not by its
     /// technology:</para>
@@ -215,7 +215,7 @@ public static class FrequencyRiskPresenter
     // ---------------- where the RP1 page applies (N301) ----------------
 
     /// <summary>
-    /// N301 (October 2026, stream LF3; ruled by main under Ruling R1, Mark delegated the EE calls 2026-10-04): true when
+    /// N301 (October 2026, stream LF3): true when
     /// the NESO RP1 page applies to a case of this nominal frequency, i.e. exactly the GB 50 Hz
     /// (<see cref="FrequencyLimits.NominalHz"/>). RP1 is a NESO GB control-room product: its purchased time is graded to
     /// the absolute 49.2 Hz secured-event limit (FRCR 2025 s.7.1) and its RoCoF / MIF use the GB 50 Hz nominal. On a case

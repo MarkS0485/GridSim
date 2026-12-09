@@ -108,7 +108,7 @@ public class ImpedanceBaseAndFallbackTests
         foreach (FreqSample s in r.Frequency)
         {
             // The SISO grid impedance is the positive-sequence entry Z_pp(f) = Z(f + f0) in the converter's dq frame
-            // (bug hunt 2026-10-29, finding 14: the modified-sequence reduction of the grid's dq impedance, the same
+            // (defect sweep 2026-10-29, finding 14: the modified-sequence reduction of the grid's dq impedance, the same
             // reduction the converter admittance Y_pp is formed by). This line used to read Z(f), the old frame-mixed
             // pairing; what it pins (the real network's value, never the Thevenin substitute) is unchanged.
             Complex real = GridImpedanceAssembler.PositiveSequence(net, 2, s.FHz + opt.F0Hz, opt.F0Hz, opt.Harmonic, solver);

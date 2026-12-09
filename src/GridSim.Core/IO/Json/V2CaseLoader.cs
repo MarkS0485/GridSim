@@ -62,8 +62,7 @@ public sealed record V2CaseLoadResult(GridModel Model, IReadOnlyList<string> Not
 /// <c>id@rev</c>.</item>
 /// </list>
 ///
-/// <para>N234 (October 2026, LF2; JSON v2 phase P5 opened for fault sequence data ONLY, ruled by main under Mark's
-/// delegation): the fault sequence data reaches the model. A generator's <c>subtransientXdPu</c> and
+/// <para>N234 (October 2026, LF2; JSON v2 phase P5 opened for fault sequence data ONLY): the fault sequence data reaches the model. A generator's <c>subtransientXdPu</c> and
 /// <c>negativeSeqXPu</c> become <see cref="Generator.SubtransientXdPu"/> / <see cref="Generator.NegativeSeqXPu"/>; a
 /// transformer's <c>windings</c>, <c>r0Pu</c> / <c>x0Pu</c> and <c>neutralXPu</c> become
 /// <see cref="Branch.FromWinding"/> / <see cref="Branch.ToWinding"/>, <see cref="Branch.R0"/> / <see cref="Branch.X0"/>
@@ -81,7 +80,7 @@ public sealed record V2CaseLoadResult(GridModel Model, IReadOnlyList<string> Not
 /// case without <c>assets</c> loads exactly as before (same model, same notes, Overlay null).</para>
 ///
 /// <para>v2 content the model cannot carry yet is REFUSED, naming it, never dropped: line and transformer
-/// <c>type</c>, an out-of-service line or transformer (later phases of the JSON v2 plan, held for Mark), a grid-code or
+/// <c>type</c>, an out-of-service line or transformer (later phases of the JSON v2 plan), a grid-code or
 /// solver profile (likewise), controller references and non-numeric parameters on a template that becomes an asset
 /// class (asset classes hold numbers only until templates are wired into their consumers). Descriptions are text and
 /// are accepted.</para>
@@ -438,9 +437,8 @@ public static class V2CaseLoader
         }
         ThrowIfAny(shown, "the templates that become asset classes", problems);
 
-        // gridCodeProfile / solverProfile: not bound from a case yet (a later phase of the JSON v2 plan, P6, held for
-        // Mark); refused rather than silently ignored. D-DOC-162 (DOC-17): the message used to quote the plan's wording
-        // ("a later, Mark-gated phase of JSON v2 (P6)"); it now says what a user can act on.
+        // gridCodeProfile / solverProfile: not bound from a case yet (a later phase of the JSON v2 plan, P6, held); refused rather than silently ignored. D-DOC-162 (DOC-17): the message used to quote the plan's wording
+        // ("a later, gated phase of JSON v2 (P6)"); it now says what a user can act on.
         foreach (string profile in new[] { "gridCodeProfile", "solverProfile" })
             if (manifest.TryGetProperty(profile, out _))
                 problems.Add($"{shown}: /{profile}: GridSim does not yet bind a {profile} from a case (the built-in settings apply); remove it to load this case today.");
@@ -947,7 +945,7 @@ public static class V2CaseLoader
     // N234 (October 2026): P5 is open for fault sequence data only (generator subtransientXdPu / negativeSeqXPu,
     // transformer windings / r0Pu / x0Pu / neutralXPu); every other network field it covers is still to come (later
     // phases of the JSON v2 plan, P3 to P6). D-DOC-162 (DOC-17): the reasons used to quote that plan wording ("a later,
-    // Mark-gated phase of JSON v2 (P5 is open for sequence data only)", "(P3 / P4)"), which means nothing to a user;
+    // gated phase of JSON v2 (P5 is open for sequence data only)", "(P3 / P4)"), which means nothing to a user;
     // they now say what the loader reads today.
     private const string LaterNetworkPhase =
         "of the network fields v1 cannot hold, the v2 loader reads only fault sequence data so far";

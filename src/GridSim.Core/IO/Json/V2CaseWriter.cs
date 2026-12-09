@@ -14,7 +14,7 @@ namespace GridSim.Core.IO.Json;
 public sealed record V2CaseWriteResult(string ManifestPath, string NetworkPath, IReadOnlyList<string> Notes);
 
 /// <summary>
-/// N299 (October 2026, LF5; Ruling R1: Mark delegated the EE / product calls 2026-10-04): writes a <see cref="GridModel"/>
+/// N299 (October 2026, LF5): writes a <see cref="GridModel"/>
 /// as a JSON v2 case, a <c>gridsim-case/2</c> manifest plus one <c>gridsim-network/2</c> file beside it, that
 /// <see cref="V2CaseLoader"/> reads back to the same network. It is the v2 twin of <see cref="JsonCaseWriter"/> (the v1
 /// folder writer, F24) and exists so <c>gridsim convert</c> can round-trip a v2 case WITH its fault sequence data (N234:
@@ -43,8 +43,7 @@ public sealed record V2CaseWriteResult(string ManifestPath, string NetworkPath, 
 /// their shortest round-trip form, two-space indentation, "\n" line ends on every OS and a final newline. Writing the
 /// loaded-back model again gives the same bytes (pinned by tests).</para>
 ///
-/// <para><b>The asset-dynamics and protection bundles</b> (N321, LF7, October 2026; Ruling R1: Mark delegated the EE /
-/// product calls 2026-10-04). Every asset class of the model's bundles is written as a case-local template
+/// <para><b>The asset-dynamics and protection bundles</b> (N321, LF7, October 2026). Every asset class of the model's bundles is written as a case-local template
 /// <c>gridsim.local.&lt;class name&gt;@1</c> (the v1 projection's convention, which the loader reads back to the class
 /// name itself), in library order; the binding rules as the manifest's <c>bindings</c>, in rule order; each element's
 /// class (generator, line or transformer <c>DynamicsClass</c>) as its <c>template</c>; and the placed protective
@@ -1039,7 +1038,7 @@ public static partial class V2CaseWriter
         {
             if (names[i] is string own)
             {
-                // Bug hunt 2026-10-29, finding 41: the v2 schema's name needs a non-blank character, so a name of "" or
+                // Defect sweep 2026-10-29, finding 41: the v2 schema's name needs a non-blank character, so a name of "" or
                 // only blanks (which the model, the bridge and the importers allow) is refused here, naming the
                 // element, instead of being written into a case V2CaseLoader then refuses at its schema stage.
                 RequireNonBlankName(own, $"{what} {i}");

@@ -35,7 +35,7 @@ public class PhaseAngleInferedTests
     [Fact]
     public void At_returns_the_nearest_sample_at_or_before()
     {
-        // Moved 2026-10 (Q5, authorised by Mark): this test used to expect an instant 10 s BEFORE the first sample
+        // Moved 2026-10 (Q5): this test used to expect an instant 10 s BEFORE the first sample
         // to return the first sample (data from after the instant) and an instant 97 s AFTER the last sample to
         // return the last one (a stale angle), i.e. it encoded the R299 defect. The system angle advances
         // 360 degrees per second per hertz of deviation (here 36 degrees per second), so a 97 s old sample is

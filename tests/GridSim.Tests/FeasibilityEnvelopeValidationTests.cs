@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R087 (October 2026 review): the feasibility envelope's docs said VmMin &lt; VmMax was "validated at use"; nothing
+/// R087 (October 2026): the feasibility envelope's docs said VmMin &lt; VmMax was "validated at use"; nothing
 /// validated it. <see cref="FeasibilityConstraints.Validate"/> now fails loud on an empty or meaningless envelope, and
 /// the Feasible estimator calls it before solving.
 /// </summary>

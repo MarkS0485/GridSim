@@ -13,7 +13,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R062 (October 2026 review, remainder): the estimation capability that was test-only is now reachable from the CLI.
+/// R062 (October 2026, remainder): the estimation capability that was test-only is now reachable from the CLI.
 /// These tests pin the Core pieces the CLI calls - the HTI bad-data loop (<see cref="HtiBadDataEstimation"/>), the
 /// estimate-export residual reader behind <c>estimate-noise-floor</c> (<see cref="EstimateExportResiduals"/>), and the
 /// UKF / EnKF streaming engines behind <c>serve --method ukf|enkf</c> - plus source-level checks on the CLI wiring

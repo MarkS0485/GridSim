@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R145 / R146 (CF4, October 2026; ruled by main under Ruling R1): ONE per-fuel carbon table, the NESO Carbon Intensity
+/// R145 / R146 (CF4, October 2026; ruled by main under): ONE per-fuel carbon table, the NESO Carbon Intensity
 /// Regional Forecast Methodology (May 2024) Table 1 figures, direct combustion (biomass the published consumption-based
 /// figure, named), held in t CO2 / MWh with the kg CO2 / MWh form derived as 1000 x t. The MACHINE tab, the MARKET tab
 /// and carbon tracing all read it, so the same fuel has the same figure in every view.

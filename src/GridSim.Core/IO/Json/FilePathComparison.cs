@@ -1,7 +1,7 @@
 namespace GridSim.Core.IO.Json;
 
 /// <summary>
-/// Bug hunt 2026-10-29, findings 37 and 42: how the v2 case loader and validator compare two file paths. Windows file
+/// Defect sweep 2026-10-29, findings 37 and 42: how the v2 case loader and validator compare two file paths. Windows file
 /// systems are case-insensitive, so "Net.json" and "net.json" are one file there and are compared ignoring case; on
 /// Linux and the other systems they are two different files and are compared exactly. This is the rule GR-655 already
 /// applied to the "inside the case folder" test (V2CaseLoader.IsInside, CaseSession.IsInside); the duplicate-file, the

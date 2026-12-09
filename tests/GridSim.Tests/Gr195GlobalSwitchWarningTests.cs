@@ -5,7 +5,7 @@ namespace GridSim.Tests;
 
 /// <summary>
 /// GR-195: a global switch given to a verb that does not read it was accepted and silently ignored ("gridsim pf case9
-/// --once" ran pf as if --once were absent). The owner's decision is a stderr warning, not a refusal. Pinned on the pure
+/// --once" ran pf as if --once were absent). The decision is a stderr warning, not a refusal. Pinned on the pure
 /// table (src/GridSim.Cli/GlobalSwitchUse.cs, linked into this project): a non-reading verb gets one warning per switch,
 /// naming the verbs that do read it; a reading verb gets none; a verb that refuses the switch itself (or already warns)
 /// gets none from here; switches outside the table give none; the order is fixed. One process test pins the stderr line

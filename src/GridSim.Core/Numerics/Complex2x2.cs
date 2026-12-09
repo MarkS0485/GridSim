@@ -62,7 +62,7 @@ public readonly record struct Complex2x2(Complex M11, Complex M12, Complex M21, 
         // GR-450: a NaN entry has no inverse; a NaN scale or determinant fails BOTH comparisons below, so it used to pass and the
         // "inverse" came back full of NaN. Singular (null) as for every matrix that cannot be inverted.
         if (double.IsNaN(scale) || double.IsInfinity(scale)) return null;
-        // CBH-006 (bug hunt 2026-11-28): entries outside [2^-500, 2^500] make Det, scale^2 or 1/Det under- or overflow, so
+        // CBH-006 (defect sweep 2026-11-28): entries outside [2^-500, 2^500] make Det, scale^2 or 1/Det under- or overflow, so
         // 1e-170 I was "singular", 1e-155 I came back inf + i NaN and 1e155 I as the zero matrix. Such a matrix is inverted
         // at the power-of-two scale that brings its largest entry to [1, 2) (exact) and the inverse scaled back:
         // inv(M) = 2^-e inv(2^-e M). Every matrix inside the band is computed exactly as before.

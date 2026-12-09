@@ -108,14 +108,14 @@ public static class MultiDomainSwing
             for (int i = 0; i < n; i++) eMass[i] *= scale;
         }
         double eMassTot = eMass.Sum();
-        // Bug hunt 2026-10-29, finding 20 (decided, documented): with no device inertia the masses are not scaled, so
+        // Defect sweep 2026-10-29, finding 20 (decided, documented): with no device inertia the masses are not scaled, so
         // when the whole fleet carries under SwingKernel.MinInertiaMwS (1 MW.s) this kernel integrates on eSync while
         // the lumped twin integrates on the 1 MW.s floor, and "COI equals lumped to rounding" does not hold there. A
         // multi-domain fleet with less than 1 MW.s of rotating mass in total is not a physical case (the floor exists
         // only to keep the lumped swing finite), so the invariant is stated for E >= 1 MW.s and nothing is changed.
         double[] share = eMass.Select(e => e / eMassTot).ToArray();   // response allocation ~ inertia (sum = 1)
 
-        // Where each event lands (R060, October 2026 review, stream B1). DistributedInertiaModel resolves every event from
+        // Where each event lands (R060, October 2026, stream B1). DistributedInertiaModel resolves every event from
         // the model (the bus it happened at, or the domain hosting the largest single unit when the study gives none) and
         // passes the per-domain shares in. A kernel caller with no model passes none: every event then lands wholly on
         // LegacyLossDomain (the domain with the largest summed rated MVA, the pre-R060 rule, kept for such callers only).

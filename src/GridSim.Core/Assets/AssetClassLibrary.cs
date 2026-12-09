@@ -298,8 +298,7 @@ public static class AssetClassSupport
 
     /// <summary>
     /// N304 (October 2026, stream LF3) introduced this as the largest distance (Hz) a protection frequency setting could
-    /// lie from its settings nominal, either side. N318 (LF6, October 2026; ruled by main under Ruling R1, Mark delegated
-    /// the EE calls 2026-10-04) retired it from the protection rule, which is now direction-aware: see
+    /// lie from its settings nominal, either side. N318 (LF6, October 2026) retired it from the protection rule, which is now direction-aware: see
     /// <see cref="MaxFrequencySettingDistanceHz"/> and <see cref="ProtectionFrequencyProblems"/>. The constant is KEPT,
     /// value unchanged, because the <c>fit-frequency</c> trace reader in the CLI (FrequencyTraceFile.MaxOffsetFromNominalHz)
     /// still uses 5 Hz as its "this is not a 50 Hz trace" margin. That check is not a protection setting: a trace sample
@@ -308,7 +307,7 @@ public static class AssetClassSupport
     public const double MaxFrequencySettingOffsetHz = 5.0;
 
     /// <summary>
-    /// N318 (LF6, October 2026; ruled by main under Ruling R1, Mark delegated the EE calls 2026-10-04; replaces N304's
+    /// N318 (LF6, October 2026; replaces N304's
     /// symmetric 5 Hz bound): the largest distance (Hz) a protection frequency setting may lie from the nominal it is
     /// written for (<see cref="AssetParams.SettingsNominalHz"/>, absent: the GB 50 Hz), ON ITS OWN SIDE of that nominal.
     /// The rule (<see cref="ProtectionFrequencyProblems"/>) is direction-aware:
@@ -404,7 +403,7 @@ public static class AssetClassSupport
 }
 
 /// <summary>
-/// R137 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the ONE table of fall-back values for an
+/// R137 (B4, October 2026): the ONE table of fall-back values for an
 /// asset-class parameter that more than one controller reads. Before, the same authored key fell back to different
 /// values in different controllers: an absent <see cref="AssetParams.RocofTripConfirmS"/> was 0.5 s in
 /// <see cref="GridFollowingInverter"/>, 1.0 s in <see cref="GridFormingInverter"/> and 0.0 s (an instantaneous trip) in
@@ -426,7 +425,7 @@ public static class AssetParamDefaults
     public const double RocofTripConfirmS = 0.5;
 
     /// <summary>
-    /// N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the system nominal frequency (Hz) a
+    /// N297 (B4, October 2026): the system nominal frequency (Hz) a
     /// protection class's frequency settings (<see cref="AssetParams.UfTripHz"/>, <see cref="AssetParams.OfTripHz"/>,
     /// <see cref="AssetParams.LfddStageHz"/>) are written for, when the class does not say
     /// (<see cref="AssetParams.SettingsNominalHz"/>): the GB 50 Hz, the convention of every bundled class (GB data:

@@ -24,7 +24,7 @@ public sealed class TempHygieneGuardTests
         ("tests/GridSim.App.Tests/StartupLoadTests.cs", "\"gone.m\"", 1, "a missing file; never created"),
         ("tests/GridSim.App.Tests/UiSmokeTests.cs", "a.StartsWith(", 1, "an assertion about where a path lies"),
         ("tests/GridSim.Tests/BreakingChangeValidateTests.cs", "\"escape.json\"", 1, "asserts nothing was written there"),
-        ("tests/GridSim.Tests/BugHunt1101LicensingTests.cs", "\"not-shipped\"", 1, "a missing file; never created"),
+        ("tests/GridSim.Tests/Regression1101LicensingTests.cs", "\"not-shipped\"", 1, "a missing file; never created"),
         ("tests/GridSim.Tests/CrashLogTests.cs", "\"GridSim\", \"crash\"", 2, "the product's crash-log folder; the user's real crash logs live there"),
         ("tests/GridSim.Tests/Gr696GdaModeFlagTests.cs", "\"--root\",", 3, "a refused command line; nothing is written"),
         ("tests/GridSim.Tests/TestTempContainmentTests.cs", "Path.GetFullPath(Path.GetTempPath())", 2, "the containment tests name the temporary folder itself to prove it is never safe to delete"),

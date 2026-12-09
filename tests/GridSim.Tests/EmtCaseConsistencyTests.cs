@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R077 (October 2026 review): <see cref="EmtCase"/> repeats the network and timestep the engine is built with,
+/// R077 (October 2026): <see cref="EmtCase"/> repeats the network and timestep the engine is built with,
 /// and <see cref="EmtEngine.Simulate"/> used to ignore the case's network and use the case's dt only for time
 /// stamps and the post-CDA step (the companions and Bergeron delays kept the constructor dt). A second Simulate
 /// continued the old state with time restarted at zero. Now the case is checked against the engine, a second run

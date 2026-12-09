@@ -8,7 +8,7 @@ using static GridSim.Tests.Editor.EditorTestSupport;
 namespace GridSim.Tests.Editor;
 
 /// <summary>
-/// B183 (Mark, 2026-11-29): "You can use the editor without a licence, but if more than 1,500 buses GridSim itself needs
+/// B183 (2026-11-29): "You can use the editor without a licence, but if more than 1,500 buses GridSim itself needs
 /// a licence; we don't require one for a case editor." Under <see cref="CaseLicenceRule.Warn"/> (the case editor's rule)
 /// any case opens, checks and saves with no licence; a user case over the free tier's 1,500 buses gets a WARNING note
 /// in the report, never an error, and never changes the --check exit code. Under <see cref="CaseLicenceRule.Refuse"/>

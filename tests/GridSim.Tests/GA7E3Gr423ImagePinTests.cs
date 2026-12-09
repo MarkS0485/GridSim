@@ -8,7 +8,7 @@ namespace GridSim.Tests;
 /// at build time) only for the health check; the check now uses bash's built-in <c>/dev/tcp</c>, and compose runs the
 /// very same probe. These pins stop curl (or any other package install) creeping back in, and stop the Dockerfile and
 /// compose probes drifting apart. The digest pins on the FROM lines themselves are asserted by
-/// <c>BugHunt1101BuildTests</c>.
+/// <c>Regression1101BuildTests</c>.
 /// </summary>
 public class GA7E3Gr423ImagePinTests
 {

@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R020 remainder (October 2026 review, N022): the EXPERIMENTAL tab's models (the physical-law audit, reciprocity, the
+/// R020 remainder (October 2026, N022): the EXPERIMENTAL tab's models (the physical-law audit, reciprocity, the
 /// wave model, the tracing) ran on the UI thread. They now run on a thread-pool worker and only the formatting and the
 /// collection updates run where the poster runs them. The test project does not reference the desktop projects, so these
 /// read the source and fail if a later edit moves the models back onto the UI thread or lets the worker touch UI

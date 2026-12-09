@@ -29,13 +29,13 @@ namespace GridSim.Core.Dynamics.Models;
 /// </summary>
 public static partial class RmsTransientStability
 {
-    // ---- Named defaults (October 2026 review, WS13 R168). Values unchanged.
+    // ---- Named defaults (October 2026, WS13 R168). Values unchanged.
 
     /// <summary>Default integration step (s) of a single fault-and-clear <see cref="Study"/>.</summary>
     public const double StudyDefaultStepSeconds = 0.005;
 
     /// <summary>Default integration step (s) of the <see cref="CriticalClearingTimeSeconds"/> bisection.
-    /// <b>Differs from <see cref="StudyDefaultStepSeconds"/></b> (R168, left for Mark): a CCT found at the
+    /// <b>Differs from <see cref="StudyDefaultStepSeconds"/></b> (R168, left for the maintainer): a CCT found at the
     /// 2 ms step and a single study re-run at that clearing time on the 5 ms default step can disagree right at
     /// the stability boundary. Unifying them would move pinned CCTs, so both values are kept and named.</summary>
     public const double CctDefaultStepSeconds = 0.002;
@@ -134,7 +134,7 @@ public static partial class RmsTransientStability
     }
 
     /// <summary>
-    /// R061 (governor part; October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): the
+    /// R061 (governor part; October 2026, stream B3): the
     /// governors of one study, by machine slot of the prepared fleet. <see cref="BySlot"/> holds each machine's governor
     /// data (null: constant mechanical power); <see cref="MachineToSystem"/> is MBase / BaseMva per slot, the factor that
     /// turns a governor's machine-base power into the system base the swing integrates on.
@@ -344,7 +344,7 @@ public static partial class RmsTransientStability
     }
 
     /// <summary>
-    /// R238 (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the nominal frequency an
+    /// R238 (D2 nominal frequency, October 2026): the nominal frequency an
     /// RMS study integrates at. The synchronous speed ws = 2 * pi * f0 scales every rotor-angle rate, so a study of a
     /// 60 Hz system (the WSCC 9-bus, N017) run at 50 Hz swings 20 % too slowly and reports the wrong clearing time. The
     /// default used to be the GB constant <see cref="FrequencyLimits.NominalHz"/> whatever the model said, and no CLI path
@@ -510,7 +510,7 @@ public static partial class RmsTransientStability
 
     /// <summary>
     /// Critical clearing time (seconds) for a bolted three-phase fault at <paramref name="faultBusId"/> on the
-    /// subtransient model, quantised to the integration step (R106, ruling Q15). This is
+    /// subtransient model, quantised to the integration step (R106, decision Q15). This is
     /// <see cref="CriticalClearingBracket"/>'s <see cref="CctBracket.StableSeconds"/>: the LONGEST clearing time
     /// on the step grid (a whole number of <paramref name="stepSeconds"/> steps) after which the fleet still
     /// holds synchronism. When the search reached step resolution (always, with the default cap and window),
@@ -538,7 +538,7 @@ public static partial class RmsTransientStability
             onsetSeconds, slipLimitRad, exciters, scanSteps).StableSeconds;
 
     /// <summary>
-    /// The step-quantised critical-clearing bracket (R106, ruling Q15). The search runs over whole integration
+    /// The step-quantised critical-clearing bracket (R106, decision Q15). The search runs over whole integration
     /// steps m = 0 .. M, where M is the number of whole steps inside <paramref name="maxSeconds"/>; a trial
     /// with m steps clears the fault at exactly <c>m * stepSeconds</c> after onset, so the fault spans exactly m
     /// steps of the integrator. Integer bisection keeps a stable step count <c>lo</c> and an unstable one
@@ -604,7 +604,7 @@ public static partial class RmsTransientStability
         // steps * stepSeconds, the same product the integrator uses for its own step times (t = k * stepSeconds),
         // and the stage tolerance in the integrator absorbs the one-ulp rounding of onset + that product.
         // R061: each trial builds fresh governors (Run), so no trial inherits another's governor state.
-        // Bug hunt 2026-10-29, finding 24: count the trials whose converter iteration hit its cap, so the bracket says
+        // Defect sweep 2026-10-29, finding 24: count the trials whose converter iteration hit its cap, so the bracket says
         // when its verdicts rest on unsettled steps (the single Study path prints a WARNING for them; the search
         // used to carry no trace of them). The search memoises, so each step count is counted at most once.
         int unsettledTrials = 0;
@@ -624,7 +624,7 @@ public static partial class RmsTransientStability
 
 /// <summary>
 /// The step-quantised critical-clearing bracket of <see cref="RmsTransientStability.CriticalClearingBracket"/>
-/// (R106, ruling Q15) and of the classical <see cref="Distributed.ClassicalInit.CriticalClearingBracket(GridModel, PowerFlowResult, double[], int, double?, double, double, int, bool, int, double)"/> (N042,
+/// (R106, decision Q15) and of the classical <see cref="Distributed.ClassicalInit.CriticalClearingBracket(GridModel, PowerFlowResult, double[], int, double?, double, double, int, bool, int, double)"/> (N042,
 /// the same contract). Clearing after <see cref="StableSteps"/> whole integration steps keeps synchronism; clearing
 /// after <see cref="UnstableSteps"/> steps loses it (null when the whole search window survived). With the default
 /// iteration cap the two are adjacent steps, so the true boundary of the discretised model lies between them.
@@ -660,7 +660,7 @@ public sealed record CctBracket(int StableSteps, int? UnstableSteps, double Step
     /// first loss, <see cref="PocketStableSteps"/>).</summary>
     public bool NonMonotone => PocketStableSteps is not null;
 
-    /// <summary>Bug hunt 2026-10-29, finding 24: how many trials of the search had converter steps whose current
+    /// <summary>Defect sweep 2026-10-29, finding 24: how many trials of the search had converter steps whose current
     /// iteration hit its cap (<see cref="MultiMachineSubtransient.Result.ConverterIterationFailures"/>). Above 0 the
     /// bracket rests on at least one verdict judged on unsettled steps, so treat it as unconfirmed. Always 0 for the
     /// classical search, which has no converter plant.</summary>

@@ -39,7 +39,7 @@ public static class ClassicalInit
     /// (no rotor), a power-flow-only device (a slack balancer, a voltage-control unit) or a unit with no inertia
     /// (H &lt;= 0, or NaN). With <c>holdNonMachines: true</c> such a unit is held as a constant admittance at its bus.
     ///
-    /// <para>D-DOC-133 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the one classification, used by
+    /// <para>D-DOC-133 (docs-session finding): the one classification, used by
     /// <see cref="FromSolvedCase"/>, <see cref="CertainNoRotorFailure"/> and the CLI's stability screen header (which
     /// used to print every generator as a machine, held units included). The expression is exactly the one both loops
     /// here wrote out before, so the split of every case is unchanged.</para>
@@ -147,7 +147,7 @@ public static class ClassicalInit
         // R018 / N021 / N153 (October 2026): the two "no rotor to integrate" failures below (no machine at all when
         // holding non-machines, or a machine with no inertia constant) used to surface only AFTER the dense YBus and the
         // dense (n + g)^2 augmented admittance had been built and filled (1,456,645,640 B per call on gb-full), only to
-        // be thrown away. Ruling R1 (Mark delegated 2026-10-04, N153): fail BEFORE the dense build. CertainNoRotorFailure
+        // be thrown away. (N153): fail BEFORE the dense build. CertainNoRotorFailure
         // returns a message only when every step the main path takes before those throws provably succeeds, and the
         // message is exactly the one the main path would throw, so the outcome of every call is unchanged (same exception
         // type, same text); only the wasted allocation goes. This also spares the direct callers (the CLI `experimental`
@@ -284,7 +284,7 @@ public static class ClassicalInit
             int intNode = n + k;
             keep[k] = intNode;
 
-            // D-DOC-055 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the machine base comes from the
+            // D-DOC-055 (docs-session finding): the machine base comes from the
             // one shared rule, MachineBase.EffectiveMva - a positive MBase is the base, a zero or negative MBase means
             // "not given" and the system base is used (as SubtransientInit and the MATPOWER parser already did), a NaN
             // or infinite MBase is refused. Before, this line floored the divisor at 1e-6 MVA (a zero MBase made X'd on
@@ -449,7 +449,7 @@ public static class ClassicalInit
         return new FaultScreen(model, result, xdpMachineBase, holdNonMachines);
     }
 
-    // ---- Named literals (October 2026 review, R158, H hygiene stream). Each value is unchanged. ----
+    // ---- Named literals (October 2026, R158, H hygiene stream). Each value is unchanged. ----
 
     /// <summary>Transient reactance X'd (pu, machine base) assumed for a machine when the caller passes no
     /// <c>xdpMachineBase</c>: a conservative typical value; studies that rely on it say so and label the result
@@ -492,7 +492,7 @@ public static class ClassicalInit
 
     /// <summary>
     /// Critical clearing time (seconds) for a self-clearing three-phase fault at <paramref name="faultBusId"/>,
-    /// quantised to the integration step (N042, the classical twin of R106 / ruling Q15). This is
+    /// quantised to the integration step (N042, the classical twin of R106 / decision Q15). This is
     /// <see cref="CriticalClearingBracket(GridModel, PowerFlowResult, double[], int, double?, double, double, int, bool, int, double)"/>'s <see cref="CctBracket.StableSeconds"/>: the LONGEST clearing time
     /// on the step grid (a whole number of <paramref name="stepSeconds"/> steps) after which the classical fleet
     /// still holds synchronism. When the search reached step resolution (always, with the default cap and
@@ -550,7 +550,7 @@ public static class ClassicalInit
     /// holding more than int.MaxValue steps, and <paramref name="iterations"/> below 1 all throw
     /// <see cref="ArgumentOutOfRangeException"/> (before N042 a bad step or window ran a meaningless search).</para>
     ///
-    /// <para><b>Nominal frequency (R238, D2, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04).</b> The
+    /// <para><b>Nominal frequency (R238, D2, October 2026).</b> The
     /// synchronous speed ws = 2 * pi * f0 multiplies d(delta)/dt directly, so the CCT depends on f0. This used to default
     /// to a literal 50.0 whatever the model said, and neither CLI caller passed one, so a 60 Hz system (the WSCC 9-bus,
     /// N017) had its clearing time computed as if it ran at 50 Hz, while the CLI's single classical study, the small-signal
@@ -559,7 +559,7 @@ public static class ClassicalInit
     /// overrides it. For every 50 Hz model this is the same number as before, bit for bit (the same 50.0 reaches the
     /// kernel). A given or resolved f0 that is not finite and above 0 Hz throws <see cref="ArgumentOutOfRangeException"/>.</para>
     ///
-    /// <para><b>Post-clear window (N341, FB1, October 2026; Ruling R1).</b> Each trial integrates until
+    /// <para><b>Post-clear window (N341, FB1, October 2026).</b> Each trial integrates until
     /// <paramref name="postClearWindowSeconds"/> after the fault clears (default <see cref="CctPostClearWindowSeconds"/>,
     /// 5 s: the value every search always used, so omitting the argument is bit for bit the search it was). The undamped
     /// classical swing holds every swing it starts, so the verdict of a trial can depend on how many swings the window
@@ -587,7 +587,7 @@ public static class ClassicalInit
     /// then <see cref="FaultScreen.ForFault"/> (exactly FromSolvedCase) where the other overload calls FromSolvedCase, then
     /// the same search. The screen carries the model, the solved result, the reactances and the hold flag.
     ///
-    /// <para><paramref name="machineDamping"/> (N314, LF5, October 2026; Ruling R1): the damping D of each generator,
+    /// <para><paramref name="machineDamping"/> (N314, LF5, October 2026): the damping D of each generator,
     /// aligned to <c>model.Generators</c> (the convention of <c>SmallSignalAssembler.FromSolvedCase</c>), per unit on the
     /// system base in the swing <c>d omegabar / dt = (Pm - Pe - D omegabar) / 2H</c> that
     /// <see cref="ClassicalMultiMachine.Simulate"/> integrates. Each integrated machine takes its own generator's D

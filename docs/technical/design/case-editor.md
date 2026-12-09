@@ -3,7 +3,7 @@
 The case editor is a text-mode inventory manager for GridSim case files: it opens a v1 case folder or a v2 case
 manifest or network file, shows the case as a browsable hierarchy, edits values, adds, duplicates and deletes
 records, and saves them back. This note records how it is built and why. The user guide is
-[manual chapter 33](<../../manual/0033 The case editor.md>); the plan and Mark's decisions are in
+[manual chapter 33](<../../manual/0033 The case editor.md>); the plan and the decisions are in
 `review-progress/2026-10/SCHEMA-EDITOR-PLAN.md`.
 
 ## Split between Core and the app

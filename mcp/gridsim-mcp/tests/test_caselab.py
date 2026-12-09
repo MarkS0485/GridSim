@@ -124,7 +124,7 @@ def test_proposals_are_text_and_name_an_unreadable_answer():
     assert "harness could not read matpower's answer" in p and "not a verdict" in p
     assert triage.proposal("documented model difference", "powermodels", "powermodels-dcpf-taps").startswith(
         "No change proposed")
-    assert "Question for Mark" in triage.proposal("genuine disagreement", "matpower", None)
+    assert "Question for the maintainer" in triage.proposal("genuine disagreement", "matpower", None)
 
 
 def test_store_dedups_by_class_mode_tool_signature():

@@ -9,7 +9,7 @@ namespace GridSim.Tests;
 /// <summary>
 /// RC5 docker package: the command line tool gets an image of its own (Dockerfile.cli), and both images look for a
 /// licence in a read-only /licence mount through GRIDSIM_LICENCE_FILE, falling back to the free tier when nothing is
-/// there. These tests read the Dockerfiles, compose.yml and .dockerignore in the style of BugHunt1101BuildTests; they do
+/// there. These tests read the Dockerfiles, compose.yml and .dockerignore in the style of Regression1101BuildTests; they do
 /// NOT build or run an image, so that the images build and start is not shown here. The licence fallback itself is shown
 /// on the Core resolution path and through the built CLI.
 /// </summary>
@@ -26,9 +26,9 @@ public sealed class Rc5DockerTests : IDisposable
     // The licence file both images name, built from the names the code reads.
     private const string LicenceEnvLine = "ENV " + LicenceGate.FileEnvVar + "=/licence/licence" + LicenceGate.FileExtension;
 
-    // The runtime-deps image the brief pins (the runtime of SDK 10.0.404 is 10.0.15).
+    // The runtime-deps image the brief pins (the runtime of SDK 10.0.405 is 10.0.16).
     private const string RuntimeDepsFrom =
-        "FROM mcr.microsoft.com/dotnet/runtime-deps:10.0.15@sha256:e6702e45635272155c2aa35568bcbdb975595c0afa73e2656a973d0a87703282 AS runtime";
+        "FROM mcr.microsoft.com/dotnet/runtime-deps:10.0.16@sha256:b1a0b1e8116082810ca5962a25a5fbbbc5c1254562305454f6747122dbf25545 AS runtime";
 
     private static string Root()
     {

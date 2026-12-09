@@ -64,7 +64,7 @@
     <Compile Include="..\..\src\GridSim.Cli\RpcTokenFiles.cs" Link="Linked\RpcTokenFiles.cs" />
     <Compile Include="..\..\src\GridSim.Cli\RpcListenLimits.cs" Link="Linked\RpcListenLimits.cs" />
     <Compile Include="..\..\src\GridSim.Cli\CliFailures.cs" Link="Linked\CliFailures.cs" />
-    <!-- Bug hunt batch 5 (CLI-17): the WP27 result writer is pure apart from the file system. -->
+    <!-- Batch 5 (CLI-17): the WP27 result writer is pure apart from the file system. -->
     <Compile Include="..\..\src\GridSim.Cli\Wp27CliSupport.cs" Link="Linked\Wp27CliSupport.cs" />
     <!-- DOC-8 (D-DOC-072): the one output policy is pure (paths and the file system only); CliFilesTests drive it
          directly, and the shared result writer above writes through it. -->

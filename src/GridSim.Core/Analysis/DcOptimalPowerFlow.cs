@@ -40,7 +40,7 @@ namespace GridSim.Core.Analysis;
 /// </summary>
 public static class DcOptimalPowerFlow
 {
-    // ---- Named constants (October 2026 review, WS13 R154). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R154). Values unchanged.
 
     /// <summary>Stand-in Pmax (MW) for a generator with an infinite Pmax, so the LP bounds stay finite.</summary>
     public const double UnboundedPmaxMw = 1e6;
@@ -73,7 +73,7 @@ public static class DcOptimalPowerFlow
     public sealed record LineBinding(int Branch, string Name, double FlowMw, double RateMw);
 
     /// <summary>
-    /// N109 (Ruling R1, Mark delegated 2026-10-04): how far a rated line's DC flow must miss its rating, over EVERY
+    /// N109 (): how far a rated line's DC flow must miss its rating, over EVERY
     /// dispatch in the units' output ranges, before the line is called unrelievable and left out of the security LP
     /// (MW). It is ten times <see cref="BoundedSimplex.PhaseOneFeasibilityTolerance"/> (1e-7, the most total infeasibility
     /// an LP may keep and still be called feasible), so a line left out could never have been met by an LP the solver
@@ -233,7 +233,7 @@ public static class DcOptimalPowerFlow
             throw new ArgumentException(
                 $"DC-OPF: {costPerGen.Length} costs given for {g} generators; the cost vector must align to model.Generators.",
                 nameof(costPerGen));
-        CheckCosts(costPerGen);   // GPT #985
+        CheckCosts(costPerGen);   // #985
         var cost = costPerGen ?? model.Generators.Select(gen => FuelCostPerMwh(gen.Type)).ToArray();
         CheckGeneratorLimits(model);
         var pmin = model.Generators.Select(gen => gen.Pmin).ToArray();
@@ -366,7 +366,7 @@ public static class DcOptimalPowerFlow
             throw new ArgumentException(
                 $"DC-OPF: {costPerGen.Length} costs given for {g} generators; the cost vector must align to model.Generators.",
                 nameof(costPerGen));
-        CheckCosts(costPerGen);   // GPT #985
+        CheckCosts(costPerGen);   // #985
         var cost = costPerGen ?? model.Generators.Select(gen => FuelCostPerMwh(gen.Type)).ToArray();
 
         // Bus id -> island number.
@@ -530,7 +530,7 @@ public static class DcOptimalPowerFlow
     }
 
     /// <summary>
-    /// N109 (Ruling R1, Mark delegated 2026-10-04): split the rated lines into those the security LP keeps and those no
+    /// N109 (): split the rated lines into those the security LP keeps and those no
     /// dispatch can relieve. For rated line r (model branch rated[r]) the DC flow at a dispatch is
     /// f0 + sum_i a(r, i) Pg_i, with a(r, i) the PTDF sensitivity of the line to generator i's bus. Over every unit
     /// anywhere in [Pmin_i, Pmax_i] (the balance row dropped, so a superset of the LP's feasible set) its range is
@@ -763,7 +763,7 @@ public static class DcOptimalPowerFlow
             double[] flowM = FlowsFrom(model, df, meritPg);
             var over = new List<LineBinding>();
             foreach (int l in rated)
-                if (model.Branches[l].InService   // GPT #1037: an open branch carries no flow and is never reported
+                if (model.Branches[l].InService   // #1037: an open branch carries no flow and is never reported
                     && Math.Abs(flowM[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
                     over.Add(new LineBinding(l, model.Branches[l].Name ?? "", flowM[l], model.Branches[l].RateAMva));
             // R024: only an Optimal LP is a secure dispatch. An iteration-limit stall or an unbounded LP used to be
@@ -776,7 +776,7 @@ public static class DcOptimalPowerFlow
         double[] flow = FlowsFrom(model, df, pg);
         var binding = new List<LineBinding>();
         for (int l = 0; l < flow.Length; l++)
-            if (model.Branches[l].RateAMva > 0 && model.Branches[l].InService   // GPT #1037: never an open branch
+            if (model.Branches[l].RateAMva > 0 && model.Branches[l].InService   // #1037: never an open branch
                 && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
                 binding.Add(new LineBinding(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva));
         return (pg, true, binding.Count > 0, binding, LpStatus.Optimal);
@@ -788,7 +788,7 @@ public static class DcOptimalPowerFlow
     {
         var binding = new List<LineBinding>();
         for (int l = 0; l < flow.Length; l++)
-            if (model.Branches[l].RateAMva > 0 && model.Branches[l].InService   // GPT #1037: never an open branch
+            if (model.Branches[l].RateAMva > 0 && model.Branches[l].InService   // #1037: never an open branch
                 && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - BindingToleranceMw)
                 binding.Add(new LineBinding(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva));
         return binding;
@@ -831,7 +831,7 @@ public static class DcOptimalPowerFlow
         return new DcOpfPrices(buses, lines);
     }
 
-    /// <summary>GPT #985: every caller cost must be a finite number (a NaN cost used to enter the merit order and give a
+    /// <summary>#985: every caller cost must be a finite number (a NaN cost used to enter the merit order and give a
     /// feasible dispatch with a NaN total cost).</summary>
     private static void CheckCosts(double[]? costPerGen)
     {

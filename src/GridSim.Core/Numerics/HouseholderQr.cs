@@ -27,7 +27,7 @@ public static class HouseholderQr
 
         // The working copy of A is held COLUMN-major (rt[j, i] = A[i, j]). Every inner loop below walks one
         // column over rows i = k..m-1, which in the old row-major copy strode across memory by n doubles per
-        // step (case 300 with QR: 98 s, almost all cache misses). October 2026 review (R119): the transposed
+        // step (case 300 with QR: 98 s, almost all cache misses). October 2026 (R119): the transposed
         // layout makes those walks contiguous. Only the storage changed: every value is computed by the same
         // operations in the same order, so the result is bit-identical (pinned by a test against the original
         // routine).
@@ -66,7 +66,7 @@ public static class HouseholderQr
             // Householder vector v for column k over rows k..m-1.
             double norm = 0;
             for (int i = k; i < m; i++) norm += rt[k, i] * rt[k, i];
-            // CBH-002 (bug hunt 2026-11-28): the same scaled branch serves a column whose sum of squares overflows (entries
+            // CBH-002 (defect sweep 2026-11-28): the same scaled branch serves a column whose sum of squares overflows (entries
             // above about 1e154) or comes close enough that v^T v would (above HugeSumOfSquares): the plain branch then
             // formed inf / inf and returned a NaN solution for a well-conditioned problem.
             if (norm < TinySumOfSquares || !(norm <= HugeSumOfSquares))

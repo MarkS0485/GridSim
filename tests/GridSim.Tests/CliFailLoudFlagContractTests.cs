@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// WS8 (October 2026 review) CLI fail-loud parsing: R215, R216, R217, R219, R222. The test project does not reference
+/// WS8 (October 2026) CLI fail-loud parsing: R215, R216, R217, R219, R222. The test project does not reference
 /// the CLI, so like <see cref="CliExitCodeContractTests"/> these are source-level anti-drift checks over
 /// src/GridSim.Cli: they fail if a flag helper goes back to silently substituting a default.
 /// </summary>
@@ -152,7 +152,7 @@ public class CliFailLoudFlagContractTests
         string src = Program();
         Assert.DoesNotContain("MatpowerUnitNormalizer", src);
         Assert.DoesNotContain("MatpowerParser.Parse", src);
-        // Moved 2026-10 (A8, final batch; D2 N187, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (A8, final batch; D2 N187): the
         // one-place rule still holds; D2 added the frequency argument for --frequency-hz. Before -> after:
         // "MatpowerUnitNormalizer.Normalize(MatpowerParser.ParseFile(path))" ->
         // "MatpowerUnitNormalizer.Normalize(MatpowerParser.ParseFile(path, frequencyHz: frequencyHz))".

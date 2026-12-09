@@ -14,7 +14,7 @@ namespace GridSim.Core.PowerFlow;
 /// sag or rise, exactly as a real machine hitting its excitation limit. The flow is
 /// re-solved until no further switching is needed.
 ///
-/// <para><b>Bit-identical to <see cref="SparseNewtonRaphsonPowerFlow"/> on the CPU (Mark's ruling 2,
+/// <para><b>Bit-identical to <see cref="SparseNewtonRaphsonPowerFlow"/> on the CPU (the decision 2,
 /// October 2026).</b> This engine keeps its own dense admittance, injection and Jacobian assembly, but on
 /// the CPU every Newton step is solved and applied by the shared canonical routines
 /// (<see cref="NewtonShell.SolveStep"/> / <see cref="NewtonShell.ApplyStep"/>): the dense Jacobian is copied

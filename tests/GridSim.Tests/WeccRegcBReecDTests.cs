@@ -252,7 +252,7 @@ public class WeccRegcBReecDTests
         // the terminal frame of each network solution (DECISIONS D36), so that rotation leaves no error: at 3 s P is 0.846687
         // (-0.003313, a transient that converges as the step shrinks: -0.002909, -0.003313, -0.003096, -0.002998 for dt = 0.01,
         // 0.005, 0.0025, 0.00125 s) and at 15 s 0.850195. The start-of-step hold it replaced (D32) left 0.829680 (-0.0203) at 3 s.
-        // Moved 2026-12 (#445, #350): bound 0.004 -> 0.008. Proof: Mark's #350 ruling (case9 MBase = each machine's rating, the
+        // Moved 2026-12 (#445, #350): bound 0.004 -> 0.008. Proof: the #350 decision (case9 MBase = each machine's rating, the
         // published data) made the data the 0.004 bound was set on wrong. On the re-based data the network's swing is slower,
         // and the 3 s value is still a transient that converges as the step shrinks (measured on main 823b684d, P - P0):
         //   dt (s)    P(3 s) - P0   P(15 s) - P0   P(30 s) - P0

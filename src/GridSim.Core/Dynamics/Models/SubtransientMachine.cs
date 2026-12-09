@@ -47,7 +47,7 @@ public static class SubtransientMachine
     /// <c>Se(1.0) = SatAt1Pu</c> and <c>Se(1.2) = SatAt12Pu</c> - the PSS/E S(1.0), S(1.2) saturation FACTORS
     /// (dimensionless fractional extra field current over the air-gap line at 1.0 and 1.2 pu air-gap flux). The
     /// field-current increment that enters the field balance is <see cref="FieldIncrement"/> = <c>x * Se(x)</c>
-    /// (R251, ruling Q9). The fit is closed-form:
+    /// (R251, decision Q9). The fit is closed-form:
     /// <c>k = sqrt(1.2*S12/S1)</c>, <c>A = (k - 1.2)/(k - 1)</c>, <c>B = S1/(1 - A)^2</c>. A curve with
     /// <c>SatAt1Pu = 0</c> is the unsaturated machine (<c>Se == 0</c>).
     /// </summary>
@@ -75,7 +75,7 @@ public static class SubtransientMachine
             SatAt1Pu = satAt1Pu;
             SatAt12Pu = satAt12Pu;
             // DP-04: Se(1.0) = 0 with Se(1.2) > 0 is not an unsaturated machine; it used to read as one and drop the 1.2 point.
-            // DYN-02 (ruling 15): it is the curve that starts at 1.0 pu, as for the exciters: A = 1.0, and Se(1.2) = B (0.2)^2
+            // DYN-02 (decision 15): it is the curve that starts at 1.0 pu, as for the exciters: A = 1.0, and Se(1.2) = B (0.2)^2
             // / 1.2 gives B = 1.2 Se(1.2) / 0.04. Said in the DYR reader's notes.
             if (satAt1Pu == 0.0 && satAt12Pu > 0.0)
             {
@@ -100,7 +100,7 @@ public static class SubtransientMachine
 
         /// <summary>
         /// The extra field current (pu) the saturated iron needs at air-gap flux <paramref name="x"/>:
-        /// <c>x * Se(x)</c> (R251, ruling Q9, 2026-10-02).
+        /// <c>x * Se(x)</c> (R251, decision Q9, 2026-10-02).
         ///
         /// <para>Convention cited: the PSS/E GENROU / GENSAL model (Siemens PTI PSS/E Model Library) and IEEE Std
         /// 1110 (Guide for Synchronous Generator Modeling Practices) define the tabulated S(1.0), S(1.2) as
@@ -117,7 +117,7 @@ public static class SubtransientMachine
         public double FieldIncrement(double x) => x * Se(x);
 
         /// <summary>
-        /// N045 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): the GENROU saturation
+        /// N045 (October 2026, stream B3): the GENROU saturation
         /// increments on BOTH axes, driven by the magnitude of the subtransient flux.
         ///
         /// <para>PSS/E GENROU (Siemens PTI, PSS/E Model Library, GENROU block diagram; the same in PowerWorld's and
@@ -130,7 +130,7 @@ public static class SubtransientMachine
         /// <c>E'q * Se(E'q)</c> to the d-axis only: the d-axis TRANSIENT EMF in place of the subtransient flux magnitude,
         /// and nothing on the q-axis, so a loaded machine (whose air-gap flux has a large q-axis part) was under-saturated
         /// and its q-axis flux over-stated. With only a d-axis flux (open circuit: E''d = 0, E''q = E'q) the new d-axis
-        /// increment is <c>x * Se(x)</c>, exactly the R251 / Q9 convention, so that ruling stands.</para>
+        /// increment is <c>x * Se(x)</c>, exactly the R251 / Q9 convention, so that decision stands.</para>
         ///
         /// <para>Returns <c>(D, Q)</c>: <c>D = E''q * Se(|E''|)</c>, subtracted from the E'q driver;
         /// <c>Q = E''d * Se(|E''|) * qAxisRatio</c>, subtracted from the E'd driver (it opposes the q-axis flux as the
@@ -207,7 +207,7 @@ public static class SubtransientMachine
         /// <summary>
         /// Synchronous d-axis reactance Xd (pu); must be finite, &gt; 0 and at least <see cref="Xdp"/>.
         ///
-        /// <para>D-DOC-056 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): Xd and Xq were the only
+        /// <para>D-DOC-056 (docs-session finding): Xd and Xq were the only
         /// reactances not validated, although both enter the field and q-axis flux equations as <c>Xd - X'd</c> and
         /// <c>Xq - X'q</c> (and Xq the equilibrium's <c>Iq = Vinf sin(delta) / (Xq + Xe)</c>). A zero, negative or NaN
         /// Xd / Xq, or one below its transient reactance, flips the sign of the flux-decay driver and gives a machine

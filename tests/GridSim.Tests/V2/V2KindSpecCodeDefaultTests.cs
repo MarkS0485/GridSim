@@ -23,7 +23,7 @@ namespace GridSim.Tests.V2;
 ///
 /// <para><b>Where the code disagrees with itself</b> each consumer keeps its own entry; values are never merged.
 /// The disagreements are pinned in <see cref="The_inconsistency_register_is_pinned_value_for_value"/> so a silent
-/// "fix" in either direction is caught and must be ruled on by Mark.</para>
+/// "fix" in either direction is caught and must be ruled on.</para>
 /// </summary>
 public sealed class V2KindSpecCodeDefaultTests
 {
@@ -60,15 +60,15 @@ public sealed class V2KindSpecCodeDefaultTests
         // entries: gridFollowingInverter 3 (rocofGainMwsPerHz, fastSlewUp/DownMwPerSPerMw), gridFormingInverter 8
         // (synInertiaMwsPerHz and dampingMwPerHz, four consumers each), storage 1 (dcVoltageV), oltc 1 and
         // lineType 1 (thermalTauMin). The inverter dcVoltageV entries carry none: their default lives on storage.
-        // Moved 2026-10 (B4 R137, Ruling R1: Mark delegated EE calls 2026-10-04; source EREC G99 Issue 2 s.10.6.7.1 Table
+        // Moved 2026-10 (B4 R137; source EREC G99 Issue 2 s.10.6.7.1 Table
         // 10.1): 590 -> 582. ProtectionController no longer reads an absent dwell as 0 s (it refuses the class), so the
         // eight "an absent dwell reads as 0 s (local P default)" entries of protection.kind.json are gone
         // (rocofTripConfirmS, dfDtTripDwellS, ufTripDwellS, ofTripDwellS, uvTripDwellS, ovTripDwellS, overloadTripDwellS,
         // lfddDwellS).
-        // Moved 2026-10 (B4 N297, Ruling R1; source: B2's band convention, FrequencyBands): 582 -> 583. The new protection
+        // Moved 2026-10 (B4 N297; source: B2's band convention, FrequencyBands): 582 -> 583. The new protection
         // key settingsNominalHz (the nominal a class's frequency settings are written for) carries one code default,
         // AssetParamDefaults.ProtectionSettingsNominalHz = 50 Hz.
-        // Moved 2026-10 (B5 N309, Ruling R1: Mark delegated EE calls 2026-10-04; ruled by main: "add codeDefaults entries for
+        // Moved 2026-10 (B5 N309; decided: "add codeDefaults entries for
         // the new B3 kind parameters so the register is complete"; source: the constructor defaults in Tgov1, Ieeeg1,
         // HydroGovernor, SubtransientInit.MachineData and SubtransientMachine.Parameters): 583 -> 594. B3 (F23) added the
         // keys without entries although each has a code default; eleven entries, one per consumer: governor valveMaxPu x3
@@ -77,11 +77,11 @@ public sealed class V2KindSpecCodeDefaultTests
         // SubtransientMachine.Parameters.LeakageReactance, 0). The time constants, HYGOV keys and saturation points carry
         // none (required by the dynamics loader, or a null curve, which is not a number). Pinned row by row in
         // B5ConverterModelsTests.N309.
-        // Moved 2026-10 (B5 R138, Ruling R1: Mark delegated EE calls 2026-10-04; source: R138 in FULL-REVIEW-2026-10.md, one
+        // Moved 2026-10 (B5 R138; source: R138 in FULL-REVIEW-2026-10.md, one
         // PLL default for the three converter models): 594 -> 595. LinearInverterModel.ForGfl now reads the class's
         // pllDampingRatio with two fallbacks, the one PLL default (0.707) when its bandwidth is a PLL's and the critically
         // damped delay stand-in (1.0) otherwise, so gridFollowingInverter.pllDampingRatio gains one entry (the PLL branch).
-        // Moved 2026-10 (D1, final batch; B5 R138 / D2, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): 595 ->
+        // Moved 2026-10 (D1, final batch; B5 R138 / D2): 595 ->
         // 591. The kind format allows one entry per reference; B5 / D2 left repeated references, which the structure test
         // refused: gridFollowingInverter.pllBandwidthHz 3 x ConverterDefaults.PllBandwidthHz, pllDampingRatio 2 x
         // ConverterDefaults.PllDampingRatio, gridCodeProfile.nominalFrequencyHz 2 x FrequencyLimits.NominalHz. Each set is
@@ -93,7 +93,7 @@ public sealed class V2KindSpecCodeDefaultTests
         // Added 2026-11-19 (RC4, the Newton retry option): 594 -> 595. solverProfile.retryFromDcStart registers the code
         // default PowerFlowOptions.RetryFromDcStart = true, one new entry checked against the code by the per-entry test
         // above. No existing entry or value changed.
-        // Added 2026-11-20 (RC5 per-unit protection; the registry-count bump Mark pre-approved as non-core structural):
+        // Added 2026-11-20 (RC5 per-unit protection; the registry-count bump pre-approved as non-core structural):
         // 595 -> 596. The new unitProtection kind registers its one code default, unitProtection.relayNominalHz =
         // UnitProtectionSet.DefaultSettingsNominalHz (50 Hz), checked against the code by the per-entry test above. No
         // existing entry or value changed.
@@ -178,14 +178,14 @@ public sealed class V2KindSpecCodeDefaultTests
         { "load", "powerFactor", "JsonDefaults.LoadPowerFactor", 0.97 },
         { "load", "powerFactor", "GdaBuildDefaults.DemandPowerFactor", 0.98 },
         // PLL bandwidth 20 Hz (EMT) vs 5 Hz (impedance, small-signal).
-        // Moved 2026-10 (B5 R138, Ruling R1: Mark delegated EE calls 2026-10-04; source: R138 in FULL-REVIEW-2026-10.md, "use
+        // Moved 2026-10 (B5 R138; source: R138 in FULL-REVIEW-2026-10.md, "use
         // shared constants in all three models"; the 20 Hz choice and its literature are on ConverterDefaults): ruled on.
         // The three models share ConverterDefaults.PllBandwidthHz = 20 Hz, so the impedance (5 -> 20) and small-signal
         // (5 -> 20) rows are no longer a disagreement and leave the register (the guard below refuses rows of one value);
         // the EMT row stays to pin the agreed value. B5ConverterModelsTests.R138 pins all four entries at 20 Hz.
         { "gridFollowingInverter", "pllBandwidthHz", "EMT average-value converter", 20.0 },
         // PLL damping 0.707 vs 1.0 (small-signal).
-        // Moved 2026-10 (B5 R138, Ruling R1; same source): ruled on. A PLL is damped at 0.707 in every model now; the 1.0
+        // Moved 2026-10 (B5 R138; same source): ruled on. A PLL is damped at 0.707 in every model now; the 1.0
         // that remains belongs only to the small-signal stand-in for a detection delay (a delay has no overshoot), a
         // different quantity, so the two rows stay as a documented pair rather than a disagreement. Values unchanged.
         { "gridFollowingInverter", "pllDampingRatio", "ConverterDefaults.PllDampingRatio", 0.707 },
@@ -201,7 +201,7 @@ public sealed class V2KindSpecCodeDefaultTests
         { "storage", "capacityFactor", "FuelMap.CapacityFactor: storage", 0.05 },
         { "storage", "capacityFactor", "Dispatcher.DefaultCapacityFactor: pumped", 0.20 },
         // RoCoF confirm delay: grid-following 0.5 s vs grid-forming 1.0 s fallback.
-        // Moved 2026-10 (B4 R137, Ruling R1: Mark delegated EE calls 2026-10-04; source EREC G99 Issue 2 s.10.6.7.1 Table
+        // Moved 2026-10 (B4 R137; source EREC G99 Issue 2 s.10.6.7.1 Table
         // 10.1, LoM (RoCoF) time delay 0.5 s): ruled on. Both inverter kinds now fall back to the one shared
         // AssetParamDefaults.RocofTripConfirmS = 0.5 s (grid-forming 1.0 -> 0.5); a protection class must author it
         // (its old 0 s fall-back entry left protection.kind.json). The two rows stay so the agreement is pinned.
@@ -258,7 +258,7 @@ public sealed class V2KindSpecCodeDefaultTests
         Assert.Null(Resolve("instance:GridSim.Core:GridSim.Core.PowerFlow.PowerFlowOptions.EnforceQLimits", "true"));
         Assert.Null(Resolve("param:GridSim.Core:GridSim.Core.Dynamics.Models.RmsConverterParameters:.ctor:VirtualReactancePu", "0.15"));
         Assert.Null(Resolve("member:GridSim.Core:GridSim.Core.IO.Json.JsonDefaults.GeneratorType", "\"ccgt\""));
-        // Moved 2026-10 (END-PASS CF3 row 1, end pass; N345, every kind-spec literal named, Ruling R1 and Mark's go on the
+        // Moved 2026-10 (END-PASS CF3 row 1, end pass; N345, every kind-spec literal named and on the
         // end-pass moves 2026-10-11): N345 named both literals (DefaultTapStepPu, DefaultRocofTripHzPerS), so the two
         // cls.Param snippets no longer exist (observed: "the snippet occurs 0 times in src/GridSim.Core/Ass...",
         // 1.95.273-275 runs). The source: form itself still exists in the resolver, so the two rows keep testing it on the
@@ -279,8 +279,8 @@ public sealed class V2KindSpecCodeDefaultTests
         string down = Math.BitDecrement(0.0125).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         Assert.NotNull(Resolve("member:GridSim.Core:GridSim.Core.Model.Oltc.DefaultStepPu", up));
         Assert.NotNull(Resolve("member:GridSim.Core:GridSim.Core.Model.Oltc.DefaultStepPu", down));
-        // Moved 2026-10 (CF3-extra, end pass; N345 named the literal DefaultTapStepPu, main's decision under Ruling R1 and
-        // Mark's go on the end-pass moves 2026-10-11): after N345 the old snippet occurred 0 times, so this assertion
+        // Moved 2026-10 (CF3-extra, end pass; N345 named the literal DefaultTapStepPu, the decision under and
+        //): after N345 the old snippet occurred 0 times, so this assertion
         // passed vacuously (refused for "occurs 0 times", not for the one-ulp value). It now quotes the same default at its
         // named declaration, which occurs exactly once, so the one-ulp comparison runs again; no value or tolerance
         // loosened. Before -> after: snippet "cls.Param(AssetParams.TapStepPu, 0.0125)" -> "internal const double
@@ -291,7 +291,7 @@ public sealed class V2KindSpecCodeDefaultTests
 
     [Theory]
     // the wrong value, and a value that is only a substring of the literal (0.3 inside 0.35)
-    // Moved 2026-10 (END-PASS CF3 row 2, end pass; N345, every SyntheticGb network literal named, Ruling R1 and Mark's go
+    // Moved 2026-10 (END-PASS CF3 row 2, end pass; N345, every SyntheticGb network literal named and
     // on the end-pass moves 2026-10-11): the branches.Add snippet no longer exists (observed: "the snippet occurs 0 times
     // in src/GridSim..." instead of "last literal", 1.95.273-275 runs). The row's purpose (0.3 must not match 0.35)
     // still exists, so it quotes the same literal at its new named declaration, which occurs exactly once. Before ->
@@ -305,8 +305,8 @@ public sealed class V2KindSpecCodeDefaultTests
     [InlineData("source:src/GridSim.Core/NoSuchFile.cs:x = 1", "1", "not found")]
     [InlineData("source:../outside.cs:x = 1", "1", "repo-relative")]
     // the CLI is never reflected; unknown assemblies, types and members fail loud
-    // Moved 2026-10 (END-PASS CF3 row 2, end pass; N345, main's ruling that the resolver reads the built CLI, Ruling R1
-    // and Mark's go on the end-pass moves 2026-10-11): the CLI is now reflected, so the right value resolves (observed:
+    // Moved 2026-10 (END-PASS CF3 row 2, end pass; N345, the decision that the resolver reads the built CLI
+    // and): the CLI is now reflected, so the right value resolves (observed:
     // Assert.NotNull failed, value null, 1.95.273-275 runs) and "the CLI is never reflected" no longer holds. The row
     // keeps this test's purpose (a bad CLI reference is reported) with a wrong value. Before -> after: value "0.3",
     // fragment "source: form" -> value "0.31", fragment "expected 0.31 but the code holds 0.3" (observed: the same

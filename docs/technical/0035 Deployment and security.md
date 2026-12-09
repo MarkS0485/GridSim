@@ -298,7 +298,7 @@ in every app) when:
    `CORECLR_PROFILER` (`CORECLR_PROFILER`, `CORECLR_PROFILER_PATH` and its `_32`, `_64`, `_ARM64` forms),
    `CORECLR_NOTIFICATION_PROFILERS`, `DOTNET_PROFILER` or `DOTNET_NOTIFICATION_PROFILERS`. With every switch off the
    runtime loads no profiler, so a profiler path left set machine-wide by a security agent, an APM installer or IDE
-   tooling does not stop GridSim (Mark's ruling). These are how the Application Insights,
+   tooling does not stop GridSim. These are how the Application Insights,
    Datadog, New Relic, Dynatrace, AppDynamics, Elastic and OpenTelemetry agents attach to a .NET process without a code
    change. A legitimate diagnostic profiler is refused too;
 5. an environment variable configures an APM agent. Each name below is one vendor's own, so an ordinary developer

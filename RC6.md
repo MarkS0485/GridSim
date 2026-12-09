@@ -25,7 +25,7 @@ service that cuts a study-case batch into pieces, runs them on other machines an
 a proof that nothing changed; `gridsim integrity`, which checks one machine against known answers; a JSON-RPC 2.0
 level for `rpc`; a build status in every result file; an opt-in accelerator tier for N-2 and N-1-1 pair screens, with
 precision tiers B and C and AMD ROCm paths; a desktop front end for the case editor; a per-user Windows installer
-(source only); the integration, scripting and case editor guides; and the fixes of three bug hunts and of the
+(source only); the integration, scripting and case editor guides; and the fixes of three defect sweeps and of the
 decisions that followed them. It removes the WPF desktop app and the retired estate single sign-on. Every new feature
 arrives as a new verb, program, option, file or library type. Every command, flag, default and exit code that RC-5
 shipped behaves as before, except for the breaking changes B61 to B267 and the behaviour changes set out
@@ -78,8 +78,8 @@ derivation. "When" is the condition under which a run is affected; every other r
 
 | ID | What changed | Kind | Magnitude | Who is affected | Keep the old behaviour |
 |---|---|---|---|---|---|
-| B61 (2.1.175) | Bug hunt 2026-11-28 fixes: unscrambled QMC skips the Sobol origin; wrong answers at edge cases now refused or corrected | Bug fix | every unscrambled-QMC adequacy and probabilistic load-flow number changes (the point set starts at Sobol point 1, not the origin; LOLE of a reliable system was exactly 1/N); the other conditions give a correct result, a refusal or a not-met or not-converged status where they gave a wrong answer or never ended; every number of every other run is unchanged bit for bit | `probabilistic`, `dynamics-study`, `se`, `pmu-estimate`, `pf`, `dcopf`, `opf`, `uc`, `estimate`, `scuc`, `scopf`; options `--engine`. When: an unscrambled quasi-Monte Carlo probabilistic method (qmc); a beta law with a quantile below 2^-80 or shapes from about 1e5; a capacity or load-flow lattice index beyond 2^53; an adaptive cctToleranceSeconds below the spacing of doubles at the critical time; errorControl with events closer than a millionth of a segment or a segment stepped below minStepSeconds; constrained estimation with a zero-injection bus behind a branch of X about 1e-4 pu or less; a PMU estimate whose state is not finite; a fast-decoupled power flow whose magnitude step crosses zero; a DC OPF whose structured simplex drifts outside a bound; a MILP whose continuous snap breaks an equality row | Not available (bug fix) |
-| B62 (2.1.176) | Bug hunt follow-ups: edge cases that threw, failed or gave a wrong answer now give a correct result or a refusal | Bug fix | such runs, which threw, failed to converge or gave a wrong answer (another matrix's eigenvalues, NaN in every later DSE window, a first reactive tap step to 0.0125:1, an incumbent that breaks a row), give the correct result; a negative or NaN tap ratio in the sweep or the linear PMU estimator, and an invalid UKF initial variance, are refused in the library (no case file reaches them: every case loader refuses such a tap first, and no verb takes a UKF initial variance, so no exit code moves to 1); every number of every other run is unchanged bit for bit | `estimate`, `se`, `serve`, `pmu-estimate`, `pf`, `reconfig`, `uc`, `scuc`, `modal`, `modal-full`, `qv-modal`; options `--engine`; inputs `.raw`. When: constrained or feasible estimation with a zero-injection row behind a branch of X 1e-4 pu or less and a redundant measurement (the bad-data stage threw); a dynamic state estimate whose covariance inverse meets a NaN pivot or whose EKF posterior is not finite, or a UKF initial state variance that is not a finite number above 0; a negative or NaN transformer tap ratio in the backward/forward sweep or the linear PMU estimator; a PSS/E reactive-power transformer flow control (COD 2) on a branch stored with tap ratio 0; a MILP whose rejected bound snap is followed by a clamp that breaks a row; a general eigensolve of a matrix whose largest entry is outside [2^-500, 2^500], or a Decompose of a matrix whose largest entry is below 2^-20 or above 2^500 | Not available (bug fix) |
+| B61 (2.1.175) | Defect sweep 2026-11-28 fixes: unscrambled QMC skips the Sobol origin; wrong answers at edge cases now refused or corrected | Bug fix | every unscrambled-QMC adequacy and probabilistic load-flow number changes (the point set starts at Sobol point 1, not the origin; LOLE of a reliable system was exactly 1/N); the other conditions give a correct result, a refusal or a not-met or not-converged status where they gave a wrong answer or never ended; every number of every other run is unchanged bit for bit | `probabilistic`, `dynamics-study`, `se`, `pmu-estimate`, `pf`, `dcopf`, `opf`, `uc`, `estimate`, `scuc`, `scopf`; options `--engine`. When: an unscrambled quasi-Monte Carlo probabilistic method (qmc); a beta law with a quantile below 2^-80 or shapes from about 1e5; a capacity or load-flow lattice index beyond 2^53; an adaptive cctToleranceSeconds below the spacing of doubles at the critical time; errorControl with events closer than a millionth of a segment or a segment stepped below minStepSeconds; constrained estimation with a zero-injection bus behind a branch of X about 1e-4 pu or less; a PMU estimate whose state is not finite; a fast-decoupled power flow whose magnitude step crosses zero; a DC OPF whose structured simplex drifts outside a bound; a MILP whose continuous snap breaks an equality row | Not available (bug fix) |
+| B62 (2.1.176) | Defect sweep follow-ups: edge cases that threw, failed or gave a wrong answer now give a correct result or a refusal | Bug fix | such runs, which threw, failed to converge or gave a wrong answer (another matrix's eigenvalues, NaN in every later DSE window, a first reactive tap step to 0.0125:1, an incumbent that breaks a row), give the correct result; a negative or NaN tap ratio in the sweep or the linear PMU estimator, and an invalid UKF initial variance, are refused in the library (no case file reaches them: every case loader refuses such a tap first, and no verb takes a UKF initial variance, so no exit code moves to 1); every number of every other run is unchanged bit for bit | `estimate`, `se`, `serve`, `pmu-estimate`, `pf`, `reconfig`, `uc`, `scuc`, `modal`, `modal-full`, `qv-modal`; options `--engine`; inputs `.raw`. When: constrained or feasible estimation with a zero-injection row behind a branch of X 1e-4 pu or less and a redundant measurement (the bad-data stage threw); a dynamic state estimate whose covariance inverse meets a NaN pivot or whose EKF posterior is not finite, or a UKF initial state variance that is not a finite number above 0; a negative or NaN transformer tap ratio in the backward/forward sweep or the linear PMU estimator; a PSS/E reactive-power transformer flow control (COD 2) on a branch stored with tap ratio 0; a MILP whose rejected bound snap is followed by a clamp that breaks a row; a general eigensolve of a matrix whose largest entry is outside [2^-500, 2^500], or a Decompose of a matrix whose largest entry is below 2^-20 or above 2^500 | Not available (bug fix) |
 | B63 (2.1.176) | A measurement or harmonic source set stamp written with a UTC offset is held as UTC | Bug fix | the stamp is written back (estimate export, a re-saved set) as the same instant in UTC with a Z, where it was written with the host's own offset, so the bytes depended on the machine's time zone and DST; a Z or naive stamp, and every other run, is unchanged bit for bit | `estimate`, `serve`, `pmu-estimate`, `harmonics`, `harmonic-pf`. When: a gridsim-measurements or gridsim-harmonics file whose takenUtc carries a UTC offset (such as +01:00) rather than Z or no zone | Not available (bug fix) |
 | B64 (2.1.176) | 21N earth-fault distance does not measure a collapsed earth loop | Bug fix | that loop is not measured, so the line's 21N zone, direction, apparent impedance and margin come from its other loops or the other end, where they were decided by rounding noise; every loop above 1e-6 pu, and every other run, is unchanged bit for bit | `protection-check`, `protection-eval`, `protection-grade`, `fault`. When: an unbalanced earth fault (single or double line to ground) at a line-end bus whose relay sees residual current there, so a phase-to-earth loop voltage is at or below 1e-6 pu (a bolted fault at the relay point) | Not available (bug fix) |
 | B65 (2.1.176) | The stochastic result digest hashes every NaN as the canonical quiet NaN | Bug fix | the provenance sample and result digests hash each NaN as 0x7FF8000000000000, where they hashed its raw bits (0xFFF8000000000000 for .NET's NaN on x64, and a sign and payload that vary by CPU and JIT tier for an arithmetic NaN), so the digest changes for such a result and is then the same on every machine; a digest of values with no NaN is unchanged bit for bit | `probabilistic`, `reliability-network`. When: a probabilistic or network-reliability result whose digested values (samples or results) include a NaN | Not available (bug fix) |
@@ -302,7 +302,7 @@ does. Every other UNEXPLAINED or EXCEEDS-CLAIM still means "tell us".
 
 ## Changes labelled late (B223 to B267)
 
-These changes were made after B222 (2.1.176), in a third bug hunt and the decisions that followed it, on 5 and
+These changes were made after B222 (2.1.176), in a third defect sweep and the decisions that followed it, on 5 and
 6 December 2026, and were committed without a CHANGELOG entry or a breaking-change map entry. Each was made with a proof in its
 commit message, and every test changed for them is listed with its proof (see
 [Verification](#verification-of-this-release-candidate)). By the rule above every one that moves a number, an outcome
@@ -340,7 +340,7 @@ Results that move on valid input:
   global target put every island's demand on the first slack bus (a second island's slack unit now makes its own
   demand). A machine's damping read from a dynamics file is carried to the system base, D x MBase / BaseMva, as H is
   (case9's 192 MVA unit had 1.92 times too little damping). `--damping` stays on the system base.
-- **Smaller moves from the bug hunt batches.** The wave field ranks the slack by the load at the solved voltage and
+- **Smaller moves from the defect sweep batches.** The wave field ranks the slack by the load at the solved voltage and
   gives no wave to a bus the source cannot reach; the restoration reactive check reads the load at the solved voltage;
   the unbalance factor takes phases in physical order; a mixed-sign slack bus shares its output by the subtransient
   initialisation's rule; the measured-injection prior holds a measured injection at constant power; a local-time PMU
@@ -361,7 +361,7 @@ Outcomes and exit codes that move:
   another model (model identity); planning reuse also needs the stored audit and validation to match.
 - Compliance checks with too few or non-finite samples (Vctrl oscillation window, FRT envelope ending early, FFCI and
   AVR traces) are NOT EVALUATED, never a pass; small-signal consistency with neither law applicable is NotApplicable.
-- The bug hunt batches refuse malformed input by name across the Core library, the readers and the CLI (non-finite
+- The defect sweep batches refuse malformed input by name across the Core library, the readers and the CLI (non-finite
   values, undefined enumeration values, out-of-range counts, repeated keys, oversized inputs), make public collections
   read-only, and cap allocations. Every valid run computes the same bits; an input that is now refused gave a wrong
   answer, threw, or ran on a value it should not have.
@@ -474,7 +474,7 @@ is ruled out at every tier.
 
 ### Fixes
 
-The two bug hunts of 28 and 29 November 2026 (B61 to B222) and the third bug hunt of 5 and 6 December 2026, with the
+The two defect sweeps of 28 and 29 November 2026 (B61 to B222) and the third defect sweep of 5 and 6 December 2026, with the
 decisions that followed it, are the bulk of RC-6's fixes. All are in the table: the first as B61 to
 B222, the second as B223 to B267, described by subject under
 [Changes labelled late](#changes-labelled-late-b223-to-b267).
@@ -504,11 +504,11 @@ not validated against measurements from a real power system.
 
 Done so far for RC-6:
 
-- Each change was built and run with its own test classes, and the bug hunt fixes with the affected areas' slices
-  (the third bug hunt's first batch, for example, with 748 tests of the affected areas, 0 failed, Release, 0 warnings).
+- Each change was built and run with its own test classes, and the defect sweep fixes with the affected areas' slices
+  (the third defect sweep's first batch, for example, with 748 tests of the affected areas, 0 failed, Release, 0 warnings).
 - Model passports: `ModelPassportTests` (25). Compute service: every compute test class passes (96 at phase 6), and the
   Python suite passes (83).
-- On the AMD build box: full-suite runs of main while the bug hunt fixes landed (the runs and their failures are kept
+- On the AMD build box: full-suite runs of main while the defect sweep fixes landed (the runs and their failures are kept
   with the build box's logs), and two runs of the pre-RC-6 build. Box run 1 (2afdcf24) found 13 failing tests: two
   product regressions, fixed with the tests unchanged; two new tests with their own bugs, corrected with the reason
   stated; and pins expected to move, re-pinned with their proofs. Box run 2 re-pinned the rest with their proofs.
@@ -524,7 +524,7 @@ Tests that RC-5 shipped and this release changes. 53 test files were removed and
   breaking change that moves it, with its derivation; the breaking-change map tests count the map and pin its hash,
   moved procedurally for B223 to B267 (count 267, the ID lists and the new hash).
 - Changed for the case9 machine data (B215): the case9 dynamics, CCT, inertia, mode and digest pins, measured on the
-  box, with the ruling that made the old data wrong.
+  box, with the decision that made the old data wrong.
 - Changed for the late changes (B223 to B267), each proven wrong in its commit: `GbReferenceCrossCheckTests` (a dispatch
   that left a unit outside [Pmin, Pmax]), `Rc5Wp14OpfScopfTests` T3 (the held units' Pfix rows),
   `Rc5Wp17BitIdentityTests` and `R407CliProcessTests` (no pair graded, exit 3), the QSTS digest pins

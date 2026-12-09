@@ -183,7 +183,7 @@ changes the horizon or skips the check.
 **Rationale for 169 hours.** The guard is a defence, and the width serves two purposes that the class remarks record:
 
 1. Defence in depth against forward inference. A state at least a week old cannot be mistaken for, or repurposed as, a
-   nowcast under any publication-lag or clock-skew argument. The owner's decision of 2026-07-14 records that every source
+   nowcast under any publication-lag or clock-skew argument. The decision of 2026-07-14 records that every source
    the project consumes has fully published well inside a week, so the margin no longer compares with the lag of the
    slowest feed. This chapter measures no feed lag.
 2. A reduced operational constraint space. A week-lagged state carries no operationally actionable information: unit

@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace GridSim.Core.IO.Json.CaseEditing;
 
-/// <summary>The three kinds of case the editor opens (Mark's decision D4: both v1 folders and v2 documents).</summary>
+/// <summary>The three kinds of case the editor opens (decision D4: both v1 folders and v2 documents).</summary>
 internal enum CaseFormat
 {
     /// <summary>A v1 case folder: the eleven JSON files JsonGridLoader reads (see <see cref="CaseFileSpec.V1Files"/>).</summary>

@@ -70,7 +70,7 @@ public class GdaBuildTests : IDisposable
         Branch tx = r.Model.Branches.Single(b => b.IsTransformer);
         // Moved 2026-10 (END-PASS CF3 row 4, end pass; N252, NGED transformer impedances proven percent on 100 MVA from
         // NGED's own LTDS Table 4 Thevenin impedance at Banbury Road (proof on LtdsDataset.TransformerPercentOn100Mva),
-        // Ruling R1 and Mark's go on the end-pass moves 2026-10-11): this fixture is an NGED lake, which is now read as
+        //): this fixture is an NGED lake, which is now read as
         // NGED publishes it; the old "50 ohm referred to 132 kV" reading was the defect N252 fixed. The test name keeps
         // the old wording so existing references resolve; the GSP-referred ohmic reading of a caller-built dataset is
         // still pinned by Cf3OpenCodeFindingsTests.N252_a_caller_built_dataset_keeps_the_old_reading_unless_it_says_otherwise.

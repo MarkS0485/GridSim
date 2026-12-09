@@ -13,7 +13,7 @@ namespace GridSim.Core.PowerFlow;
 /// singular). Memory is O(nnz), which is what lets the full node-level GDA replica  -  tens
 /// of thousands of buses  -  reach steady state, where the dense O(n^2)-memory path cannot.
 ///
-/// On the CPU it is BIT-IDENTICAL to the dense engine on every case (Mark's ruling 2,
+/// On the CPU it is BIT-IDENTICAL to the dense engine on every case (the decision 2,
 /// October 2026): both run the one canonical step in <see cref="NewtonShell.SolveStep"/> /
 /// <see cref="NewtonShell.ApplyStep"/>, and differ only in exact assembly arithmetic.
 /// <c>DenseSparseParityTests</c> pins it.

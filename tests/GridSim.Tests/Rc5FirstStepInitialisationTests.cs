@@ -24,7 +24,7 @@ namespace GridSim.Tests;
 /// The check is exact: the network in force at the first step is the base network object or it is not. Models that read
 /// only states at t = 0 (rotor speed) or set every state at initialisation run as before. A run with no disturbance at
 /// t = 0 never reaches the throw, so its numbers are unchanged. Case data: WSCC 9-bus with the GENROU fixture, as
-/// <see cref="Rc5Wp19ReviewFixTests"/>.
+/// <see cref="Rc5Wp19FixTests"/>.
 /// </summary>
 public sealed class Rc5FirstStepInitialisationTests
 {
@@ -40,7 +40,7 @@ public sealed class Rc5FirstStepInitialisationTests
         return (model, pf, model.Generators.Select((g, k) => set.For(k)!.Data).ToList());
     }
 
-    // IEEEX1 with TR = 0 sets its state at initialisation (Rc5Wp19ReviewFixTests): the base for the stabiliser cases.
+    // IEEEX1 with TR = 0 sets its state at initialisation (Rc5Wp19FixTests): the base for the stabiliser cases.
     private static Exdc2 Ieeex1(double tr = 0.0) => Exdc2.Ieeex1(tr, 300.0, 0.01, 0.0, 0.0, 4.95, -4.95, 1.0, 1.33, 0.0675, 0.6, 2.29, 0.117, 3.05, 0.279);
 
     private static Ieeest MakeIeeest(int ics) => new(ics, 0.05, 0.0, 0.0, 0.2, 0.05, 0.3, 0.1, 1.5, 2.0, 10.0, 1.0, -1.0, 0.0, 0.0);

@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N049 (October 2026, best-judgement ruling): <see cref="Iec60909.PartialThreePhase"/>'s fleet breaking current uses
+/// N049 (October 2026, best-judgement decision): <see cref="Iec60909.PartialThreePhase"/>'s fleet breaking current uses
 /// the same IEC 60909-0:2016 meshed-network (multiple-fed) formula as <see cref="Iec60909.ThreePhase"/> (which gained
 /// it in 1.95.094, R095). The two now agree bit for bit; before, the partial total was the single-fed sum of the
 /// per-machine mu_i * Ik''_i.
@@ -16,7 +16,7 @@ public class Iec60909PartialAgreementTests
     // WSCC-9, objective max, minimum time delay 0.10 s: the partial total before N049 (the single-fed sum) and after
     // (ThreePhase's Ib, unchanged by N049).
     //
-    // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the fault network is now the sparse engine at every size
+    // Moved 2026-10 (N233, the determinism rule): the fault network is now the sparse engine at every size
     // (it was the dense complex LU up to 1,500 buses), so case9's Zbus entries moved in their last bits and with them
     // these values. Before -> after, exactly as measured (normal mode, 1.95.207 base vs the DOC-16 branch):
     //   bus 2 single-fed sum 2.042454708094612 -> 2.0424547080946116 (Ib 2.0413041587855694 unchanged);
@@ -27,7 +27,7 @@ public class Iec60909PartialAgreementTests
     // The single-fed sums of buses 4, 5, 6 and 9 were not reached by the run that measured these (the Ib assertion came
     // first and failed); they are left as they were and are to be confirmed at the next batch run (DOC-16 notes).
     [Theory]
-    // Moved 2026-10 (A5, final batch; DOC-16 N233, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): with one sparse
+    // Moved 2026-10 (A5, final batch; DOC-16 N233): with one sparse
     // fault-network engine the single-fed sum (before) moves by one ulp at buses 5, 6 and 9 (bus 4 does not move), as
     // DOC-16 left to confirm. Before -> after: bus 5 1.4690796589338537 -> 1.4690796589338535; bus 6 1.708607252464341
     // -> 1.7086072524643408; bus 9 1.5455388627348547 -> 1.5455388627348545. The after values are unchanged.

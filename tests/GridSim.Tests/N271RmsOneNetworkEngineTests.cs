@@ -10,8 +10,7 @@ using Xunit.Abstractions;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N271 (October 2026; ruled by main under Mark's determinism rule 2026-10-04, Ruling R1: Mark delegated EE calls
-/// 2026-10-04): the RMS subtransient initialisation had two network engines, a dense Kron-reduced admittance for cases up
+/// N271 (October 2026, the determinism rule): the RMS subtransient initialisation had two network engines, a dense Kron-reduced admittance for cases up
 /// to 1,500 buses and the sparse full network above, which are the same linear model but not the same bits. It now has
 /// one, the sparse full network, at every size (as the fault network since N233); the dense Kron path survives only as a
 /// test oracle under <see cref="SubtransientInit.DenseKronReferenceScope"/>, which production cannot open. These tests

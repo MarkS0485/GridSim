@@ -125,7 +125,7 @@ public sealed class BackwardForwardSweep : IPowerFlowSolver
         }
         foreach (Generator g in model.Generators)
         {
-            // Bug hunt 2026-10-29, finding 9: a unit on a bus the model does not have is refused by name, as both Newton
+            // Defect sweep 2026-10-29, finding 9: a unit on a bus the model does not have is refused by name, as both Newton
             // engines refuse it (their bus lookup throws). It used to be skipped, so the sweep solved a different dispatch
             // and said nothing. Only reachable on a model that skipped GridModel.Validate.
             if (!index.TryGetValue(g.Bus, out int gi))

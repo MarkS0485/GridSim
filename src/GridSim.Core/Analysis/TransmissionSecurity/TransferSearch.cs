@@ -128,7 +128,7 @@ public static class TransferSearch
             if (t.Evaluation.Class == TransferClass.Feasible) lo = t;
             else { hi = t; break; }
         }
-        // GPT #613: an Unknown point stops the walk without bounding it, so the coarse points above it were not
+        // #613: an Unknown point stops the walk without bounding it, so the coarse points above it were not
         // evaluated and are counted; above a Violation the probes take over and are counted on their own.
         int coarseUnevaluated = hi is null || hi.Evaluation.Class == TransferClass.Unknown ? K - coarseEvaluated : 0;
 

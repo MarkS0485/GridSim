@@ -33,7 +33,7 @@ public sealed record SimFrame(
 /// by a random ambient imbalance each tick plus any unit-trip deficit (which secondary restoration decays); the
 /// tick-to-tick change in demand does not drive it (re-dispatch meets demand on every tick).
 ///
-/// <para>N273 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the swing runs at the
+/// <para>N273 (October 2026, stream B2): the swing runs at the
 /// model's own nominal frequency (<see cref="GridModel.FrequencyHz"/>), and the bands the shells grade the frequency
 /// against are <see cref="Bands"/>, the GB bands about that nominal (<see cref="FrequencyBands.ForNominal"/>). Before, the
 /// live loop ran every case at the GB 50 Hz, so the WSCC 9-bus case (60 Hz since D2) was integrated at the wrong speed
@@ -138,7 +138,7 @@ public sealed class LiveSim
         if (dynamicsConfig is { EnableAssetDynamics: true } && HasAuthoredBundle(baseModel))
         {
             var fleet = Assets.AssetDynamicsFleet.Build(baseModel, dynamicsConfig.NominalHz);
-            // R044 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the fleet's trips and its
+            // R044 (October 2026, stream B2): the fleet's trips and its
             // protection sheds are restored by secondary redispatch over the same SecondaryTauS as a manual trip. Before,
             // only _tripDeficitMw decayed: an asset trip stayed in the swing for good (the fleet's cumulative deficit is
             // subtracted every sub-step and the swing has no integral term) and an LFDD shed stayed applied, so after one
@@ -195,7 +195,7 @@ public sealed class LiveSim
 
     /// <summary>
     /// Per-bus solved voltage (p.u.), for U/O-voltage protections and LVRT stages.
-    /// <para>Bug hunt 2026-11-01 (#194): a bus absent from the solve result (or past the end of its voltages) used to
+    /// <para>Defect sweep 2026-11-01 (#194): a bus absent from the solve result (or past the end of its voltages) used to
     /// read 1.0 pu, the made-up value D-DOC-038 / GR-625 replaced with "not known" everywhere else. Absent buses are
     /// real: when a recloser opens and an island has no source, IslandPartition drops its buses from the solve
     /// (IslandReport.BlackedOutBuses), so an under-voltage or LVRT stage there read a healthy 1.0 pu. Such a bus now
@@ -438,7 +438,7 @@ public sealed class LiveSim
             double factor = LoadProfile.DailyFactor(hour);
             m = GridScenario.AtLoad(_base, factor);
         }
-        // R043 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the authored fleet was built once
+        // R043 (October 2026, stream B2): the authored fleet was built once
         // from the base model, so a Loss-of-Mains trip booked the BASE dispatch while this tick runs the load-scaled one
         // (at 04:00, factor 0.6, a trip removed 1.67 times what the unit was producing, and AssetTrippedMw showed the same
         // overstatement). Every bound unit now books the output its generator is dispatched to on this tick. Before any
@@ -480,7 +480,7 @@ public sealed class LiveSim
         {
             // Everything reclosed: the blacked-out load (net of any generation in the dead island) comes back, which is
             // a NEW step of -netBlackout MW, applied in full. D-DOC-080 (docs-session finding, ruled 2026-10-05 by
-            // best judgement under Mark's delegation of EE calls; no code or number changed): the finding read this as
+            // best judgement of EE calls; no code or number changed): the finding read this as
             // "undo the blackout" and called the result a residual of the wrong sign, because the +netBlackout added at
             // the outage has meanwhile decayed by secondary restoration while the full value is subtracted here. That
             // is the intended physics, not an arithmetic slip. _tripDeficitMw is a superposition of step imbalances,

@@ -245,7 +245,7 @@ public sealed class Rc5DynamicsReplayTests : IDisposable
         // SEC-27 (2.1.156): a re-run never loads code, so a plug-in job is CANNOT-REPLAY by the replay policy whatever the
         // assembly's state: untouched, replaced or gone, and no re-run starts (no replay exit). The pins used to read IDENTICAL
         // for the untouched assembly and "plug-in assembly changed / missing" for the others, because plug-in jobs were
-        // re-runnable; ruling 4 of the 2026-11-25 bug hunt makes them never re-runnable (a journal line or an imported result
+        // re-runnable; decision 4 of the 2026-11-25 defect sweep makes them never re-runnable (a journal line or an imported result
         // file could carry the plug-in configuration and its assembly with it).
         const string Never = ": CANNOT-REPLAY: not replayable: --model-plugins loads plug-in code, and a re-run never loads code";
         string sameReport = P("same.json");

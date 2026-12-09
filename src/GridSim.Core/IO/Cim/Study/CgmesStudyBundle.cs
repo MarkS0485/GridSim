@@ -86,7 +86,7 @@ public static class CgmesBundleInspector
     public static readonly IReadOnlyList<string> ProfileTypes = ["EQ", "TP", "SSH", "SV", "EQ_BD", "TP_BD", "DY", "DL", "GL"];
 
     /// <summary>The types passed to the CIM importer. DL and GL carry no conducting equipment and are only digested.</summary>
-    // GPT #664: a frozen set, so a caller cannot cast it back to a HashSet and change which profiles are imported.
+    // #664: a frozen set, so a caller cannot cast it back to a HashSet and change which profiles are imported.
     public static readonly IReadOnlySet<string> ImportedTypes = System.Collections.Frozen.FrozenSet.ToFrozenSet(
         new[] { "EQ", "TP", "SSH", "SV", "EQ_BD", "TP_BD", "DY" }, StringComparer.Ordinal);
 

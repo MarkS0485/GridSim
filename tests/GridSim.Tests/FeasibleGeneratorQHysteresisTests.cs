@@ -60,7 +60,7 @@ public class FeasibleGeneratorQHysteresisTests
         Assert.Equal(EstimationStatus.Converged, est.Status);
         Assert.Equal(8, est.Iterations);
         Assert.Empty(est.Removed);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): truth solve,
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): truth solve,
         // noise and measurement functions on GridSim's deterministic fdlibm maths. Before -> after: 877.8811650453016 -> 877.881165045295.
         Assert.Equal(877.88116504528, est.ObjectiveJ);
     }
@@ -95,7 +95,7 @@ public class FeasibleGeneratorQHysteresisTests
 
         EstimationResult wls = new WlsStateEstimator().Estimate(m, set, new EstimationOptions { Method = EstimationMethod.Wls });
         double cap = MaxAngleDiffRad(wls) * 0.7;
-        // Test changed 2026-10-19: 1.95.299 (Mark's ruling 2026-10-15, GR-066/383/418) solves the plain WLS estimate this
+        // Test changed 2026-10-19: 1.95.299 (the decision 2026-10-15, GR-066/383/418) solves the plain WLS estimate this
         // cap is taken from through the canonical sparse step, not the dense LU; its changelog says small-case WLS pins
         // move in their last bits. Before -> after: 0.10719284702809638 -> 0.10719284702809641 (2 ulps, 2026-10-19 run).
         Assert.Equal(0.10719284702809638, cap);
@@ -108,10 +108,10 @@ public class FeasibleGeneratorQHysteresisTests
         // Before N043: MaxIterations, 30 iterations, J 4401.644730223793 (max difference 0.10719284702809635).
         Assert.Equal(EstimationStatus.Converged, fea.Status);
         Assert.Equal(68, fea.Iterations);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): truth solve,
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): truth solve,
         // noise and measurement functions on GridSim's deterministic fdlibm maths. Before -> after: 72.38263564898884 -> 72.38263564899046.
         // Test changed 2026-10-19 (re-pin, first run since 1.95.299): plain WLS now runs the canonical sparse step at every
-        // size (the 2026-10-15 ruling), which moved the angle cap above by 2 ulps; 68 constrained iterations carry that to
+        // size (the 2026-10-15 decision), which moved the angle cap above by 2 ulps; 68 constrained iterations carry that to
         // J = 72.382635648986437 (was 72.382635648990458: 4.0e-12 absolute, about 283 ulps). The iteration count is unchanged.
         Assert.Equal(72.382635648990458, fea.ObjectiveJ);
         // Test changed 2026-10-19: the estimator holds the cap on its radian angles, but this test reads VaDeg (radians

@@ -31,7 +31,7 @@ public class DistributedReductionTests
     public void Reduction_limit_config_is_identical_to_the_lumped_model()
     {
         var grid = IeeeCases.Case9();
-        // Moved 2026-10 (B1 N275, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 notes O4, RoCoF = f0 * deltaP / 2E):
+        // Moved 2026-10 (B1 N275; source: D2 notes O4, RoCoF = f0 * deltaP / 2E):
         // the distributed model is a model-based entry point and now refuses a config whose nominal is not the model's, so
         // both sides run case9 at its own 60 Hz (N017). Before: both at the config default 50 Hz. After: both at
         // grid.FrequencyHz. The assertion (the degenerate distributed model IS the lumped model, bit for bit) is unchanged.
@@ -53,7 +53,7 @@ public class DistributedReductionTests
     public void Single_domain_case_reduces_naturally_without_forcing()
     {
         var grid = IeeeCases.Case9();
-        // Moved 2026-10 (B1 N275, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 notes O4, RoCoF = f0 * deltaP / 2E):
+        // Moved 2026-10 (B1 N275; source: D2 notes O4, RoCoF = f0 * deltaP / 2E):
         // the distributed model is a model-based entry point and now refuses a config whose nominal is not the model's, so
         // both sides run case9 at its own 60 Hz (N017). Before: both at the config default 50 Hz. After: both at
         // grid.FrequencyHz. The assertion (the degenerate distributed model IS the lumped model, bit for bit) is unchanged.

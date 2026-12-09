@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// F27 (Ruling R1, 2026-10-04): licence keys are bound to the GridSim major version they were issued for, because
+/// F27 (2026-10-04): licence keys are bound to the GridSim major version they were issued for, because
 /// LICENSE.md section 1 sells a licence per major version. A key carries its major version inside the signed payload
 /// (schema v2); a 1.x key works on every 1.x build and is refused on 2.x with a message naming both; legacy v1 keys
 /// (issued before the binding) read as 1.x, so existing keys keep working on the current line. Covered here: issue,

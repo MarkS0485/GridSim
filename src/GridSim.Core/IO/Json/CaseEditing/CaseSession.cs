@@ -284,7 +284,7 @@ internal sealed class CaseSession
     public const string OverlayRecordsPointer = "/records";
 
     /// <summary>
-    /// Open a v2 document (Mark's decision D4): a case manifest (gridsim-case/2, normally *.case.json) with every
+    /// Open a v2 document (decision D4): a case manifest (gridsim-case/2, normally *.case.json) with every
     /// network file it lists, or a single network file (gridsim-network/2). The kind is taken from the file name
     /// (*.case.json, *.network.json) or, failing that, from the document's "schema" member. Every listed network file
     /// must lie inside the manifest's folder (fact 9: the schema's path pattern accepts "..", the editor refuses it)
@@ -329,7 +329,7 @@ internal sealed class CaseSession
                         throw new InvalidDataException($"{Path.GetFileName(full)}: network file '{rel}' lies outside the case folder; the editor refuses to open or write files outside it.");
                     if (!seen.Add(path))
                         throw new InvalidDataException($"{Path.GetFileName(full)}: network file '{rel}' is listed twice.");
-                    // Bug hunt 2026-10-29, finding 36: the editor names a document by its file name (Doc(fileName), the
+                    // Defect sweep 2026-10-29, finding 36: the editor names a document by its file name (Doc(fileName), the
                     // error lists, RecordRead.Describe), so two network files with one file name in different subfolders
                     // would be confused in every message and lookup. Refused, as the asset-overlay branch below refuses it.
                     string netName = Path.GetFileName(path);

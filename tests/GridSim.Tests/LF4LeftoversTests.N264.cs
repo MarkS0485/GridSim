@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N264 (LF4; Ruling R1: Mark delegated EE calls 2026-10-04, and Mark's determinism rule). The ensemble Kalman filter
+/// N264 (LF4, and the determinism rule). The ensemble Kalman filter
 /// used one random stream for the whole run, and draws taken by a step that then failed could not be given back, so every
 /// later window depended on whether an earlier window had failed. Each window now draws from its own stream, derived from
 /// (seed, number of committed windows) by <see cref="EnsembleKalmanStateEstimator.WindowSeed"/>; a failed step commits

@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "pss",
   "title": "Power system stabiliser",
-  "description": "Power-system stabiliser: PSS1A on the speed signal, IEEEST, or the dual-input PSS2A / PSS2B (speed and electrical power). Dynamics wiring: Mark-gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired).",
+  "description": "Power-system stabiliser: PSS1A on the speed signal, IEEEST, or the dual-input PSS2A / PSS2B (speed and electrical power). Dynamics wiring: gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired).",
   "params": {
     "model": {
       "type": "enum",

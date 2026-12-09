@@ -28,7 +28,7 @@ public static class ControlBlocks
     internal const double InstantThresholdSeconds = 1e-12;
 
     /// <summary>
-    /// R252 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): the fail-loud gate every
+    /// R252 (October 2026, stream B3): the fail-loud gate every
     /// standard model's <c>Initialize</c> runs before it pre-loads a limited block. A model documents that
     /// <c>Initialize(x)</c> makes <c>x</c> an EXACT equilibrium. The limited blocks (<see cref="FirstOrderLag"/>,
     /// <see cref="Integrator"/>) clamp their preset state to their limits, while the blocks downstream of them are

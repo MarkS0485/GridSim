@@ -133,7 +133,7 @@ public static class ImpedanceStabilityScan
                 throw new ArgumentException($"ImpedanceStabilityOptions SCR sweep [{Inv(opt.ScrMin)}, {Inv(opt.ScrMax)}] must be finite, above 0 and in order.", nameof(opt));
         }
 
-        // R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): a real-network
+        // R196 remainder (D2 nominal frequency, October 2026): a real-network
         // scan evaluates the model's branch reactances (given at the model's nominal frequency) at f / f0, so f0 must BE the
         // model's frequency. The options default to the GB 50 Hz, which silently mis-scaled every reactance of a 60 Hz model
         // by 5/6 when a caller forgot to pass it. Fail loud on a mismatch (the CLI passes model.FrequencyHz; every test and
@@ -181,7 +181,7 @@ public static class ImpedanceStabilityScan
         if (!opt.UseCanonicalThevenin && realModel is null)
             throw new ArgumentNullException(nameof(realModel),
                 "UseCanonicalThevenin is false, so the real network model is required for the driving-point solve.");
-        // The SISO grid impedance in the SAME frame as the converter admittance (bug hunt 2026-10-29, finding 14).
+        // The SISO grid impedance in the SAME frame as the converter admittance (defect sweep 2026-10-29, finding 14).
         //
         // The converter's Y_pp(w) = 1/2[(Y_dd + Y_qq) + j(Y_qd - Y_dq)] is the modified-sequence reduction of its dq
         // admittance at dq perturbation frequency w. The grid impedance it is paired with must be the SAME reduction of

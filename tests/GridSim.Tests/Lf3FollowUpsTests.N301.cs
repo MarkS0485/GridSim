@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N301 (LF3; ruled by main under Ruling R1): RP1 is a NESO GB 50 Hz product page. Both shells hide it, with the same
+/// N301 (LF3; ruled by main under): RP1 is a NESO GB 50 Hz product page. Both shells hide it, with the same
 /// one-line reason, on a case whose nominal is not 50 Hz; the GB computation itself is unchanged.
 /// </summary>
 public sealed partial class Lf3FollowUpsTests

@@ -17,7 +17,7 @@ namespace GridSim.Core.Storage;
 /// </summary>
 public sealed class AgeingModel
 {
-    // ---- Named constants (October 2026 review, WS13 R197). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R197). Values unchanged.
 
     /// <summary>Capacity fade that defines end of life: 20 % (the "80" in N80, cycles to 80 % capacity). One
     /// equivalent full cycle costs <c>EndOfLifeFade / N80</c> of fade at reference conditions.</summary>
@@ -68,7 +68,7 @@ public sealed class AgeingModel
     public AgeingParameters Parameters => _p;
 
     /// <summary>
-    /// R231 (October 2026 review, stream B2): a copy carrying the same parameters and the same accumulated fade, so a pack
+    /// R231 (October 2026, stream B2): a copy carrying the same parameters and the same accumulated fade, so a pack
     /// snapshot taken with ageing keeps it (<see cref="PackModel.Clone(bool)"/>).
     /// </summary>
     public AgeingModel Copy() => new(_p) { CalendarFade = CalendarFade, CycleFade = CycleFade };

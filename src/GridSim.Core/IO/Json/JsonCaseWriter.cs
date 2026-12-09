@@ -24,7 +24,7 @@ namespace GridSim.Core.IO.Json;
 public static class JsonCaseWriter
 {
     /// <summary>The files this writer creates (it refuses a folder that already holds any of them).</summary>
-    // GPT #676: a read-only wrapper, so a caller cannot cast it back to the array and drop a file from the no-overwrite check.
+    // #676: a read-only wrapper, so a caller cannot cast it back to the array and drop a file from the no-overwrite check.
     public static readonly IReadOnlyList<string> CaseFiles = Array.AsReadOnly(new[]
     {
         "system.json", "buses.json", "generation.json", "demand.json", "transmission.json", "onloadtapchanger.json", "boundaries.json",

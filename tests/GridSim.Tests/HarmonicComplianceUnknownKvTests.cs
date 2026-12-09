@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R265 (October 2026 review): a bus with no usable base kV (0, negative, non-finite or missing) fell into the
+/// R265 (October 2026): a bus with no usable base kV (0, negative, non-finite or missing) fell into the
 /// IEEE 519 "&lt;= 1 kV" row - the MOST lenient tier (8% THD, 5% IHD) - so an imported 400 kV bus with BaseKv = 0
 /// passed at 4% THD instead of failing its 1.5% limit. It is now judged at the strictest tier and never
 /// certified, in both the IEEE 519 and the G5/5 verdicts, and flagged.
@@ -73,7 +73,7 @@ public class HarmonicComplianceUnknownKvTests
 
         (GridModel mu, HarmonicPenetrationResult pu) = OneBus(0.0, 0.0001);
         (double levelU, bool okU) = HarmonicCompliance.G55Verdict(Assert.Single(HarmonicCompliance.AssessIeee519(mu, pu)));
-        // Moved 2026-10 (G02, authorised by Mark's 2026-10-02 best-judgement ruling; source ENA EREC G5 Issue 5 (2020),
+        // Moved 2026-10 (G02 2026-10-02 best-judgement decision; source ENA EREC G5 Issue 5 (2020),
         // docs/reference S139, Table 1 p.21): the strictest headline THD planning level is 3% (the 66-230 kV and the
         // above-230 kV rows), not the unsourced 2.0% the old table gave 275/400 kV. Before: 2.0; after: 3.0.
         Assert.Equal(3.0, levelU);             // the strictest headline level (G5 Issue 5 Table 1, V > 66 kV)

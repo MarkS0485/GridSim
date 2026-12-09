@@ -53,7 +53,7 @@ public sealed partial class HHygieneTests
     public void R159_distributed_kernel_uses_the_shared_governor_target()
     {
         string src = CoreSrc("Dynamics", "Distributed", "MultiDomainSwing.cs");
-        // Moved 2026-10 (B1 R080, Ruling R1: Mark delegated EE calls 2026-10-04; source: the R080 finding, one shared
+        // Moved 2026-10 (B1 R080; source: the R080 finding, one shared
         // responder update for the whole swing family): MultiDomainSwing no longer computes the governor itself; it calls
         // the one swing kernel (SwingResponders.Advance at the COI deviation), whose single governor line is
         // SwingKernel.GovernorTarget. Before: this file had to contain "SwingKernel.GovernorTarget(dfCoi, f0, cfg.DroopPu,

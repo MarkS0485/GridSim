@@ -227,7 +227,7 @@ public static class BridgeProtocol
                 bb.Direction is 1 or -1
                     ? bb.Direction
                     : throw new InvalidDataException($"Boundary '{bd.Name}': branch '{bb.Branch}' has direction {bb.Direction}; it must be 1 or -1."))).ToList()))
-            // Bug hunt 2026-10-29, finding 39: a boundary with an empty branch list is kept, as JsonGridLoader keeps it,
+            // Defect sweep 2026-10-29, finding 39: a boundary with an empty branch list is kept, as JsonGridLoader keeps it,
             // GridModel.Validate accepts it and SolveExport writes it. It used to be dropped here, so the documented
             // field-for-field solve-export round trip lost boundaries and model.Boundaries.Count changed on import.
             .ToList();
@@ -432,9 +432,9 @@ public static class BridgeProtocol
             // and the GDA bridge server as shipped never writes the flag into it (it streams only buses and line
             // flows), so refusing or negating an absent flag would blank or mislabel every live frame. The weak
             // point is therefore on the server: any server path that could stream a state that did not converge must
-            // write "converged": false into the result block, and this reader will show it as such. Bug hunt
+            // write "converged": false into the result block, and this reader will show it as such. Defect sweep
             // 2026-10-29 finding 38; the server-side gap is recorded with the GDA bridge.
-            // Bug hunt FB38 S2 (bug store #100): the vouch is now limited to what the reader can check. An absent flag
+            // Defect sweep FB38 S2 (bug store #100): the vouch is now limited to what the reader can check. An absent flag
             // reads as converged only when the block actually carries a state: at least one bus, and every bus
             // voltage magnitude finite and above 0 with a finite angle and finite injections. A block with no buses
             // (the GDA bridge streams one, "DEGENERATE - no solve", when it has nothing to send) or with a NaN or

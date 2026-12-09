@@ -7,7 +7,7 @@ namespace GridSim.Core.Assets;
 /// <code>
 ///   x(t + dt) = drive + (x(t) - drive) * exp(-dt / tau)
 /// </code>
-/// <para>Bug hunt 2026-11-01 (#190): both models used explicit Euler with <c>tau = max(dt, 60 * tauMin)</c>. At the
+/// <para>Defect sweep 2026-11-01 (#190): both models used explicit Euler with <c>tau = max(dt, 60 * tauMin)</c>. At the
 /// loop tick sizes (LiveSim's default 20 min = 1200 s, GdaReplayLoop's 1800 s) <c>dt / tau</c> was then 1 whenever
 /// <c>dt &gt;= tau</c>, so the state jumped to the drive in one tick and the lag vanished: a 20 min transformer from
 /// cold at loading 1 read 1.000 after one 1200 s tick against the exact 1 - e^-1 = 0.632 (0.777 at 1800 s), and a

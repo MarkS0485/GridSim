@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R103 / R308 (October 2026 review): the Python cross-validation sidecars must never pass vacuously and must name
+/// R103 / R308 (October 2026): the Python cross-validation sidecars must never pass vacuously and must name
 /// what they cannot check. The test run has no pandapower or scipy, so these are source-level contracts; the
 /// behaviour itself was exercised by hand on case14 exports (recorded in CHANGELOG 1.95.032).
 /// </summary>

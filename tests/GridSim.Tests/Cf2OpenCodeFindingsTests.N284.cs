@@ -75,8 +75,8 @@ public sealed partial class Cf2OpenCodeFindingsTests
                 }
         Assert.True(offenders.Count == 0, string.Join("\n", offenders));
         // 206 source: references before N284, 20 converted.
-        // Moved 2026-10 (END-PASS CF3 row 3, end pass; N345, every kind-spec code default cites a named symbol, Ruling R1
-        // and Mark's go on the end-pass moves 2026-10-11): N345 named the remaining 186 literals (147 Core / Gda members, 39
+        // Moved 2026-10 (END-PASS CF3 row 3, end pass; N345, every kind-spec code default cites a named symbol
+        // and): N345 named the remaining 186 literals (147 Core / Gda members, 39
         // CLI members read from the built CLI; entry total 591 unchanged), so no source: reference is left. Before ->
         // after: 186 -> 0 (observed: Expected 186, Actual 0, 1.95.273-275 runs).
         Assert.Equal(0, sourceRefs);

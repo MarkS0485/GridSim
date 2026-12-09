@@ -14,9 +14,9 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Ruling R1 (Mark delegated 2026-10-04, review-progress/2026-10/QUESTIONS-FOR-MARK.md "Rulings R1"): new tests for the
-/// defaults and exit codes the ruling moved (agent "R1 defaults"). Each test names its finding. The existing
-/// expectations the ruling moved carry their own "Moved 2026-10 (...)" comments where they live; these tests pin the
+/// (review-progress/2026-10/QUESTIONS-FOR-MARK.md "Decisions R1"): new tests for the
+/// defaults and exit codes the decision moved (agent "R1 defaults"). Each test names its finding. The existing
+/// expectations the decision moved carry their own "Moved 2026-10 (...)" comments where they live; these tests pin the
 /// new behaviour and, wherever a choice restores the old view, that the old numbers are still reachable exactly.
 /// </summary>
 public class R1DefaultsTests
@@ -36,7 +36,7 @@ public class R1DefaultsTests
         // The default is per-bus; only --global-vlimits turns it off.
         Assert.Contains("bool busVlimits = !globalVlimits;", src, StringComparison.Ordinal);
         Assert.Contains("\"--global-vlimits\",", src, StringComparison.Ordinal);
-        // Moved 2026-10 (D-DOC-118, docs-session finding, Ruling R1: Mark delegated 2026-10-04): nminus1-sweep now takes the
+        // Moved 2026-10 (D-DOC-118, docs-session finding): nminus1-sweep now takes the
         // N092 default and --global-vlimits. Before: "error: --global-vlimits applies to nminus1, nminus2 and n-1-1 only".
         // After: "... applies to nminus1, nminus2, n-1-1 and nminus1-sweep only".
         Assert.Contains("error: --global-vlimits applies to nminus1, nminus2, n-1-1 and nminus1-sweep only", src, StringComparison.Ordinal);
@@ -73,13 +73,13 @@ public class R1DefaultsTests
     [InlineData("nminus1-case9", "nminus1 case9")]
     [InlineData("nminus2-case9", "nminus2 case9 --top 5")]
     [InlineData("n-1-1-case9", "n-1-1 case9 --candidates 4")]
-    // Moved 2026-10 (D-DOC-157, docs-session finding, Ruling R1: Mark delegated 2026-10-04): the fixture
+    // Moved 2026-10 (D-DOC-157, docs-session finding): the fixture
     // nminus1-cigre-global-vlimits.txt printed the base-case overload of CIGRE MV's unnamed transformer with an empty name.
     // An unnamed branch is now named by its end buses, as the outage column already names it. Before: "... any outage:
     // branch  104%; undervoltage 0.923 p.u." After: "... any outage: branch 0-1 104%; undervoltage 0.923 p.u." (the only
     // byte that changes in that fixture; every number, the verdict and the exit code are as before).
     [InlineData("nminus1-cigre", "nminus1 cigre")]
-    public void N092_global_vlimits_reproduces_the_pre_ruling_report_byte_for_byte(string name, string line)
+    public void N092_global_vlimits_reproduces_the_pre_decision_report_byte_for_byte(string name, string line)
     {
         // The <name>-global-vlimits fixtures are the pre-N092 captures of the default run: the case9 ones are the
         // fixtures of CliResultFilesProcessTests at 1.95.138 (the built-in case9 then carried no per-bus limits, so its
@@ -224,7 +224,7 @@ public class R1DefaultsTests
         string src = Program();
         Assert.Contains("IPowerFlowSolver cpfSolver = ContingencyAnalysis.WithOltcLoop(backend.NewtonSolver(m));", src, StringComparison.Ordinal);
         Assert.Contains("PowerFlowOptions cpfOptions = ContingencyAnalysis.StudyOptions;", src, StringComparison.Ordinal);
-        // Moved 2026-10 (D-DOC-129, docs-session finding, Ruling R1: Mark delegated 2026-10-04): the verb printed "nose
+        // Moved 2026-10 (D-DOC-129, docs-session finding): the verb printed "nose
         // bracketed" even when --max-steps ran out, because MaxLoadability returns only the multiplier. It now calls
         // MaxLoadabilityWithEnd, the same loop (the multiplier is the same bits, Doc11OpfContingencyStorageTests D129) that
         // also says how the walk ended; the study solver and options are passed exactly as before. Before:

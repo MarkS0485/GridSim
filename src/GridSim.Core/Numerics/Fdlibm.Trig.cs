@@ -25,7 +25,7 @@ using System.Runtime.CompilerServices;
 namespace GridSim.Core.Numerics;
 
 /// <summary>
-/// D1 (October 2026, Mark's determinism rule 2026-10-04): a line-by-line C# port of Sun's FDLIBM 5.3, the
+/// D1 (October 2026, the determinism rule): a line-by-line C# port of Sun's FDLIBM 5.3, the
 /// "freely distributable libm" that Java's <c>StrictMath</c> is defined by. Every routine is plain IEEE 754 double
 /// arithmetic (add, subtract, multiply, divide, the correctly rounded square root) plus integer work on the two 32-bit
 /// halves of a double, with no fused multiply-add and no lookup of the operating system's maths library. IEEE 754

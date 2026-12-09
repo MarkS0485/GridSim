@@ -26,7 +26,7 @@ internal static class PPerformanceOracles
         // R018 / N021 / N153 (October 2026): the two "no rotor to integrate" failures below (no machine at all when
         // holding non-machines, or a machine with no inertia constant) used to surface only AFTER the dense YBus and the
         // dense (n + g)^2 augmented admittance had been built and filled (1,456,645,640 B per call on gb-full), only to
-        // be thrown away. Ruling R1 (Mark delegated 2026-10-04, N153): fail BEFORE the dense build. ClassicalInit.CertainNoRotorFailure
+        // be thrown away. (N153): fail BEFORE the dense build. ClassicalInit.CertainNoRotorFailure
         // returns a message only when every step the main path takes before those throws provably succeeds, and the
         // message is exactly the one the main path would throw, so the outcome of every call is unchanged (same exception
         // type, same text); only the wasted allocation goes. This also spares the direct callers (the CLI `experimental`
@@ -136,7 +136,7 @@ internal static class PPerformanceOracles
             int intNode = n + k;
             keep[k] = intNode;
 
-            // D-DOC-055 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the machine base comes from the
+            // D-DOC-055 (docs-session finding): the machine base comes from the
             // one shared rule, MachineBase.EffectiveMva - a positive MBase is the base, a zero or negative MBase means
             // "not given" and the system base is used (as SubtransientInit and the MATPOWER parser already did), a NaN
             // or infinite MBase is refused. Before, this line floored the divisor at 1e-6 MVA (a zero MBase made X'd on
@@ -242,7 +242,7 @@ internal static class PPerformanceOracles
     }
 
     // <summary>
-    // R060 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): how a power step at
+    // R060 (October 2026, stream B1): how a power step at
     // <paramref name="busId"/> is shared among the swing-mass domains at the instant it happens, as fractions that add to
     // one, in <paramref name="masses"/> order, with a plain-English statement of the rule that placed it.
     //

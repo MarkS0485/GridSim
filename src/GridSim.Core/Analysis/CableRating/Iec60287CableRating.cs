@@ -129,7 +129,7 @@ public static class Iec60287CableRating
         CableConstruction c = r.Cable;
         void Positive(string n, double v) { if (!(v > 0) || !double.IsFinite(v)) bad.Add(FormattableString.Invariant($"{n} must be a positive finite number; got {v:R}")); }
         void NonNeg(string n, double v) { if (!(v >= 0) || !double.IsFinite(v)) bad.Add(FormattableString.Invariant($"{n} must be zero or a positive finite number; got {v:R}")); }
-        // GPT #587: an undefined material used to be taken as aluminium, and an undefined selection gave EVALUATED with no
+        // #587: an undefined material used to be taken as aluminium, and an undefined selection gave EVALUATED with no
         // selected rating.
         if (!Enum.IsDefined(c.Material)) bad.Add(FormattableString.Invariant($"cable.material {(int)c.Material} is not a defined conductor material"));
         if (!Enum.IsDefined(r.Selection)) bad.Add(FormattableString.Invariant($"selection {(int)r.Selection} is not a defined rating selection"));

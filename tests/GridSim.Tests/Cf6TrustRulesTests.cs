@@ -15,7 +15,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// CF6 (N359, with main's ruling on CF6-F3 / F4): the three trust rules CF5 left as reviewer rules, now enforced in code
+/// CF6 (N359, with the decision on CF6-F3 / F4): the three trust rules CF5 left as reviewer rules, now enforced in code
 /// with CF5's downgrade-only <see cref="ProvenanceTrust"/>: (1) replay-event needs an event that is Recorded or
 /// DerivedFromRecorded throughout (refused by name otherwise), while the study verbs accept placeholder or synthetic
 /// events and inherit the weaker tag; (2) <c>--voll-source</c> does not raise the VoLL tag (and <see cref="AvoidedCost.FromLfddAvoided"/>

@@ -66,7 +66,7 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
         _ratedMw = Math.Max(0.0, ratedMw);
 
         _deadbandHz = cls.Param(AssetParams.DeadbandHz, DefaultDeadbandHz);
-        // #397 (owner's ruling 2026-11-30): a droop gain of 0 means "not set": the default gain applies (the shipped
+        // #397 (decision 2026-11-30): a droop gain of 0 means "not set": the default gain applies (the shipped
         // gb-full / gb-synthetic classes carry 0.0). It used to fall back to full output at 0.5 Hz, which is the default
         // gain only when the unit's headroom equals its rating. A negative gain has no meaning and is refused.
         double droopGain = cls.Param(AssetParams.DroopGainMwPerHzPerMw, DefaultDroopGainMwPerHzPerMw);
@@ -110,7 +110,7 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
     public double DispatchMw => _pgMw;
 
     /// <summary>
-    /// R043 (October 2026 review, stream B2): set the dispatched output (MW) this unit would lose on a trip to the
+    /// R043 (October 2026, stream B2): set the dispatched output (MW) this unit would lose on a trip to the
     /// operating point now running. See <see cref="IActiveAssetDynamics.SetDispatch"/>.
     /// </summary>
     public void SetDispatch(double pgMw)
@@ -191,7 +191,7 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
         else if (!double.IsPositiveInfinity(_armAtS)
                  && ConfirmTimer.Reached(_insideDeadband.Count(dt), _computeLatencyS))
         {
-            // R253, grid-following part (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04):
+            // R253, grid-following part (October 2026, stream B2):
             // the unit RE-ARMS once the measured frequency has stayed inside its deadband for its own compute latency, so
             // the next excursion meets the latency again. Before, the unit armed on the first excursion and stayed armed
             // for good, so in the live loop (days of simulated time, ambient wander in and out of the 15 mHz deadband)
@@ -253,7 +253,7 @@ public sealed class GridFollowingInverter : IActiveAssetDynamics
 /// the most recent sample at least <c>latencyS</c> old (the current sample when latency is 0, so a
 /// zero-latency controller is bit-clean). Assumes a roughly constant substep within a run.
 ///
-/// <para>October 2026 review (R006): the history used to be a <see cref="Queue{T}"/> that <see cref="Read"/> and
+/// <para>October 2026 (R006): the history used to be a <see cref="Queue{T}"/> that <see cref="Read"/> and
 /// <see cref="PhaseStep(double, double)"/> each walked from the oldest sample, so once the 512-entry history was full every
 /// controller update visited about 1,024 samples (gb-full binds about 2,000 active assets, and the live loop runs up
 /// to 4,000 substeps per tick). It is now a fixed ring buffer of the same 512 samples, and both reads find their
@@ -296,7 +296,7 @@ internal sealed class MeasurementDelay
     private long _pushes;
     private long _lastDescent = long.MinValue;
 
-    // R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the frequency
+    // R196 remainder (D2 nominal frequency, October 2026): the frequency
     // an EMPTY history reads as. It used to be the GB constant whatever the owner ran at; an inverter now passes its own
     // nominal f0 (the model's frequency, through AssetDynamicsFleet.Build), so a 60 Hz fleet's first read is 60 Hz,
     // not a 10 Hz "deviation". The default (the GB 50 Hz) is for owners with no model frequency (the free-standing

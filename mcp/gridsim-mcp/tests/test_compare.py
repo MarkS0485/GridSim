@@ -1,4 +1,4 @@
-"""The validation tools (Mark-only): absent unless enabled and configured; the triage classes; and, with the Lab Mode
+"""The validation tools (maintainer-only): absent unless enabled and configured; the triage classes; and, with the Lab Mode
 harness configured (GRIDSIM_MCP_LAB_TESTS=1 and GRIDSIM_MCP_HARNESS), a real compare through the daemon."""
 
 import json

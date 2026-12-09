@@ -44,7 +44,7 @@ public static class SymmetricEigen
         foreach (double x in a) frob2 += x * x;
         if (!double.IsFinite(frob2))
             throw new ArgumentException("matrix contains a NaN or infinite entry (or entries so large their squares overflow).", nameof(matrix));
-        // CBH-004 (bug hunt 2026-11-28): for entries below about 1e-145 every square underflows (or loses its digits in the
+        // CBH-004 (defect sweep 2026-11-28): for entries below about 1e-145 every square underflows (or loses its digits in the
         // subnormals), the off-diagonal mass and its tolerance both come out 0, and the matrix was declared converged before
         // any rotation: [[2, 1], [1, 2]] x 1e-170 returned the eigenvalues [2, 2] x 1e-170 instead of [1, 3] x 1e-170. Such a
         // matrix is scaled up by the power of two that brings its largest entry to [1, 2) (exact), solved, and its

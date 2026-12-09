@@ -220,7 +220,7 @@ public sealed class AuditRunRecorderTests : IDisposable
     {
         string src = CliSource();
         Assert.Contains("    \"--audit-log\",\n", src);
-        // Moved 2026-10 (D-DOC-060, docs-session finding, Ruling R1: Mark delegated 2026-10-04): the pinned list of audited
+        // Moved 2026-10 (D-DOC-060, docs-session finding): the pinned list of audited
         // verbs left out serve, which runs the real-time estimator over recorded windows (the same evidence as estimate)
         // and wrote no audit entry: the defect D-DOC-060 reports. Before:
         //   Assert.Contains("if (auditVerb is not (\"estimate\" or \"crossval\" or \"interpose\"))", src);
@@ -244,8 +244,8 @@ public sealed class AuditRunRecorderTests : IDisposable
         Assert.Contains("auditRun?.AddInput(GridSim.Core.Diagnostics.AuditInput.OfFile(\"measurements\", measurementsPath!));", src);
         Assert.Contains("auditRun?.AddInput(GridSim.Core.Diagnostics.AuditRunRecorder.InputForArgument(\"case\", arg));", src);
         Assert.Contains("auditRun?.AddInput(GridSim.Core.Diagnostics.AuditInput.OfFile(\"crosswalk\", crosswalkPath));", src);
-        // Moved 2026-10 (docs-programme finding "EstimationAuditTrail.Record is never called", authorised by Mark's
-        // best-judgement ruling): the expectation pinned the CLI building its OWN estimate outcome line, which was the
+        // Moved 2026-10 (docs-programme finding "EstimationAuditTrail.Record is never called"
+        // best-judgement decision): the expectation pinned the CLI building its OWN estimate outcome line, which was the
         // duplication the finding reports. The outcome text now has one source, EstimationAuditTrail.Outcome in Core
         // (same fields, same text), and the CLI must call it. Before: Assert.Contains("$\"method={method}
         // status={est.Status}", src). After: the two assertions below.

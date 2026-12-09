@@ -302,8 +302,8 @@ public sealed partial class V2CaseLoaderTests
     }
 
     [Theory]
-    // Moved 2026-10 (LF2 N234, Ruling R1: JSON v2 phase P5 opened for fault sequence data only, ruled by main under
-    // Mark's delegation): a generator's subtransientXdPu was listed here as refused ("subtransientXdPu is valid JSON
+    // Moved 2026-10 (LF2 N234: JSON v2 phase P5 opened for fault sequence data only
+    //): a generator's subtransientXdPu was listed here as refused ("subtransientXdPu is valid JSON
     // v2"). It now reaches Generator.SubtransientXdPu. Before: InlineData("\"role\": \"slack\" }", "\"role\": \"slack\",
     // \"subtransientXdPu\": 0.2 }", "subtransientXdPu is valid JSON v2"). After: removed from this theory; the load is
     // asserted by V2CaseLoaderTests.N234_* (V2CaseLoaderTests.N234.cs).
@@ -320,8 +320,8 @@ public sealed partial class V2CaseLoaderTests
     [Fact]
     public void Transformer_zero_sequence_data_is_refused_and_every_problem_is_listed()
     {
-        // Moved 2026-10 (LF2 N234, Ruling R1: JSON v2 phase P5 opened for fault sequence data only, ruled by main under
-        // Mark's delegation). Before: this transformer's windings and x0Pu were refused with "2 problem(s)", naming
+        // Moved 2026-10 (LF2 N234: JSON v2 phase P5 opened for fault sequence data only
+        //). Before: this transformer's windings and x0Pu were refused with "2 problem(s)", naming
         // "winding connections" and "zero-sequence impedance". After: the same transformer LOADS and its data reaches
         // the model (asserted below); "every problem is listed" for sequence data that is inconsistent is asserted by
         // V2CaseLoaderTests.N234_inconsistent_sequence_data_is_refused_and_every_problem_is_listed.
@@ -372,13 +372,13 @@ public sealed partial class V2CaseLoaderTests
     public void A_profile_is_refused_as_a_later_phase()
     {
         using var f = new Fixture(Manifest.Replace("\"network\":", "\"solverProfile\": \"gridsim.solver.default@1\",\n  \"network\":", StringComparison.Ordinal));
-        // Moved 2026-10 (DOC-17 D-DOC-162, Ruling R1, Mark delegated 2026-10-04): the refusal quoted plan wording a user
-        // cannot act on. Before: "... is a later, Mark-gated phase of JSON v2 (P6); remove it ...". After: "GridSim does
+        // Moved 2026-10 (DOC-17 D-DOC-162): the refusal quoted plan wording a user
+        // cannot act on. Before: "... is a later, gated phase of JSON v2 (P6); remove it ...". After: "GridSim does
         // not yet bind a solverProfile from a case (the built-in settings apply); remove it ...". Still a refusal
         // naming the member; no plan wording may come back.
         string msg = f.Refusal();
         Assert.Contains("/solverProfile: GridSim does not yet bind a solverProfile from a case", msg, StringComparison.Ordinal);
-        Assert.DoesNotContain("Mark-gated", msg, StringComparison.Ordinal);
+        Assert.DoesNotContain("gated phase", msg, StringComparison.Ordinal);
     }
 
     [Fact]

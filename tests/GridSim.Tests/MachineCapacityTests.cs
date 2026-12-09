@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 namespace GridSim.Tests;
 
 /// <summary>
-/// The RAM gate (<see cref="MachineCapacity"/>, Mark 2026-10-12): the tier arithmetic, the override, and the bus counts
+/// The RAM gate (<see cref="MachineCapacity"/>, 2026-10-12): the tier arithmetic, the override, and the bus counts
 /// it gates on, checked against the bundled data so a gated row can never be filed under the wrong size.
 /// </summary>
 public class MachineCapacityTests

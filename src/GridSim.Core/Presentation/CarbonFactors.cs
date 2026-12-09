@@ -3,8 +3,8 @@ using GridSim.Core.Model;
 namespace GridSim.Core.Presentation;
 
 /// <summary>
-/// THE one table of per-fuel carbon-intensity figures in GridSim (October 2026, R145 / R146; ruled by main under
-/// Ruling R1, CF4). Every carbon figure the app paints or computes - the MACHINE tab's stack total, the MARKET tab's
+/// THE one table of per-fuel carbon-intensity figures in GridSim (October 2026, R145 / R146
+///, CF4). Every carbon figure the app paints or computes - the MACHINE tab's stack total, the MARKET tab's
 /// grid-intensity read and the experimental carbon tracing - reads ONE figure per fuel from here, so the same dispatch
 /// gives the same carbon in every view, and no other file carries a per-fuel carbon literal.
 ///
@@ -26,7 +26,7 @@ namespace GridSim.Core.Presentation;
 /// only one of the three old sets with a traceable origin; the MACHINE (0.35 / 0.49 / 0.95) and tracing (0.36 / 0.44 /
 /// 0.91 / 0.40 / 0.34 / 0.20 / 0.65) sets had none.</para>
 ///
-/// <para><b>Mapping of GridSim's kinds onto the published fuel types</b> (choices recorded here, Ruling R1):</para>
+/// <para><b>Mapping of GridSim's kinds onto the published fuel types</b> (choices recorded here):</para>
 /// <list type="bullet">
 /// <item>Coal (and lignite) = Coal 937; CCGT = Gas (Combined Cycle) 394; OCGT = Gas (Open Cycle) 651.</item>
 /// <item>Gas of unstated cycle = Gas (Combined Cycle): the GB gas fleet's output is overwhelmingly combined cycle, and

@@ -18,7 +18,7 @@ namespace GridSim.App.Tests;
 /// <summary>
 /// A pre-solved run (a folder of exported states the app replays) holds only the frames it recorded, so a short one
 /// plays a few steps and stops at its last frame, by design and as in the Windows app. Without a word on screen that
-/// looks like a stalled play loop (Mark, 2026-10-20: "it only seems to play 3 to 5 iterations and stops"; the case was a
+/// looks like a stalled play loop (2026-10-20: "it only seems to play 3 to 5 iterations and stops"; the case was a
 /// two-frame gda-replay run). These tests pin the two things that now say so: Open case labels a run with its frame
 /// count, and the status bar says when a replay has finished and that PLAY restarts it.
 /// </summary>

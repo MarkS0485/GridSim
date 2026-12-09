@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace GridSim.Core.Numerics;
 
 /// <summary>
-/// D1 (October 2026, Mark's determinism rule 2026-10-04: "a 1 bit change is enough to break machine epsilon"):
+/// D1 (October 2026, the determinism rule: "a 1 bit change is enough to break machine epsilon"):
 /// GridSim's own deterministic transcendental functions. Every numerical path in Core calls these instead of
 /// <see cref="Math"/>'s Sin / Cos / Tan / SinCos / Asin / Acos / Atan / Atan2 / Exp / Log / Log10 / Pow / Sinh / Cosh
 /// and instead of <see cref="Complex.Phase"/>, <see cref="Complex.FromPolarCoordinates"/>, <see cref="Complex.Sinh"/>
@@ -157,7 +157,7 @@ public static class DetMath
         if (double.IsInfinity(coshX) && double.IsFinite(y))
             return new Complex(Math.CopySign(1.0, x), Math.CopySign(0.0, sinY));
         double d = coshX + cosY;
-        // CBH-003 (bug hunt 2026-11-28): near a pole (a ~ 0, b ~ pi/2 + k pi) cosh 2a ~ 1 and cos 2b ~ -1 cancel, and the
+        // CBH-003 (defect sweep 2026-11-28): near a pole (a ~ 0, b ~ pi/2 + k pi) cosh 2a ~ 1 and cos 2b ~ -1 cancel, and the
         // sum keeps only the rounding errors of its two terms (at a = 1e-10, b = pi/2 it is exactly 0 and the result was
         // inf + i inf for a finite tanh). The same denominator without the cancellation is 2 (sinh^2 a + cos^2 b), from the
         // same Fdlibm functions; it is used only where the plain sum has lost 20 or more of its bits, so every other

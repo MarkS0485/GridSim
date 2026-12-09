@@ -236,7 +236,7 @@ public class Cf5CliFollowUpTests
         // A feeder without the section has none.
         Assert.Empty(MultiPhaseJsonLoader.Load(FeederPath("ieee4-gyGy-stepdown-balanced.json")).Converters);
         // Moved 2026-10 (END-PASS CF6 row 7, end pass; N360, the gridsim-dist3ph/2 schema gained a `converters` section,
-        // Ruling R1 and Mark's go on the end-pass moves 2026-10-11): the v2 form now holds converter units, so the writer's
+        //): the v2 form now holds converter units, so the writer's
         // refusal is gone; "never dropped" still holds and is now shown by the unit being written. Before -> after:
         // Assert.Throws<InvalidDataException>(ToJson(...)) whose message names afe4 -> ToJson returns the v2 text, which
         // names afe4 (observed: "No exception was thrown", 1.95.273-275 runs; that the text names afe4 is derived from
@@ -280,8 +280,8 @@ public class Cf5CliFollowUpTests
             CliProcess.Result bad = CliProcess.RunBuilt("dist3ph", withUnits, "harmonics", "--bus", "4", "--spectrum", "6-pulse-g5", "--current", "0.1", "--afe", "all");
             Assert.True(bad.ExitCode == 2, bad.ToString());
             CliProcess.Result toV2 = CliProcess.RunBuilt("dist3ph", withUnits, "to-v2", "--to", Path.Combine(dir, "out.json"));
-            // Moved 2026-10 (END-PASS CF6 row 8, end pass; N360, the gridsim-dist3ph/2 schema holds converter units, Ruling
-            // R1 and Mark's go on the end-pass moves 2026-10-11): a feeder with converters now converts to v2 and reads back
+            // Moved 2026-10 (END-PASS CF6 row 8, end pass; N360, the gridsim-dist3ph/2 schema holds converter units, Decision
+            // R1 and): a feeder with converters now converts to v2 and reads back
             // the same. Before -> after: exit 1 -> exit 0 (observed: exit 0, stdout "wrote ...out.json (gridsim-dist3ph/2);
             // read back: the same feeder, bit for bit", 1.95.273-275 runs).
             Assert.True(toV2.ExitCode == 0, toV2.ToString());

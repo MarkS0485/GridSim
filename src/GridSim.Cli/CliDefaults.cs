@@ -1,7 +1,7 @@
 namespace GridSim.Cli;
 
 /// <summary>
-/// The CLI's study defaults and display thresholds, named once (R151, October 2026 review: each of these used to be
+/// The CLI's study defaults and display thresholds, named once (R151, October 2026: each of these used to be
 /// a bare literal in <c>Program.cs</c>, several duplicated in up to five places). No value changed when they were
 /// hoisted here; a value change is a physics change and must be made, justified and versioned on its own.
 /// </summary>
@@ -59,7 +59,7 @@ internal static class CliDefaults
     public const double ClassicalStepS = 0.002, ClassicalPostClearS = 5.0;
 
     /// <summary>
-    /// N266 (LF5, October 2026; Ruling R1): the longest fixed clearing time (ms) <c>stability --clear</c> accepts, on both
+    /// N266 (LF5, October 2026): the longest fixed clearing time (ms) <c>stability --clear</c> accepts, on both
     /// engines: the CCT search window (<see cref="GridSim.Core.Dynamics.Distributed.ClassicalInit.CctDefaultMaxSeconds"/>,
     /// 1.0 s, the RMS search's too), which also covers the slowest clearance GB plant coordinates with (back-up protection
     /// within 800 ms in England and Wales, Grid Code CC.6.2.2.2.2, docs/reference/protection-tx/S160) and keeps the RMS

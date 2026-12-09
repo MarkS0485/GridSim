@@ -6,8 +6,7 @@ namespace GridSim.Tests;
 
 /// <summary>
 /// Stream B1 of the October 2026 inertia re-appraisal (review-progress/2026-10/inertia-reappraisal.md): one swing kernel
-/// (R080) and the items that ride on it (R060, R081, R253, R025, R239, R240, N275, N282). Ruling R1 (Mark delegated EE
-/// calls 2026-10-04) covers every behaviour change. Where an item is a refactor, the region carries the old code verbatim
+/// (R080) and the items that ride on it (R060, R081, R253, R025, R239, R240, N275, N282). () covers every behaviour change. Where an item is a refactor, the region carries the old code verbatim
 /// and compares it with the new path bit for bit; where it is a behaviour fix, the region pins the new behaviour and,
 /// where it can, proves that every input the fix does not reach is unchanged. One partial file per item
 /// (B1SwingKernelTests.&lt;item&gt;.cs).

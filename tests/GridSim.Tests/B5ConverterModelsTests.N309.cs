@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N309 (B3 open point; ruled by main under Ruling R1): the kind keys B3 added for the machine dynamic data file (F23)
+/// N309 (B3 open point; ruled by main under): the kind keys B3 added for the machine dynamic data file (F23)
 /// carried no <c>codeDefaults</c> although each has a code default in its consumer's constructor. The eleven entries are
 /// now declared, one per consumer, so the kind register is complete; the pinned total in
 /// <see cref="V2KindSpecCodeDefaultTests"/> moves 583 -> 594 with them. Each row below is checked exactly as the Q24 rows

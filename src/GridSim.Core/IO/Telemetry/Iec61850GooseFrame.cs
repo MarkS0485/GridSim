@@ -29,7 +29,7 @@ public static class Iec61850GooseFrame
     {
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(header.Pdu);
-        // Bug hunt 2026-10-29, finding 55: both header fields are 16-bit. An APPID outside 0..0xFFFF, or a PDU so long
+        // Defect sweep 2026-10-29, finding 55: both header fields are 16-bit. An APPID outside 0..0xFFFF, or a PDU so long
         // that the Length field (8 + PDU octets) passes 0xFFFF, used to be cast to ushort and wrap, emitting a frame whose
         // APPID was another device's or whose Length disagreed with its size (the IEC 104 encoder guards the same
         // overflow, GR-654). Each is refused by name instead.

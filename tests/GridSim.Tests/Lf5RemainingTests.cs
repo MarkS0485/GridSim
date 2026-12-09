@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// LF5 (October 2026 review, the remaining code findings; Ruling R1: Mark delegated the EE / product calls 2026-10-04).
+/// LF5 (October 2026, the remaining code findings).
 /// One partial file per finding: N314 (the F stream's leftovers: trip's inertia, AssetEnvelope's model copy, the frequency
 /// fitter's nominal, classical stability --dyn-data, two internal marks), N266 (stability --screen / --clear, the PLL
 /// flags, TwoAxisMachine's reactances), N299 (the v2 case writer) and N229 (bundled status by content). Pure parts are

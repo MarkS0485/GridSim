@@ -179,7 +179,7 @@ public sealed partial class Cf1OpenCodeFindingsTests
     {
         // Was (CF1): "R089's rule is unchanged: Iec104Asdu turns these into no objects. Only the explicit codec decodes them."
         // Moved 2026-10 (END-PASS CF2 row 4, end pass; IEC 60870-5-101 / 104 type ids 5 / 32 / 7 / 33 decoded by N337,
-        // Ruling R1 and Mark's go on the end-pass moves 2026-10-11): N337 (ruled by main) reverses the R089 rule quoted
+        //): N337 (ruled by main) reverses the R089 rule quoted
         // above, so the pipeline decoder now decodes these types with the explicit codec's element layouts; the old
         // behaviour no longer exists. Before -> after: Assert.False(IsSupportedType) -> Assert.True (observed: Expected
         // False, Actual True, 1.95.273-275 runs); Assert.Empty(Parse(asdu).Objects) -> Assert.Single (derived, not

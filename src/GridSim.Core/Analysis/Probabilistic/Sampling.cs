@@ -14,7 +14,7 @@ namespace GridSim.Core.Analysis.Probabilistic;
 /// used), or of Sobol point <c>sample</c> with the digital shift keyed (seed, domain + ":rep" + replicate) so each replicate
 /// is an independent randomisation.</para>
 ///
-/// <para>Why the unscrambled set skips the origin (bug hunt 2026-11-28, CBH-023): point 0 is (0, 0, ...), and every inverse
+/// <para>Why the unscrambled set skips the origin (defect sweep 2026-11-28, CBH-023): point 0 is (0, 0, ...), and every inverse
 /// CDF maps u = 0 to the bottom of its law, so the first sample put every input at its lowest value at once (in adequacy,
 /// every unit on outage, even a unit that is always available), with weight 1/N. Loss-of-load indices of reliable systems
 /// came out as exactly 1/N, orders of magnitude above the true value. The shifted set moves the origin to a random corner

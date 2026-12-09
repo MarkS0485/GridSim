@@ -20,7 +20,7 @@ public sealed class StorageFleet
     public const int DefaultSubstepsPerStep = 30;
 
     private readonly BatteryDcSource[] _sources;
-    // Bug hunt 2026-10-29, finding 63: the SoC history is kept as its rainflow TURNING POINTS, not one value per sub-step.
+    // Defect sweep 2026-10-29, finding 63: the SoC history is kept as its rainflow TURNING POINTS, not one value per sub-step.
     // Its only reader is Rainflow.Count, whose first act is this same reduction (drop a repeat, extend a run in the same
     // direction), and the reduction of an already-reduced series is itself, so the cycles and every summary are bit for
     // bit what the full trace gave. The full trace grew by one value per sub-step for the life of the fleet (30 per step

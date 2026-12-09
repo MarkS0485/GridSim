@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R099 (October 2026 review): the web parity scaffolding that was left half-wired. These tests pin what was
+/// R099 (October 2026): the web parity scaffolding that was left half-wired. These tests pin what was
 /// finished: the SPEED DOMAINS status sentence, the EXPERIMENTAL wave-degraded and cyclic-trace flags, the MARKET
 /// imbalance-price history, the SCADA stamp and click-through routing key, the HARMONICS source note that states
 /// the single-synthetic-source limitation, and the removal of the never-set FrameEnvelope.Assets slot.
@@ -197,7 +197,7 @@ public class WebParityScaffoldingR099Tests
         int largestDemandBus = case9.Buses.OrderByDescending(b => b.Pd).First().Id;
         Assert.False(dto.HeavyModelsSkipped);
         Assert.NotNull(dto.SourceNote);
-        // Moved 2026-10 (N131, Ruling R1, Mark delegated 2026-10-04): the default synthetic source is the G5 Issue 5
+        // Moved 2026-10 (N131): the default synthetic source is the G5 Issue 5
         // Table B.3 six-pulse profile; the note names its library type. Before: SyntheticSourceNote("6-pulse", ...);
         // after: SyntheticSourceNote("6-pulse-g5", ...).
         Assert.Equal(HarmonicsDto.SyntheticSourceNote("6-pulse-g5", 0.5, largestDemandBus), dto.SourceNote);

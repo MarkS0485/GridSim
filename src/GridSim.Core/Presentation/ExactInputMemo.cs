@@ -1,7 +1,7 @@
 namespace GridSim.Core.Presentation;
 
 /// <summary>
-/// R131 (October 2026 review, stream P): remembers the exact inputs of the last completed computation, so a presentation
+/// R131 (October 2026, stream P): remembers the exact inputs of the last completed computation, so a presentation
 /// surface can skip recomputing when nothing it reads has changed.
 ///
 /// <para><b>Why.</b> The web TRIP / DEVICE tab and the TSGB what-if card recompute in <c>OnParametersSet</c>, which Blazor

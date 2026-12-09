@@ -153,7 +153,7 @@ public sealed class Rc5Wp8GridCodeTests
 
     /// <summary>The unit here runs at P = 0 with Pmax = 100 MW, so the run is on the line but the ECC.6.3.15.8 pre-fault
     /// condition (rated MW) is not met: NOT DEMONSTRATED. A unit at its rated MW that passes, and one that fails, are in
-    /// <c>Rc5ReviewFix4GridCodeTests</c>.</summary>
+    /// <c>Rc5Fix4GridCodeTests</c>.</summary>
     [Fact]
     public void T5_frt_on_rms_at_the_retained_voltage_is_on_the_line_but_below_rated_mw_is_not_demonstrated()
     {

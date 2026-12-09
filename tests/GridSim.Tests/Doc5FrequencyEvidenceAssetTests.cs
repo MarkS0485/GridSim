@@ -290,7 +290,7 @@ public sealed class Doc5FrequencyEvidenceAssetTests : IDisposable
         Assert.Equal(new[] { "S324", "S322", "S323" }, VollSources.Ids);
         Assert.Equal(new[] { 3000.0, 6000.0 }, VollSources.FiguresOf("S324"));
         // Each id is a catalogued reference (docs/reference/README.md, linked under voll/). The PDFs themselves are not
-        // in the repository (their redistribution terms do not all allow it; Mark's ruling, 2026-10-15), so the file
+        // in the repository (their redistribution terms do not all allow it; the decision, 2026-10-15), so the file
         // check runs only where a working copy has fetched them; the catalogue check runs everywhere.
         string catalogue = File.ReadAllText(Path.Combine(CliProcess.Root(), "docs", "reference", "README.md"));
         string vollDir = Path.Combine(CliProcess.Root(), "docs", "reference", "voll");
@@ -315,7 +315,7 @@ public sealed class Doc5FrequencyEvidenceAssetTests : IDisposable
 
         // Moved 2026-10 (END-PASS CF6 row 5, end pass; N359, technical ch. 8 "trust only moves down": a VoLL is a policy
         // figure, AvoidedCost.VollBaseProvenance = CuratedPlaceholder, and a citation records where it is stated without
-        // re-sourcing it, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): a VoLL tagged Recorded is now refused,
+        // re-sourcing it): a VoLL tagged Recorded is now refused,
         // with or without a citation. Before -> after:
         // - the cited call (VoLL Recorded, S324) returned cost 2,676,000, tag CuratedPlaceholder, VollProvenance Recorded ->
         //   throws InvalidDataException (observed, 1.95.273-275 runs: "the VoLL input cited to S324 (a citation records
@@ -359,7 +359,7 @@ public sealed class Doc5FrequencyEvidenceAssetTests : IDisposable
         CliProcess.Result ok = CliProcess.RunBuilt("evidence", "--event", "gb-2019-08-09", "--voll-source", "S324", "--out", Path.Combine(_dir, "e3"));
         AssertExit(0, ok);
         // Moved 2026-10 (END-PASS CF6 row 6, end pass; N359, technical ch. 8 "trust only moves down", the CLI keeps a cited
-        // VoLL at AvoidedCost.VollBaseProvenance, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): the citation
+        // VoLL at AvoidedCost.VollBaseProvenance): the citation
         // is still checked and printed ("VoLL source: S324"), but no longer raises the tag. Before -> after: "VoLL
         // [Recorded]   duration [CuratedPlaceholder]" -> "VoLL [CuratedPlaceholder]   duration [CuratedPlaceholder]"
         // (observed: the old text not found, exit 0, 1.95.273-275 runs; the new text derived from Program.cs, which prints
@@ -414,7 +414,7 @@ public sealed class Doc5FrequencyEvidenceAssetTests : IDisposable
         Assert.Contains("has no kind", refused.Message, StringComparison.Ordinal);
 
         // A JSON catalogue whose action has no "kind" (the pre-DOC-5 shape) is refused on load, naming the event.
-        // Moved 2026-10 (D-DOC-179, docs-session finding, Ruling R1: Mark delegated 2026-10-04): the bundled file lacked
+        // Moved 2026-10 (D-DOC-179, docs-session finding:): the bundled file lacked
         // gb-2023-12-22, which the built-ins carry (the defect D-DOC-179 reports), so its only action kind was
         // DemandDisconnection and stripping that one kind left no "kind" at all. The file now carries gb-2023-12-22, whose
         // twelve balancing-mechanism actions are "kind": "OperatorInstruction", so the pre-DOC-5 shape is made by stripping
@@ -655,7 +655,7 @@ public sealed class Doc5FrequencyEvidenceAssetTests : IDisposable
     [Fact]
     public void D124_fleet_conclusions_follow_the_table()
     {
-        // Moved 2026-10 (B1, final batch; LF6 N317, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (B1, final batch; LF6 N317): the
         // 2019 event replays the ESO recorded services, so the fleet numbers moved (LF6's list missed this test). Before
         // -> after: "RoCoF differs across unit counts (-0.104 vs -0.126 Hz/s)" -> "(-0.139 vs -0.145 Hz/s)"; "the same
         // 1500 MW online" -> "the same 1411 MW online"; nadirs 49.29 / 49.29 -> 49.53 / 49.53 (same nadir in both, so the

@@ -29,7 +29,7 @@ public class C37118FixedFormatTests
         BinaryPrimitives.WriteInt16BigEndian(f.AsSpan(off), -12); off += 2;     // dfreq
         BinaryPrimitives.WriteUInt16BigEndian(f.AsSpan(size - 2), C37118Crc.Compute(f.AsSpan(0, size - 2)));
 
-        // Moved 2026-10 (Q3, authorised by Mark): this test used to decode with only the FORMAT word and expect the
+        // Moved 2026-10 (Q3): this test used to decode with only the FORMAT word and expect the
         // RAW COUNTS back (real 2300, imag -150, FreqHz 5001, RoCoF -12), i.e. it encoded the R293 defect. IEEE
         // C37.118.2-2011 Table 5 defines the integer fields as scaled quantities: FREQ = FNOM + count/1000 Hz,
         // DFREQ = count/100 Hz/s, phasor component = count x PHUNIT x 1e-5 (PHUNIT and FNOM from the CONFIG frame,

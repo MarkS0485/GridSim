@@ -184,7 +184,7 @@ public sealed class BridgeReconnectHostWiringTests
 
     // ---- helpers ----
 
-    /// <summary>A WebSocket server on localhost only (HttpListener, as BugHunt1029IoMoreTests uses), accepting
+    /// <summary>A WebSocket server on localhost only (HttpListener, as Regression1029IoMoreTests uses), accepting
     /// connections one at a time when the test asks.</summary>
     private sealed class LoopbackBridge : IDisposable
     {
@@ -193,7 +193,7 @@ public sealed class BridgeReconnectHostWiringTests
 
         public LoopbackBridge()
         {
-            // 2.1.074 (agreed with Mark): the OS-assigned port is probed and released before HttpListener can bind it, so another
+            // 2.1.074: the OS-assigned port is probed and released before HttpListener can bind it, so another
             // test process could take it in between (the one flake in the run); a taken port is retried with a fresh one.
             for (int attempt = 1; ; attempt++)
             {

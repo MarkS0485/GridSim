@@ -25,7 +25,7 @@ namespace GridSim.Ui.Assets.Editing.Templates;
 /// <param name="Min">The inclusive minimum, or null when the kind declares none.</param>
 /// <param name="Max">The inclusive maximum, or null when the kind declares none.</param>
 /// <param name="Required">True when the kind requires the parameter.</param>
-/// <param name="MarkGated">True when the kind marks the parameter as gated (its value needs Mark's sign-off).</param>
+/// <param name="MarkGated">True when the kind marks the parameter as gated (its value needs sign-off).</param>
 /// <param name="Values">An enum's allowed values (empty for every other type).</param>
 /// <param name="Help">The kind spec's description of the parameter.</param>
 /// <param name="RangeText">The range in words ("0 to 5 Hz", "at least 0 s", "any"), "" for a type with no range.</param>

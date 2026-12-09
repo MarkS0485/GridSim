@@ -88,7 +88,7 @@ public class GbReduced29Tests
         Assert.True(s.Converged);
         Assert.Equal(16, s.Iterations);
         Assert.Equal(1.6768808563938364E-12, s.MaxMismatch);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: loss MW 1905.8260814601151 -> 1905.826081460152; loss MVAr
         // 17914.637126061392 -> 17914.637126061352; slack -15939.453918539923 -> -15939.453918539908; Vmin 0.9000084138578155 ->
         // 0.9000084138578154; max angle 106.38418899424208 -> 106.38418899424201; max loading 191.31067949531095 ->
@@ -115,7 +115,7 @@ public class GbReduced29Tests
         PowerFlowResult s = new SparseNewtonRaphsonPowerFlow().Solve(m, QOff);
         Assert.True(s.Converged);
         Assert.Equal(7, s.Iterations);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: mismatch 4.4431125445498765E-13 -> 7.153722059172196E-13; loss MW
         // 1724.35396606217 -> 1724.3539660621514; loss MVAr 15633.362986203494 -> 15633.362986203523; slack -16120.926033937878 ->
         // -16120.926033937883 (Vmin unchanged).

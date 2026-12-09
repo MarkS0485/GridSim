@@ -6,10 +6,10 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N304 (LF3; ruled by main under Ruling R1: fix): a protection frequency setting (ufTripHz, ofTripHz, lfddStageHz) more
+/// N304 (LF3; ruled by main under: fix): a protection frequency setting (ufTripHz, ofTripHz, lfddStageHz) more
 /// than 5 Hz from the nominal it is written for (settingsNominalHz, absent: 50 Hz) is refused at load by name. It catches
 /// native 60 Hz settings written without settingsNominalHz, which N297 would otherwise move by +10 Hz on a 60 Hz case.
-/// N318 (LF6; ruled by main under Ruling R1) replaced the symmetric 5 Hz bound with a direction-aware rule: UF and LFDD
+/// N318 (LF6; ruled by main under) replaced the symmetric 5 Hz bound with a direction-aware rule: UF and LFDD
 /// settings strictly below the settings nominal, OF settings strictly above it, each within 10 Hz on its own side
 /// (AssetClassSupport.MaxFrequencySettingDistanceHz). The tests below that encoded the 5 Hz edges are re-baselined in
 /// place with a "Moved 2026-10" comment; the new rule's own tests are in Lf6CalibrationBoundsTests.N318.cs.
@@ -20,7 +20,7 @@ public sealed partial class Lf3FollowUpsTests
         p.ToDictionary(x => x.Key, x => x.Value),
         new Dictionary<string, AssetClassProvenance> { [AssetClass.DefaultKey] = new(ProvenanceTag.CuratedPlaceholder, "test [VERIFY]") });
 
-    // N318 (LF6, Ruling R1): the constant keeps its value. It no longer bounds protection settings (that is
+    // N318 (LF6): the constant keeps its value. It no longer bounds protection settings (that is
     // MaxFrequencySettingDistanceHz = 10, pinned in Lf6CalibrationBoundsTests.N318.cs); the fit-frequency trace reader
     // still uses it as its two-sided "not a 50 Hz trace" margin, so the pin stays and still holds.
     [Fact]
@@ -52,7 +52,7 @@ public sealed partial class Lf3FollowUpsTests
     }
 
     [Theory]
-    // Moved 2026-10 (LF6 N318, Ruling R1 (Mark delegated EE calls 2026-10-04), ruled by main; source NERC PRC-024-3
+    // Moved 2026-10 (LF6 N318 (), ruled by main; source NERC PRC-024-3
     // (S294) Table 3, Quebec instantaneous trips at 55.5 / 66.0 Hz about 60 Hz, i.e. -4.5 / +6.0 Hz): the symmetric 5 Hz
     // bound refused a real +6.0 Hz over-frequency stage, so the rule is now direction-aware (UF / LFDD strictly below
     // the nominal, OF strictly above it, each within 10 Hz on its own side). Before / after of each row:
@@ -151,7 +151,7 @@ public sealed partial class Lf3FollowUpsTests
                         // The original 5 Hz check is kept (it is tighter than the rule and still holds for bundled data).
                         Assert.True(Math.Abs(v.GetDouble() - nominal) <= AssetClassSupport.MaxFrequencySettingOffsetHz,
                             $"{rel}: class '{c.GetProperty("name").GetString()}' {key} = {v.GetDouble():R}");
-                        // N318 (LF6, Ruling R1): and each lies on its own side of the nominal (UF / LFDD below, OF above).
+                        // N318 (LF6): and each lies on its own side of the nominal (UF / LFDD below, OF above).
                         bool below = key != AssetParams.OfTripHz;
                         Assert.True(below ? v.GetDouble() < nominal : v.GetDouble() > nominal,
                             $"{rel}: class '{c.GetProperty("name").GetString()}' {key} = {v.GetDouble():R} is on the wrong side of {nominal:R} Hz");

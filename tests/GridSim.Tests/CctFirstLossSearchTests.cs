@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N048 (October 2026, best-judgement ruling): stability is not always monotone in the clearing time, so a CCT
+/// N048 (October 2026, best-judgement decision): stability is not always monotone in the clearing time, so a CCT
 /// bisection can land on the upper edge of a stable pocket above the first loss of synchronism. Both CCT searches
 /// (RMS and classical) now share <see cref="CctSearch"/>: the unchanged bisection, a downward verification below the
 /// stable end (re-searching lower when it finds a loss) and an upward probe above the unstable end, so the CCT is the
@@ -153,7 +153,7 @@ public class CctFirstLossSearchTests
 
     private static (GridModel Model, PowerFlowResult Pf, double[] Xdp) Case9Classical()
     {
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model
@@ -168,7 +168,7 @@ public class CctFirstLossSearchTests
 
     private static (GridModel Model, PowerFlowResult Pf, IReadOnlyList<SubtransientInit.MachineData> Data) Case9Rms()
     {
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model

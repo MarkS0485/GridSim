@@ -4667,7 +4667,7 @@ Versions are listed oldest first and are undated.
 - Dependabot version-update pull requests are paused for the release (`open-pull-requests-limit: 0`); security
   alerts are unaffected.
 ### Removed
-- The two redirect stubs for technical chapters 13 and 14, the review notes under `docs/reviews/`, one GB screenshot,
+- The two redirect stubs for technical chapters 13 and 14, the internal notes under `docs/reviews/`, one GB screenshot,
   and the documentation tools tied to the old chapter naming (`tools/docs/rename.py`, `tools/docs/relabel.py`).
 ### Fixed
 - Documentation: plain ASCII and EN-GB spelling throughout `docs/`, and stale source links in `PerformanceOpts.md`.
@@ -5754,7 +5754,7 @@ Versions are listed oldest first and are undated.
 
 ## [1.95.425]
 ### Added
-- Technical ch. 36, Known limitations and design decisions: behaviour kept on purpose after the October 2026 review,
+- Technical ch. 36, Known limitations and design decisions: behaviour kept on purpose after the October 2026,
   with what happens, when it shows, why it stays and where it lives. This release adds its numerics section.
 ### Fixed
 - GPU: the OpenCL FP64 check now computes (1 + 2^-40) - 1 from host operands and requires exactly 2^-40, so a device
@@ -8043,7 +8043,7 @@ Versions are listed oldest first and are undated.
 ## [2.0.183]
 
 ### Added
-- A static code review report of the core library and the command line at 2.0.182 (findings ranked by severity, with
+- An internal defect report on the core library and the command line at 2.0.182 (findings ranked by severity, with
   file and line). No code change.
 
 ## [2.0.184]
@@ -8064,7 +8064,7 @@ Versions are listed oldest first and are undated.
   each cycle. Two analysis jobs with the same id are refused.
 
 ### Changed
-- Tests: bug-hunt regression tests for the fixes above.
+- Tests: Regression tests for the fixes above.
 
 ## [2.0.185]
 
@@ -8110,7 +8110,7 @@ Versions are listed oldest first and are undated.
 - CLI: the transient batch run-folder stamp is UTC like every other stamp.
 
 ### Changed
-- Tests: bug-hunt regression tests for the fixes above.
+- Tests: Regression tests for the fixes above.
 
 ## [2.0.188]
 
@@ -8139,7 +8139,7 @@ Versions are listed oldest first and are undated.
 ### Changed
 - Documentation (code): the settle frequency of the swing family is stated as the value one step after the last trace
   point; the exciter lists name EXAC1, ESAC1A and ESST4B.
-- Tests: bug-hunt regression tests for the fixes above.
+- Tests: Regression tests for the fixes above.
 
 ## [2.0.189]
 
@@ -8161,7 +8161,7 @@ Versions are listed oldest first and are undated.
 ### Changed
 - Documentation (code): the CLI's positional-argument and missing-value conventions are stated where they are
   implemented.
-- Tests: bug-hunt regression tests for the fixes above, and one pinning the existing refusal of a boundary branch
+- Tests: Regression tests for the fixes above, and one pinning the existing refusal of a boundary branch
   name that two branches share.
 
 ## [2.0.190]
@@ -8190,7 +8190,7 @@ Versions are listed oldest first and are undated.
   held only by remote controllers, bridge error messages, the storage state-of-power terminals, the double-line-to-
   ground ground current, the lost-power sharing note, the chi-square approximation error, the MBase-not-given
   readings and the forward-inference guard's deferred-now callers.
-- Tests: bug-hunt regression tests for the fixes above.
+- Tests: Regression tests for the fixes above.
 
 ## [2.0.191]
 
@@ -8213,7 +8213,6 @@ Versions are listed oldest first and are undated.
 - README: the OPF section lists `acopf-full` (the full AC optimal power flow with voltage, reactive and branch MVA
   limits), `scopf` (preventive security-constrained DC OPF) and `scuc` (security-constrained unit commitment), and the
   known-limits note on `acopf` points to `acopf-full`.
-- The bug hunt report of 2026-10-29 is filed as `review-progress/bug-hunt-2026-10-29.md`, in plain ASCII.
 - Tests: a GDA regression test's header comment no longer names the tool or run that found the defects.
 
 ## [2.0.194]
@@ -8525,7 +8524,7 @@ Release candidate 1.0.
   off, so a flat start no longer ends in a state that breaks PV/PQ complementarity (found on a 500/154 kV Japanese
   model: 28 units held at Qmin at 0.93 to 0.96 pu against a 1.02 pu set point, losses 2579.184 MW, where the
   consistent solution has losses 2507.282 MW). Solves that already end consistent are unchanged bit for bit.
-- Tests: regression tests for each fix above (`Hunt20261101NumericsTests` and additions to `Iec60909Tests` and
+- Tests: regression tests for each fix above (`Regression20261101NumericsTests` and additions to `Iec60909Tests` and
   `HarmonicSourceImpedanceTests`); each changed assertion carries its old value, new value and reason.
 
 ## [2.1.010]
@@ -8825,7 +8824,7 @@ Release candidate 1.0.
 - Added opt-in checks: `interpose --max-stamp-spread-ms`, `CimImportOptions.RequireSshSetPoints`.
 - Docs: technical chapters 10, 34, 35 and 36, manual chapters 3, 9 and 19, and the CAF mapping follow these changes.
 - Tests: a regression test class for each change above. Test correction, with its reason in the test:
-  BugHunt1101BuildTests requires the base-image digests.
+  Regression1101BuildTests requires the base-image digests.
 
 ## [2.1.023]
 
@@ -10057,7 +10056,7 @@ mark@gridsimdigitaltwin.co.uk.
 ## [2.1.087]
 
 ### Fixed
-- Third round of review fixes. The 2.1.085 entries above were corrected: the SVC and STATCOM Draw change is defensive and affected no solvable case (the entry had said a device Q was counted twice), and the BREAKING CHANGE line now describes the old CSVGN1 behaviour as it was.
+- Third round of fixes. The 2.1.085 entries above were corrected: the SVC and STATCOM Draw change is defensive and affected no solvable case (the entry had said a device Q was counted twice), and the BREAKING CHANGE line now describes the old CSVGN1 behaviour as it was.
 - The grid-code requirement files are stored with no line-ending conversion (`-text` in `.gitattributes`, as for `models/`), so the `requirementsSha256` in a grid-code result is the same on Windows and Linux checkouts.
 - The LCC1 start bound gives each component its own scale (P by 1 + |P|, Q by 1 + |Q|) with 10 times the power flow's settling tolerance as margin. A start that was accepted before is still accepted.
 - Documentation: a doc comment in `MatpowerParser` moved back above the method it describes.
@@ -10165,7 +10164,7 @@ mark@gridsimdigitaltwin.co.uk.
   - `run` with no event recorded returns only the undisturbed time series from 0 to `tpause`. dynamics-study needs one event, so a branch trip is placed one step after `tpause` and the samples after `tpause` are cut off; the row no longer ends with a sample after a trip nobody asked for.
   - The dynamic calls check an edited case before running it: the case is written as RAW 33, read back and compared attribute by attribute (bit for bit), then written again and compared byte for byte (apart from the two title lines). A case that does not survive is ierr 9 with the reason in `last_error()`.
 - Documentation: manual chapter 19 (rpc, Python and the psspy table), technical chapter 41 and the README describe the host token, the solved generator attributes, the study and save checks, case ownership and every psspy change, each psspy call with its source.
-- Tests: new `Rc5ReviewFix6Tests`: the attribute comparison (a JSON v2 round trip of case9 is equal; one unit in the last place of one Pg, and -0 for +0, are found and named); two simultaneous level 2 hosts refusing each other's handles with nothing released; a handle from before a restart refused by the new host; level 1 handles unchanged; a generator's solved output equal to the solve's bus injection bit for bit at the two unloaded generator buses of case9; save refusing a linked sibling `.network.json` over `--listen` and never writing through a link.
+- Tests: new `Rc5Fix6Tests`: the attribute comparison (a JSON v2 round trip of case9 is equal; one unit in the last place of one Pg, and -0 for +0, are found and named); two simultaneous level 2 hosts refusing each other's handles with nothing released; a handle from before a restart refused by the new host; level 1 handles unchanged; a generator's solved output equal to the solve's bus injection bit for bit at the two unloaded generator buses of case9; save refusing a linked sibling `.network.json` over `--listen` and never writing through a link.
 - Tests: `Rc5Wp11RpcV2ProcessTests`: the level 1 load and solve lines are pinned in full, built from the documented built-in identity and the pf verb's result file; the level 2 transcripts read their handle from the load answer; the injection-versus-branch-flow check uses a rounding bound derived from the operations (32 u T) in place of 1e-9.
 - Tests (Python): new `test_case_ownership.py` (two simultaneous sessions and a restarted host at both levels; the same report through `GridSim.run` and `Session.run_verb` with `--out`). `test_psspy.py`: the run-in-steps test now compares with a dynamics-study file written by hand and run by the CLI, and checks that later events never change earlier samples; new tests for the case base in `dist_bus_fault`, the `loddt2` strings and a bus with two loads, solved machine output, `fnsl` on a solve that does not converge, the writing calls and the refused layouts, and the RAW 33 check before a dynamic run.
 
@@ -10180,7 +10179,7 @@ mark@gridsimdigitaltwin.co.uk.
 - BREAKING CHANGE (B4, bug fix): the storage time series (`chain --bess`, `StorageTimeSeries.Run`) now counts the slack bus's own load at the solved slack voltage, by the same rule as the solver and `SolvedGeneration`. Before, a voltage-dependent (ZIP) load at the slack bus was counted at its nominal Pd, so the step's slack output was understated by Pd x (multiplier at the slack voltage - 1). For a constant-impedance 100 MW load at a slack held at 1.04 pu the slack output rises by 8.16 MW (100 x 1.04^2 = 108.16 MW in place of 100 MW). Only a voltage-dependent load at the slack bus is affected; constant-power loads, and loads at any other bus, give the same bits as before.
 - `DcPowerFlow.SolveBatch` groups models into families by hashing each B' structure once, so grouping is linear in the number of models even when every model has its own topology (it compared each new family's template with every later model). The families, their order, their members and every result are the same bits as before.
 - Documentation: manual chapters 19, 27 and 28 and technical chapter 27 describe the crossval checks, the default report template for a verb result, the family grouping and the slack output rule.
-- Tests: new `Rc5ExternalReviewTests` (the storage slack output with a constant-impedance load at the slack bus; DC batch family assignments equal to a pairwise scan, and results equal to the single solve, on a mixed-topology batch and on over a hundred distinct topologies; the default report template for verb results, in process and through the CLI; the crossval checks in the source).
+- Tests: new `Rc5ExternalTests` (the storage slack output with a constant-impedance load at the slack bus; DC batch family assignments equal to a pairwise scan, and results equal to the single solve, on a mixed-topology batch and on over a hundred distinct topologies; the default report template for verb results, in process and through the CLI; the crossval checks in the source).
 - Tests (Python): new `tools/crossval/tests/test_crossval_checks.py` (run with `python -m unittest discover -s tools/crossval/tests`; needs neither NumPy nor pandapower): an empty result, one missing bus, one duplicated bus, an unknown bus, the exit code; the reactive-limit comparison with -10 / +10 MVAr limits.
 
 ### Fixed
@@ -10194,7 +10193,7 @@ mark@gridsimdigitaltwin.co.uk.
 - The lint also refuses: members of `System.Double` other than the exact ones (so `double.Sin`, `double.Exp`, `double.FusedMultiplyAdd` and the rest of its maths, and its parsing and formatting); `System.Half`; `Parse`/`TryParse` on the integer types and `System.Convert`; `GetHashCode` on any type but the numbers, bool, char and enums (so `StringComparer`, `EqualityComparer`, string, tuple and object hash codes); `IEnumerable`, `IEnumerable<T>`, `ICollection`, `ICollection<T>` and the dictionary and set interfaces, LINQ, the enumerator and key/value collection types of `Dictionary` and `HashSet` and `HashSet.CopyTo`, `ImmutableHashSet`, `ImmutableDictionary`, frozen and specialised collections, and the JSON, XML and serialisation namespaces; `OperatingSystem`, the current culture (`CultureInfo.CurrentCulture` and its relatives, `NumberFormatInfo.CurrentInfo`, `RegionInfo.CurrentRegion`), `TimeZoneInfo`, `JitInfo`, `GCSettings`, `RuntimeFeature` and weak references; `System.Type`, the `System.Reflection` namespace (its attribute types excepted), expression trees and `Delegate.DynamicInvoke`. The lint checks names, not data flow. Text formatted with the current culture without naming it (interpolation, `ToString()` without a provider, culture-sensitive comparison) is not refused. Nor is a framework method that takes `IReadOnlyCollection<T>` or `object` and enumerates a dictionary or set handed to it. Plug-ins that keep the contract, including the samples, pass unchanged.
 - The replay check runs each model from two operating points: one instance alone from each, then two fresh instances side by side, one from each point. Each paired instance must repeat its solo run bit for bit. It now catches a static written in `Initialize` and read in `Step`, which two instances at the same point cannot show. Models that keep the contract bind unchanged. No numerical result changes: the check only accepts or refuses a model.
 - Documentation: technical chapter 24 and manual chapters 15 and 19 list exactly what the lint checks and what it does not, and describe the two-point replay.
-- Tests: new `Rc5ReviewFix7PluginIsolationTests` with plug-in projects `HostileDenylist`, `HostileStatic`, `HostileCore`, `HazardSample` and `LeakSample`. Plug-ins that try to change the lists, write host statics or reach Core outside the open namespaces are each refused before anything loads. Each named hazard is refused in compiled IL, naming its method. A set-point leaked through a static passes a same-point replay and is refused by the two-point replay. `rpc --listen` refuses both plug-in routes at level 1 (the `=` form included), and the stdio host does not apply that rule. `Rc5Wp12UserModelRouteTests` reads the lists through an internal view for its order check, and names the RMS goldens its no-opt-in test rests on. `Rc5Wp8GridCodeTests` T12 expects `grid-code --json` to exit 0 with a `gridsim-cli-result/1` file, as it has done since `grid-code` joined the shared writer in 2.1.091.
+- Tests: new `Rc5Fix7PluginIsolationTests` with plug-in projects `HostileDenylist`, `HostileStatic`, `HostileCore`, `HazardSample` and `LeakSample`. Plug-ins that try to change the lists, write host statics or reach Core outside the open namespaces are each refused before anything loads. Each named hazard is refused in compiled IL, naming its method. A set-point leaked through a static passes a same-point replay and is refused by the two-point replay. `rpc --listen` refuses both plug-in routes at level 1 (the `=` form included), and the stdio host does not apply that rule. `Rc5Wp12UserModelRouteTests` reads the lists through an internal view for its order check, and names the RMS goldens its no-opt-in test rests on. `Rc5Wp8GridCodeTests` T12 expects `grid-code --json` to exit 0 with a `gridsim-cli-result/1` file, as it has done since `grid-code` joined the shared writer in 2.1.091.
 
 ### Security
 - Model plug-ins: the determinism lint's lists are now private immutable arrays. Before, they were public arrays, so a loaded plug-in could change them.
@@ -10291,7 +10290,7 @@ new verbs, options, model types and event kinds. Requirements, verification and 
   gate, linear water column), not the PSS/E HYGOV structure. No output changes.
 - PSS/E RAW import lists the number of load (IDE 1) buses that have an in-service machine. Its PG + jQG is solved as a
   fixed injection, as before.
-- Tests: `CoreReviewFixTests` (new). `Rc5Wp2RmsSequenceFaultTests` overlapping-fault test updated to the new contract:
+- Tests: `CoreFixTests` (new). `Rc5Wp2RmsSequenceFaultTests` overlapping-fault test updated to the new contract:
   the overlapping line-to-line fault is shown refused, and the line fault is made three-phase, with the derivation in
   the test.
 
@@ -10349,7 +10348,7 @@ new verbs, options, model types and event kinds. Requirements, verification and 
   degrees of freedom grow; on case14's full set an active flow wrong by 8 sigma passes it and is now found. Off, every
   result is unchanged bit for bit. `EstimationResult.MaxNormalizedResidual` and `MaxNormalizedResidualMeasurement`
   report the largest finite normalised residual of the final pass whenever it was computed (NaN and null otherwise).
-- Tests: `CoreReviewFix2Tests` (new). `Rc5Wp7OptimisationTests` T11 updated to the new AC-SCOPF contract: case9 at 0.75
+- Tests: `CoreFix2Tests` (new). `Rc5Wp7OptimisationTests` T11 updated to the new AC-SCOPF contract: case9 at 0.75
   ratings now ends `SecuredOutageFailsScreen` with outages 7 and 8 unresolved, with the screen figures in the test.
 
 ## [2.1.100]
@@ -10383,7 +10382,7 @@ new verbs, options, model types and event kinds. Requirements, verification and 
   and in the manual's PSS/E chapter. The known-limitations chapter records that the adaptive RMS step control scales
   rotor angles by their absolute value, so its angle tolerance loosens on a long off-frequency run (about 93 times
   after 60 s at 0.5 % off 50 Hz).
-- Tests: `CoreReviewFix3Tests` (new). Pinned values moved to the corrected contracts, with the derivation beside each:
+- Tests: `CoreFix3Tests` (new). Pinned values moved to the corrected contracts, with the derivation beside each:
   `DgsImportTests` capacitor Bs +12 (was -12); `WeccRenewableModelTests` REEC_C Ipmin at SOCmin -1.2 (was 0);
   `PsseVscTests.Case()` writes the TYPE 2 DCSET as minus the order drawn, so every expected value of `PsseVscTests` and
   `PsseFactsTests` stands; `N179N180ModalExportAndMessagesTests` defective-matrix export test keeps
@@ -10391,14 +10390,14 @@ new verbs, options, model types and event kinds. Requirements, verification and 
 
 ## [2.1.101]
 
-Release candidate RC-5 of GridSim 2.1 (versions 2.1.074 to 2.1.101), re-cut on top of the core-review fixes of 2.1.098
+Release candidate RC-5 of GridSim 2.1 (versions 2.1.074 to 2.1.101), re-cut on top of the core fixes of 2.1.098
 to 2.1.100. It supersedes the earlier RC-5 cut, v2.1.097-RC-5. Windows x64, Linux x64 and macOS arm64, self-contained,
 no .NET install needed. Every RC-4 command, flag, default and exit code is unchanged except as listed under Changed in
 2.1.097, and the BREAKING CHANGE (bug fix) entries of 2.1.098, 2.1.099 and 2.1.100, each with its magnitude.
 Requirements, verification and known limits: RC5.md.
 
 ### Changed
-- Version 2.1.101. RC5.md describes the re-cut: the core-review bug fixes are set out by area in its BREAKING CHANGE
+- Version 2.1.101. RC5.md describes the re-cut: the core bug fixes are set out by area in its BREAKING CHANGE
   section with their magnitudes, and its known limits add the adaptive-step angle tolerance, the VSC1 voltage
   converter limit and QSTS storage in other modes. The README, the documentation index and the wiki pages name
   2.1.101 RC-5 as the latest release.
@@ -10728,7 +10727,7 @@ this list. Requirements, verification and known limits: RC5.md.
   `FINAL FREQUENCY OF STUDY r` (HZ), `MIN VOLTAGE OF BUS "b" IN STUDY r` (PU), `CCT OF STUDY c` (S). The case must be a
   PSS/E .raw file. The new words are read in place and are not reserved.
 - `tools/crossval/opf/case30_rpo_phase1.py`: the SciPy phase-1 check of case30's held-dispatch problem.
-- Tests: `Rc5Wp14ReviewFixTests` (case30 rpo infeasible with its binding constraints, the one screen routine, and pins
+- Tests: `Rc5Wp14FixTests` (case30 rpo infeasible with its binding constraints, the one screen routine, and pins
   for tap controls, the Flipped status, `acscopf --objective losses` and CSV results); `Rc5Wp14OpfScopfTests` T5 to T7
   rewritten for droop sharing and the reference move, at the 1e-12 settings with their bounds derived;
   `Rc5Wp15DynamicStudyTests` (STUDY RMS and CCT bit for bit against the verb). The level 2 `hello` lists in
@@ -10799,10 +10798,10 @@ this list. Requirements, verification and known limits: RC5.md.
   DC modes).
 
 ### Added
-- Tests: `Rc5Wp15ReviewFixTests` (an island reopened by a `set` is refused; one left by a structural edit is accepted until
+- Tests: `Rc5Wp15FixTests` (an island reopened by a `set` is refused; one left by a structural edit is accepted until
   closed), `Rc5Wp16MtdcCliTests` (the `mtdc` device of a `dynamics-study` file through the command line, bit for bit
   against the same study through the API, and its refusals), `python/tests/test_psspy_api_codes.py` (each PSS/E code and
-  WN1BUS). `Rc5Wp14ReviewFixTests` and `python/tests/test_psspy_add_delete.py` follow the new wording and codes.
+  WN1BUS). `Rc5Wp14FixTests` and `python/tests/test_psspy_add_delete.py` follow the new wording and codes.
 - Tests: `Rc5Wp16MtdcMmcTests` gains a 60-step check of the VSC1 cap and DC balance on every step and a check of the
   droop step limit; its flat-start bounds are re-derived with the per-unit rounding of the DC voltages (1.5e-9 pu of
   power, 5e-11 pu of voltage), and the energy-ramp bound counts the reference's own roundings (5.4e-15).
@@ -10874,7 +10873,7 @@ this list. Requirements, verification and known limits: RC5.md.
 - Docs: a reverse zone trips on its own `timeS` as a time-delayed back-up and enters grading like any zone (this was
   already the behaviour); `sotf.windowS` is checked but does not change a static result, since every energised fault lies
   inside the window; the swing trace's relay current uses the case's fixed tap, so a moving tap changer is not followed.
-- Tests: `Rc5Wp17ReviewFixTests` (switch-onto-fault on an adjacent line, the DCB carrier stop, a reverse-zone trip, the
+- Tests: `Rc5Wp17FixTests` (switch-onto-fault on an adjacent line, the DCB carrier stop, a reverse-zone trip, the
   dynamics-study result read as a swing trace bit for bit and through the CLI, the `--energised` refusal); a droop
   run 1 % below and 1 % above the explicit step limit, with derived decay and growth bounds; the 60-step VSC1 test's
   bounds derived in its comment; python psspy METBUS and stored-winding-one checks.
@@ -10954,9 +10953,9 @@ this list. Requirements, verification and known limits: RC5.md.
   (`getdefaultint`) in the docstring and manual chapter 19.
 - Tests: `Rc5Wp18DifferentialTests` T10 adds a VSC terminal, an SVC, an LCC converter, a multi-terminal converter and a
   STATCOM at the inside bus; T4 and T5 bound the CT sum by the measured prefault and fault-state KCL residuals at the bus
-  plus 40 u S, in place of an unproven LU bound. `Rc5Wp17ReviewFixTests` adds a DCB end-to-end test (external faults
+  plus 40 u S, in place of an unproven LU bound. `Rc5Wp17FixTests` adds a DCB end-to-end test (external faults
   behind the remote end, every fault type, the block holds) and drops two apparent-impedance asserts whose 1e-9 ohm
-  bound was not derived. `Rc5Wp19ReviewFixTests` (new) covers the t = 0 refusal; `Rc5BreakingChangeB27Tests` (new)
+  bound was not derived. `Rc5Wp19FixTests` (new) covers the t = 0 refusal; `Rc5BreakingChangeB27Tests` (new)
   covers B27 in validate; `BreakingChangeMapTests` pins 27 entries and the new map hash; `Rc5BreakingChangeUnboundedTests`
   expects B27 beside B3 where both apply.
 - Version 2.1.118.
@@ -11009,7 +11008,7 @@ this list. Requirements, verification and known limits: RC5.md.
 - Tests: `Rc5FirstStepInitialisationTests` (new) covers the t = 0 refusal per model, the models that still run, and
   GGOV1. `Rc5BreakingChangeUnboundedTests` and `Rc5BreakingChangeB27Tests` cover a job with no DYR input (not raised),
   an unreadable DYR input and a `dynamics-study` job (assumed); the CLI test's `pf` job is no longer unbounded and
-  accepts nothing. `Rc5Wp17ReviewFixTests` adds the DCB external-fault case with 150 MW of prefault load in each
+  accepts nothing. `Rc5Wp17FixTests` adds the DCB external-fault case with 150 MW of prefault load in each
   direction: the block holds, so the carrier stop is unchanged. `Rc5Wp18DifferentialTests` adds T12 (a UPFC terminal
   at the inside bus is refused; FACTS devices with no shunt element are accepted) and its T4/T5 comments say what the
   CT-sum check covers: the CT end, sign and ratio. `BreakingChangeMapTests` pins 28 entries and the new map hash.
@@ -11085,8 +11084,8 @@ this list. Requirements, verification and known limits: RC5.md.
   per stabiliser, API only; the contactor rule), technical chapter 42 (the exit-code claims and the CANNOT-REPLAY
   reasons; the map runs B1 to B29). The 2.1.121 entry above no longer says its contactor check stopped the alternating
   drop and reconnection, and says summed timers could act one step late for some delays.
-- Tests: `Rc5ReviewFix2120BreakingChangeTests`, `Rc5ReviewFix2120DcbTests` (the external-fault block swept from 0 to
-  205 MW in each direction, within 3 % of the power flow's transfer limit) and `Rc5ReviewFix2120StabiliserTests` (new);
+- Tests: `Rc5Fix2120BreakingChangeTests`, `Rc5Fix2120DcbTests` (the external-fault block swept from 0 to
+  205 MW in each direction, within 3 % of the power flow's transfer limit) and `Rc5Fix2120StabiliserTests` (new);
   `Rc5BreakingChangeUnboundedTests` drops the `dynamics-study` assumed case; `Rc5Wp20PartBTests` adds a far-end current
   balance with an independent DER_A, the `Vc2on` refusals and corrected bounds in the SciPy ratio comment, and the part A
   fixtures of it and `Rc5Wp20CompositeLoadTests` take `Vc2on` 0.45 (was 0.4, now refused); `BreakingChangeMapTests`
@@ -11213,9 +11212,9 @@ this list. Requirements, verification and known limits: RC5.md.
 - B28 in the breaking-change map no longer says a stabiliser on terminal voltage is refused (since 2.1.122 only one on
   electrical power, or the PSS2C output logic, is); the 2.1.120 entry above is reached through the library API only.
 - Docs: manual chapters 15 and 19, technical chapters 24, 26, 39 and 43.
-- Tests: `Rc5ReviewFix2122PottTests` and `Rc5ReviewFixWp21Tests` (new); `Rc5ReviewFix2120BreakingChangeTests` (an
-  EXPLAINED change gives exit 3, as validate returns for any CHANGED result), `Rc5ReviewFix2120DcbTests` (the old-rule
-  check must run), `Rc5ReviewFix2120StabiliserTests` (IEEEST cut-off bit equality), `Rc5Wp20PartBTests` (the
+- Tests: `Rc5Fix2122PottTests` and `Rc5FixWp21Tests` (new); `Rc5Fix2120BreakingChangeTests` (an
+  EXPLAINED change gives exit 3, as validate returns for any CHANGED result), `Rc5Fix2120DcbTests` (the old-rule
+  check must run), `Rc5Fix2120StabiliserTests` (IEEEST cut-off bit equality), `Rc5Wp20PartBTests` (the
   tautological bus-current check removed; the case14 "2.1.120 bits" pin re-taken on a scratch build of 2.1.120 with the
   fixture's `Vc2on` 0.45), `Rc5Wp21ErrorControlTests`, `Rc5Wp21StepScheduleTests` and `Rc5Wp21LongTermTests` (observed
   figures recorded, comment corrected), `Rc5Wp22GridCodeExtTests` (FFCI margin pinned and derived, staging pass counts,
@@ -11261,7 +11260,7 @@ this list. Requirements, verification and known limits: RC5.md.
 ### Fixed
 - Docs: manual chapter 19, technical chapter 42, RC5.md.
 - Tests: `Rc5DynamicsReplayTests`, `Rc5DynamicsReplayPolicyTests` and `BreakingChangeDynamicsCensusTests` (new);
-  `Rc5ReviewFix2120BreakingChangeTests` (the journaled stability job is now re-run and IDENTICAL, where it was
+  `Rc5Fix2120BreakingChangeTests` (the journaled stability job is now re-run and IDENTICAL, where it was
   CANNOT-REPLAY "not yet classified"), `Rc5BreakingChangeUnboundedTests` and `Rc5BreakingChangeB27Tests` (an unreadable
   DYR raises nothing, where it raised "assumed").
 - Version 2.1.127.
@@ -11355,7 +11354,7 @@ this list. Requirements, verification and known limits: RC5.md.
   path is now replaced in every spelling and the script hashes checked then masked, and the pins re-taken from the 2.1.126
   build, with no change of record. `BreakingChangeValidateTests` T6 fails when no link or junction can be made, where it
   returned early. `Rc5BreakingChangeUnboundedTests` and `Rc5BreakingChangeB27Tests` assert the exact verdict for an
-  unreadable DYR. `Rc5ReviewFix2120BreakingChangeTests`: a test renamed to what it asserts. `Rc5DynamicsReplayPolicyTests`
+  unreadable DYR. `Rc5Fix2120BreakingChangeTests`: a test renamed to what it asserts. `Rc5DynamicsReplayPolicyTests`
   expects the curves folder entry. `Rc5Wp23Iec61400Tests`: the fault-band refusal checked by its message, `iqmax`
   against its decimal value, the post-fault command at every step, the study disposition exactly. `Rc5Wp24Cgmes30Tests`:
   the public shape files pinned by name and SHA-256, with the Complex Equipment file checked NOT CHECKED.
@@ -11483,7 +11482,7 @@ this list. Requirements, verification and known limits: RC5.md.
   as it is: its square follows chi-square with 2 degrees of freedom. The emt-partition `threads` field is provenance.
   The RAS levels, skipped actions, file checks and table lines (manual ch. 11 and 19). harmonic-pf and harmonic-se are
   marked experimental in ch. 19.
-- Tests: `Rc5Wp26ReviewFixTests`, `Rc5Wp27ReviewFixTests` and `CsvFormulaInjectionTests` (new); `BreakingChangeMapTests` (B31,
+- Tests: `Rc5Wp26FixTests`, `Rc5Wp27FixTests` and `CsvFormulaInjectionTests` (new); `BreakingChangeMapTests` (B31,
   map pin); `Rc5Wp10CgmesProfilesTests` (3.0 pin moved for B30, with the proof that only the B30 lines changed); python `test_psspy_solv.py` (new);
   `Rc5Wp25FdlfGsQvModalTests` (T2/T3 bounds derived per case, coupled devices refused), `Rc5Wp25Cgmes2wTapChangerTests`
   (ratios and shifts read back), `Rc5Wp26RasTests` (T11 messages, T13 edited scheme file, test 2 bound),
@@ -11616,7 +11615,7 @@ this list. Requirements, verification and known limits: RC5.md.
 ### Changed
 - Docs: manual chapters 3, 9 and 26, technical chapter 35 (Telemetry, Offline operation, Limits), the deployment guide,
   the CAF mapping, the Cyber Essentials note and the NIS gap assessment.
-- Tests: `Rc5WebPolicyTests` (new). `BugHunt1101WebSecurityTests` (`B179_*`), `WebHostTests` and `SiteSettingsTests`
+- Tests: `Rc5WebPolicyTests` (new). `Regression1101WebSecurityTests` (`B179_*`), `WebHostTests` and `SiteSettingsTests`
   updated for the removed settings and the new policy; `BreakingChangeMapTests` re-pinned for B32.
 - Version 2.1.140.
 
@@ -11751,7 +11750,7 @@ this list. Requirements, verification and known limits: RC5.md.
 - `dcpf` prints "shunt Gs X MW" on an island line only when the island has Gs. An island with Gs but no generator counts as unsupplied. New fields `DcIsland.ShuntLoadMw` and `DcIslandBalance.ShuntLoadMw` (appended, default 0); `DcOptimalPowerFlow.IslandDispatch.LoadMw` (the island "demand" `dcopf` prints) is now Pd + Gs.
 - A negative or non-finite tap ratio, or a non-finite phase shift or Gs, on an in-service DC branch or bus is refused, naming the branch or bus. A negative tap was ignored by the DC model before.
 - Verification: the DC results match an independent NumPy transcription of MATPOWER `makeBdc`/`rundcpf` to a normwise bound of 4096 machine epsilons (`tools/crossval/pf/dcpf_fidelity.py`, method in `fixtures/dcpf-fidelity/README.md`). A per-entry bound is not used: two NumPy solvers that differ only in pivot order already disagree by up to 5e4 eps on case300's near-zero flows.
-- Tests: `Rc5WpDcFidelityTests` (new). Re-pinned on tapped cases, each value proved against the independent NumPy makeBdc transcription under the owner's B33 ruling (`tools/crossval/pf/repin-b33/`): the case14 `dcpf` stdout fixture (new banner and numbers), the case14 `lodf` stdout fixture, the case14 `dcpf` branch and bus CSVs, and seven `DcOpfSecuritySimplexParityTests` rows (case24_ieee_rts, case145, pglib case73, case162, case588, case1354pegase, gb-synthetic). `DcPowerFlowAndPvCurveTests` (pre-existing): the case300 KCL check now counts Gs (Pg - Pd - Gs = sum of outflows). That changes the assertion's form, not a pinned value; it is algebraically MATPOWER's balance and is allowed under the test-change-with-proof ruling. `BreakingChangeMapTests` and `Rc5BreakingChangeUnboundedTests` (pre-existing) register B33 and B34. Fixtures of tap-free cases, case9 included, are unchanged.
+- Tests: `Rc5WpDcFidelityTests` (new). Re-pinned on tapped cases, each value proved against the independent NumPy makeBdc transcription under decision B33 (`tools/crossval/pf/repin-b33/`): the case14 `dcpf` stdout fixture (new banner and numbers), the case14 `lodf` stdout fixture, the case14 `dcpf` branch and bus CSVs, and seven `DcOpfSecuritySimplexParityTests` rows (case24_ieee_rts, case145, pglib case73, case162, case588, case1354pegase, gb-synthetic). `DcPowerFlowAndPvCurveTests` (pre-existing): the case300 KCL check now counts Gs (Pg - Pd - Gs = sum of outflows). That changes the assertion's form, not a pinned value; it is algebraically MATPOWER's balance and is allowed under the test-change-with-proof decision. `BreakingChangeMapTests` and `Rc5BreakingChangeUnboundedTests` (pre-existing) register B33 and B34. Fixtures of tap-free cases, case9 included, are unchanged.
 ## [2.1.145]
 ### Added
 - Declarative user models (`gridsim-model/1`) gain the `relay` role: inputs `vm`, `f` (Hz), `p`, `q`, `dfdt` (Hz/s), `speed`
@@ -11839,8 +11838,8 @@ this list. Requirements, verification and known limits: RC5.md.
   The greedy route puts a generating load (negative power) on the heaviest phase; it used to go to the lightest.
 - `line-constants --cable`: the cross-bonding wording now says "the same metallic layers (a sheath, and an armour on all or
   none)", which is what is checked, instead of "the same build".
-- Tests: `Rc5Wp33ReviewFixTests` (bounded confirmation, refusals, TAB, assignment cap, generating loads, CVR demand at a
-  derived tolerance, B31 on the dist-opt CSV) and `Rc5Wp35ReviewFixTests` (low-frequency R1 limit, cross-bonding with
+- Tests: `Rc5Wp33FixTests` (bounded confirmation, refusals, TAB, assignment cap, generating loads, CVR demand at a
+  derived tolerance, B31 on the dist-opt CSV) and `Rc5Wp35FixTests` (low-frequency R1 limit, cross-bonding with
   armour).
 
 ### Fixed
@@ -11848,7 +11847,7 @@ this list. Requirements, verification and known limits: RC5.md.
 - Plug-in loading: an assembly named as an assembly GridSim grants its internals to (an `InternalsVisibleTo` target of a GridSim assembly, such as GridSim.Tests; the names are read from the attributes, ignoring case) is refused before anything loads.
 - Plug-in loading: a factory's role is read once, so the role check and the loaded definition see the same value.
 - Plug-in replay check: a relay is replayed with a branch's inputs (no frequency, rate of change or speed) as well as a unit's.
-- Diagnostic wording changes (no B-ID, per the accuracy ruling):
+- Diagnostic wording changes (no B-ID, per the accuracy decision):
   - a contract 1 model whose factory gives a role number that is no contract 1 role is named "number <n> (not a role of contract 1)", not "load" (in refusals, and in `user-model plugins` listings of such a model);
   - "an injection, load or machine model is needed" (UserDeviceModel.FromPlugin);
   - "a generator takes an injection or machine model";
@@ -11909,17 +11908,17 @@ It is a behaviour change at start-up (new refusals), so it goes under Changed/Se
   as `\u0026` and the like). The JSON is unchanged in meaning.
 - Docs: the UCTE writer's claims are corrected to what is now true (`UcteWriter` remarks, file-formats chapter, known
   limitations, CLI reference for `convert` and `--ucte-country`).
-- Tests: `Rc5Wp34ReviewFixTests` (new). `PsseRev30AndSeqTests`: one test renamed (name only, per the WP34 ruling):
+- Tests: `Rc5Wp34FixTests` (new). `PsseRev30AndSeqTests`: one test renamed (name only, per the WP34 decision):
   `The_writer_still_writes_only_revisions_33_34_and_35` is now `The_writer_refuses_revision_30_naming_the_revisions_it_writes`.
   `Rc5Wp34WritersTests` (WP34's own, unreleased): the case14 UCTE test now gives the country `FR` and expects `F0000121`
-  and `F0001451` for `X0000121` and `X0001451`, as ruling (4) requires; nothing else in it changed.
+  and `F0001451` for `X0000121` and `X0001451`, as decision (4) requires; nothing else in it changed.
 
 The old CHANGELOG 2.1.142 UCTE sentence "bit for bit when the case came from a UCTE file" was untrue for most real
 transformers. It is now true for plain-decimal files. Suggested replacement for that 2.1.142 sentence (the coordinator's
 call whether to edit the old entry): "Values come back to the precision of the fixed columns (half a unit in the last
 written decimal); a UCTE case written back with its source read keeps the file's transformer fields and comes back bit
 for bit (from 2.1.1xx)."
-- Telemetry and injection guard: strict everywhere, by the owner's ruling. `dotnet watch`, Hot Reload and profiler-based coverage tools inject into the process the way an APM agent does, so GridSim exits 78 under them too.
+- Telemetry and injection guard: strict everywhere, by design. `dotnet watch`, Hot Reload and profiler-based coverage tools inject into the process the way an APM agent does, so GridSim exits 78 under them too.
 
 ## [2.1.149]
 ### Changed
@@ -12047,7 +12046,7 @@ for bit (from 2.1.1xx)."
 
 ### Fixed
 - `--timings` startup figure: `StageTimer` read the local clock (`DateTime.Now`), which the no-local-clock guard
-  (`BugHunt1029IoTests.BH78`) forbids. It now takes the elapsed time from the UTC clock against the process start time
+  (`Regression1029IoTests.BH78`) forbids. It now takes the elapsed time from the UTC clock against the process start time
   converted to UTC; the figure is the same, and the guard is unchanged.
 - Tests: the two script-record pins in `Rc5Wp15ScriptPinTests` were stale. They were missed when B36 (2.1.152) changed
   the default Q-limit pass cap from 12 to 100, which the run record reports as `maxQLimitPasses`. Re-pinned; the only
@@ -12107,7 +12106,7 @@ for bit (from 2.1.1xx)."
   uses a framework namespace outside the list, which loaded, is refused naming it. A plug-in stays trusted code.
 
 ### Fixed
-- Tests: `BugHunt1125SecurityTests` (new). The plug-in replay pins in `Rc5DynamicsReplayTests` and
+- Tests: `Regression1125SecurityTests` (new). The plug-in replay pins in `Rc5DynamicsReplayTests` and
   `Rc5Batch2VerifyJournalTests` read IDENTICAL or "plug-in assembly changed / missing" because plug-in jobs were
   re-runnable; B41 makes them never re-runnable, so they now read the policy's refusal, and the model-assignments
   replay test binds the shipped TGOV1 instead of the plug-in sample. The plug-in job left the dynamics census, which
@@ -12153,7 +12152,7 @@ for bit (from 2.1.1xx)."
 - DGS import: a fixed numeric attribute (`outserv`, `uknom`, ...) that is not a number is refused naming its line, table
   and column, exit 1 (IO-09: it was an internal error and a crash log); a whole number written as a real (`1.0`, `1e0`)
   is accepted where an integer is read.
-- Tests: `BugHunt1125HostileFileTests` (new). `Rc4FixesSecurityTests` pins the new CGMES limits (the pin held 2 GiB,
+- Tests: `Regression1125HostileFileTests` (new). `Rc4FixesSecurityTests` pins the new CGMES limits (the pin held 2 GiB,
   the limit this release lowers); the breaking-change map tests count B42 to B44 and the map hash.
 
 ## [2.1.158]
@@ -12180,14 +12179,14 @@ for bit (from 2.1.1xx)."
 ### Fixed
 - Plug-in lint: `System.Text.Encoding.Extensions` is on the allowed assembly list (it holds encodings of the allowed
   `System.Text` namespace).
-- Tests: `BugHunt1125SecurityTests` gains the review's cases (NT prefix, links, device names, Unix token modes, the
+- Tests: `Regression1125SecurityTests` gains the review's cases (NT prefix, links, device names, Unix token modes, the
   import route of SEC-27 end to end, an edited bundled case refused at solve, a comma list with one outside item, the
   idle timeout and a drive-shaped probe value). The breaking-change map tests count B45 and the map hash.
 
 ## [2.1.159]
 
 ### Changed
-- BREAKING CHANGE (B46): the CLI contract and robustness (rulings 6 and 7). An output that cannot be written (read-only,
+- BREAKING CHANGE (B46): the CLI contract and robustness (decisions 6 and 7). An output that cannot be written (read-only,
   locked by another program, access denied, a full disk) ends the run with exit 1 and one line naming it (`error: could
   not write the output ...`), through one shared path in the process-wide handler; about ninety writers used to crash with
   "internal error", a crash log and the runtime's crash code (CLI-02). `stress`, `chain`, `nminus1-sweep`, `bench` and
@@ -12203,7 +12202,7 @@ for bit (from 2.1.1xx)."
   naming the value (SEC-07). A null QSTS profile (NUM-02), a swing-trace channel that is not an object (ANA-09) and a
   connection rule that is not an object (ANA-24) are refused by name; each was an internal error. Size of the change: no
   number changes; only exit codes and messages, as listed.
-- BREAKING CHANGE (B47): the telemetry guard (Mark's ruling on SEC-08) treats a profiler as active only when a profiler
+- BREAKING CHANGE (B47): the telemetry guard (the decision on SEC-08) treats a profiler as active only when a profiler
   switch (`CORECLR_ENABLE_PROFILING`, `CORECLR_ENABLE_NOTIFICATION_PROFILERS`, or their `DOTNET_` forms) is 1 (written 1
   or 0x1); the variables that name a profiler (`CORECLR_PROFILER*`, `CORECLR_NOTIFICATION_PROFILERS`, and now the
   `DOTNET_` forms) stop GridSim only while such a switch is on. A machine with a profiler path left set machine-wide by a
@@ -12221,7 +12220,7 @@ for bit (from 2.1.1xx)."
   is the largest possible is refused with a named error instead of wrapping to negative numbers (SEC-05). A snapshot
   object is written to a temporary name, flushed and moved into place, and one cut short by a crash is replaced by the
   next snapshot of the same input (SEC-06).
-- Tests: `BugHunt1125ContractTests` (new). `TelemetryGuardAllAppsTests` follows the ruling (a profiler path with
+- Tests: `Regression1125ContractTests` (new). `TelemetryGuardAllAppsTests` follows the decision (a profiler path with
   profiling off starts; `true` is not on; the `DOTNET_` spellings are listed) and `Doc7ValidationSidecarTests` the
   Windows candidate list without bare names. The breaking-change map tests count B46 and B47 and the map hash.
 
@@ -12269,7 +12268,7 @@ for bit (from 2.1.1xx)."
 ## [2.1.161]
 
 ### Changed
-- BREAKING CHANGE (B49): correctness fixes from the bug hunt of 2026-11-25 that change numbers. IEC 60909 `--corrections`
+- BREAKING CHANGE (B49): correctness fixes from the defect sweep of 2026-11-25 that change numbers. IEC 60909 `--corrections`
   takes c_max in K_T from the network on the transformer's LOW-voltage side (IEC 60909-0:2016, 6.3.3; it took the higher
   of the two sides): a transformer with its LV side at or below 1 kV now uses 1.05, not 1.10, so its K_T falls by a factor
   1.05 / 1.10 (-4.5 %; 1.0146 to 0.9684 for an 11/0.4 kV, 1 MVA, 5 % unit) and the maximum Ik'' at its LV board rises by up
@@ -12311,13 +12310,13 @@ for bit (from 2.1.1xx)."
   whose star bus number equals the bus count failed with an index error, and on other numberings a two-winding unit could
   be refused or a three-winding leg accepted).
 - DYN-02: one exciter saturation point with SE 0 and the other above 0 is still refused; the message now says the two
-  readings of such data differ and that GridSim does not choose between them (the convention is Mark's call).
+  readings of such data differ and that GridSim does not choose between them (the convention is a project decision).
 - DYN-05 / DYN-06 (no model change): a mapped HYGOV record gets a `note:` that its linear water column is an
   approximation of PSS/E's nonlinear penstock (exact at full gate, the water time overstated by 1 / g0 below it), and an
   RMS study prints a `note:` for each machine whose AVR regulates the HV bus because its unit transformer is folded in.
 - Docs: CLI reference (protection-eval, fault, pf engines, qsts, probabilistic, iec60909 `--corrections`), manual ch. 2,
   6, 15 and 16, technical ch. 19.
-- Tests: `BugHunt1125CorrectnessTests` (new). `AcExciterTests` and `ProbabilisticTests` re-pinned (the refusal of the
+- Tests: `Regression1125CorrectnessTests` (new). `AcExciterTests` and `ProbabilisticTests` re-pinned (the refusal of the
   standard's saturation order, and the all-sample denominator, are what these fixes change). The breaking-change map
   tests count B49 and B50 and the map hash.
 
@@ -12348,7 +12347,7 @@ for bit (from 2.1.1xx)."
 - Doc comments moved back to their members (R4-07); a CIM input over the size limit is named as the CIM / CGMES input
   (R4-12). R4-10: the RAW line splitter breaks on `\r` and `\n` only, so U+0085, U+2028 and U+2029 cannot split a record
   and need no refusal.
-- Tests: `BugHunt1125Review4Tests` (new). `Doc7ValidationSidecarTests` and the R2-04 token-name test re-pinned (their
+- Tests: `Regression1125Batch4Tests` (new). `Doc7ValidationSidecarTests` and the R2-04 token-name test re-pinned (their
   paths were relative, and the host part now carries the hash). The breaking-change map tests count B51 and the map hash.
 
 ## [2.1.163]
@@ -12372,14 +12371,14 @@ for bit (from 2.1.1xx)."
   pure capacitor (R5-08, R5-09).
 - Tests: the Rc5Wp17 / Rc5Wp18 re-pin proofs are asserted (with the close-in rows removed, each text hashes to the 2.1.160
   text with the same rows removed; the Wp18 loops' voltage is rounding, about 1.9e-16 pu, their current a residue of about
-  3.7e-10 pu) (R5-01); every B50 refusal's exit code through the built CLI, `BugHunt1125RefusalExitTests` (R5-02); gb-full
-  in travelling-wave mode at a 10 us step is pinned again (R5-03); `BugHunt1125Review5Tests` (new). The breaking-change map
+  3.7e-10 pu) (R5-01); every B50 refusal's exit code through the built CLI, `Regression1125RefusalExitTests` (R5-02); gb-full
+  in travelling-wave mode at a 10 us step is pinned again (R5-03); `Regression1125Batch5Tests` (new). The breaking-change map
   tests count B52 and the map hash.
 
 ## [2.1.164]
 
 ### Changed
-- BREAKING CHANGE (B53): the CLI lows of the 25 November bug hunt. `case9 --ticks N` runs the live loop as every other
+- BREAKING CHANGE (B53): the CLI lows of the 25 November defect sweep. `case9 --ticks N` runs the live loop as every other
   case does (it printed one report and ignored the switch) (CLI-11). `bench --estimate` refuses `--runs` below 1 and the
   flags of the other bench modes it never read (`--out`, `--parallel`, `--note`) (CLI-12); `batchsolve` refuses `--count`,
   `--n` and `--runs` below 1 instead of replacing them with 1 (CLI-13); `estimate --synth` refuses a negative `--noise` and a
@@ -12399,7 +12398,7 @@ for bit (from 2.1.1xx)."
   never-overwrite rule of the study verbs and its two exit codes (CLI-19).
 - `rpc --listen` also sweeps stale token files of the 2.1.160-2.1.161 name shape for this machine, and the CLI reference
   says the older shapes are swept best effort on a shared home folder (R6-03, R6-05).
-- Tests: `BugHunt1125LowsCliTests` (new). The DYN-18 re-pin proof in `EmtUntappedBitIdentityTests` now states the shortest
+- Tests: `Regression1125LowsCliTests` (new). The DYN-18 re-pin proof in `EmtUntappedBitIdentityTests` now states the shortest
   line and asserts it (R6-02): its travel time is about 5.2 ns, so at 20 us it was stretched about 3,800 times (the
   2.1.163 notes and REVIEW-B6 put it at about 1.6 us; the R5-03 lines-fine step is this 5.2 ns); a test name and the Wp17 / Wp18 proof
   comments corrected (R6-09). The breaking-change map tests count B53 and the map hash.
@@ -12407,7 +12406,7 @@ for bit (from 2.1.1xx)."
 ## [2.1.165]
 
 ### Changed
-- BREAKING CHANGE (B54): the IO lows of the 25 November bug hunt. A solve-export read back, or a harmonic source set, that
+- BREAKING CHANGE (B54): the IO lows of the 25 November defect sweep. A solve-export read back, or a harmonic source set, that
   gives a key twice is refused (it was read last-one-wins, and the
   solve-export reader is case-insensitive, so `"converged": false, "Converged": true` read as converged), and malformed JSON
   in either is the reader's invalid-data error (IO-16). A v2 case folder (and the case editor) refuses a listed file that
@@ -12426,12 +12425,12 @@ for bit (from 2.1.1xx)."
 - The solve, estimate, frequency, H0, harmonic, impedance-stability, small-signal and harmonic-source exports write through
   a temporary sibling and a move, so a failure part way leaves the earlier file, not a truncated one (IO-22).
 - The case editor's save gate stages its copy in a user-only temporary folder (0700 on Linux and macOS) (IO-26).
-- Tests: `BugHunt1125LowsIoTests` (new). The breaking-change map tests count B54 and the map hash.
+- Tests: `Regression1125LowsIoTests` (new). The breaking-change map tests count B54 and the map hash.
 
 ## [2.1.166]
 
 ### Changed
-- BREAKING CHANGE (B55): the NUM lows of the 25 November bug hunt. Refused by name, exit 1: an OLTC record with a tap step
+- BREAKING CHANGE (B55): the NUM lows of the 25 November defect sweep. Refused by name, exit 1: an OLTC record with a tap step
   of 0 or less, MinTap above MaxTap, a negative dead band or a non-finite number (NUM-16); a branch whose impedance is so
   small that its admittance is not finite (R = X = 1e-320 ended in an internal LU message) (NUM-08); the backward/forward
   sweep on a model with a second slack bus, which was neither held nor checked (NUM-14); a QSTS study of more than
@@ -12455,13 +12454,13 @@ for bit (from 2.1.1xx)."
 - The LCC tap search refuses, rather than stops silently at, a search still moving at its 10,000-position cap (only a model
   that skipped GridModel.Validate can reach it) (R6-04).
 - Docs and comments: the GDA replay's storage hour of day is UTC (NUM-24, as the storage manual states).
-- Tests: `BugHunt1125LowsNumTests` (new); `BugHunt1125HostileFileTests` re-pinned for R6-04 (the cap now refuses). The
+- Tests: `Regression1125LowsNumTests` (new); `Regression1125HostileFileTests` re-pinned for R6-04 (the cap now refuses). The
   breaking-change map tests count B55 and the map hash.
 
 ## [2.1.167]
 
 ### Changed
-- BREAKING CHANGE (B56): the DYN lows of the 25 November bug hunt. Refused by name: an RMS step schedule over a run
+- BREAKING CHANGE (B56): the DYN lows of the 25 November defect sweep. Refused by name: an RMS step schedule over a run
   shorter than half its step, which expanded to no step and read index -1 (DYN-09); a run of more than 100,000,000 steps,
   whose count wrapped negative (DYN-10); NaN (and infinite) time constants, droops and gains in the older control blocks and
   governors and in the round-rotor saturation points, which ran with every output NaN or the machine silently unsaturated
@@ -12477,12 +12476,12 @@ for bit (from 2.1.1xx)."
 - Numbers in the AC exciter, GAST, ESST4B, PSS2C, RMS frequency and round-rotor machine refusals are formatted in the
   invariant culture (DYN-16).
 - Docs: the EMT manual says what the 1 pu load sizing means for a bus away from 1 pu (DYN-19).
-- Tests: `BugHunt1125LowsDynTests` (new). The breaking-change map tests count B56 and the map hash.
+- Tests: `Regression1125LowsDynTests` (new). The breaking-change map tests count B56 and the map hash.
 
 ## [2.1.168]
 
 ### Changed
-- BREAKING CHANGE (B57): the ANA and SEC lows of the 25 November bug hunt. `protection-audit` exits 3 when a breaker is
+- BREAKING CHANGE (B57): the ANA and SEC lows of the 25 November defect sweep. `protection-audit` exits 3 when a breaker is
   NOT ADEQUATE or the audit is Incomplete (no pair could be graded); both exited 0 (ANA-21). A bus outage in the N-1 /
   N-k screens takes the DC links, FACTS devices, static var compensators, induction machines and OLTC records on that bus
   out with it, named in the row's note (they referred to a bus no longer in the model) (ANA-11). The AC-SCOPF screen checks
@@ -12515,33 +12514,33 @@ for bit (from 2.1.1xx)."
   (SEC-30); the synthetic GB builder's zone test is ordinal (SEC-31); a zero phasor gives no angle row and a zero reference
   refuses the superframe (SEC-32); repeated CSV headers are matched by occurrence and large integers by their text (SEC-33);
   the FRT check refuses a fault trace it cannot join to the PCC trace (SEC-34).
-- Tests: `BugHunt1125LowsAnaSecTests` and `BugHunt1125JsonVerbFuzzTests` (new; the second is the R3-08 one-off over the
+- Tests: `Regression1125LowsAnaSecTests` and `Regression1125JsonVerbFuzzTests` (new; the second is the R3-08 one-off over the
   JSON verbs); `LicenceFileTokenTests` re-pinned for SEC-14. The breaking-change map tests count B57 and the map hash.
 
 ## [2.1.169]
 
 ### Changed
-- BREAKING CHANGE (B58): Mark's rulings 14 to 19 on the bug hunt's open questions. `emt --lines` models a travelling-wave
+- BREAKING CHANGE (B58): decisions 14 to 19 on the defect sweep's open questions. `emt --lines` models a travelling-wave
   line whose travel time is shorter than the step as a pi branch of the same line (series L = Zc tau, charging C = tau /
   Zc, half at each end), never stretched, and names each such line on stderr with a provenance note; 2.1.161 to 2.1.168
-  refused such a run with exit 1 (ruling 14, DYN-18). An exciter saturation pair with one SE of 0 (EXDC2's E1 = 0,
+  refused such a run with exit 1 (decision 14, DYN-18). An exciter saturation pair with one SE of 0 (EXDC2's E1 = 0,
   SE1 = 0) is read as the curve that starts at that point, A = E1 and B = SE2 E2 / (E2 - E1)^2, and a machine with
   S(1.0) = 0 and S(1.2) above 0 as the curve that starts at 1.0 pu; both were refused, and the DYR reader says so in its
-  notes (ruling 15, DYN-02). The CGMES expanded total is 512 MiB (was 1 GiB) (ruling 17, R2-12). A non-empty
-  `DOTNET_DiagnosticPorts` stops every app at the telemetry guard (exit 78), as the other injection variables do (ruling
+  notes (decision 15, DYN-02). The CGMES expanded total is 512 MiB (was 1 GiB) (decision 17, R2-12). A non-empty
+  `DOTNET_DiagnosticPorts` stops every app at the telemetry guard (exit 78), as the other injection variables do (decision
   18, R3-09). COMTRADE: 0x8000 and 99999 are missing-data codes in a file of revision 1999 or later only (a 1991 file's
   99999 or 0x8000 is data), and a start time with nanosecond precision gives nanosecond stamps in any revision; these
-  rules and the per-segment rates follow C37.111 as GridSim reads it, not checked against the standard's text (ruling 19,
+  rules and the per-segment rates follow C37.111 as GridSim reads it, not checked against the standard's text (decision 19,
   IO-11, R2-14). Size of the change: a run with such a short line, such saturation data or a 1991 file holding those codes
   gives a result where it was refused or read the code as missing; a bundle between 512 MiB and 1 GiB, and a run with a
   diagnostic port set, are refused; every other case is unchanged bit for bit.
 
 ### Fixed
-- Docs: the licensing manual states clock rollback as a known limit (ruling 16, SEC-02: no change for GA); the EMT manual,
+- Docs: the licensing manual states clock rollback as a known limit (decision 16, SEC-02: no change for GA); the EMT manual,
   the COMTRADE format section, the reader-limits table (with the 8 to 12 times memory multiplier) and the telemetry-guard
   lists say the above.
-- Tests: `BugHunt1125RulingsTests` (new). Re-pinned with proofs in the commit: BugHunt1125CorrectnessTests (DYN-18,
-  DYN-02), BugHunt1125RefusalExitTests (DYN-18), EmtUntappedBitIdentityTests (DYN-18), PostRc3BatchCRefusalTests (DYN-02),
+- Tests: `Regression1125DecisionsTests` (new). Re-pinned with proofs in the commit: Regression1125CorrectnessTests (DYN-18,
+  DYN-02), Regression1125RefusalExitTests (DYN-18), EmtUntappedBitIdentityTests (DYN-18), PostRc3BatchCRefusalTests (DYN-02),
   Rc4FixesSecurityTests (R2-12). The breaking-change map tests count B58 and the map hash.
 
 ## [2.1.170]
@@ -12578,13 +12577,13 @@ for bit (from 2.1.1xx)."
 ## [2.1.173]
 
 ### Changed
-- BREAKING CHANGE (B59): review fixes R7-01 to R7-10. A non-empty `COMPlus_DiagnosticPorts` stops every app at the telemetry guard
+- BREAKING CHANGE (B59): fixes R7-01 to R7-10. A non-empty `COMPlus_DiagnosticPorts` stops every app at the telemetry guard
   (exit 78), as `DOTNET_DiagnosticPorts` does: the runtime reads the setting under either prefix (R7-01). `emt --lines`
   reports the lines it models as pi branches with one count line first, then the first 20 by their end buses and branch
   name (not EMT node numbers), then "and N more"; the full list is written to `pi-converted.csv` in the output folder and
   the count to `summary.md` (R7-03). The harmonic-pf, harmonic-se, gic, cosim, emt-partition and qv-modal JSON results
   write a NaN or infinite number as null, where it was an internal error (R7-05, CLI-17). A dynamics JSON file with
-  saturationS10 0 and saturationS12 above 0, or an exciter with one saturation SE of 0, gets the ruling 15 note the DYR
+  saturationS10 0 and saturationS12 above 0, or an exciter with one saturation SE of 0, gets the decision 15 note the DYR
   reader gives (R7-06). A COMTRADE BINARY32 value of 0x80000000 is missing only from revision 1999, as the BINARY code
   is (R7-09). Size of the change: such runs are refused, report differently or give a result where they crashed; every
   number of every other run is unchanged bit for bit.
@@ -12600,7 +12599,7 @@ for bit (from 2.1.1xx)."
   impedance above 1 kOhm), which EMT models as pi branches at normal steps.
 
 ### Fixed
-- Tests: `ReviewB7FixesTests` (new). The gb-full EMT `lines-fine` pin (5.2 ns step, 10.5 us simulated) is replaced by a
+- Tests: `B7FixesTests` (new). The gb-full EMT `lines-fine` pin (5.2 ns step, 10.5 us simulated) is replaced by a
   gb-full `lines` pin at the default 20 us through the pi fallback (R7-02). The breaking-change map tests count B59 and
   the map hash.
 
@@ -12614,7 +12613,7 @@ for bit (from 2.1.1xx)."
 - LICENSE.md: GDA is "Grid Data Analysis" (it read "Grid Data Archive"). No other licence text changes.
 - data/gb-full/README.md: 590 of the short stub lines have a surge impedance above 1 kOhm (recomputed; the note said
   about 595); data/bundled.sha256 regenerated.
-- Tests: `ReviewB7FixesTests` gains a NaN-series writer test and a check that the two verbs write no raw series value.
+- Tests: `B7FixesTests` gains a NaN-series writer test and a check that the two verbs write no raw series value.
   The breaking-change map tests count B60 and the map hash.
 
 ## [Unreleased]
@@ -12651,7 +12650,7 @@ for bit (from 2.1.1xx)."
 
 ### Fixed
 - Tests: the `rpc --listen` first-request deadline test (R2-03) runs in the non-parallel timing collection, in its own
-  class `BugHunt1125RpcDeadlineTests`. Its bound is the listener's own deadline (`RpcListenLimits.FirstRequestMs`, here the
+  class `Regression1125RpcDeadlineTests`. Its bound is the listener's own deadline (`RpcListenLimits.FirstRequestMs`, here the
   2 s idle limit) plus a stated 5 s margin instead of a fixed 9 s, and it now also checks that the close does not come
   before the deadline and that the peer did trickle. No behaviour changes.
 
@@ -12728,8 +12727,8 @@ for bit (from 2.1.1xx)."
   The CLI reference also states the `cctToleranceSeconds` and `errorControl` behaviours above.
 
 ### Tests
-- Tests: `BugHunt1128EmtResetTests`, `BugHunt1128ProbabilisticTests`, `BugHunt1128DynamicsTests`,
-  `BugHunt1128EstimationTests`, `BugHunt1128NumericsTests`, `BugHunt1128SolverTests` (new). The breaking-change map tests
+- Tests: `Regression1128EmtResetTests`, `Regression1128ProbabilisticTests`, `Regression1128DynamicsTests`,
+  `Regression1128EstimationTests`, `Regression1128NumericsTests`, `Regression1128SolverTests` (new). The breaking-change map tests
   count B61 and the map hash.
 
 ## [2.1.176]
@@ -13457,197 +13456,197 @@ for bit (from 2.1.1xx)."
   `--shards`, `--hot-loading`, `--jobs`) check their flags before the case is loaded, so a bad value is exit 2 naming
   the flag even when the case is missing or unloadable; the load error (exit 1) came first. Valid runs are unchanged.
 ### Tests
-- Tests: `BugHunt1128SweepFollowUpTests` (new). The breaking-change map tests count B62 and the map hash.
-- Tests: `BugHunt1129QueueTests` (new). The breaking-change map tests count B63 and the map hash.
-- Tests: `BugHunt1129QueueTests` covers the 21N collapsed earth loop; the breaking-change map tests count B64.
-- Tests: a `BugHunt1129QueueTests` case pins the NaN-canonical stochastic digest; the breaking-change map tests count B65.
-- Tests: `BugHunt1129SideFileTests` (new): the side-file refusals in cable-size, arc-flash, transmission-security and a case manifest link; the breaking-change map tests count B66.
-- Tests: `BugHunt1129CliTests` (new): dist-opt phase-balance and the bus limit; the breaking-change map tests count B67.
-- Tests: `BugHunt1129CliTests`: the optimisation `--out` table and the output policy; the breaking-change map tests count B68.
-- Tests: `BugHunt1129CliTests`: `audit keygen` file creation and mode.
-- Tests: `BugHunt1129CliTests`: fault-series and missing winding data; the breaking-change map tests count B69.
-- Tests: a `BugHunt1129QueueTests` case: a signed audit log whose anchor was removed; the breaking-change map tests count B70.
-- Tests: a `BugHunt1129QueueTests` case: an emt3 fault that clears before it is applied; the breaking-change map tests count B71.
-- Tests: a `BugHunt1129QueueTests` case: a power-mode VSC reference held to its current limit; the breaking-change map tests count B72.
-- Tests: a `BugHunt1129QueueTests` case: a NaN THD from an incomplete Stage 2C is not evaluated by the rule engine.
-- Tests: `BugHunt1129QueueTests` cases: CGMES node-breaker numbers and model description; the breaking-change map tests count B73.
-- Tests: `BugHunt1129CliTests`: breaking-change validate and import with a recorded network or device path; the breaking-change map tests count B74.
-- Tests: `BugHunt1129CliTests`: evidence flag ranges; the breaking-change map tests count B75.
-- Tests: `BugHunt1129CliTests`: fleet flag ranges; the breaking-change map tests count B76.
-- Tests: `BugHunt1129CliTests`: crossval with a stale or unreadable diff (a stand-in sidecar); the breaking-change map tests count B77.
-- Tests: `BugHunt1129CliTests`: rpc --listen and a single-dash value outside the working folder; the breaking-change map tests count B78.
-- Tests: `BugHunt1129CliTests`: rpc --listen and the verbs it does not run for a client; the breaking-change map tests count B79.
+- Tests: `Regression1128SweepFollowUpTests` (new). The breaking-change map tests count B62 and the map hash.
+- Tests: `Regression1129QueueTests` (new). The breaking-change map tests count B63 and the map hash.
+- Tests: `Regression1129QueueTests` covers the 21N collapsed earth loop; the breaking-change map tests count B64.
+- Tests: a `Regression1129QueueTests` case pins the NaN-canonical stochastic digest; the breaking-change map tests count B65.
+- Tests: `Regression1129SideFileTests` (new): the side-file refusals in cable-size, arc-flash, transmission-security and a case manifest link; the breaking-change map tests count B66.
+- Tests: `Regression1129CliTests` (new): dist-opt phase-balance and the bus limit; the breaking-change map tests count B67.
+- Tests: `Regression1129CliTests`: the optimisation `--out` table and the output policy; the breaking-change map tests count B68.
+- Tests: `Regression1129CliTests`: `audit keygen` file creation and mode.
+- Tests: `Regression1129CliTests`: fault-series and missing winding data; the breaking-change map tests count B69.
+- Tests: a `Regression1129QueueTests` case: a signed audit log whose anchor was removed; the breaking-change map tests count B70.
+- Tests: a `Regression1129QueueTests` case: an emt3 fault that clears before it is applied; the breaking-change map tests count B71.
+- Tests: a `Regression1129QueueTests` case: a power-mode VSC reference held to its current limit; the breaking-change map tests count B72.
+- Tests: a `Regression1129QueueTests` case: a NaN THD from an incomplete Stage 2C is not evaluated by the rule engine.
+- Tests: `Regression1129QueueTests` cases: CGMES node-breaker numbers and model description; the breaking-change map tests count B73.
+- Tests: `Regression1129CliTests`: breaking-change validate and import with a recorded network or device path; the breaking-change map tests count B74.
+- Tests: `Regression1129CliTests`: evidence flag ranges; the breaking-change map tests count B75.
+- Tests: `Regression1129CliTests`: fleet flag ranges; the breaking-change map tests count B76.
+- Tests: `Regression1129CliTests`: crossval with a stale or unreadable diff (a stand-in sidecar); the breaking-change map tests count B77.
+- Tests: `Regression1129CliTests`: rpc --listen and a single-dash value outside the working folder; the breaking-change map tests count B78.
+- Tests: `Regression1129CliTests`: rpc --listen and the verbs it does not run for a client; the breaking-change map tests count B79.
 - Tests: `SubstationStateLicenceGateTests`: cgmes-export of a projected case above the free tier limit; the breaking-change map tests count B80.
 - Tests: an `R413ReliabilityNetworkTests` case: a failure-group branch off the supply; the breaking-change map tests count B81.
-- Tests: `BugHunt1129Queue3Tests` (new): the AC-SCOPF screen on a transformer whose OLTC moved; the breaking-change map tests count B82.
-- Tests: a `BugHunt1129Queue3Tests` case: a RAS bus outage with an induction machine on the bus; the breaking-change map tests count B83.
+- Tests: `Regression1129Queue3Tests` (new): the AC-SCOPF screen on a transformer whose OLTC moved; the breaking-change map tests count B82.
+- Tests: a `Regression1129Queue3Tests` case: a RAS bus outage with an induction machine on the bus; the breaking-change map tests count B83.
 - Tests: a `MultiPhaseGridModelAdapterTests` case: an induction machine and an OLTC are refused by the lift; the breaking-change map tests count B84.
-- Tests: a `BugHunt1129Queue3Tests` case: a nodal run whose source turns NaN stops at that step; the breaking-change map tests count B85.
+- Tests: a `Regression1129Queue3Tests` case: a nodal run whose source turns NaN stops at that step; the breaking-change map tests count B85.
 - Tests: an `InertiaPlacementTests` case: criterion A with a diverged or unsynchronised run; the breaking-change map tests count B86.
 - Tests: a `SmallSignalHeldUnitsTests` case: the full model with an infinite bus holds the bound unit; the breaking-change map tests count B87.
-- Tests: `BugHunt1129Queue3Tests` cases: CGMES transformer terminals out of order, a ratio changer with no increment, and the RequireSsh-off note; the breaking-change map tests count B88.
-- Tests: a `BugHunt1129Queue3Tests` case: the RAW writer's branch order with an open line; the breaking-change map tests count B89.
+- Tests: `Regression1129Queue3Tests` cases: CGMES transformer terminals out of order, a ratio changer with no increment, and the RequireSsh-off note; the breaking-change map tests count B88.
+- Tests: a `Regression1129Queue3Tests` case: the RAW writer's branch order with an open line; the breaking-change map tests count B89.
 - Tests: a `BreakingChangeValidateTests` case: a recorded timings block is timing, not a removed field; the breaking-change map tests count B90.
-- Tests: a `BugHunt1129Queue3Tests` case: a machine-less pocket behind one boundary bus of a short-circuit equivalent; the breaking-change map tests count B91.
-- Tests: a `BugHunt1129Queue3Tests` case: B62 claims no exit 0 -> 1 or 0 -> 2.
-- Tests: a `BugHunt1129Queue3Tests` case: a CGMES 3.0 SC document's machine x2 / r0 / x0 in ohms.
-- Tests: `BugHunt1129CliTests` cases: synth, gda-replay and replay count and step flags; the breaking-change map tests count B92.
-- Tests: a `BugHunt1129CliTests` theory: an unknown case name in gic, harmonic-pf, harmonic-se and qv-modal; the breaking-change map tests count B93.
+- Tests: a `Regression1129Queue3Tests` case: a machine-less pocket behind one boundary bus of a short-circuit equivalent; the breaking-change map tests count B91.
+- Tests: a `Regression1129Queue3Tests` case: B62 claims no exit 0 -> 1 or 0 -> 2.
+- Tests: a `Regression1129Queue3Tests` case: a CGMES 3.0 SC document's machine x2 / r0 / x0 in ohms.
+- Tests: `Regression1129CliTests` cases: synth, gda-replay and replay count and step flags; the breaking-change map tests count B92.
+- Tests: a `Regression1129CliTests` theory: an unknown case name in gic, harmonic-pf, harmonic-se and qv-modal; the breaking-change map tests count B93.
 - Tests: the breaking-change map tests count B94.
-- Tests: `BugHunt1129CultureTests` (new): dynamics refusals, the canonical SCR model name and the live-step guard under de-DE.
-- Tests: `BugHunt1129CultureTests` cases: model validation, harmonic and row-scale refusals under de-DE.
-- Tests: `BugHunt1129Queue4Tests` (new): strict enum names and workbench parameter checks; a `BugHunt1129CliTests` theory: simdcheck --expect; the breaking-change map tests count B95.
-- Tests: `BugHunt1129Queue4Tests` cases: result-diff and user-model numbers beyond the double range; a `BugHunt1129CliTests` case: emt3 repeated key; the breaking-change map tests count B96.
-- Tests: `BugHunt1129Queue4Tests` cases: Nelder-Mead at its iteration cap, the cascade step cap and restoration with no slack bus; the breaking-change map tests count B97.
-- Tests: `BugHunt1129Queue5Tests` (new): the state covariance behind a short branch; the breaking-change map tests count B98.
-- Tests: `BugHunt1129Queue5Tests` cases: PSS2 M x N overflow, unknown fault bus, `expr` linearisation refusal, RAW comment revision and Turtle surrogate escapes; the breaking-change map tests count B99.
-- Tests: `BugHunt1129Queue5Tests` cases: all-NaN frequency trace, mixed provenance, wrapped licence keys, bridge query timeout slot and Faulted subscriber; the breaking-change map tests count B100.
-- Tests: `BugHunt1129Queue5Tests` cases: Modbus request framing and per-unit pairing, IEC 104 S-frame sequence and stray STARTDT con; the breaking-change map tests count B101.
-- Tests: `BugHunt1129Queue5Tests` cases: cable factor and conductor count, classical swing duration, LCC source resistance, lossy-line problem list and P28 transfer voltages; the breaking-change map tests count B102.
-- Tests: `BugHunt1129CliTests` cases: pmu-ingest udp host name, quoted VIRTUAL_ENV, breaking-change import of malformed documents and dot-folder paths, journal outputs named like the journal, harmonics --spectra exits; the breaking-change map tests count B103.
-- Tests: `BugHunt1129CliTests` cases: case-diff manifest items and scopf contingency indices; a `BugHunt1129Queue5Tests` case: an unwritable snapshot store; the breaking-change map tests count B104.
-- Tests: `BugHunt1129Queue6Tests` (new): provenance tags of the same rank, out-of-range cable-table numbers, a study's
+- Tests: `Regression1129CultureTests` (new): dynamics refusals, the canonical SCR model name and the live-step guard under de-DE.
+- Tests: `Regression1129CultureTests` cases: model validation, harmonic and row-scale refusals under de-DE.
+- Tests: `Regression1129Queue4Tests` (new): strict enum names and workbench parameter checks; a `Regression1129CliTests` theory: simdcheck --expect; the breaking-change map tests count B95.
+- Tests: `Regression1129Queue4Tests` cases: result-diff and user-model numbers beyond the double range; a `Regression1129CliTests` case: emt3 repeated key; the breaking-change map tests count B96.
+- Tests: `Regression1129Queue4Tests` cases: Nelder-Mead at its iteration cap, the cascade step cap and restoration with no slack bus; the breaking-change map tests count B97.
+- Tests: `Regression1129Queue5Tests` (new): the state covariance behind a short branch; the breaking-change map tests count B98.
+- Tests: `Regression1129Queue5Tests` cases: PSS2 M x N overflow, unknown fault bus, `expr` linearisation refusal, RAW comment revision and Turtle surrogate escapes; the breaking-change map tests count B99.
+- Tests: `Regression1129Queue5Tests` cases: all-NaN frequency trace, mixed provenance, wrapped licence keys, bridge query timeout slot and Faulted subscriber; the breaking-change map tests count B100.
+- Tests: `Regression1129Queue5Tests` cases: Modbus request framing and per-unit pairing, IEC 104 S-frame sequence and stray STARTDT con; the breaking-change map tests count B101.
+- Tests: `Regression1129Queue5Tests` cases: cable factor and conductor count, classical swing duration, LCC source resistance, lossy-line problem list and P28 transfer voltages; the breaking-change map tests count B102.
+- Tests: `Regression1129CliTests` cases: pmu-ingest udp host name, quoted VIRTUAL_ENV, breaking-change import of malformed documents and dot-folder paths, journal outputs named like the journal, harmonics --spectra exits; the breaking-change map tests count B103.
+- Tests: `Regression1129CliTests` cases: case-diff manifest items and scopf contingency indices; a `Regression1129Queue5Tests` case: an unwritable snapshot store; the breaking-change map tests count B104.
+- Tests: `Regression1129Queue6Tests` (new): provenance tags of the same rank, out-of-range cable-table numbers, a study's
   built-in case beside a local folder of that name; the breaking-change map tests count B105.
-- Tests: `BugHunt1129Queue6Tests` cases: the bounded deterministic parallel loop, the connection-assess harmonic-assess
+- Tests: `Regression1129Queue6Tests` cases: the bounded deterministic parallel loop, the connection-assess harmonic-assess
   file; the breaking-change map tests count B106.
-- Tests: `BugHunt1129Queue6Tests` cases: dist3ph-mesh optional lists, emt-partition ground words, repeated keys and
+- Tests: `Regression1129Queue6Tests` cases: dist3ph-mesh optional lists, emt-partition ground words, repeated keys and
   switch events; the breaking-change map tests count B107.
-- Tests: `BugHunt1129Queue6Tests` cases: repeated harmonic orders, line-constants keys, `--parallel`, stability and modal
+- Tests: `Regression1129Queue6Tests` cases: repeated harmonic orders, line-constants keys, `--parallel`, stability and modal
   flags, an empty modal `--dyn-data`; the breaking-change map tests count B108.
-- Tests: `BugHunt1129Queue6Tests` cases: transient minutes and duration, gda-replay demand sources, ticks with a single
+- Tests: `Regression1129Queue6Tests` cases: transient minutes and duration, gda-replay demand sources, ticks with a single
   solve; the breaking-change map tests count B109.
-- Tests: `BugHunt1129Queue6Tests` cases: repeated switches in scuc, dcopf, iec60909 and g74; the breaking-change map
+- Tests: `Regression1129Queue6Tests` cases: repeated switches in scuc, dcopf, iec60909 and g74; the breaking-change map
   tests count B110.
-- Tests: `BugHunt1129Queue6Tests` cases: an out-of-range model-assignment parameter, GIC and RAS file size, the N-1-1
+- Tests: `Regression1129Queue6Tests` cases: an out-of-range model-assignment parameter, GIC and RAS file size, the N-1-1
   combination limit; the breaking-change map tests count B111.
-- Tests: `BugHunt1129Queue6Tests` cases: padded chemistry names, a NaN table lookup, extreme plot spans, a secret set
+- Tests: `Regression1129Queue6Tests` cases: padded chemistry names, a NaN table lookup, extreme plot spans, a secret set
   twice; the breaking-change map tests count B112.
-- Tests: a `BugHunt1129Queue6Tests` case: the IEC 61363 peak-window limit.
-- Tests: `BugHunt1129Queue7Tests` (new): the modal-full model link, the emt-partition ground-word target; the
+- Tests: a `Regression1129Queue6Tests` case: the IEC 61363 peak-window limit.
+- Tests: `Regression1129Queue7Tests` (new): the modal-full model link, the emt-partition ground-word target; the
   breaking-change map tests count B113.
-- Tests: `BugHunt1129Queue7Tests` cases: `dynamics-study --frequency-hz` and its usage line; the breaking-change map
+- Tests: `Regression1129Queue7Tests` cases: `dynamics-study --frequency-hz` and its usage line; the breaking-change map
   tests count B114.
-- Tests: `BugHunt1129Queue7Tests` cases: `bench --estimate` positionals, `stress` and `chain` load flags; the
+- Tests: `Regression1129Queue7Tests` cases: `bench --estimate` positionals, `stress` and `chain` load flags; the
   breaking-change map tests count B115.
-- Tests: a `BugHunt1129Queue7Tests` case: the trip half-inertia line; the breaking-change map tests count B116.
-- Tests: `BugHunt1129Queue7Tests` cases: the hosting flag values; the breaking-change map tests count B117.
-- Tests: a `BugHunt1129Queue7Tests` case: the nminus1 CSV main table; the breaking-change map tests count B118.
-- Tests: a `BugHunt1129Queue7Tests` case: the screen CSV cells; the breaking-change map tests count B119.
-- Tests: `BugHunt1129Queue7Tests` cases: sc-trace fraction and branch; the breaking-change map tests count B120.
-- Tests: a `BugHunt1129Queue7Tests` case: the IEC 61400 sub-object in a number error.
-- Tests: a `BugHunt1129Queue7Tests` case: the case editor ranges; the breaking-change map tests count B121.
-- Tests: `BugHunt1129Queue7Tests` cases: asset class fractions; the breaking-change map tests count B122.
-- Tests: `BugHunt1129Queue7Tests` cases: supplied delays without positions, the distributed configuration checks;
+- Tests: a `Regression1129Queue7Tests` case: the trip half-inertia line; the breaking-change map tests count B116.
+- Tests: `Regression1129Queue7Tests` cases: the hosting flag values; the breaking-change map tests count B117.
+- Tests: a `Regression1129Queue7Tests` case: the nminus1 CSV main table; the breaking-change map tests count B118.
+- Tests: a `Regression1129Queue7Tests` case: the screen CSV cells; the breaking-change map tests count B119.
+- Tests: `Regression1129Queue7Tests` cases: sc-trace fraction and branch; the breaking-change map tests count B120.
+- Tests: a `Regression1129Queue7Tests` case: the IEC 61400 sub-object in a number error.
+- Tests: a `Regression1129Queue7Tests` case: the case editor ranges; the breaking-change map tests count B121.
+- Tests: `Regression1129Queue7Tests` cases: asset class fractions; the breaking-change map tests count B122.
+- Tests: `Regression1129Queue7Tests` cases: supplied delays without positions, the distributed configuration checks;
   the breaking-change map tests count B123.
-- Tests: a `BugHunt1129Queue7Tests` case: a ground probe in a partitioned EMT run.
-- Tests: a `BugHunt1129Queue7Tests` case: the emt3 ideal-source current output; the breaking-change map tests count
+- Tests: a `Regression1129Queue7Tests` case: a ground probe in a partitioned EMT run.
+- Tests: a `Regression1129Queue7Tests` case: the emt3 ideal-source current output; the breaking-change map tests count
   B124.
-- Tests: `BugHunt1129Queue7Tests` cases: emt3 degenerate elements; the breaking-change map tests count B125.
-- Tests: `BugHunt1129Queue7Tests` cases: the impedance scan's SCR sweep and X/R.
-- Tests: `BugHunt1129Queue7Tests` cases: the CCT search's onset.
-- Tests: `BugHunt1129Queue7Tests` cases: plug-in replay crash, the checked id, parameter declarations; the
+- Tests: `Regression1129Queue7Tests` cases: emt3 degenerate elements; the breaking-change map tests count B125.
+- Tests: `Regression1129Queue7Tests` cases: the impedance scan's SCR sweep and X/R.
+- Tests: `Regression1129Queue7Tests` cases: the CCT search's onset.
+- Tests: `Regression1129Queue7Tests` cases: plug-in replay crash, the checked id, parameter declarations; the
   breaking-change map tests count B126.
-- Tests: `BugHunt1129Queue7Tests` cases: model unit text round trip.
-- Tests: `BugHunt1129Queue7Tests` cases: event catalogue knee and outcome checks; the breaking-change map tests count
+- Tests: `Regression1129Queue7Tests` cases: model unit text round trip.
+- Tests: `Regression1129Queue7Tests` cases: event catalogue knee and outcome checks; the breaking-change map tests count
   B127.
-- Tests: `BugHunt1129Queue7Tests` cases: repeated keys in three readers, a non-ISO `takenUtc`; the breaking-change map
+- Tests: `Regression1129Queue7Tests` cases: repeated keys in three readers, a non-ISO `takenUtc`; the breaking-change map
   tests count B128.
-- Tests: a `BugHunt1129Queue7Tests` case: the template revision limit; the breaking-change map tests count B129.
-- Tests: a `BugHunt1129Queue7Tests` case: a network file given after its manifest; the breaking-change map tests count
+- Tests: a `Regression1129Queue7Tests` case: the template revision limit; the breaking-change map tests count B129.
+- Tests: a `Regression1129Queue7Tests` case: a network file given after its manifest; the breaking-change map tests count
   B130.
-- Tests: `BugHunt1129Queue7Tests` cases: RAWX repeated section and field; the breaking-change map tests count B131.
-- Tests: a `BugHunt1129Queue7Tests` case: the filter design voltage against the PCC bus.
-- Tests: `BugHunt1129Queue8Tests` (new): a verb-scoped breaking-change entry lists only options no other verb takes.
-- Tests: `BugHunt1129Queue8Tests` cases: a solve export's status against its converged flag, and its line-flow rows.
-- Tests: `BugHunt1129Queue8Tests` cases: null rows in measurement, harmonic source and study inputs, undefined
+- Tests: `Regression1129Queue7Tests` cases: RAWX repeated section and field; the breaking-change map tests count B131.
+- Tests: a `Regression1129Queue7Tests` case: the filter design voltage against the PCC bus.
+- Tests: `Regression1129Queue8Tests` (new): a verb-scoped breaking-change entry lists only options no other verb takes.
+- Tests: `Regression1129Queue8Tests` cases: a solve export's status against its converged flag, and its line-flow rows.
+- Tests: `Regression1129Queue8Tests` cases: null rows in measurement, harmonic source and study inputs, undefined
   measurement kinds, a long-term input with a BOM; the breaking-change map tests count B132.
-- Tests: `BugHunt1129Queue8Tests` cases: an empty `--dir` / `--mpc`, an unwritable chain storage report, rpc timeout and
+- Tests: `Regression1129Queue8Tests` cases: an empty `--dir` / `--mpc`, an unwritable chain storage report, rpc timeout and
   `--json=`; the breaking-change map tests count B133.
 - Tests: cases for the missing integer PMU frequency (`C37118IntegerScalingTests`), an infinite h0-study value
-  (`H0StudyExportContractTests`) and a marked line-constants refusal (`BugHunt1129Queue8Tests`); the breaking-change map
+  (`H0StudyExportContractTests`) and a marked line-constants refusal (`Regression1129Queue8Tests`); the breaking-change map
   tests count B134.
-- Tests: a `BugHunt1129Queue8Tests` case: scaling a slack-less case.
-- Tests: cases for an XML-invalid name in a CGMES export and a binary COMTRADE stamp limit (`BugHunt1129Queue8Tests`)
-  and the EMT step-count limit (`BugHunt1029FrequencyTests`); the breaking-change map tests count B135.
-- Tests: cases for a MATPOWER TapRatio of 0 (`BugHunt1029IoMoreTests`), a reserved device name in a confined folder
-  (`BugHunt1129Queue8Tests`) and the role guard's operation text and undefined role (`RoleGuardTests`); the breaking-change
+- Tests: a `Regression1129Queue8Tests` case: scaling a slack-less case.
+- Tests: cases for an XML-invalid name in a CGMES export and a binary COMTRADE stamp limit (`Regression1129Queue8Tests`)
+  and the EMT step-count limit (`Regression1029FrequencyTests`); the breaking-change map tests count B135.
+- Tests: cases for a MATPOWER TapRatio of 0 (`Regression1029IoMoreTests`), a reserved device name in a confined folder
+  (`Regression1129Queue8Tests`) and the role guard's operation text and undefined role (`RoleGuardTests`); the breaking-change
   map tests count B136.
 - Tests: cases for an over-long IEC 104 length octet (`InterposeRobustnessTests`) and the input limit while reading
-  (`BugHunt1129Queue8Tests`); the breaking-change map tests count B137.
+  (`Regression1129Queue8Tests`); the breaking-change map tests count B137.
 - Tests: `RunJournalTests` cases: a config-relative journal path and an entry missing only its line feed.
 - Tests: a `PhysicsImpedanceTests` case: an empty band or model and a NaN row sum; the breaking-change map tests count
   B138.
 - Tests: a `PsseImpedanceCorrectionTests` case: a partial complex table triple; the breaking-change map tests count
   B139.
-- Tests: a `BugHunt1129Queue8Tests` case: supplied delays compared by value in the freeze.
+- Tests: a `Regression1129Queue8Tests` case: supplied delays compared by value in the freeze.
 - Tests: the breaking-change map tests count B140.
-- Tests: a `BugHunt1129Queue8Tests` case: validate and a link out of the case folder; the breaking-change map tests
+- Tests: a `Regression1129Queue8Tests` case: validate and a link out of the case folder; the breaking-change map tests
   count B141.
-- Tests: `BugHunt1129Queue9Tests` (new): EMT t = 0 samples of a machine and a source bus, and the rotor-angle channel;
+- Tests: `Regression1129Queue9Tests` (new): EMT t = 0 samples of a machine and a source bus, and the rotor-angle channel;
   the breaking-change map tests count B142.
-- Tests: `BugHunt1129Queue9Tests` cases: GGOV1 ceiling, reactance order, EXST1 at t = 0, adaptive step statistics,
+- Tests: `Regression1129Queue9Tests` cases: GGOV1 ceiling, reactance order, EXST1 at t = 0, adaptive step statistics,
   modal-full held units and orphan stabilisers; the breaking-change map tests count B143.
 - Tests: a `Gr640CimSingleTerminalTests` case: shunts and SVCs with two terminals; the breaking-change map tests count
   B144.
-- Tests: `BugHunt1129Queue9Tests` cases: the prior on two islands, the resonance vertex, the OLTC table notes; the
+- Tests: `Regression1129Queue9Tests` cases: the prior on two islands, the resonance vertex, the OLTC table notes; the
   breaking-change map tests count B145.
 - Tests: a `JsonSchemaSubsetTests` case: ECMA-262 whitespace classes; the breaking-change map tests count B146.
-- Tests: `BugHunt1129Queue9Tests` cases: UCTE notes, non-finite and signed-zero comparisons, accept merges; the
+- Tests: `Regression1129Queue9Tests` cases: UCTE notes, non-finite and signed-zero comparisons, accept merges; the
   breaking-change map tests count B147.
 - Tests: the breaking-change map tests count B148 (no new test for the cap and failure paths: they need a case that
   reaches them).
-- Tests: `BugHunt1129Queue9Tests` cases: model validation of ZIP, tap and rating faults; the slip search at slip
+- Tests: `Regression1129Queue9Tests` cases: model validation of ZIP, tap and rating faults; the slip search at slip
   0.8; the breaking-change map tests count B149.
-- Tests: `BugHunt1129Queue9Tests` case: steady QSTS and default-timing LDC; a `Doc3HorizonGuardTests` case: time_utc
+- Tests: `Regression1129Queue9Tests` case: steady QSTS and default-timing LDC; a `Doc3HorizonGuardTests` case: time_utc
   with t_seconds; the breaking-change map tests count B150.
-- Tests: a `BugHunt1129Queue9Tests` case: constrained methods and a distrusted zero-injection tag; the
+- Tests: a `Regression1129Queue9Tests` case: constrained methods and a distrusted zero-injection tag; the
   breaking-change map tests count B151.
-- Tests: `BugHunt1130Queue10Tests` (new): the wave field's default and requested source.
-- Tests: a `BugHunt1130Queue10Tests` case: star point ids of two three-winding units; the breaking-change map tests
+- Tests: `Regression1130Queue10Tests` (new): the wave field's default and requested source.
+- Tests: a `Regression1130Queue10Tests` case: star point ids of two three-winding units; the breaking-change map tests
   count B152.
-- Tests: a `BugHunt1130Queue10Tests` case: validate and a v1 file added to a case folder; the breaking-change map
+- Tests: a `Regression1130Queue10Tests` case: validate and a v1 file added to a case folder; the breaking-change map
   tests count B153.
 - Tests: a `CliFilesTests` case: a link to an input and a letter-case variant of its name; the breaking-change map
   tests count B154.
-- Tests: a `BugHunt1130Queue10Tests` case: filter-design voltage bases and the source checks; the breaking-change map
+- Tests: a `Regression1130Queue10Tests` case: filter-design voltage bases and the source checks; the breaking-change map
   tests count B155.
-- Tests: a `BugHunt1130Queue10Tests` case: transient on a case folder; the breaking-change map tests count B156.
-- Tests: `BugHunt1130Queue10Tests` cases: transient's exit code on a case folder; licence and ref after a global switch;
+- Tests: a `Regression1130Queue10Tests` case: transient on a case folder; the breaking-change map tests count B156.
+- Tests: `Regression1130Queue10Tests` cases: transient's exit code on a case folder; licence and ref after a global switch;
   the breaking-change map tests count B157.
-- Tests: a `BugHunt1130Queue10Tests` case: inertia-placement search flags; the breaking-change map tests count B158.
-- Tests: a `BugHunt1130Queue10Tests` case: rpc solve with `--shunt-control`; the breaking-change map tests count B159.
-- Tests: a `BugHunt1130Queue10Tests` case: a unit held at a fixed output in the AC-OPF; the breaking-change map tests
+- Tests: a `Regression1130Queue10Tests` case: inertia-placement search flags; the breaking-change map tests count B158.
+- Tests: a `Regression1130Queue10Tests` case: rpc solve with `--shunt-control`; the breaking-change map tests count B159.
+- Tests: a `Regression1130Queue10Tests` case: a unit held at a fixed output in the AC-OPF; the breaking-change map tests
   count B160.
-- Tests: a `BugHunt1130Queue10Tests` case: DC distribution factors and a duplicated bus id.
-- Tests: a `BugHunt1130Queue10Tests` case: two OLTC records for one transformer; the breaking-change map tests count
+- Tests: a `Regression1130Queue10Tests` case: DC distribution factors and a duplicated bus id.
+- Tests: a `Regression1130Queue10Tests` case: two OLTC records for one transformer; the breaking-change map tests count
   B161.
-- Tests: a `BugHunt1130Queue10Tests` case: a v2 feeder with a non-reciprocal line and an empty bus name; the
+- Tests: a `Regression1130Queue10Tests` case: a v2 feeder with a non-reciprocal line and an empty bus name; the
   breaking-change map tests count B162.
 - Tests: the breaking-change map tests count B163 (no new test for the refused trial: it needs a tuned low-inertia
   trace).
-- Tests: a `BugHunt1130Queue10Tests` case: three-phase harmonics and a capacitive series branch; the breaking-change
+- Tests: a `Regression1130Queue10Tests` case: three-phase harmonics and a capacitive series branch; the breaking-change
   map tests count B164.
-- Tests: a `BugHunt1130Queue10Tests` case: a CGMES 3.0 rating given only as the EQ normal value; the breaking-change
+- Tests: a `Regression1130Queue10Tests` case: a CGMES 3.0 rating given only as the EQ normal value; the breaking-change
   map tests count B165.
-- Tests: a `BugHunt1130Queue10Tests` case: unit 59 behind a unit transformer with no unit rating; the breaking-change
+- Tests: a `Regression1130Queue10Tests` case: unit 59 behind a unit transformer with no unit rating; the breaking-change
   map tests count B166.
-- Tests: a `BugHunt1130Queue10Tests` case: transient past the tick range; the breaking-change map tests count B167.
-- Tests: a `BugHunt1130Queue10Tests` case: interpose on localhost; the breaking-change map tests count B168.
-- Tests: a `BugHunt1130Queue10Tests` case: the motor factor q of a small machine; the breaking-change map tests count
+- Tests: a `Regression1130Queue10Tests` case: transient past the tick range; the breaking-change map tests count B167.
+- Tests: a `Regression1130Queue10Tests` case: interpose on localhost; the breaking-change map tests count B168.
+- Tests: a `Regression1130Queue10Tests` case: the motor factor q of a small machine; the breaking-change map tests count
   B169.
-- Tests: a `BugHunt1130Queue10Tests` case: element outages and an out-of-service branch.
+- Tests: a `Regression1130Queue10Tests` case: element outages and an out-of-service branch.
 - Tests: the breaking-change map tests count B170 (no new test for the inverted VSC range: it needs a RAW VSC case that
   reaches it).
 - Tests: the breaking-change map tests count B171 (no new test for a case with a dead bus: it needs a RAW dynamics
   study that holds one).
-- Tests: `BugHunt1130Queue11Tests` (new): controller operating outputs. The breaking-change map tests count B172.
-- Tests: `BugHunt1130Queue11Tests` cases: two converters on one bus, and the coupled solve's tolerance and iteration
+- Tests: `Regression1130Queue11Tests` (new): controller operating outputs. The breaking-change map tests count B172.
+- Tests: `Regression1130Queue11Tests` cases: two converters on one bus, and the coupled solve's tolerance and iteration
   limit. The breaking-change map tests count B173.
 - Tests: a `CimRemainingGapsTests` case: a remote control of another remote control's machine bus. The breaking-change
   map tests count B174.
 - Tests: an `Rc5Wp24Cgmes30Tests` case: a 3.0 bundle with DL, GL and SC passes C06 and C07. The breaking-change map
   tests count B175.
-- Tests: a `BugHunt1130Queue11Tests` case: SHACL lexical, range and length checks. The breaking-change map tests count
+- Tests: a `Regression1130Queue11Tests` case: SHACL lexical, range and length checks. The breaking-change map tests count
   B176.
 - Tests: a `PublicExportGateTests` case: a slack bus with no generator. The breaking-change map tests count B177.
 - Tests: an `AnsiShortCircuitTests` case: a phase shifter between the source and the fault bus. The breaking-change map
@@ -13663,13 +13662,13 @@ for bit (from 2.1.1xx)."
   IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16); a public address, or every interface, is refused even with
   the flag. Over `--listen`, `run-verb` runs only an explicit allow-list of the batch study verbs (it was a deny-list).
   Exposing the endpoint further (a proxy) is the user's own set-up, which GridSim does not support or secure.
-- Tests: `BugHunt1130RpcLocalOnlyTests` (new): public and wildcard addresses refused with the flag; run-verb over
+- Tests: `Regression1130RpcLocalOnlyTests` (new): public and wildcard addresses refused with the flag; run-verb over
   `--listen` runs an allow-listed verb and refuses others.
 - EMT: `EmtResult` holds no wall-clock time (`EmtRunStats` loses `WallMs`), so two identical runs give equal results,
   and `emt`'s `summary.md` no longer holds the wall time or steps per second; the console line still prints them.
   Library callers that read `WallMs` time the call themselves. (A result never carries wall-clock time.)
-- Tests: `BugHunt1130EmtSummaryTests` (new): two identical emt runs write the same summary.md.
-- Tests: `BugHunt1130DroopDefaultTests` (new): a droop gain of 0 is the default gain bit for bit; a negative gain is
+- Tests: `Regression1130EmtSummaryTests` (new): two identical emt runs write the same summary.md.
+- Tests: `Regression1130DroopDefaultTests` (new): a droop gain of 0 is the default gain bit for bit; a negative gain is
   refused. The breaking-change map tests count B184.
 - Tests: `Bug293ReconfigSwapLimitTests` (new): a run stopped at the swap cap exits 3 and writes its result, a local
   optimum exits 0, and the two reads of a .m file are compared on every in-service element. `Rc5Wp7OptimisationTests`
@@ -13741,7 +13740,7 @@ for bit (from 2.1.1xx)."
   guard a generator name, and unresolved ones are save errors; the arrays stay out of the editor's sections.
 - Tests: `InterposeRobustnessTests`: an IEC 104 length below 4 ends at the next start octet, and a short lead-in with
   none inside its claimed length is the same candidate as before.
-- Tests: `BugHunt1129Queue6Tests`: a bare case run refuses `--ticks N` with `--once`, `--enableExport` or both, naming
+- Tests: `Regression1129Queue6Tests`: a bare case run refuses `--ticks N` with `--once`, `--enableExport` or both, naming
   every flag given, and still accepts `--once --enableExport` (exit 0, the solve export written).
 - Tests: `Bug65JudgedLoadTests` (new): a recorded load of a shipped folder gives the same model and verdict, a file
   outside the data roots is not recorded, the recorder keeps the bytes read (a file read twice with other content is
@@ -13816,7 +13815,7 @@ for bit (from 2.1.1xx)."
   run writes `batch.json` (`gridsim-studycase-batch/1`: the contract, its id, the jobs covered with their result digests,
   and the batch hash, null unless every listed job completed). A full run's other outputs are unchanged byte for byte.
   An unknown flag's message keeps its sentence and adds the new flags after it.
-- Docs: technical ch. 50 (new) and the design note `docs/technical/design/compute-service.md` (the owner's decisions
+- Docs: technical ch. 50 (new) and the design note `docs/technical/design/compute-service.md` (the decisions
   and phases 0 to 6); CLI reference `study-case`; cross-link in manual ch. 36.
 - Tests: `ComputePhase0Tests` (new): canonical JSON, a golden contract id and a golden batch hash computed outside
   GridSim, every contract field moving the id, the cut and range syntax, range runs reproducing a full run job for job
@@ -13968,7 +13967,7 @@ known limits: RC6.md.
 
 ### BREAKING CHANGES labelled late
 Work committed between the 2.1.176 entry and 2.1.177 that moves a result, an outcome or an exit code, labelled here
-by the owner's decision of 8 December 2026. Most claims name the change in brackets and match no result field, as
+by the decision of 8 December 2026. Most claims name the change in brackets and match no result field, as
 B82, B160 and B213 do, so `breaking-change validate` lists the entry as in scope without explaining a field; the
 exit-code claims and the QSTS digest claim are judged as any other.
 - BREAKING CHANGE (B223): A bus's demand is its ZIP load at the solved voltage plus Gs V^2 on every path that books
@@ -14135,6 +14134,12 @@ exit-code claims and the QSTS digest claim are judged as any other.
   option no longer shares a name with `transient --minutes`.
 - `GridSim.Compute.Client` with no `--name` cuts its default name (machine name and process id) to 64 characters; on a
   host with a long machine name the default was itself refused as an invalid name (exit 2).
+- Security: the .NET December 2026 servicing release. The SDK pin moves to 10.0.405 (`global.json`, the build images)
+  and the runtime images to `aspnet:10.0.16` and `runtime-deps:10.0.16`, pinned by their current index digests; the
+  lock files follow (the implicit SDK packages move to 10.0.16). The self-contained CLI and apps carry runtime 10.0.16.
+  This fixes the System.Text.Json, ASP.NET Core, Blazor Server and SignalR advisories that reach the web host
+  (CVE-2026-128145, -136570, -133289, -133291, -133298, -133297, -133299) and the NuGet source-mapping advisory in
+  the SDK (CVE-2026-136567). No code change.
 - The test shard manifest lists the compute-service and model passport test classes (they were in no shard, so a
   sharded run skipped them and `ShardManifestTests` failed).
 - The ASP.NET Core sample keeps the solution's configuration for the GridSim projects it references
@@ -14174,15 +14179,15 @@ changed; RC6.md lists the changed tests.
 - Test shards: `tools/tests/make_shards.py` (a balanced `tests/shards/shards.json`), `run-shards.py`,
   `Run-TestSlices.ps1` (slices for an 8 GB laptop) and a completeness test. Test assertions unchanged.
 - Desktop case editor (`GridSim.SchemaEditor.Gui`, Avalonia) on Core's case editing engine, in `GridSim.slnx`; the
-  first Tube-map attempt for its network map, merged by the owner's decision and not built.
+  first Tube-map attempt for its network map, merged by the decision and not built.
 - Documentation: the GridSim Scripting Guide (`docs/scripting`, 14 chapters) and the GridSim Case Editor Guide
   (`docs/editor`, 14 chapters); manual ch. 33 and 35 become summaries that point to them.
 - Removed: the estate single sign-on from GridSim.Web (`/sso/bridge`, `/sso/land`, `/sso/logout`, the `Sso`
-  settings) by the owner's decision of 6 December 2026, with the tests whose only subject it was; the web host no
+  settings) by the decision of 6 December 2026, with the tests whose only subject it was; the web host no
   longer reads `Auth:ApplicationName`, `Auth:CookieName` or `Auth:CookieDomain` (their defaults are kept). The
   sign-on entries in the Security list of the `[Unreleased]` section (between 2.1.174 and 2.1.175) describe code that
   is now gone.
-- Fixed, third bug hunt (5 and 6 December 2026): refusals by name of malformed input across the Core library, the
+- Fixed, third defect sweep (5 and 6 December 2026): refusals by name of malformed input across the Core library, the
   readers and the CLI (non-finite values, undefined enumeration values, out-of-range counts, repeated keys, oversized
   inputs), read-only public collections, defensive copies and allocation caps. Every valid run computes the same bits
   except for these, which move a result or an outcome: the wave field's slack ranking and unreachable buses, the

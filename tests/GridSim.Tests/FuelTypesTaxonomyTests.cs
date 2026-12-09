@@ -25,13 +25,13 @@ public class FuelTypesTaxonomyTests
     /// NESO "Fuel Type", NGED LTDS "Fuel Type"; scanned 2026-10-04): the importer's canonical type and inertia constant
     /// are exactly what the old substring list gave, and so is the shells' name except the one display fix noted.</summary>
     [Theory]
-    // Moved 2026-10 (B4 N157, Ruling R1: Mark delegated EE calls 2026-10-04; source: the Elexon BM fuel-type category
+    // Moved 2026-10 (B4 N157; source: the Elexon BM fuel-type category
     // BIOMASS (FuelTypes.ElexonFuelType) that NESO's "Bioenergy" plant falls under; synchronous steam / engine plant):
     // before "other", H 0.0, "Other" (no keyword read "Bioenergy"); after "biomass", H 4.0, "Biomass".
     [InlineData("Bioenergy", "biomass", 4.0, "Biomass")]
     [InlineData("Biofuel (Landfill gas) - Gas turbine (OCGT)", "ocgt", 4.0, "OCGT")]
     [InlineData("Biomass", "biomass", 4.0, "Biomass")]
-    // Moved 2026-10 (B4 N157, Ruling R1: Mark delegated EE calls 2026-10-04; source: the NGED LTDS string itself says "not
+    // Moved 2026-10 (B4 N157; source: the NGED LTDS string itself says "not
     // CHP"): before "chp", H 2.5, "CHP" (the "chp" keyword matched the word after "not"); after "biomass", H 4.0, "Biomass".
     [InlineData("Biomass & energy crops (not CHP)", "biomass", 4.0, "Biomass")]
     [InlineData("CCGT (Combined Cycle Gas Turbine)", "ccgt", 5.0, "CCGT")]
@@ -68,7 +68,7 @@ public class FuelTypesTaxonomyTests
     [InlineData("Thermal", "other", 0.0, "Other")]
     [InlineData("Tidal", "tidal", 0.0, "Tidal")]
     [InlineData("Waste", "biomass", 4.0, "Biomass")]
-    // Moved 2026-10 (B4 N157, Ruling R1; as above): before "chp", H 2.5, "CHP"; after "biomass" (the "waste" keyword),
+    // Moved 2026-10 (B4 N157; as above): before "chp", H 2.5, "CHP"; after "biomass" (the "waste" keyword),
     // H 4.0, "Biomass".
     [InlineData("Waste incineration (not CHP)", "biomass", 4.0, "Biomass")]
     [InlineData("Wave", "tidal", 0.0, "Tidal")]

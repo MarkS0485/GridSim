@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R068 (October 2026 review): the CLI reference claimed to document every verb but had drifted, and `--help`
+/// R068 (October 2026): the CLI reference claimed to document every verb but had drifted, and `--help`
 /// listed fewer than half the verbs (and named a "protection" verb that does not exist). These source-level checks
 /// fail when a verb is dispatched in Program.cs but missing from `--help` or from docs/manual/0019 CLI reference.md, or
 /// when `--help` names a verb that is not dispatched.

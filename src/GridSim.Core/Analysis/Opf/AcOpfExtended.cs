@@ -131,7 +131,7 @@ public static class AcOpfExtended
     // MATLAB's eps (2^-52): MIPS's test for equal bounds and for a barrier parameter out of range.
     private const double MachineEpsilon = 2.220446049250313e-16;
 
-    /// <summary>GPT #999: how far outside a control's own range (as a fraction of the range) a
+    /// <summary>#999: how far outside a control's own range (as a fraction of the range) a
     /// <see cref="AcOpfExtendedOptions.FixedControlValues"/> entry may lie and still be accepted: it covers the last-digit
     /// round-off of a value carried back from the continuous optimum (1 / x of a tap at its bound) and the tie band of a
     /// rounded grid point (<see cref="OpfRounding.TieBand"/> of a step). A value further out is refused.</summary>
@@ -561,7 +561,7 @@ public static class AcOpfExtended
                 {
                     double tau = fv[j];
                     if (!(tau > 0) || !double.IsFinite(tau)) throw new ArgumentException($"AC-OPF: fixed tap {Fmt(tau)} is not a ratio above 0.", nameof(opt));
-                    // GPT #999: a fixed value must lie within the control's own range (to FixedRangeTolerance of it).
+                    // #999: a fixed value must lie within the control's own range (to FixedRangeTolerance of it).
                     double tolT = FixedRangeTolerance * (Taps[j].MaxTap - Taps[j].MinTap);
                     if (tau < Taps[j].MinTap - tolT || tau > Taps[j].MaxTap + tolT)
                         throw new ArgumentException($"AC-OPF: fixed tap {Fmt(tau)} on {Taps[j].Name} is outside its range {Fmt(Taps[j].MinTap)} .. {Fmt(Taps[j].MaxTap)}.", nameof(opt));
@@ -577,7 +577,7 @@ public static class AcOpfExtended
                 {
                     double bm = fv[Taps.Length + j];
                     if (!double.IsFinite(bm)) throw new ArgumentException("AC-OPF: a fixed shunt value is not a finite number.", nameof(opt));
-                    double tolS = FixedRangeTolerance * (Shunts[j].BMaxMvar - Shunts[j].BMinMvar);   // GPT #999
+                    double tolS = FixedRangeTolerance * (Shunts[j].BMaxMvar - Shunts[j].BMinMvar);   // #999
                     if (bm < Shunts[j].BMinMvar - tolS || bm > Shunts[j].BMaxMvar + tolS)
                         throw new ArgumentException($"AC-OPF: fixed shunt {Fmt(bm)} MVAr at bus {Shunts[j].BusId} is outside its range {Fmt(Shunts[j].BMinMvar)} .. {Fmt(Shunts[j].BMaxMvar)} MVAr.", nameof(opt));
                     XMin[v] = bm / Base; XMax[v] = bm / Base;
@@ -592,7 +592,7 @@ public static class AcOpfExtended
                 {
                     double deg = fv[Taps.Length + Shunts.Length + j];
                     if (!double.IsFinite(deg)) throw new ArgumentException("AC-OPF: a fixed phase-shifter angle is not a finite number.", nameof(opt));
-                    double tolP = FixedRangeTolerance * (Psts[j].MaxDeg - Psts[j].MinDeg);   // GPT #999
+                    double tolP = FixedRangeTolerance * (Psts[j].MaxDeg - Psts[j].MinDeg);   // #999
                     if (deg < Psts[j].MinDeg - tolP || deg > Psts[j].MaxDeg + tolP)
                         throw new ArgumentException($"AC-OPF: fixed phase-shifter angle {Fmt(deg)} degrees on {Psts[j].Name} is outside its range {Fmt(Psts[j].MinDeg)} .. {Fmt(Psts[j].MaxDeg)} degrees.", nameof(opt));
                     XMin[v] = deg * Math.PI / 180.0; XMax[v] = deg * Math.PI / 180.0;

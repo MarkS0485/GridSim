@@ -476,7 +476,7 @@ public sealed class UnderFrequencyRelay : IProtectionRelay
     }
 
     /// <summary>
-    /// D2 nominal frequency (October 2026, with N017; Ruling R1: Mark delegated EE calls 2026-10-04): the not-checkable
+    /// D2 nominal frequency (October 2026, with N017): the not-checkable
     /// verdict of an absolute-Hz frequency element (81U / 81O) whose settings were written for another nominal frequency
     /// than the system judged, or null when they match (bit for bit) and the element is evaluated as before. The GB
     /// defaults (G99, 50 Hz) on a 60 Hz system would otherwise operate 81O on its healthy 60 Hz steady state. The verdict

@@ -175,7 +175,7 @@ public static class DgsImporter
             Add("StaSwitch", r, DgsObjectOutcome.Carried, "its cubicle's element was not imported.");
         }
         foreach (var l in switchRows.Values) l.Sort((a, b) => string.CompareOrdinal(a.Row.Id, b.Row.Id));
-        // GPT #558: the chain nodes "<cubicle ID>.n<k>" are made up here, and DGS does not reserve that name space; a node
+        // #558: the chain nodes "<cubicle ID>.n<k>" are made up here, and DGS does not reserve that name space; a node
         // made with an object's ID used to be merged into that object's node (TryAdd kept the first). Refused by name.
         var collisions = new List<string>();
         foreach (var (cubId, chain) in switchRows.OrderBy(kv => kv.Key, StringComparer.Ordinal))
@@ -251,7 +251,7 @@ public static class DgsImporter
             if (why is null && (typ is null || !lineTypes.TryGetValue(typ, out ty))) why = $"typ_id '{typ}' names no TypLne row.";
             if (why is null) why = Gate("TypLne", ty!);
             if (why is null && (ty!.Real("rline") is null || ty.Real("xline") is null)) why = $"type '{typ}' needs rline and xline.";
-            // GPT #757: a negative resistance is not a passive line. GPT #754: R = X = 0 is no branch (the projected case
+            // #757: a negative resistance is not a passive line. #754: R = X = 0 is no branch (the projected case
             // refused it only after a successful import); a zero-impedance join is a coupler.
             if (why is null && ty!.Real("rline") < 0) why = $"type '{typ}': rline (ohm/km) must not be negative.";
             if (why is null && ty!.Real("rline") == 0 && ty.Real("xline") == 0) why = $"type '{typ}': rline and xline are both 0 (a zero-impedance line is not a branch; give a coupler).";
@@ -291,7 +291,7 @@ public static class DgsImporter
             {
                 strn = ty!.Real("strn") ?? 0; uh = ty.Real("utrn_h") ?? 0; ul = ty.Real("utrn_l") ?? 0; uk = ty.Real("uktr") ?? 0; pcu = ty.Real("pcutr") ?? 0;
                 if (!(strn > 0 && uh > 0 && ul > 0 && uk > 0)) why = $"type '{typ}' needs strn, utrn_h, utrn_l and uktr above 0.";
-                else if (pcu < 0) why = $"type '{typ}': pcutr (copper losses, kW) must not be negative.";   // GPT #757
+                else if (pcu < 0) why = $"type '{typ}': pcutr (copper losses, kW) must not be negative.";   // #757
             }
             Cubicle? ca = null, cb = null;
             if (why is null) { TryEnd(r.Id, 0, "transformer", out ca, out why); }
@@ -350,7 +350,7 @@ public static class DgsImporter
                 double pg = (cls == "ElmXnet" && bustp == "SL") ? 0.0 : r.Real("pgini") ?? 0.0;
                 gens.Add(new NbGenerator(r.Id, Materialise(c!), pg, r.Real("usetp") ?? 1.0, 0.0, Slack: slack));
                 bool approx = cls == "ElmSym" || r.Real("snss") is not null;
-                // GPT #751: a carried qgini keeps its value in the report (it has no electrical effect).
+                // #751: a carried qgini keeps its value in the report (it has no electrical effect).
                 string qgNote = cls == "ElmSym" && r.Real("qgini") is double qg ? $" qgini = {qg.ToString("R", Inv)} MVAr (not applied)." : "";
                 Add(cls, r, approx ? DgsObjectOutcome.Approximated : DgsObjectOutcome.Mapped,
                     (slack ? "slack; " : "") + (cls == "ElmSym" ? "reactive limits not read (unlimited); qgini carried." + qgNote : "short-circuit data not used."), r.Id);
@@ -442,7 +442,7 @@ public static class DgsImporter
 
     private static string LevelId(double kv) => "kV" + kv.ToString("R", Inv);
 
-    /// <summary>GPT #752: outserv is a 0 / 1 service flag; any other value is refused (it used to be taken as in service).
+    /// <summary>#752: outserv is a 0 / 1 service flag; any other value is refused (it used to be taken as in service).
     /// Null when absent, 0 or 1.</summary>
     private static string? BadOutserv(DgsRow r) =>
         r.Int("outserv") is long os && os != 0 && os != 1 ? $"outserv = {os.ToString(Inv)} is not 0 or 1 (a service flag)." : null;

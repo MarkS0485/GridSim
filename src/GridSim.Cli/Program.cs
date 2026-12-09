@@ -265,7 +265,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         Console.Error.WriteLine($"error: {ore.Message}");
         Environment.Exit(CliExit.Usage);
     }
-    // CLI-02 (ruling 6): a file that cannot be read or written (read-only, locked by another program, access denied, a
+    // CLI-02 (decision 6): a file that cannot be read or written (read-only, locked by another program, access denied, a
     // full disk) is the environment, not a defect. The verbs open their outputs through CliFiles and about ninety sites
     // let an IOException or UnauthorizedAccessException escape; this one shared path ends every such run with exit 1
     // and a clear message (the manual's "a requested output that cannot be written"), naming the output when the message
@@ -1136,7 +1136,7 @@ string? gpuSpec = null;
     if (gpuTok is not null) gpuSpec = gpuTok.Contains('=') ? gpuTok[(gpuTok.IndexOf('=') + 1)..] : "auto";
 }
 
-// N187 (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): --frequency-hz <Hz> declares
+// N187 (D2 nominal frequency, October 2026): --frequency-hz <Hz> declares
 // the nominal frequency of every MATPOWER .m file this run loads. A .m file carries no system frequency, so without it the
 // case is assumed to be 50 Hz (stated in a parse note on stderr); a 60 Hz case (the IEEE and WSCC systems) needs it for its
 // dynamic studies (modal, stability and CCT, EMT, impedance scans, IEC 60909) to run at the right f0. It changes no power
@@ -1530,10 +1530,10 @@ bool once = TakeSwitch(rest, "--once");   // Bug #73 (B220): a repeat is refused
 // limits (MATPOWER VMIN / VMAX, JSON vminPu / vmaxPu) where the case gives them, and the operational band (0.94-1.06 pu)
 // on any side a bus leaves unset.
 //
-// N092 (Ruling R1, Mark delegated 2026-10-04): this is now the DEFAULT. PSS/E ACCC, PowerWorld and MATPOWER's OPF all
+// N092 (): this is now the DEFAULT. PSS/E ACCC, PowerWorld and MATPOWER's OPF all
 // judge buses against the per-bus limits carried in the data; the global statutory band is the fallback. Until then it
 // was opt-in through --bus-vlimits (F17), because every MATPOWER file carries those columns and using them moves
-// verdicts on 9 bundled cases (re-pinned under the ruling; table in the r1-defaults notes).
+// verdicts on 9 bundled cases (re-pinned under the decision; table in the r1-defaults notes).
 //
 //   --global-vlimits  restores the old view: every bus against the one operational band, per-bus data ignored.
 //   --bus-vlimits     the old opt-in, now the default; still accepted (a no-op alias) so existing scripts keep working.
@@ -1621,7 +1621,7 @@ int? nminus1BatchedLanes = null;   // N349 (CF5): set by nminus1 --batched-lanes
         rest.RemoveRange(otAt, 2);
     }
 }
-// N124 (October 2026, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): --outage-dispatch reference|droop|inertia
+// N124 (October 2026, stream B3): --outage-dispatch reference|droop|inertia
 // chooses who picks up the power a generator or bus outage takes away: the reference bus (the default, the F20 screen
 // unchanged; PSS/E ACCC dispatch "disabled", PowerFactory "as dispatched"), the remaining synchronous units by governor
 // droop (MBase-weighted) or by inertia (H x MBase), within their limits. nminus1 only, and only with gen or bus outages:
@@ -1676,7 +1676,7 @@ if (rest.Contains("--costs") && !(rest.Count > 0 && rest[0].ToLowerInvariant() i
     Console.Error.WriteLine($"error: --costs applies to dcopf and acopf only (got '{(rest.Count > 0 ? rest[0] : "no verb")}').");
     Environment.Exit(2);
 }
-// D-DOC-049 (October 2026, ruled by main): `chain` with storage takes --prices too (a price series, `synthetic` or a
+// D-DOC-049 (October 2026, decided): `chain` with storage takes --prices too (a price series, `synthetic` or a
 // file: the input of the `price` and `lp` storage policies, StorageCli). The gate used to refuse it on chain, so the
 // documented `--policy lp` could never run and `--policy price` idled for want of prices. dcopf / acopf keep their
 // boolean --prices (LMPs). Every other verb still refuses it.
@@ -1829,7 +1829,7 @@ if (formingMode == FormingMode.Vsm && formingInertiaMwS <= 0.0)
     Console.Error.WriteLine("error: --forming vsm requires --forming-inertia <GVA.s> (> 0) - the virtual former inertia Ev.");
     Environment.Exit(2);
 }
-// N311 (LF4, Ruling R1): a droop former is a pure P-f droop with no virtual inertia, so --forming-inertia (any value,
+// N311 (LF4): a droop former is a pure P-f droop with no virtual inertia, so --forming-inertia (any value,
 // even 0) with --forming droop is refused by name rather than silently turning the droop run into a VSM run.
 if (formingMode == FormingMode.Droop && fiIdx >= 0)
 {
@@ -2174,7 +2174,7 @@ if (rest.Count > 0 && rest[0].Equals("trip", StringComparison.OrdinalIgnoreCase)
             }
         }
     }
-    // R079 (October 2026, stream F front doors; Ruling R1): --band, --band=<fraction> or --band <fraction>: the nadir band
+    // R079 (October 2026, stream F front doors): --band, --band=<fraction> or --band <fraction>: the nadir band
     // over the unfitted swing constants (FrequencySensitivitySweep: load damping, responsive fraction, governor time
     // constant, each +/- the fraction, one at a time and every corner). Default fraction 0.20. Taken off the list before
     // the positionals for the same reason as --gb-services (a bare --band must not swallow the generator name). The sweep
@@ -2220,7 +2220,7 @@ if (rest.Count > 0 && rest[0].Equals("trip", StringComparison.OrdinalIgnoreCase)
         if (IsCaseArgument(tripPos[0], baseDir)) tripCase = tripPos[0];
         else genName = tripPos[0];
     }
-    // R095 (October 2026, stream F front doors; Ruling R1): --envelope <class>:<param>=<low>..<high>[,...] sweeps the asset
+    // R095 (October 2026, stream F front doors): --envelope <class>:<param>=<low>..<high>[,...] sweeps the asset
     // fleet's control parameters (AssetEnvelope.Sweep) around this trip, so it needs the asset fleet: without
     // --asset-dynamics it is refused here, before any load (exit 2). The spec itself is checked against the case's class
     // library in RunTrip, before anything is printed.
@@ -2231,11 +2231,11 @@ if (rest.Count > 0 && rest[0].Equals("trip", StringComparison.OrdinalIgnoreCase)
             + "with an asset bundle, for example --dir data/gb-synthetic).");
         Environment.Exit(CliExit.Usage);
     }
-    // N238 (LF4) gave trip its own rewrite of the name gb-synthetic to the shipped folder. N316 (LF7, Ruling R1: one
+    // N238 (LF4) gave trip its own rewrite of the name gb-synthetic to the shipped folder. N316 (LF7: one
     // name, one case) made that the rule for every verb, inside LoadNamed and CaseFolderOf, so trip needs no special case
     // any more: the name reaches SelectCase like any other and loads data/gb-synthetic with its asset bundle.
     GridModel m0 = LoadSelected("trip", SelectCase("trip", tripCase, rest, baseDir, "data/uk", () => LoadUkDefault(baseDir)));
-    // F stream (October 2026, front doors; Ruling R1): --dyn-data <file>, the machine dynamic data file stability --rms reads
+    // F stream (October 2026, front doors): --dyn-data <file>, the machine dynamic data file stability --rms reads
     // (gridsim-dynamics/2, F23). The trip integrates the system swing, whose per-machine input is the inertia H, so the
     // machines the file binds take the file's H (a model copy: every engine below, lumped, distributed or asset fleet, and
     // the auto-picked unit, sees the same inertia). The file's GENROU, exciter and governor data are not part of this model
@@ -2292,7 +2292,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
             FailFlag<string>("--dyn-data", ddIdx + 1 < rest.Count ? rest[ddIdx + 1] : "", "a gridsim-dynamics/2 file");
         else { dynData = rest[ddIdx + 1]; rest.RemoveRange(ddIdx, 2); }
     }
-    // N314 (LF5, October 2026; ruled by main, Ruling R1): the classical engine (single bus and --screen) takes the file too,
+    // N314 (LF5, October 2026; decided): the classical engine (single bus and --screen) takes the file too,
     // as modal does: the classical swing is built from exactly three machine numbers, X'd, H and the damping D, and the
     // file carries all three for each machine it binds (RunStability / RunStabilityScreen). It used to exit 2 here
     // ("--dyn-data applies to the RMS engine only (add --rms)"); without the flag nothing changes.
@@ -2312,14 +2312,14 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
     {
         if (cmIdx + 1 >= rest.Count || !double.TryParse(rest[cmIdx + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double cmv))
             FailFlag<double>("--clear", cmIdx + 1 < rest.Count ? rest[cmIdx + 1] : "", "a number");
-        // D-DOC-051 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): a clearing time is a duration from the
+        // D-DOC-051 (docs-session finding): a clearing time is a duration from the
         // fault onset, so it must be a finite number of milliseconds, 0 or more (0 = an instantaneous clear, the CCT's
         // own lower end). "--clear -50" used to be accepted: the fault window [onset, onset - 50 ms) is empty, so the run
         // studied no fault at all and printed "cleared after -50 ms -> STABLE" (classical and --rms alike, exit 0).
         // "NaN" and "Infinity" parsed too. Each is now a usage error, exit 2, before any load or solve.
         else if (!double.IsFinite(cmv) || cmv < 0.0)
             FailFlag<double>("--clear", rest[cmIdx + 1], "a finite clearing time in ms, 0 or more");
-        // N266 (LF5, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): and at most CliDefaults.MaxClearMs
+        // N266 (LF5, October 2026): and at most CliDefaults.MaxClearMs
         // (1000 ms). Why that bound: (1) the slowest fault clearance GB plant must coordinate with is the transmission
         // back-up protection's 800 ms in England and Wales (300 ms in Scotland; main protection 80 / 100 / 120 ms at
         // 400 / 275 / 132 kV), Grid Code CC.6.2.2.2.2 as quoted in GC0023 (docs/reference/protection-tx/S160, section 2.4
@@ -2343,7 +2343,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
         if (FlagValueMissing(rest, seIdx)) FailFlag<string>("--export", "", "a file path");
         sExport = rest[seIdx + 1]; rest.RemoveRange(seIdx, 2);
     }
-    // D-DOC-052 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): --export writes the CLASSICAL single-bus
+    // D-DOC-052 (docs-session finding): --export writes the CLASSICAL single-bus
     // trajectory (gridsim-classical-export/1, the scipy cross-check's input). With --rms or --screen no such trajectory
     // is computed, and the flag used to be accepted and silently ignored: no file, exit 0, so a script that asked for the
     // file believed it had one. It is refused instead (exit 2, before any load or solve), naming the flag that rules it
@@ -2400,7 +2400,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
         int at = rest.IndexOf("--events-out");
         if (at >= 0) rest.RemoveRange(at, Math.Min(2, rest.Count - at));
     }
-    // CF6-F5 (main's ruling): --events-every N decimates the --events-out CSVs to every N-th integration step. Default 1
+    // CF6-F5 (the decision): --events-every N decimates the --events-out CSVs to every N-th integration step. Default 1
     // (every step), so an export without the flag is exactly the full-resolution one. It qualifies --events-out only.
     int eventsEvery = 1;
     string? eventsEveryText = FlagString(rest, "--events-every");
@@ -2418,7 +2418,7 @@ if (rest.Count > 0 && rest[0].Equals("stability", StringComparison.OrdinalIgnore
         if (at >= 0) rest.RemoveRange(at, Math.Min(2, rest.Count - at));
     }
 
-    // N266 (LF5, October 2026; Ruling R1; the same class as D-DOC-052): --screen searches the critical clearing time at
+    // N266 (LF5, October 2026; the same class as D-DOC-052): --screen searches the critical clearing time at
     // EVERY generator bus, so it has no single fault bus and no fixed clearing time. --fault-bus and --clear used to be
     // accepted with it and silently ignored (the manual called it "takes precedence"), so a script that asked for bus 7
     // cleared at 150 ms got a whole-system CCT table and believed it had its verdict. Refused instead, on both engines
@@ -2502,7 +2502,7 @@ if (rest.Count > 0 && rest[0].Equals("modal", StringComparison.OrdinalIgnoreCase
     return;
 }
 
-// R079 (October 2026, stream F front doors; Ruling R1): the frequency-constants fitter's front door. See RunFitFrequency.
+// R079 (October 2026, stream F front doors): the frequency-constants fitter's front door. See RunFitFrequency.
 if (rest.Count > 0 && rest[0].Equals("fit-frequency", StringComparison.OrdinalIgnoreCase))
 {
     RunFitFrequency(rest);
@@ -2544,7 +2544,7 @@ if (rest.Count > 0 && rest[0].Equals("export", StringComparison.OrdinalIgnoreCas
             "output path (usage: gridsim export [<case>] [<out.json>] [--dir <folder>] [--frames N]).");
         Environment.Exit(2);
     }
-    // N079 (Ruling R1): the default output goes under results/ in the current directory (it was beside the executable).
+    // N079 (): the default output goes under results/ in the current directory (it was beside the executable).
     string outPath = exportOut ?? DefaultResultsPath("gridviz.json");
     GridModel m = LoadSelected("export", SelectCase("export", exportCase, rest, baseDir, "data/uk", () => LoadUkDefault(baseDir)));
     VizScene scene;
@@ -3117,7 +3117,7 @@ if (rest.Count > 0 && rest[0].Equals("chain", StringComparison.OrdinalIgnoreCase
         {
             // cli-a-008 (#90): the case is loaded above, so an IOException here is the storage report, its CSV or its run
             // metadata failing to be written (a locked or read-only file, a full disk, the never-replace policy). A
-            // requested output that cannot be written is an input error, exit 1 (CLI-02 ruling 6), not a usage error.
+            // requested output that cannot be written is an input error, exit 1 (CLI-02 decision 6), not a usage error.
             Console.Error.WriteLine($"error: chain storage: {CliExit.UserMessage(ex)}");
             Environment.ExitCode = CliExit.InputError;
         }
@@ -3446,7 +3446,7 @@ void RunExport(GridModel m, string caseLabel, string? outPath, bool jac, bool bf
     // file or folder name, less a .m / .json extension (case14-solve.json); a built-in name is used as it was. The
     // export's meta block still records the argument exactly as given.
     string safe = string.Concat(ExportFileStem(caseLabel).Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
-    // N079 (Ruling R1): under results/ like every other default output (it was exports/ in the current directory).
+    // N079 (): under results/ like every other default output (it was exports/ in the current directory).
     string path = outPath ?? DefaultResultsPath("exports", $"{safe}-solve.json");
     var meta = new GridSim.Core.IO.SolveExportMeta(
         caseLabel, backend.Description, RunInfo.GitCommit, DateTime.UtcNow.ToString("o"),
@@ -3549,7 +3549,7 @@ void RunTransientBatch(List<string> a, string root)
         FailFlag<string>("--cases", casesArg ?? "", "a comma-separated list of at least one case, or 'suite'");
 
     bool batch = cases.Count > 1;
-    // F stream (October 2026, front doors; Ruling R1): --dyn-data <file>, the machine dynamic data file (gridsim-dynamics/2,
+    // F stream (October 2026, front doors): --dyn-data <file>, the machine dynamic data file (gridsim-dynamics/2,
     // F23). The live run integrates the system swing, whose per-machine input is the inertia H, so the machines the file
     // binds take its H (a model copy); its GENROU, exciter and governor data are not part of this model, and the stderr
     // line and the run metadata say so. A file binds to ONE case's generators, so with a batch (--cases) it is refused,
@@ -3777,7 +3777,7 @@ void RefuseIgnoredGlobalSwitches(string verb, bool usesForming)
 // replay-event --trace runs: gb-2019-08-09 was Reproduced there and Marginal (RMSE 0.153 Hz) under replay-event --trace.
 // Returns the event with the trace attached (or unchanged when the flag is absent), or null after printing the refusal
 // (exit 2) when the file does not exist - a silently missing trace would score "RMSE n/a", indistinguishable from none.
-// CF6 (main's ruling on N359 / CF6-F3, Ruling R1): the study verbs (scenario, fleet, evidence, h0-study) accept an event
+// CF6 (the decision on N359 / CF6-F3): the study verbs (scenario, fleet, evidence, h0-study) accept an event
 // whose effective provenance (ReplayValidator.EffectiveProvenance, the weakest of its parts) is below DerivedFromRecorded,
 // such as the SQSS design-basis screening event: a legitimate study input, but every output inherits the weaker tag. For
 // such an event the run description (every CSV / markdown header and run-metadata.json) gains "  provenance=<tag>" and the
@@ -3866,7 +3866,7 @@ void RunReplayEvent(List<string> a, string root)
     // horizon. The catalog read above was guarded, this call was not, so a fresh trace crashed the verb. Now it is the
     // same refusal as every other event verb's: REJECTED and exit 2, before any output folder is created.
     ReplayResult res;
-    // CF6 (main's ruling on N359, Ruling R1): replay-event presents its output as a reproduction of a recorded event, so
+    // CF6 (the decision on N359): replay-event presents its output as a reproduction of a recorded event, so
     // an event that is not Recorded or DerivedFromRecorded throughout (placeholder, Synthetic, Interpolated, or a recorded
     // event with a placeholder part) is refused here, by name, before the gate runs. The study verbs accept such events.
     try { ReplayValidator.RequireRecordedReplay(ev); res = ReplayValidator.Validate(ev); }
@@ -3876,7 +3876,7 @@ void RunReplayEvent(List<string> a, string root)
     catch (InvalidDataException ex) { Console.Error.WriteLine($"error: {ex.Message}"); Environment.ExitCode = CliExit.InputError; return; }
 
     CliFiles.OutputFolder(outDir, "output folder");   // D-DOC-072: refused if it is an existing file
-    // CF6 (main's ruling on N359 / CF6-F3): the replay's provenance is the event's EFFECTIVE tag, the weakest of its parts
+    // CF6 (the decision on N359 / CF6-F3): the replay's provenance is the event's EFFECTIVE tag, the weakest of its parts
     // (the built-in recorded events carry DerivedFromRecorded loss figures, so DerivedFromRecorded, not their own Recorded).
     GridSim.Core.Diagnostics.ProvenanceTag replayProv = ReplayValidator.EffectiveProvenance(ev);
     string desc = $"replay-event  id={ev.Id}  provenance={replayProv}  verdict={res.Verdict}";
@@ -4947,7 +4947,7 @@ void RunInterpose(List<string> a, string root)
 {
     if (a.Remove("--list-protocols")) { Console.Write(RtuProtocolRegistry.Describe()); return; }
     bool monitor = a.Remove("--monitor");
-    // N230 (main's ruling on question 1): a malformed frame (rejected by frame correction, or framed but undecodable)
+    // N230 (the decision on question 1): a malformed frame (rejected by frame correction, or framed but undecodable)
     // makes the run exit 1 at its end unless the operator opts in to line noise with --tolerate-malformed (then the
     // warning and the counts still say so, and the exit stays 0).
     bool tolerateMalformed = a.Remove("--tolerate-malformed");
@@ -5311,7 +5311,7 @@ void RunInterpose(List<string> a, string root)
         Environment.ExitCode = 3;
     }
 
-    // N230 (main's ruling on question 1): any malformed frame fails the run, exit 1, unless --tolerate-malformed. Map
+    // N230 (the decision on question 1): any malformed frame fails the run, exit 1, unless --tolerate-malformed. Map
     // errors (3) and the forward-inference refusal (2) above keep precedence.
     long malformed = pipeline.Correction.Rejected + pipeline.DecodeErrors;
     if (malformed > 0)
@@ -5661,7 +5661,7 @@ void RunEmt(List<string> a, string root)
     // R5-02 (DYN-18): a network the engine cannot represent at this step (a travelling-wave line shorter than the step) is an
     // input the run cannot use: exit 1.
     catch (InvalidDataException ex) { Console.Error.WriteLine($"error: emt: {ex.Message}"); Environment.ExitCode = CliExit.InputError; return; }
-    // DYN-18 (ruling 14): each travelling-wave line shorter than the step was modelled as a pi branch, with a provenance
+    // DYN-18 (decision 14): each travelling-wave line shorter than the step was modelled as a pi branch, with a provenance
     // note (stderr; stdout unchanged). R7-03: the count first, then the first EmtPiNoteLimit lines named by their end
     // buses and branch name (not EMT node numbers), then "and N more"; the full list goes to pi-converted.csv in --out
     // and the count to summary.md (below).
@@ -5809,7 +5809,7 @@ void RunHarmonics(List<string> a, string root, bool export, string? exportPath)
         Environment.ExitCode = 2;
         return;
     }
-    // N131 (Ruling R1, Mark delegated 2026-10-04): the synthetic default source is the cited G5 Issue 5 Table B.3
+    // N131 (): the synthetic default source is the cited G5 Issue 5 Table B.3
     // six-pulse profile (HarmonicSourceLibrary.DefaultSyntheticSourceType, "6-pulse-g5"); before, it was the idealised
     // 1/h six-pulse spectrum, which understates the G5 profile (5th 20 % vs 31.4 %). --synth-spectrum ideal keeps the 1/h
     // spectrum available; --synth-spectrum g5 names the default. It shapes the synthetic source only, so with --spectra or
@@ -5894,7 +5894,7 @@ void RunHarmonics(List<string> a, string root, bool export, string? exportPath)
     // is the same model over orders 2 to 50 (G5 Table B.3's range: the active-front-end profile has even orders).
     HarmonicModelOptions opt = converterSet is null ? HarmonicModelOptions.Study : ConverterHarmonicSources.StudyOptions;
 
-    // N149 (Ruling R1; ENA EREC G5 Issue 5 s.3.29 p.17): --afe-reactance X [--afe-resistance R] stamps every
+    // N149 (ENA EREC G5 Issue 5 s.3.29 p.17): --afe-reactance X [--afe-resistance R] stamps every
     // active-front-end converter (the self-commutated class; line-commutated units are untouched) as resonant plant, a
     // shunt R + jhX on its rating, so the study sees it as a Norton equivalent instead of an ideal current source. No
     // default value exists on disk ([VERIFY]: the converter's own reactor or filter), so without the flag nothing changes.
@@ -6131,7 +6131,7 @@ void RunImpedanceStability(List<string> a, string root, bool export, string? exp
         : a.Contains("--current-bw") ? ImpedanceModelDetail.PllCurrentOuter : ImpedanceModelDetail.PllOuter;
     double? pllBw = a.Contains("--pll-bw") ? FlagDouble(a, "--pll-bw", GridSim.Cli.CliDefaults.PlaceholderPllBandwidthHz) : null;
     double? pllZeta = a.Contains("--pll-damping") ? FlagDouble(a, "--pll-damping", GridSim.Cli.CliDefaults.PlaceholderPllDamping) : null;
-    // D-DOC-192 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): --current-bw has NO default value. The call
+    // D-DOC-192 (docs-session finding): --current-bw has NO default value. The call
     // used to pass 400.0 as FlagDouble's fallback, but FlagDouble is reached only when the flag is present, and a
     // present flag with no value exits 2, so the 400 was unreachable and suggested a default that never applied. Without
     // the flag the model has no current-loop bandwidth (the PllOuter detail level and its fast stand-in roll-off). The
@@ -6142,7 +6142,7 @@ void RunImpedanceStability(List<string> a, string root, bool export, string? exp
     double? ciBw = a.Contains("--current-bw") ? FlagDouble(a, "--current-bw", double.NaN) : null;
     if (ciBw is double ciBwValue && !(ciBwValue > 0.0))
         FailFlag<double>("--current-bw", ciBwValue.ToString(System.Globalization.CultureInfo.InvariantCulture), "a current-loop bandwidth in Hz above 0");
-    // N266 (LF5, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): --pll-bw and --pll-damping had the defect
+    // N266 (LF5, October 2026): --pll-bw and --pll-damping had the defect
     // D-DOC-192 fixed for --current-bw. A PLL bandwidth or damping ratio of 0 or below (or NaN / infinite) was passed on:
     // the flag-built grid-following model floored it silently (ImpedancePllParameterFloor) while printing the value as
     // given, the flag-built grid-forming model took --pll-bw as a power-loop bandwidth of 0 or below, and a bound asset
@@ -6227,7 +6227,7 @@ void RunImpedanceStability(List<string> a, string root, bool export, string? exp
     int bi = pf.BusIds.ToList().IndexOf(bus);
     double vm = bi >= 0 ? pf.Vm[bi] : 1.0;
     double mBase = gen.MBase > 0 ? gen.MBase : m.BaseMva;
-    // D-DOC-054 (docs-session finding, Ruling R1: Mark delegated 2026-10-04, NUM): P and Q are the unit's SOLVED output
+    // D-DOC-054 (docs-session finding:, NUM): P and Q are the unit's SOLVED output
     // (SolvedGeneration.UnitOutput: the bus's solved generation, split between co-located units as the subtransient
     // initialisation splits it), not its schedule gen.Pg / gen.Qg. The power flow sets a PV unit's Q and the slack
     // unit's P, so the scheduled values put the converter at an operating point the network is not at (case9 bus 2 was
@@ -6291,7 +6291,7 @@ void RunImpedanceStability(List<string> a, string root, bool export, string? exp
     // (with inverter states when the case binds them, else the swing-only core - a corroboration where the two
     // model structures align; the Routh oracle in ImpedanceModalAgreementTests is the decisive check).
     int? modalRhp = null;
-    // D-DOC-134 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the cross-check's swing model used to be
+    // D-DOC-134 (docs-session finding): the cross-check's swing model used to be
     // built with no machine data at all, so every case (case9 included) ran on the synthetic X'd (SyntheticXdpPu) and zero
     // damping, and the output did not say so. Now the case's own X'd is used where GridSim has it (the WSCC-9
     // Anderson-Fouad values for the built-in case9, as stability / modal use them; any unit not in that table keeps the
@@ -6337,7 +6337,7 @@ void RunImpedanceStability(List<string> a, string root, bool export, string? exp
             $"WARNING: impedance-stability: the Nyquist contour turns {v.MaxPhaseStepRad * 180.0 / Math.PI:F1} deg between two " +
             $"grid points (trusted up to {MinorLoopNyquist.MaxTrustedPhaseStepRad * 180.0 / Math.PI:F0} deg), so the encirclement " +
             "count may be wrong; rerun with a larger --ppd (or a band that resolves the resonance).");
-    // D-DOC-131 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the boundary line used to say "stable
+    // D-DOC-131 (docs-session finding): the boundary line used to say "stable
     // across the swept SCR range" whenever no unstable-to-stable crossing was found, which is also the case when EVERY
     // swept SCR is unstable (case9 --outer-loop-only: the Nyquist verdict above reads UNSTABLE) and when no sweep ran at
     // all (--grid real, where the SCR flags are refused). It now says what the sweep found, from the sweep itself:
@@ -6672,7 +6672,7 @@ void RunEstimate(List<string> a, string root)
     {
         "wls" => EstimationMethod.Wls,
         "huber" => EstimationMethod.Huber,
-        // N356 (CF6, ruled by main under Ruling R1): `lav` is the exact LAV (linear programming, CF5's lav-lp);
+        // N356 (CF6): `lav` is the exact LAV (linear programming, CF5's lav-lp);
         // `lav-lp` stays an accepted alias (the Core normalises LavLp to Lav: identical output); the IRLS form that
         // `lav` used to run is `lav-irls`, marked approximate in its output.
         "lav" => EstimationMethod.Lav,
@@ -6910,7 +6910,7 @@ void RunEstimate(List<string> a, string root)
     {
         EstimationMethod.Wls => "WLS",
         EstimationMethod.Huber => "Huber M-estimator",
-        // N356 (CF6): lav and its alias lav-lp print the same header (identical output, as the ruling asks).
+        // N356 (CF6): lav and its alias lav-lp print the same header (identical output, as the decision asks).
         EstimationMethod.Lav or EstimationMethod.LavLp => "LAV (linear programming)",
         EstimationMethod.LavIrls => "LAV by IRLS (approximate)",
         EstimationMethod.SchweppeGm => "Schweppe GM",
@@ -6945,7 +6945,7 @@ void RunEstimate(List<string> a, string root)
     {
         if (!est.ChiSquareIsVerdict && est.LavObjective is not null)
         {
-            // N356 (CF6, Ruling R1): a LAV estimate (lav, lav-lp, lav-irls) reports the objective LAV minimises and gives
+            // N356 (CF6): a LAV estimate (lav, lav-lp, lav-irls) reports the objective LAV minimises and gives
             // no chi-square verdict: neither sum |r| / sigma nor J at the LAV state is chi-square distributed, so a
             // PASS / FAIL against the chi-square quantile would test nothing. J is still printed, labelled as
             // information only. GR-521: the hint no longer names huber, which gives no verdict either.
@@ -7217,7 +7217,7 @@ void RunCrossval(List<string> a, string root)
     // R069: --tool was accepted and ignored. pandapower is the only sidecar, so any other value fails loud.
     if (FlagString(a, "--tool") is string tool && !tool.Equals("pandapower", StringComparison.OrdinalIgnoreCase))
         FailFlag<string>("--tool", tool, "pandapower (the only cross-validation sidecar)");
-    // N243 (October 2026, Mark's machine-epsilon rule): with no --tol the sidecar judges at its own default, 4096 machine
+    // N243 (October 2026, the machine-epsilon rule): with no --tol the sidecar judges at its own default, 4096 machine
     // epsilons (crossval.py DEFAULT_TOL, about 9.09e-13, on |V| in pu and the angle in rad), so the verb no longer
     // overrides it with a looser number (it passed 1e-3 pu). An explicit --tol is passed through unchanged.
     double? tol = a.Contains("--tol") ? FlagDouble(a, "--tol", 0.0) : null;
@@ -7267,7 +7267,7 @@ void RunCrossval(List<string> a, string root)
         firstSolveClock.Stop();
         StageTimer.Add("solve", firstSolveClock.Elapsed.TotalMilliseconds);   // 2.1.154: --timings reuses this clock (the first solve)
         StageTimer.Merged("build", "assemble", "factor", "solve");
-        // N243 (Mark's machine-epsilon rule): the comparison needs GridSim's TIGHTEST converged state, not the state at
+        // N243 (the machine-epsilon rule): the comparison needs GridSim's TIGHTEST converged state, not the state at
         // the everyday 1e-8 pu stopping test. Newton checks the mismatch before each step, so it stops with a residual
         // just under the tolerance (up to about 1e-9 pu on the bundled cases), and the state then differs from the
         // exact solution by about J^-1 times that residual (up to about 1e-9 pu in |V|): a convergence SETTING, not an
@@ -7486,7 +7486,7 @@ void RunFleet(List<string> a, string root)
 {
     RequireVerbFlags("fleet", a, "--event", "--catalog", "--out", "--units", "--total-inertia", "--total-ffr",
         "--stagger", "--tau", "--deadband", "--inertia", "--trace");
-    // N291 (October 2026, stream B5; Ruling R1: Mark delegated EE calls 2026-10-04): the fleet engines run grid-forming
+    // N291 (October 2026, stream B5): the fleet engines run grid-forming
     // now (they refused it, R263), so fleet takes the global --forming / --forming-inertia / --forming-damping switches.
     RefuseIgnoredGlobalSwitches("fleet", usesForming: true);
     string? id = FlagString(a, "--event");
@@ -7667,7 +7667,7 @@ static IReadOnlyList<string> FleetConclusions(int nA, double rocofA, double nadi
     return lines;
 }
 
-// N079 (Ruling R1, Mark delegated 2026-10-04): every verb's DEFAULT output goes under results/ in the CURRENT directory,
+// N079 (): every verb's DEFAULT output goes under results/ in the CURRENT directory,
 // as the CLI reference (manual ch. 19) has always said. Before, most verbs wrote their default output beside the
 // executable (AppContext.BaseDirectory: bin/Release/net10.0 under `dotnet run`), a few in the current directory
 // itself (emt-out, harmonic-export.json, exports/<case>-solve.json) and bench into docs/; only gda-replay, transient,
@@ -7804,7 +7804,7 @@ void RenderDashboard(GridModel m, PowerFlowResult r, SteadyStateSolver solver, d
 
     Console.WriteLine($"  GridSim  -  {m.Name}   live   t={clock}   tick {tick}");
     Console.WriteLine("  " + new string('=', 70));
-    // R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): a balanced
+    // R196 remainder (D2 nominal frequency, October 2026): a balanced
     // steady state runs at the model's nominal frequency, not a printed literal 50.00 (a 60 Hz case showed 50 Hz). Same
     // text for every 50 Hz model ("50.00").
     string nominalText = m.FrequencyHz.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
@@ -8463,7 +8463,7 @@ static bool TryParseListen(string value, int defaultPort, out string host, out i
     return false;
 }
 
-// Bug hunt 2026-10-29, finding 77 (decided, documented): a value that begins with "--" is read as MISSING on purpose.
+// Defect sweep 2026-10-29, finding 77 (decided, documented): a value that begins with "--" is read as MISSING on purpose.
 // The common mistake is a flag given without its value and followed by the next flag ("--out --top 5"); reading "--top"
 // as the output path would run the verb with a wrong file and a lost flag, silently. The price is that a value which
 // itself begins with "--" (a label "--draft", a file named "--x") cannot be passed, and there is no "--"
@@ -8498,7 +8498,7 @@ static string? GatherContiguousValues(List<string> a, string flag)
 
 // Positional (free) arguments, in order: every token that is neither a --flag nor the value a --flag consumes.
 // Relies on the established convention that boolean flags are already removed via a.Remove(...) before this is
-// called, so every remaining --flag takes the next token as its value. Bug hunt 2026-10-29, finding 76 (decided,
+// called, so every remaining --flag takes the next token as its value. Defect sweep 2026-10-29, finding 76 (decided,
 // documented): a boolean flag a verb forgot to remove would swallow the following positional, and the per-verb flag
 // check cannot see it (the flag is accepted). The three callers (trip, export, estimate-noise-floor) were checked:
 // trip removes its bare-allowed flags (--gb-services, --band, and the global switches removed at start-up) first, and
@@ -8631,7 +8631,7 @@ static string? CaseFolderOf(string arg, string root)
     {
         "uk" or "gb" or "gb-reduced" => Path.Combine(root, "data", "uk"),
         "gb-full" => Path.Combine(root, "data", "gb-full"),
-        // N316 (LF7, Ruling R1): the name is the shipped folder for every verb (LoadNamed), so a positional gb-synthetic
+        // N316 (LF7): the name is the shipped folder for every verb (LoadNamed), so a positional gb-synthetic
         // and --dir data/gb-synthetic name the same network and agree, as uk / gb-full do with their folders.
         "gb-synthetic" or "synthetic" => Path.Combine(root, "data", "gb-synthetic"),
         _ => null,
@@ -8859,7 +8859,7 @@ void RunGda(List<string> a)
         Environment.ExitCode = CliExit.Usage;
         return;
     }
-    // D06 (Ruling R1, Mark delegated 2026-10-04): an explicit --root wins; otherwise GDA_DATA_ROOT (the GDA estate's
+    // D06 (): an explicit --root wins; otherwise GDA_DATA_ROOT (the GDA estate's
     // own convention) is read first and GDA_ROOT is the fallback. A variable that is set but names no folder is
     // refused naming the variable (exit 1, an input error); its value is never printed.
     string? root = FlagString(a, "--root");
@@ -9392,7 +9392,7 @@ void RunDcOpf(List<string> a, string root)
             repIslands?.Row(isl.ReferenceBus, isl.BusCount, isl.LoadMw, isl.GenMw, isl.HasGeneration, isl.Feasible, isl.SecurityLpStatus?.ToString());
         }
     }
-    // N109 (Ruling R1, Mark delegated 2026-10-04): rated lines that no dispatch can bring within their rating are left out
+    // N109 (): rated lines that no dispatch can bring within their rating are left out
     // of the security LP (as the corrective redispatch leaves out what no generator can move) and named here, whatever
     // the outcome, with the range of flows any dispatch could give them. They stay overloaded at the dispatch below, so
     // "secure" never covers them. Printed only when there are some, so every other run's output is unchanged; the result
@@ -9424,7 +9424,7 @@ void RunDcOpf(List<string> a, string root)
             Console.WriteLine($"  INFEASIBLE: generation capability cannot meet demand ({m.Generators.Sum(g => g.Pmax):N1} MW of in-service capability for {res.TotalLoadMw:N1} MW of demand).");
         // F19: the cost-curve solver says when it stopped without an optimum (rather than proving infeasibility).
         if (res.SolverFailure is { } why) Console.WriteLine($"  solver: {why} (status {res.SecurityLpStatus?.ToString() ?? "n/a"})");
-        // N172 (Ruling R1, Mark delegated 2026-10-04): an infeasible dispatch is a VALIDATION failure, not an input
+        // N172 (): an infeasible dispatch is a VALIDATION failure, not an input
         // error. The case loaded and the LP ran; the answer is "no secure dispatch exists", which PLAN rule 3 gives exit
         // 3 (as a NOT SECURE contingency verdict or a non-converged solve). It exited 1 (input error) before.
         Environment.ExitCode = 3;
@@ -9553,7 +9553,7 @@ void RunCpf(List<string> a, string root)
     GridModel? m = LoadAnalysisCase(a, root, "cpf", "gridsim cpf <case> [--step 0.25] [--min-step 1e-3] [--max-steps 200] [--pv-out <file.csv>]");
     if (m is null) return;
 
-    // N161 (Ruling R1, Mark delegated 2026-10-04): every point is solved exactly as `stress` solves its load points, so
+    // N161 (): every point is solved exactly as `stress` solves its load points, so
     // the two loadability verbs share one definition of a converged point: the contingency study option set
     // (ContingencyAnalysis.StudyOptions: 100 iterations, generator reactive limits on, 1e-8 pu) through the shared Newton
     // engine on the selected backend, wrapped in the on-load tap changer loop (skipped when the model has no OLTCs).
@@ -10090,7 +10090,7 @@ void RunZonal(List<string> a, string root)
 // devices the RAW reader models) and read back with tap and shunt control applied; RAW keeps lines and transformers in
 // separate sections, so the read-back is compared with the input in the file's order (PsseRawWriter.InFileOrder), and a
 // second line says whether the input in its own order also solves to the same bits.
-// N299 (LF5, October 2026; Ruling R1): an output ending in .json is written as a JSON v2 case (V2CaseWriter: the manifest
+// N299 (LF5, October 2026): an output ending in .json is written as a JSON v2 case (V2CaseWriter: the manifest
 // at that path and <stem>.network.json beside it), which carries the N234 fault sequence data v1 cannot; its proof adds a
 // bit-for-bit comparison of that data (V2CaseWriter.FirstSequenceDifference), which the power flow cannot see. N321 (LF7):
 // the v2 output also carries the asset-dynamics and protection bundles (local templates, bindings, element templates,
@@ -10682,7 +10682,7 @@ void RunTaps(List<string> a, string root)
 // restore <case> --order <b1,b2,...> [--vmin 0.90] [--vmax 1.10] [--qtol 1.0]
 // R072 (October 2026): RestorationSequencer.Evaluate, the black-start sequence checker. The listed branches start open
 // and are energised one per step; each step re-solves the live (slack-connected) network with generator reactive
-// limits enforced and the live OLTCs regulating (Q6, Mark: correctness first, done in 1.95.033), and reports the
+// limits enforced and the live OLTCs regulating (Q6: correctness first, done in 1.95.033), and reports the
 // voltage-band breaches and the generators pinned at a reactive limit. A branch is named by its name in the case, or by
 // "#k" (its 1-based row in the case's branch table) for cases whose branches carry no names (MATPOWER files). Exit 0
 // when every step solves and is feasible; 3 when any step does not solve or is unsafe (a verdict that is not secure,
@@ -10839,7 +10839,7 @@ void RunAcOpf(List<string> a, string root)
     StageTimer.Merged("build", "assemble", "factor", "solve");
     StageTimer.Count("iterations", r.Iterations);   // the outer loss-correction iterations
     Console.WriteLine($"ACOPF (DC dispatch + AC loss loop) - {m.Name} ({m.BusCount} buses)  [not a full AC-OPF: no voltage, reactive-power or AC branch-flow limits]");
-    // N109 (Ruling R1, Mark delegated 2026-10-04): the final DC pass left out rated lines no dispatch can relieve; name
+    // N109 (): the final DC pass left out rated lines no dispatch can relieve; name
     // them whatever the outcome (they stay over their rating at the dispatch below). Printed only when there are some.
     if (r.UnrelievableLines.Count > 0)
     {
@@ -11687,7 +11687,7 @@ void RunIec60909(List<string> a, string root)
     };
     double tb = FlagDouble(a, "--tb", 0.10);
     double tk = FlagDouble(a, "--tk", 1.0);
-    // N134 (Ruling R1): --peak-method b|c chooses the peak factor of a duty: b (the default, IEC 60909-0 Method B,
+    // N134 (): --peak-method b|c chooses the peak factor of a duty: b (the default, IEC 60909-0 Method B,
     // unchanged) or c (Method C, the equivalent frequency method NESO uses, ETYS Appendix D, S242 p.4).
     // N353 (CF5): CF4 gave the unbalanced duties (ll, slg, dlg) Method C on their own sequence loops
     // (Iec60909.LineToLine / SingleLineToGround / DoubleLineToGround take peakFactorMethod), so --peak-method c is no longer
@@ -12942,7 +12942,7 @@ void RunExperimental(List<string> a, string root)
         GridModel? m = Load(CaseArg());
         if (m is null) return;
         int srcBus = m.Buses.OrderByDescending(b => b.Pd).FirstOrDefault()?.Id ?? m.Buses[0].Id;
-        // N131 (Ruling R1): the default synthetic source is the G5 Issue 5 Table B.3 six-pulse profile, as in 'harmonics'.
+        // N131 (): the default synthetic source is the G5 Issue 5 Table B.3 six-pulse profile, as in 'harmonics'.
         var src = new[] { HarmonicSourceLibrary.Make(HarmonicSourceLibrary.DefaultSyntheticSourceType, srcBus, fundamentalCurrentPu: GridSim.Cli.CliDefaults.DefaultHarmonicSourcePu) };
         HarmonicModelOptions hopt = HarmonicModelOptions.Study;
         HarmonicPenetrationResult pen;
@@ -13325,7 +13325,7 @@ void RunProtectionCheck(List<string> a, string root)
         InstantaneousOcMultiple = ocMultiple,
         ThermalPickupFraction = thermalFraction,
         RocofTripHzPerS = rocofHzPerS,
-        // D2 nominal frequency (with N017; Ruling R1: Mark delegated EE calls 2026-10-04): the default 81U / 81O pickups are
+        // D2 nominal frequency (with N017): the default 81U / 81O pickups are
         // G99's, written for a 50 Hz system. Giving BOTH --uf and --of supplies the frequency settings for this case, so they
         // are taken as written for the case's own nominal frequency; otherwise the G99 values keep their 50 Hz nominal and a
         // case at another frequency (case9, 60 Hz) reports 81U / 81O not-checkable instead of a fabricated trip. On a 50 Hz
@@ -16557,7 +16557,7 @@ static string HtiErrorText(MeasurementKind kind, double estimatedError, double b
 }
 
 // The chi-square verdict as text: PASS / FAIL when the test ran, not-run when it did not (R261: a test that never ran
-// - unobservable, non-converged, detection off, no redundancy - used to print PASS; N208, Ruling R1 follow-up
+// - unobservable, non-converged, detection off, no redundancy - used to print PASS; N208
 // 2026-10-04: it now says "not-run" in so many words, where it said "n/a"). One token, because it is printed as
 // chi2=<verdict> among other key=value fields.
 static string ChiText(GridSim.Core.Estimation.ChiSquareOutcome o) => o switch
@@ -16641,7 +16641,7 @@ GridModel LoadNamed(string name, string root) => name.ToLowerInvariant() switch
     "cigre" => IeeeCases.CigreMv(),
     "uk" or "gb" or "gb-reduced" => Gated.Dir(Path.Combine(root, "data", "uk")),
     "gb-full" => Gated.Dir(Path.Combine(root, "data", "gb-full")),   // the real 3,539-bus GB case, not the synthetic
-    // N316 (LF7, October 2026; Ruling R1, Mark delegated EE calls 2026-10-04: one name, one case). The name gb-synthetic
+    // N316 (LF7, October 2026: one name, one case). The name gb-synthetic
     // (alias synthetic, any case) is the SHIPPED folder data/gb-synthetic for every verb, loaded exactly as
     // --dir data/gb-synthetic: the same loader, the same licence / bundled-content check, the loader's dispatch balancing,
     // and the hand-authored asset-classes, asset-bindings and protections files. It used to call the in-memory builder
@@ -17000,7 +17000,7 @@ void RunScreen(GridModel model, int top, string? csvPath = null)
     // inertia at 1 MWs to avoid a division by zero, so every loss came out at an absurd RoCoF (case14: -5810 Hz/s) with
     // no word that the number is the floor's artefact, and the CSV carried it as data. With no inertia at all there is
     // nothing to screen, so it is refused: exit 1 (the input lacks the data the study needs), before anything is printed
-    // or written. The sum is the same one RocofScreening.Screen(model) uses: N321 (LF7, October 2026; Ruling R1), the N289
+    // or written. The sum is the same one RocofScreening.Screen(model) uses: N321 (LF7, October 2026), the N289
     // rotating-mass total GridModel.SystemInertiaMwS, as trip uses since N314 (it used to be H x MBase over EVERY unit, so a
     // converter-typed unit with H > 0 counted here and nowhere else). For every bundled case the two sums are the same
     // terms in the same order, bit for bit. A case whose only H sits on converter-typed units now has no rotating mass
@@ -17021,7 +17021,7 @@ void RunScreen(GridModel model, int top, string? csvPath = null)
 
     Console.WriteLine($"GridSim  -  N-1 RoCoF screening: {model.Name}");
     Console.WriteLine(new string('=', 74));
-    // N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; B2's band convention, FrequencyBands): the
+    // N297 (B4, October 2026; B2's band convention, FrequencyBands): the
     // screen grades against the GB bands about the case's own nominal, so the printed limits are those bands' edges. At
     // 50 Hz they are the constants themselves and print exactly as before ("statutory 49.5 Hz", "<49.5 Hz").
     FrequencyBands screenBands = FrequencyBands.ForModel(model);
@@ -17189,7 +17189,7 @@ void RunStabilityScreen(GridModel model, string label, MachineDynamicsSet? dyn =
     var genBuses = new List<int>();
     foreach (Generator gg in model.Generators) if (!genBuses.Contains(gg.Bus)) genBuses.Add(gg.Bus);
 
-    // D-DOC-133 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the header used to print
+    // D-DOC-133 (docs-session finding): the header used to print
     // model.Generators.Count as "machines", held units included ("29 machines" on data/uk, where the study integrates
     // 13 and holds 16). The screen runs with holdNonMachines: true, so the machines are the units ClassicalInit integrates
     // and the rest are held as constant injections; count them with ClassicalInit's own classification and say both,
@@ -17231,7 +17231,7 @@ void RunStabilityScreen(GridModel model, string label, MachineDynamicsSet? dyn =
         Console.WriteLine("Provenance: the machine data file's values are not all Recorded / DerivedFromRecorded - the screen is INDICATIVE, not validated.");
 }
 
-// N314 (LF5, October 2026; ruled by main, Ruling R1): the classical engines (stability single bus and --screen) take a
+// N314 (LF5, October 2026; decided): the classical engines (stability single bus and --screen) take a
 // gridsim-dynamics/2 file exactly as modal does. The classical swing is built from three numbers per machine: X'd (machine
 // base, as the Anderson-Fouad map), H and the damping D (the file's D is per unit on the machine base, the PSS/E
 // convention, and DynDataCli.Damping carries it to the system base, D x MBase / BaseMva (D8, #523); every engine integrates
@@ -17547,7 +17547,7 @@ void RunRmsStability(GridModel model, string label, bool screen, int? faultBusAr
         }
         else if (screen)
         {
-            // N048 / N068 (Ruling R1, Mark delegated 2026-10-04): ONE bracket search per fault bus. The number is the
+            // N048 / N068 (): ONE bracket search per fault bus. The number is the
             // bracket's stable end, which is exactly what CriticalClearingTimeSeconds returns (that method is
             // CriticalClearingBracket(...).StableSeconds with the same arguments), and the same search gives the
             // NON-MONOTONE flag. Before N068 the search ran twice (once through CriticalClearingTimeSeconds for the number,
@@ -17588,7 +17588,7 @@ void RunRmsStability(GridModel model, string label, bool screen, int? faultBusAr
             if (r.ConverterIterationFailures > 0)
                 Console.WriteLine($"WARNING: the converter current iteration did not settle on {r.ConverterIterationFailures} step(s); the verdict "
                     + "reads synchronism only and those steps carried the last iterate: treat it as unconfirmed.");
-            // N246 rest (CF2, October 2026; Ruling R1): law 9 (synchronism) from this RMS run's own trajectory, the same
+            // N246 rest (CF2, October 2026): law 9 (synchronism) from this RMS run's own trajectory, the same
             // out-of-step criterion and wording as the classical --clear path (any machine more than 180 degrees from the
             // centre of inertia at any sample, angle only). Printed beside the verdict above (the integrator's pole-slip
             // test, 360 degrees), never instead of it, with the same note when they differ.
@@ -17679,7 +17679,7 @@ static string RmsCctMeaning()
         + "\n" + CctWindowSentence(RmsTransientStability.PostClearWindowSeconds, rms: true);
 }
 
-// N341 / N343 (October 2026; Ruling R1, Mark delegated EE calls 2026-10-04): the CCT criterion and its window, stated with
+// N341 / N343 (October 2026): the CCT criterion and its window, stated with
 // every CCT. The criterion is the FIRST loss of synchronism from below (CctFirstLossSentence; what PSS/E and PowerFactory
 // report), and a stable pocket above it is a note, never the CCT. Each trial is judged over a fixed window after the
 // fault clears, 5 s by default (ClassicalInit.CctPostClearWindowSeconds, RmsTransientStability.PostClearWindowSeconds):
@@ -17702,7 +17702,7 @@ static string CctFirstLossSentence(double stepMs)
 static string CctPocketNote(CctBracket b)
     => b.PocketStableSeconds is double p ? $"   NON-MONOTONE: holds again at {p * 1000.0:F0} ms" : "";
 
-// Bug hunt 2026-10-29, finding 24: the WARNING for a CCT search with trials whose converter iteration hit its cap; null
+// Defect sweep 2026-10-29, finding 24: the WARNING for a CCT search with trials whose converter iteration hit its cap; null
 // when every trial settled, so a settled run prints exactly what it always did.
 static string? CctUnsettledLine(CctBracket b)
     => b.TrialsWithConverterIterationFailures > 0
@@ -17758,7 +17758,7 @@ void RunStability(GridModel model, string label, int? faultBusArg, double? clear
                       $"X'd = {(dyn is not null ? ClassicalDynXdpText(dyn, label, syntheticXdp, p.H.Length) : syntheticXdp ? $"synthetic {GridSim.Cli.CliDefaults.SyntheticXdpPu:F2} pu (unvalidated)" : "Anderson-Fouad")}");
     if (dyn is not null) PrintClassicalDynDataLines(dyn);
     Console.WriteLine();
-    // D-DOC-132 (docs-session finding, Ruling R1: Mark delegated 2026-10-04): the last column was 12 wide and its title
+    // D-DOC-132 (docs-session finding): the last column was 12 wide and its title
     // "delta0 (deg)" is exactly 12 characters, so the header ran into the previous column ("|E'| pudelta0 (deg)").
     // The column is now 14 wide (title and data alike), which leaves a two-space gap; the numbers are unchanged.
     Console.WriteLine($"{"Bus",5}{"H sys (s)",12}{"|E'| pu",10}{"delta0 (deg)",14}");
@@ -17776,7 +17776,7 @@ void RunStability(GridModel model, string label, int? faultBusArg, double? clear
             GridSim.Cli.CliDefaults.ClassicalStepS, onset + cm / 1000.0 + GridSim.Cli.CliDefaults.ClassicalPostClearS, fault);
         Console.WriteLine($"3-phase fault at bus {faultBus}, cleared after {cm:F0} ms  ->  " +
                           (res.StayedInSynchronism ? "STABLE (holds synchronism)" : "UNSTABLE (loss of synchronism)"));
-        // N246 (October 2026; Ruling R1): law 9 (synchronism) scored from this run's own rotor-angle trajectory, with the
+        // N246 (October 2026): law 9 (synchronism) scored from this run's own rotor-angle trajectory, with the
         // out-of-step criterion of PSS/E and PowerFactory: any machine more than 180 degrees from the centre of inertia at
         // any sample. It is printed beside the verdict above (the integrator's pole-slip test, 360 degrees), never instead
         // of it; when the two differ (an excursion between 180 and 360 degrees) the note says so. Nothing above changes.
@@ -17880,7 +17880,7 @@ void RunModal(List<string> a, string root)
         if (FlagValueMissing(a, ei)) FailFlag<string>("--export", "", "a file path");
         exportPath = a[ei + 1]; a.RemoveRange(ei, 2);
     }
-    // F stream (October 2026, front doors; Ruling R1): --dyn-data <file>, the machine dynamic data file (gridsim-dynamics/2,
+    // F stream (October 2026, front doors): --dyn-data <file>, the machine dynamic data file (gridsim-dynamics/2,
     // F23) that stability --rms reads. The classical small-signal model is built from exactly three machine numbers, the
     // transient reactance X'd, the inertia H and the damping D, and the file carries all three for each machine it binds,
     // so modal takes them from it (its GENROU subtransient reactances and time constants, exciters and governors are not
@@ -18173,7 +18173,7 @@ static string DynDataInertiaLine(GridModel original, MachineDynamicsSet dyn) =>
 
 // fit-frequency <trace.csv> --inertia <GVA.s> --demand <MW> --loss <MW> [--loss-at <s>] [--fit damping,responsive,governor]
 //   [--max-iter N]
-// R079 (October 2026 review, stream F front doors; Ruling R1: Mark delegated the EE / product calls 2026-10-04). The
+// R079 (October 2026, stream F front doors). The
 // calibration tool for the lumped swing model's nadir / recovery constants (FrequencyConstantsFitter: load self-damping,
 // responsive headroom fraction, governor time constant) was finished and tested but no verb reached it, so the shipped
 // literature-typical defaults could never be checked against a measured loss of infeed. This verb is that check: it fits
@@ -18185,7 +18185,7 @@ static string DynDataInertiaLine(GridModel original, MachineDynamicsSet dyn) =>
 //   * <trace.csv>: two numeric columns, seconds,Hz, the time on the simulation clock (0 s = the start of the window); an
 //     optional header line. Not timestamps: a dated trace would also need the 169 h forward-inference guard, and the
 //     loss instant has to be given on the same clock anyway. FrequencyTraceFile states every row rule; a bad row exits 1
-//     naming the line. N314 (LF5, October 2026; Ruling R1): the swing runs at the trace's nominal frequency, which the
+//     naming the line. N314 (LF5, October 2026): the swing runs at the trace's nominal frequency, which the
 //     trace names itself (its first sample lies within 5 Hz of 50 or of 60 Hz) or --nominal-hz <Hz> declares (finite,
 //     above 5 Hz); samples 5 Hz or more from that nominal are refused. It was fixed at 50 Hz, so a 60 Hz trace was refused
 //     outright. A 50 Hz trace runs exactly as before (the config's default nominal is the same 50.0).
@@ -18438,7 +18438,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
         }
     }
 
-    // N314 (LF5, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the trip's system inertia is the N289 total
+    // N314 (LF5, October 2026): the trip's system inertia is the N289 total
     // (GridModel.SystemInertiaMwS: only rotating mass counts; a unit whose type is a known converter technology adds
     // nothing, whatever H its data carries), the same total the lumped model, the distributed model and the asset fleet
     // already use. It used to be the sum of H x MBase over EVERY unit, so a converter-typed unit with H > 0 gave the trip
@@ -18453,7 +18453,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
 
     var cfg = new DynamicsConfig
     {
-        // R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the trip runs
+        // R196 remainder (D2 nominal frequency, October 2026): the trip runs
         // at THIS model's nominal frequency. RoCoF = f0 * deltaP / (2E), so a 60 Hz case (the WSCC 9-bus, N017) run at the
         // config's GB default 50 Hz reported a RoCoF 1/1.2 of the true figure and a trajectory about 50 Hz. For every
         // 50 Hz model this is the default's own 50.0, so the run is bit-identical.
@@ -18512,7 +18512,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
         // protections (this hand-built copy dropped them); the distributed model reads neither, so the run is unchanged.
         GridModel postTrip = PostTripModel.Without(model, gen);
         var im = new DistributedInertiaModel();
-        // R060 (October 2026, stream B1; Ruling R1): the loss is placed at the tripped unit's bus. Before, every loss landed on
+        // R060 (October 2026, stream B1): the loss is placed at the tripped unit's bus. Before, every loss landed on
         // the speed domain with the largest total MVA, whichever unit tripped; the multi-domain model now puts it on the
         // domain whose machines remain at that bus, or shares it by synchronising coupling when the tripped unit was the
         // bus's only machine (it no longer spins in the post-trip model). The centre-of-inertia numbers do not depend on it.
@@ -18561,7 +18561,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
         ? $"...at HALF the inertia ({remaining / 2000:F1} GVAs): RoCoF {low.InitialRocofHzPerS:F3} Hz/s, nadir {low.NadirHz:F3} Hz"
         : $"...at HALF the inertia ({remaining / 2000:F1} GVAs), plain lumped swing (no asset fleet, no speed domains; not the model above): RoCoF {low.InitialRocofHzPerS:F3} Hz/s, nadir {low.NadirHz:F3} Hz");
 
-    // R079 (October 2026, stream F front doors; Ruling R1): --band, the uncertainty band of THIS trip's nadir over the swing
+    // R079 (October 2026, stream F front doors): --band, the uncertainty band of THIS trip's nadir over the swing
     // constants that are literature-typical and not fitted to GB data (DynamicsConfig: DampingPctPerHz, ResponsiveFraction,
     // GovernorTimeConstantS). FrequencySensitivitySweep runs the same lumped model with the same inertia, demand, loss and
     // config as the run above; its nominal run IS that run, and that is checked bit for bit (a mismatch would mean the band
@@ -18590,7 +18590,7 @@ void RunTrip(GridModel model, string? genName, string? exportPath)
         Console.WriteLine("  (fit them to a measured trace with gridsim fit-frequency)");
     }
 
-    // R095 (October 2026, stream F front doors; Ruling R1): --envelope, the parameter-sweep ENVELOPE of this trip over the
+    // R095 (October 2026, stream F front doors): --envelope, the parameter-sweep ENVELOPE of this trip over the
     // asset fleet's unmeasurable control parameters (AssetEnvelope.Sweep): every corner of the given ranges (2^k runs),
     // then a one-at-a-time tornado (each parameter low and high, the others at their midpoints). It runs the same lumped
     // asset-fleet solve as the run above (AssetFrequencyDynamics.Simulate on the post-trip model, the same demand, loss and
@@ -18680,7 +18680,7 @@ static string Sparkline(IReadOnlyList<FrequencyPoint> pts, double f0)
 
 static string Trunc(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "...";
 
-// R254 (October 2026 review): the TSGB sizer now says whether its size holds the nadir target. An empty suffix when it
+// R254 (October 2026): the TSGB sizer now says whether its size holds the nadir target. An empty suffix when it
 // does (so those lines are unchanged); otherwise a plain warning, because the numbers are then the largest device the
 // search tried, not a device that secures the loss.
 static string TsgbSizingShortfall(TsgbSizing s) =>

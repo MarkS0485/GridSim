@@ -86,7 +86,7 @@ public sealed record StorageEnvelope(
     double MaxDischargeMw, double MaxChargeMw, double EnergyMinMwh, double EnergyMaxMwh, double EnergyNowMwh,
     double DischargeEfficiency, double ChargeEfficiency)
 {
-    // ---- Named constants (October 2026 review, WS13 R198). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R198). Values unchanged.
 
     /// <summary>The pack's power capability is planned at this state of charge (mid-window), not the start SoC.</summary>
     public const double PlanningSoc = 0.5;
@@ -175,7 +175,7 @@ public static class StorageLpScheduler
         /// conversion losses: at a full store under a negative price it charges at c and discharges at c x eta_c x eta_d,
         /// earning on the consumption while its energy stays at the bound. A pack executing <see cref="NetMw"/> performs only
         /// the net, so on these steps the plan's energy and objective are not what execution can realise. Flagged, not
-        /// netted: netting would change the energy trajectory at the bound and the objective (D4 ruling: flag only).
+        /// netted: netting would change the energy trajectory at the bound and the objective (D4 decision: flag only).
         /// Empty when no step uses both legs.
         /// </summary>
         public int[] SimultaneousSteps { get; init; } = Array.Empty<int>();

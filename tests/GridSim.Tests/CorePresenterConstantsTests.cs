@@ -70,7 +70,7 @@ public sealed class CorePresenterConstantsTests
     public void CarbonIntensity_UnknownFossilFallsBackTo450_NonFossilToZero()
     {
         // Moved 2026-10 (END-PASS CF4 row 2, end pass; NESO "Carbon Intensity Regional Forecast Methodology", May 2024,
-        // Table 1, "Other" 300 gCO2/kWh, R145 / R146, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): the 450
+        // Table 1, "Other" 300 gCO2/kWh, R145 / R146): the 450
         // had no source; an unclassified fossil plant now takes the NESO "Other" figure. The name keeps "450" so existing
         // references resolve. Before -> after: 450.0 -> 300.0 kg/MWh (observed: Expected 450, Actual 300, 1.95.273-275
         // runs); the non-fossil 0 unchanged.
@@ -80,7 +80,7 @@ public sealed class CorePresenterConstantsTests
 
     // ---- CarbonFactors: whole-plant combustion (t CO2 / MWh) ----
     // Moved 2026-10 (END-PASS CF4 row 1, end pass; NESO "Carbon Intensity Regional Forecast Methodology", May 2024,
-    // Table 1 (direct combustion: CCGT 394, OCGT 651, coal 937 gCO2/kWh), R145 / R146, Ruling R1 and Mark's go on the
+    // Table 1 (direct combustion: CCGT 394, OCGT 651, coal 937 gCO2/kWh), R145 / R146 and on the
     // end-pass moves 2026-10-11): the MACHINE view reads the one sourced table instead of its own unsourced set. Before ->
     // after: CCGT 0.35 -> 0.394, OCGT 0.49 -> 0.651, Coal 0.95 -> 0.937 t/MWh (observed: Actual 0.39400000000000002,
     // 0.65100000000000002, 0.93700000000000006, 1.95.273-275 runs).

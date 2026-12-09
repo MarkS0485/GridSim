@@ -114,7 +114,7 @@ public class EmtRestStateN031N032Tests
     {
         // Documented convention (technical ch. 21, "Rest initial condition"): the t = 0 row is recorded before the
         // sources switch on, so every node voltage reads 0 there, including an ideal source's own node. Pinned so a
-        // change of convention is a deliberate decision (recorded for Mark under N032), not an accident.
+        // change of convention is a deliberate decision (recorded for the maintainer under N032), not an accident.
         var net = new EmtNetwork(2, new List<EmtElement>
         {
             new VoltageSource(10, Bus: 0, Rs: 0, Emf: _ => 1.0),

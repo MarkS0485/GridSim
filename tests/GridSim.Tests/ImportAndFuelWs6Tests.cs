@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS6 import and fuel group: R030 (MATPOWER PV buses with no in-service generator are PQ,
+/// October 2026, WS6 import and fuel group: R030 (MATPOWER PV buses with no in-service generator are PQ,
 /// dropped generators are counted), R269 (the assumed nominal frequency is explicit and noted), R298 (hydrogen
 /// is not hydro) and R305 (one shared fuel taxonomy; reciprocating engines are synchronous fossil).
 /// </summary>

@@ -13,7 +13,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS6 protection group: R041 (distance and thermal elements no longer depend on branch
+/// October 2026, WS6 protection group: R041 (distance and thermal elements no longer depend on branch
 /// orientation), R232 (reclosers and placements fail loud), R284 (IEC 60909 positive/negative networks without
 /// line charging or bus shunts) and R285 (singular fault networks fail loud on the dense path; branch fault
 /// currents use the shared stamp).
@@ -77,7 +77,7 @@ public class ProtectionWs6Tests
 
     // ---- R232 ----------------------------------------------------------------------------------------------
 
-    // Moved 2026-10 (B4 R137, Ruling R1: Mark delegated EE calls 2026-10-04; source EREC G99 Issue 2 s.10.6.7.1 Table
+    // Moved 2026-10 (B4 R137; source EREC G99 Issue 2 s.10.6.7.1 Table
     // 10.1, every protection function has a time setting): a protection class must now author the dwell of each stage.
     // Before: no ufTripDwellS (read as 0 s). After: ufTripDwellS = 0.0 written out, the same 0 s the controller read, so
     // every behaviour these tests check is unchanged.

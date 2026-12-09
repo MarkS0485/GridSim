@@ -83,7 +83,7 @@ public static class SequenceFaultStudy
     /// <param name="SingleLineGround">Single-line-to-ground fault current.</param>
     /// <param name="LineLine">Line-to-line fault current.</param>
     /// <param name="LineLineGround">Double-line-to-ground fault current: the GROUND (neutral) current |3 I0|, not the
-    /// faulted-phase current the other three fields give. Bug hunt 2026-10-29, finding 66 (decided, documented): the
+    /// faulted-phase current the other three fields give. Defect sweep 2026-10-29, finding 66 (decided, documented): the
     /// record mixes the two definitions on purpose (the ground current is what earth-fault protection sees), but a caller
     /// sizing phase protection from a double-line-to-ground fault needs the larger phase current |a^2 I1 + a I2 + I0|,
     /// which this field is not.</param>

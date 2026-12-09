@@ -4,7 +4,7 @@ namespace GridSim.Core.Simulation;
 
 /// <summary>
 /// The tuning shared by the two per-tick solve loops, <see cref="LiveSim"/> (the animated live view) and
-/// <see cref="GdaReplayLoop"/> (the GDA time-series replay) (October 2026 review, WS13 R195). Before this both
+/// <see cref="GdaReplayLoop"/> (the GDA time-series replay) (October 2026, WS13 R195). Before this both
 /// files carried their own copies of 1500 / 40 / 25; the copies agreed, but nothing kept them agreeing. Every
 /// value is exactly the literal it replaced, so no frame moves.
 /// </summary>

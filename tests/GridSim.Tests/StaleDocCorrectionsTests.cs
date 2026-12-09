@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R095 and R259 (October 2026 review): XML docs that described work as missing or "a later slice" after it had
+/// R095 and R259 (October 2026): XML docs that described work as missing or "a later slice" after it had
 /// shipped, and a class documented as wired into an estimator that does not use it. Source-level checks so the stale
 /// claims do not return; the event count is checked against the catalogue itself.
 /// </summary>

@@ -11,7 +11,7 @@
              xmlns:tabs="using:GridSim.App.Tabs"
              x:Class="GridSim.App.Assets.AssetsView"
              x:DataType="nav:AssetNavigatorModel">
-  <!-- UI programme ASSETS A3: the ASSETS tab, in the split layout of the ASSETS plan (section 3.2, Mark's decisions in
+  <!-- UI programme ASSETS A3: the ASSETS tab, in the split layout of the ASSETS plan (section 3.2, the decisions in
        section 8): the header row (ASSETS home, BACK and FORWARD over the navigator's history, the search box, the crumb,
        SHOW ON MAP, the RUN mode badge and the TIME-ALIGNED sim clock), the explorer tree on the left (the search
        matches in its place while a search is typed), and on the right the sub-tabs over the page, OVERVIEW being the

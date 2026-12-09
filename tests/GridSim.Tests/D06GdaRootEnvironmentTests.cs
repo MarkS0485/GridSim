@@ -7,11 +7,11 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// D06 (Ruling R1, Mark delegated 2026-10-04): without <c>--root</c>, GridSim reads the lake root from
+/// D06 (): without <c>--root</c>, GridSim reads the lake root from
 /// <c>GDA_DATA_ROOT</c> (the GDA estate's convention) first and <c>GDA_ROOT</c> second. A variable that is set but does
 /// not name an existing folder is refused naming the variable, never printing its value, and never falling back.
 /// The resolver takes the environment and the folder test as functions, so these tests never touch the machine's real
-/// variables (which on Mark's machine are a private setting).
+/// variables (which on the developer's machine are a private setting).
 /// </summary>
 public sealed class D06GdaRootEnvironmentTests
 {

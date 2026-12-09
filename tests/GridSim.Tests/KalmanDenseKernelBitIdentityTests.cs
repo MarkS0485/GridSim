@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS11 R107: the Kalman filter's dense kernels were made cheaper without changing a
+/// October 2026, WS11 R107: the Kalman filter's dense kernels were made cheaper without changing a
 /// bit - the Gauss-Jordan inverse runs over the live columns only with the bit-exact vector kernel, the
 /// identity congruence F P F^T is formed directly, and the information gain H^T R^-1 H skips each row's
 /// zero columns - and the filter now fails loud above a documented state limit. These tests compare each

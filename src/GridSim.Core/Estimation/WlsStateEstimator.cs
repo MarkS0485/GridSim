@@ -19,7 +19,7 @@ public enum EstimationMethod
     Huber,
 
     /// <summary>
-    /// Least-absolute-values, solved EXACTLY (N356, CF6; ruled by main under Ruling R1). Since N356 this member means the
+    /// Least-absolute-values, solved EXACTLY (N356, CF6). Since N356 this member means the
     /// exact linear-programming form that CF5 built as <see cref="LavLp"/>: the estimate minimises the LAV objective
     /// sum_i |z_i - h_i(x)| / sigma_i (successive linear programming, see <see cref="LavLp"/> for the algorithm). Before
     /// N356 it was the IRLS approximation, which is now <see cref="LavIrls"/>. <see cref="LavLp"/> is an alias of this
@@ -146,10 +146,10 @@ public sealed record EstimationOptions
     /// <summary>Trust cap on one step's voltage-magnitude components (pu).</summary>
     public double MaxVmStepPu { get; init; } = 0.1;
 
-    // N057 (Ruling R1): the power-flow routing threshold went to 0 (always sparse); the estimator keeps the old 200-bus
+    // N057 (): the power-flow routing threshold went to 0 (always sparse); the estimator keeps the old 200-bus
     // crossover through its own constant, so every estimate takes exactly the dense / sparse step it took before.
     /// <summary>At or below this bus count the observability gate is the dense gain-rank proof; above it, the sparse
-    /// diagnosis (200 buses, <see cref="SolverSelector.DenseSparseCrossoverBuses"/>). Since the 2026-10-15 ruling it
+    /// diagnosis (200 buses, <see cref="SolverSelector.DenseSparseCrossoverBuses"/>). Since the 2026-10-15 decision it
     /// chooses ONLY that report: every plain WLS / robust estimate on the CPU is solved through the one canonical sparse
     /// step (<see cref="CanonicalWlsStep"/>), so the estimate itself is bit-identical whatever this value is.</summary>
     public int SparseBusThreshold { get; init; } = SolverSelector.DenseSparseCrossoverBuses;
@@ -281,7 +281,7 @@ public sealed class WlsStateEstimator
     /// dense-limits table (R119).</summary>
     private const int CovarianceStateLimit = DenseEstimationLimits.StateCovarianceMaxState;
 
-    // ---- Named IRLS and backfill constants (October 2026 review, WS13 R175). Values unchanged.
+    // ---- Named IRLS and backfill constants (October 2026, WS13 R175). Values unchanged.
 
     /// <summary>Cap on the IRLS outer loop (weight re-derivations) of the robust methods (Huber, LAV,
     /// Schweppe-GM). The plain WLS runs exactly one outer pass.</summary>
@@ -316,7 +316,7 @@ public sealed class WlsStateEstimator
 
     private readonly ILinearSolver _linear;
 
-    // ---- N078 (Ruling R1, Mark delegated 2026-10-04): what counts as chi-square redundancy -------------------------
+    // ---- N078 (): what counts as chi-square redundancy -------------------------
     //
     // The chi-square consistency test compares J(x^) = sum r_i^2 / sigma_i^2 with the chi-square quantile at
     // m - s degrees of freedom: every row beyond the s states is one independent check on the fit. A `prior-solved` row
@@ -325,7 +325,7 @@ public sealed class WlsStateEstimator
     // so it adds no independent evidence; yet it used to count as one more degree of freedom and add its (small)
     // residual to J. On GDA SP02 of 1 Sep 2026 that let 315 such rows add 315 to the degrees of freedom while
     // contributing J 32.21, and a misfit hid in the headroom (chi-square PASS at Vm 1.27 pu; the flat-prior control
-    // failed). The ruling: prior-solved rows no longer count, neither in J nor in the degrees of freedom. They stay in
+    // failed). The decision: prior-solved rows no longer count, neither in J nor in the degrees of freedom. They stay in
     // the fit (their weight still shapes the estimate, as a prior should), in the residual list and in the bad-data
     // identification; only the consistency test and the reported J / dof leave them out. A set with no prior-solved
     // row (every --prior flat or --prior schedule run, every synthetic set) sums exactly the same rows in exactly the
@@ -343,7 +343,7 @@ public sealed class WlsStateEstimator
     // for the fit. It is not independent evidence the operator trusts, so, by the same reasoning as N078 above, it must
     // not count as one more check on the fit: before this, each distrusted row still added one degree of freedom, so the
     // chi-square threshold grew while the row's (tiny-weight) residual added almost nothing to J, and a misfit elsewhere
-    // could hide in that headroom. The ruling applied here is N078's: a distrusted row is left out of J and out of the
+    // could hide in that headroom. The decision applied here is N078's: a distrusted row is left out of J and out of the
     // degrees of freedom; it stays in the fit, the residual list, the observability gate and the bad-data identification.
     //
     // With no distrusted source (the option null or empty) this overload returns exactly CountsAsRedundancy(m), for every
@@ -468,7 +468,7 @@ public sealed class WlsStateEstimator
         }
         else
         {
-            // Ruling (2026-10-15): one canonical CPU step for every size (CanonicalWlsStep: the sparse LU), so an
+            // Decision (2026-10-15): one canonical CPU step for every size (CanonicalWlsStep: the sparse LU), so an
             // estimate never depends on which side of a size threshold the case falls. SparseBusThreshold now chooses
             // only the observability REPORT (dense rank proof at or below it). A non-CPU linear solver (a GPU dense
             // backend) is the one non-canonical path, as for the Newton engines.
@@ -810,7 +810,7 @@ public sealed class WlsStateEstimator
         result.VmFloorClamps = floorClamps.Count;
         result.VmFloorClampedBusIds = floorClamps.Distinct().Order().Select(i => mm.BusIds[i]).ToArray();
 
-        // N356 (CF6, Ruling R1): a LAV estimate (exact or IRLS) reports the objective LAV minimises, sum |r_i| / sigma_i,
+        // N356 (CF6): a LAV estimate (exact or IRLS) reports the objective LAV minimises, sum |r_i| / sigma_i,
         // and says that its chi-square numbers are not a verdict (the LAV objective is not chi-square distributed, and
         // J at the LAV state is not the minimum of J, so comparing it with a chi-square quantile tests nothing). Every
         // other method keeps LavObjective = null.

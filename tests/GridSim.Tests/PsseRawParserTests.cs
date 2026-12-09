@@ -157,7 +157,7 @@ public class PsseRawParserTests
         Assert.Contains("WINDV1 is 0", ex.Message, StringComparison.Ordinal);
     }
 
-    // Test changed 2026-10-25 (device item B, two-terminal LCC links modelled; under Mark's delegation): this test pinned
+    // Test changed 2026-10-25 (device item B, two-terminal LCC links modelled): this test pinned
     // the refusal of the file's two in-service DC links. They are modelled now, so it pins that they are read as links
     // (MATPOWER's dcline rows written as PSS/E records: 4 and 3 MW power orders at 500 kV, no line or commutating
     // resistance, so each delivers its order with no loss, as MATPOWER's lossless dcline does).
@@ -195,7 +195,7 @@ public class PsseRawParserTests
         AssertSameSolve(mp, network);
     }
 
-    // Test changed 2026-10-24 (Tranche A, revision 30 support; under Mark's delegation): this test pinned the refusal of
+    // Test changed 2026-10-24 (Tranche A, revision 30 support): this test pinned the refusal of
     // revision 30 ("PSS/E revision 30 is not supported; supported: 33, 34, 35", line 1), a scope limit that this commit
     // lifts on purpose. It now pins what the same file must do instead: it is read as revision 30 and refused for the
     // devices it holds that GridSim does not model, each named, and with them allowed it reads. The refusal of a revision

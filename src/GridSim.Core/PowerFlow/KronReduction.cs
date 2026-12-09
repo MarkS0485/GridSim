@@ -68,7 +68,7 @@ public static class KronReduction
         }
         GridSim.Core.Numerics.NumericTolerances.ToRowPivotFloors(rowFloor, aNorm);
 
-        // October 2026 review (R126). The elimination is the historical one - the same nodes in the same order, and
+        // October 2026 (R126). The elimination is the historical one - the same nodes in the same order, and
         // for every entry the same update w[i,j] -= yik * w[k,j] / pivot, as the same expression on the same values -
         // so every reduced admittance is BIT-IDENTICAL. Three things changed, none of which touches a value:
         //  1. The active nodes are an array with O(1) swap-removal instead of a List with O(n) Remove. The order the

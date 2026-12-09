@@ -21,7 +21,7 @@ public class CimGridModelBridgeTests
     [Fact]
     public void Bridges_to_a_valid_solvable_grid_model()
     {
-        // Moved 2026-10 (D-DOC-101, docs-session finding, Ruling R1: Mark delegated 2026-10-04): this fixture's
+        // Moved 2026-10 (D-DOC-101, docs-session finding:): this fixture's
         // buses carry no base voltage and its line values are already per-unit. The bridge used to take an unbased
         // impedance as per-unit without a word, which is the defect (for ohm data it is wrong by a factor of Zbase);
         // it now refuses one unless the caller declares per-unit data. Before: ToGridModel(TwoBusPu()). After:

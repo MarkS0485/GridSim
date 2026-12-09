@@ -23,7 +23,7 @@ internal interface IWlsStep
 
     /// <summary>
     /// Re-bind to new measurement weights for the SAME (model, measurement set) the last <see cref="Begin"/>
-    /// bound - the robust IRLS outer loop, which only changes weights. October 2026 review (R120): the loop
+    /// bound - the robust IRLS outer loop, which only changes weights. October 2026 (R120): the loop
     /// used to call <see cref="Begin"/> again on every outer pass, so the sparse backend rebuilt its gain
     /// pattern, slot map and minimum-degree ordering (pure structure, independent of the weights) up to ten times, and
     /// the dense backends re-allocated their m x s and s x s buffers. Backends whose prepared state does not
@@ -148,7 +148,7 @@ internal sealed class DenseWlsStep : IWlsStep
                 rhs[c] += hrc * wres;
                 double whrc = wr * hrc;
                 // gain[c, c2] += whrc * jac[r, c2] for c2 = c..s-1.
-                // D1 (October 2026, Mark's determinism rule 2026-10-04; fixes R279's WLS half): separate multiply and add
+                // D1 (October 2026, the determinism rule; fixes R279's WLS half): separate multiply and add
                 // (fastFma: false), never a fused multiply-add. With the fused arm the gain, and so every dense estimate
                 // and the QR / constrained steps' observability and bad-data gains built here, took different last bits
                 // on an FMA CPU and a non-FMA one (and with DOTNET_EnableHWIntrinsic=0). The feasible and constrained KKT
@@ -402,7 +402,7 @@ internal sealed class ConstrainedDenseWlsStep : IWlsStep
     }
 
     /// <summary>
-    /// The row equilibration factor of a KKT constraint block (R257 follow-up / ruling Q12 for the Feasible method,
+    /// The row equilibration factor of a KKT constraint block (R257 follow-up / decision Q12 for the Feasible method,
     /// N044 for this one): alpha = 2^floor(e/2) with e = ILogB(max diag G) over the free block's diagonal
     /// <c>kkt[0..s-1, 0..s-1]</c>, i.e. sqrt(max diag G) rounded down to a power of two (the ratio lies in [1, 2)).
     /// Multiplying a constraint row, its C^T column and its right-hand side by it brings the eliminated constraint
@@ -528,7 +528,7 @@ internal sealed class ConstrainedDenseWlsStep : IWlsStep
                 _gain[c2, c1] = _gain[c1, c2];
         ObservabilityReport report = ObservabilityAnalysis.Analyze(_model, _mm, _gain);
         if (report.Observable || report.UnmeasuredIslandBuses.Count > 0) return report;
-        // CBH-022 (bug hunt 2026-11-28): the rank floor is relative to the LARGEST gain entry, and the constraint
+        // CBH-022 (defect sweep 2026-11-28): the rank floor is relative to the LARGEST gain entry, and the constraint
         // pseudo-weight (1e4 x the strongest free weight) times a short branch's 1/X Jacobian squared puts that entry
         // near 1e16, so the floor swallowed the free voltage information and a fully determined state was reported
         // Unobservable (bus 2 behind X = 1e-4 pu: the KKT solve itself succeeds). Observability is the rank of the
@@ -805,7 +805,7 @@ internal sealed class QrWlsStep : IWlsStep
 }
 
 /// <summary>
-/// The CANONICAL WLS step (Ruling, 2026-10-15): every plain WLS (and robust IRLS) estimate on the CPU, whatever its
+/// The CANONICAL WLS step (Decision, 2026-10-15): every plain WLS (and robust IRLS) estimate on the CPU, whatever its
 /// size, solves the gain through ONE factorisation, the sparse Gilbert-Peierls LU under the frozen minimum-degree ordering
 /// (<see cref="SparseWlsStep"/>), exactly as every Newton step is solved through one canonical sparse routine. Before,
 /// a case at or below 200 buses was solved by a dense partial-pivot LU and a larger one by the sparse LU, so the same

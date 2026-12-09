@@ -32,7 +32,7 @@ public static class NelderMead
         Options opt = options ?? new Options();
         int n = seed.Length;
         if (n == 0) return new Result(System.Array.Empty<double>(), f(seed), 0, true);
-        // GPT #557: a zero, negative or non-finite step (or one that rounds away at a coordinate) builds a collapsed
+        // #557: a zero, negative or non-finite step (or one that rounds away at a coordinate) builds a collapsed
         // simplex, which the first convergence test then reported as converged at the seed.
         if (!(opt.InitialStep > 0) || !double.IsFinite(opt.InitialStep))
             throw new System.ArgumentOutOfRangeException(nameof(options), opt.InitialStep, "The initial simplex step must be a finite number above 0.");
@@ -49,7 +49,7 @@ public static class NelderMead
             var v = (double[])seed.Clone();
             double step = opt.InitialStep * (System.Math.Abs(seed[i]) > 1e-12 ? System.Math.Abs(seed[i]) : 1.0);
             v[i] += step;
-            if (v[i] == seed[i])   // GPT #557: a degenerate axis (the step rounds away)
+            if (v[i] == seed[i])   // #557: a degenerate axis (the step rounds away)
                 throw new System.ArgumentException(System.FormattableString.Invariant(
                     $"The initial simplex step {opt.InitialStep} does not move coordinate {i} (value {seed[i]}); the simplex would start collapsed."), nameof(options));
             simplex[i + 1] = v;

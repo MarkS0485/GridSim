@@ -13,7 +13,7 @@ namespace GridSim.Core.IO.PyPsa;
 /// <param name="Y">GB map layout y.</param>
 public sealed record PypsaGbZone(string Name, double LatDeg, double LonDeg, double VNomKv, double X, double Y)
 {
-    /// <summary>Bug hunt 2026-10-29, finding 56: true when the zone's point lies outside the GB layout box, so
+    /// <summary>Defect sweep 2026-10-29, finding 56: true when the zone's point lies outside the GB layout box, so
     /// <see cref="X"/> / <see cref="Y"/> are the box edge it was clamped to, not its place (Z1_1, Shetland, is drawn on
     /// the 59.0 N edge). Not part of the network data; the zonal verb marks such a zone.</summary>
     public bool LayoutClamped { get; init; }

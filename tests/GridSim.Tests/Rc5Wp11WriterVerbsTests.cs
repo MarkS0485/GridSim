@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// RC5 WP11: the RC5 verbs joined the shared <c>--json</c> / <c>--csv</c> writer (coordinator ruling; one structural edit to
+/// RC5 WP11: the RC5 verbs joined the shared <c>--json</c> / <c>--csv</c> writer (coordinator decision; one structural edit to
 /// CliResultWriterTests). The existing writer verbs' files must be byte for byte what they were: the SHA-256 of every CSV
 /// file, and of the JSON document with its <c>tool</c> line (the build stamp) left out, are pinned below from the 2.1.090
 /// binary (dev main 8e4accd0), run exactly as here (working folder a fresh temporary folder, file names relative).

@@ -101,7 +101,7 @@ internal static class DcOpfCosted
         if (enforceLineLimits)
             for (int l = 0; l < model.Branches.Count; l++) if (model.Branches[l].RateAMva > 0) rated.Add(l);
 
-        // N109 (Ruling R1, Mark delegated 2026-10-04): leave out, and report, the rated lines no dispatch can relieve,
+        // N109 (): leave out, and report, the rated lines no dispatch can relieve,
         // by the same screen as the fuel-type path (DcOptimalPowerFlow.ScreenUnrelievable: every unit anywhere in its
         // range, the balance row dropped). With none left out, rated is the same list object as before, so the LP is the
         // one solved before N109. allRated keeps every rated line for the overload report of a non-optimal solve.
@@ -152,7 +152,7 @@ internal static class DcOpfCosted
             double[] flow = DcOptimalPowerFlow.FlowsFrom(model, df, pg);
             var over = new List<DcOptimalPowerFlow.LineBinding>();
             foreach (int l in allRated)   // N109: every rated line, as before N109
-                if (model.Branches[l].InService   // GPT #1037: an open branch carries no flow and is never reported
+                if (model.Branches[l].InService   // #1037: an open branch carries no flow and is never reported
                     && Math.Abs(flow[l]) >= model.Branches[l].RateAMva - DcOptimalPowerFlow.BindingToleranceMw)
                     over.Add(new DcOptimalPowerFlow.LineBinding(l, model.Branches[l].Name ?? "", flow[l], model.Branches[l].RateAMva));
             return Build(model, curves, pg, demand, feasible: false, over, first.Status, prices: null, first.Failure)
@@ -263,7 +263,7 @@ internal static class DcOpfCosted
             total += curves[i].CostAt(pg[i]);
             gen += pg[i];
         }
-        // GPT #1307: each coefficient is finite, but a product or sum can still overflow; a feasible dispatch is never
+        // #1307: each coefficient is finite, but a product or sum can still overflow; a feasible dispatch is never
         // published with a total cost that is not a finite number.
         if (feasible && !double.IsFinite(total))
             throw new InvalidDataException(

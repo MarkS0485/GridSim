@@ -12,7 +12,7 @@ namespace GridSim.Core.Protection;
 /// </summary>
 public sealed class ProtectionContext
 {
-    // ---- Named floors (October 2026 review, WS13 R193). Values unchanged.
+    // ---- Named floors (October 2026, WS13 R193). Values unchanged.
 
     /// <summary>A bus voltage at or below this (pu) is collapsed: currents are not derived as S/|V| from it.</summary>
     public const double MinVoltageForCurrentPu = 1e-9;

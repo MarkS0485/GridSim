@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "gridFormingInverter",
   "title": "Grid-forming inverter",
-  "description": "Voltage-source converter with synthetic inertia (virtual synchronous machine): ride-through, impedance-scan and RMS-model parameters. Omitted for want of a unit: the RMS VoltageGain (pu EMF per pu error per s; record default 2.0): NOT DECLARED (finding for Mark): the closed unit vocabulary has no unit for 1/s, so it cannot be declared without inventing a unit. (The two unit-inconsistent R140 scale factors that were also omitted here are gone: since R140, stream B5, the impedance scan derives its power loop from dampingMwPerHz and synInertiaMwsPerHz on the converter's rating.) synInertiaMwsPerHz, dampingMwPerHz and dcVoltageV were unit gaps until Q24 (2026-10) added MW.s/Hz, MW/Hz and V to the vocabulary; they are declared below.",
+  "description": "Voltage-source converter with synthetic inertia (virtual synchronous machine): ride-through, impedance-scan and RMS-model parameters. Omitted for want of a unit: the RMS VoltageGain (pu EMF per pu error per s; record default 2.0): NOT DECLARED: the closed unit vocabulary has no unit for 1/s, so it cannot be declared without inventing a unit. (The two unit-inconsistent R140 scale factors that were also omitted here are gone: since R140, stream B5, the impedance scan derives its power loop from dampingMwPerHz and synInertiaMwsPerHz on the converter's rating.) synInertiaMwsPerHz, dampingMwPerHz and dcVoltageV were unit gaps until Q24 (2026-10) added MW.s/Hz, MW/Hz and V to the vocabulary; they are declared below.",
   "params": {
     "deadbandHz": {
       "type": "number",

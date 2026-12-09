@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Build telemetry is switched off for every project (Mark, 2026-10-20: "opt out everywhere").
+  <!-- Build telemetry is switched off for every project (2026-10-20: "opt out everywhere").
        Avalonia.BuildServices, which the Avalonia packages bring in, defines a target named AvaloniaStats that runs
        before CoreCompile and sends anonymous build statistics. This file is imported after the NuGet package targets,
        and in MSBuild the last definition of a target wins, so the empty target below replaces it: no build of this

@@ -9,7 +9,7 @@ using static GridSim.Tests.DynamicsStudyTestSupport;
 namespace GridSim.Tests;
 
 /// <summary>
-/// RC5 WP16 review fix: the <c>mtdc</c> device of a <c>dynamics-study</c> file, run through the command line. Oracle: the
+/// RC5 WP16 fix: the <c>mtdc</c> device of a <c>dynamics-study</c> file, run through the command line. Oracle: the
 /// same study built through the API (<see cref="DynamicsStudyRunner"/> with an <see cref="MtdcGridDynamicsData"/> written
 /// out field by field), compared bit for bit on every trace sample, so every member the file names reaches the model.
 /// The case is <see cref="PsseMtdcTests.Case"/>'s three-terminal link (rectifiers at buses 2 and 3, the voltage converter

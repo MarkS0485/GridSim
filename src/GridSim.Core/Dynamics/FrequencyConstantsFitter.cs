@@ -50,7 +50,7 @@ public static class FrequencyConstantsFitter
     private const double RespMin = 0.0, RespMax = 1.0;               // fraction
     private const double TauMin = 0.5, TauMax = 30.0;               // s
 
-    // ---- Named literals (October 2026 review, R162, H hygiene stream). Values unchanged. ----
+    // ---- Named literals (October 2026, R162, H hygiene stream). Values unchanged. ----
 
     /// <summary>Objective value returned for a point outside the physical box: <c>base + slope * distance outside</c>.
     /// The base is far above any realistic sum of squared Hz errors, so the simplex always retreats into the box; the

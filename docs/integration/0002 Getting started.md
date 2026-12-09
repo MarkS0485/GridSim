@@ -5,7 +5,7 @@ answers a power flow with its evidence block. It takes the time of one build.
 
 ## Before you start
 
-- The .NET SDK the repository pins in `global.json` (10.0.404). GridSim targets `net10.0` only (chapter 3).
+- The .NET SDK the repository pins in `global.json` (10.0.405). GridSim targets `net10.0` only (chapter 3).
 - A clone of the GridSim repository. The sample references `src/GridSim.Core` by project reference.
 
 ## Worked example: one route

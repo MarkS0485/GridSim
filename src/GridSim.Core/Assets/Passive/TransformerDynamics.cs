@@ -142,7 +142,7 @@ public sealed class TransformerDynamics : IPassiveAssetDynamics
         }
 
         // First-order thermal lag, stepped exactly (ThermalLag, #190), then a linear derate.
-        // Bug hunt 2026-11-01 (#191): the drive is loading SQUARED, K^2, as for the line. The heat that raises the
+        // Defect sweep 2026-11-01 (#191): the drive is loading SQUARED, K^2, as for the line. The heat that raises the
         // oil and winding temperatures is the load loss, I^2 R, so it scales with K^2 (IEC 60076-7:2018, the steady-state temperature
         // equations, [VERIFY] the clause number against the text: the top-oil rise follows ((1 + R K^2) / (1 + R))^x and the winding gradient K^y; this one-state model takes the
         // load-loss term, the same I^2 R drive as LineThermalDynamics). The state used to chase K itself, so at K = 0.5

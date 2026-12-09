@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N321 (LF7, October 2026; Ruling R1: Mark delegated EE / product calls 2026-10-04), three leftovers of LF5:
+/// N321 (LF7, October 2026), three leftovers of LF5:
 /// <list type="bullet">
 /// <item><c>screen</c> (RocofScreening.Screen(model) and the CLI's RunScreen) uses the N289 rotating-mass total
 /// GridModel.SystemInertiaMwS, as <c>trip</c> does since N314: a converter-typed unit's H counts nothing and its loss

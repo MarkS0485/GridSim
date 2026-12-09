@@ -12,7 +12,7 @@ namespace GridSim.Core.IO.Cim;
 /// <param name="RegulatedBusId">Its GridModel bus id.</param>
 /// <param name="TargetPu">The target on the regulated bus's base voltage (RegulatingControl.targetValue kV / base kV).</param>
 /// <param name="GeneratorBusIds">The GridModel buses of the machines that regulate it, ascending. N307 (LF3, October
-/// 2026; Ruling R1): when there are several (a shared control), the reactive output is shared between their buses in
+/// 2026): when there are several (a shared control), the reactive output is shared between their buses in
 /// proportion to <see cref="ReactiveShareKeys"/> (each bus's machines' reactive range), the powsybl rule and the PSS/E
 /// RMPCT default; it used to be divided by the network (one common per-unit voltage at every machine bus).</param>
 /// <param name="Machines">The names of the regulating machines, in the network's generator order.</param>
@@ -181,7 +181,7 @@ public static partial class CimGridModelBridge
             held.Add(rb);
             remoteHeld.Add(rb);
             foreach (int gb in e.GenBuses) { held.Add(gb); remoteHeld.Add(gb); }
-            // N307 (LF3, October 2026; ruled by main under Ruling R1): a shared control (machines at several buses) shares
+            // N307 (LF3, October 2026; ruled by main under): a shared control (machines at several buses) shares
             // its reactive output in proportion to each bus's machines' reactive range (maxQ - minQ): powsybl's rule for a
             // shared remote control, and the PSS/E RMPCT default (a percentage per machine; with no data each machine
             // 100 %, i.e. equal shares, which is the fallback here when a range is missing or not positive). It used to

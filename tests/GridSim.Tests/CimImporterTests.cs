@@ -78,7 +78,7 @@ public class CimImporterTests
         Assert.Equal(12.5, load.P, 9);
         Assert.Equal(3.2, load.Q, 9);
 
-        // Moved 2026-10 (Q2, authorised by Mark): the fixture used to give the generating machine
+        // Moved 2026-10 (Q2): the fixture used to give the generating machine
         // RotatingMachine.p = 40.0 and expect gen.P == 40.0, i.e. it encoded the defect (R267) of reading the CGMES
         // SSH value verbatim. CGMES SSH RotatingMachine.p / .q use the LOAD sign convention (ENTSO-E CGMES 2.4.15,
         // IEC 61970-600-2: "positive sign means flow into the equipment from the network"), so a machine generating

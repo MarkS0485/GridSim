@@ -123,7 +123,7 @@ public static class NationalFleetBuilder
             foreach (EmbeddedEntry e in NesoReader.Embedded(paths.EmbeddedRegister))
             {
                 // Same connected-only rule as the TEC and interconnector loops above (R016,
-                // October 2026 review). Without it every scoping and consenting embedded
+                // October 2026). Without it every scoping and consenting embedded
                 // project entered the "connected" fleet at its ultimate cumulative MW,
                 // inflating total capacity, dispatch and (for synchronous types) inertia.
                 if (connectedOnly && !e.IsConnected) continue;

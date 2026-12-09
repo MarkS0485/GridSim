@@ -11,7 +11,7 @@ namespace GridSim.Core.Protection;
 /// sequence of diagonal shunt stamps (machine reactances, loads as impedances), factored once and solved for
 /// as many right-hand sides as a study needs (a Zbus column, a converter-injection response, ...).
 ///
-/// <para><b>One engine at every size</b> (N233, Mark's determinism rule 2026-10-04: identical bits on every solver
+/// <para><b>One engine at every size</b> (N233, the determinism rule: identical bits on every solver
 /// path). Every fault network is factored on the real 2n-expansion sparse LU (<see cref="RealExpandedComplexSolver"/>),
 /// the same stack the harmonic study and the RMS network run, whatever the bus count. Until October 2026 a network of
 /// up to 1,500 buses was factored on the dense complex LU (<see cref="DenseComplexLuSolver.FactorDense"/>) and a larger

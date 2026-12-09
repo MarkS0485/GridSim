@@ -23,7 +23,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, analysis batch 5b (2026-12-05): the guards and defensive copies of the rest of GridSim.Core.Analysis
+/// defect sweep, analysis batch 5b (2026-12-05): the guards and defensive copies of the rest of GridSim.Core.Analysis
 /// (cost curves, DC-OPF, unit commitment, AC-OPF rounding, restoration, planning studies, GIC, continuation power flow,
 /// cable rating, transfer search, RAS, sensitivities, arc flash, Nelder-Mead, boundaries, pair screen, EMT line study,
 /// case editor). Each test names its tracker id. Every valid input is computed exactly as before; these cases are

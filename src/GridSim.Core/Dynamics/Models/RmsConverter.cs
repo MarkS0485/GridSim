@@ -67,7 +67,7 @@ public sealed record RmsConverterParameters(
 /// <param name="Store">Optional energy store behind the DC link (<see cref="Assets.IDcSource"/>, MW): its
 /// instantaneous limit caps the active current and every step draws from it, so a depleted, cold or hot pack
 /// cannot sustain the active power. Reactive current (ride-through support) is not drawn from it.
-/// Internal use (F stream, R079, Ruling R1): no case format supplies a converter's DC store and no RMS-timescale study is energy-limited, so nothing populates it; kept, with its tests, for a future storage-aware converter model.
+/// Internal use (F stream, R079): no case format supplies a converter's DC store and no RMS-timescale study is energy-limited, so nothing populates it; kept, with its tests, for a future storage-aware converter model.
 /// (N314, LF5, October 2026: a positional parameter of a public record cannot itself be made internal, so it is marked
 /// here; every production construction of <see cref="RmsConverterUnit"/> leaves it null.)</param>
 /// <param name="BaseMva">System base (MVA) that converts the store's MW to the network's per-unit.</param>
@@ -185,7 +185,7 @@ public sealed record RmsConverterTrace(
 /// </summary>
 public sealed class RmsConverterState
 {
-    // ---- Named floors and clamps (October 2026 review, WS13 R167). Each replaced a bare literal of exactly the
+    // ---- Named floors and clamps (October 2026, WS13 R167). Each replaced a bare literal of exactly the
     // ---- same value, so no trajectory moves.
 
     /// <summary>Floor (pu on the rating) on a grid-forming unit's virtual reactance before it is inverted into

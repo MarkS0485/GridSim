@@ -22,7 +22,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, dynamics batch 7c (2026-12-05): the rest of GridSim.Core.Dynamics (user models, small signal, plug-ins,
+/// defect sweep, dynamics batch 7c (2026-12-05): the rest of GridSim.Core.Dynamics (user models, small signal, plug-ins,
 /// long term, impedance, distributed, forming, the swing kernel and its callers, co-simulation, frequency limits). Each test
 /// names its tracker id. Every valid input runs exactly as before; these are malformed inputs that used to be accepted, and
 /// views a caller could cast back to their backing collections.

@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R001 (critical, October 2026 review): the harmonic Y(h) had no generator source impedance, and every
+/// R001 (critical, October 2026): the harmonic Y(h) had no generator source impedance, and every
 /// harmonic solver turned a singular Y(h) into a ZERO voltage vector - reported as 0% THD and IEEE-519
 /// "Compliant". These tests pin the fix:
 ///   1. a singular Y(h) is an error naming the order, in every harmonic study, never a result;
@@ -121,7 +121,7 @@ public class HarmonicSourceImpedanceTests
         var g3 = new Generator(1, Pg: 15, MBase: 100);
         Assert.Equal(Bits(0.2), Bits(FrequencyDependentYBus.GeneratorSourceReactanceSystemPu(g3, 100, 0.2)));
 
-        // Moved 2026-11-01 (bug hunt 2026-11-01 #166, delegated agreement for justified corrections): a machine with no
+        // Moved 2026-11-01 (defect sweep 2026-11-01 #166, delegated agreement for justified corrections): a machine with no
         // MBase is refused, naming it, as the fault studies (IEC 60909 GR-603, FaultAnalysis) and the active-front-end
         // conversion refuse it; X''d is per unit on the unit's own rating, so a missing rating makes the reactance
         // meaningless (a 1000 MVA unit stored with MBase 0 read ten times too large on a 100 MVA base). Before: g4

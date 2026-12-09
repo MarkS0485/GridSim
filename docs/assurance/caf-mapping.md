@@ -327,7 +327,7 @@ seen before 2.1.008 (a newer SDK rewriting the implicit SDK package entries), an
 now covers its three release runtimes, so a release publish no longer rewrites it. In the workflow the SBOM job
 restores on its own rather than reusing the publishing job's restore; with locked mode both resolve exactly the
 committed lock files, so the SBOM describes the graph the shipped build used. Evidence for the pin and locked mode:
-`BugHunt1101WebTests` (`B161_*`). `BuildProvenance`
+`Regression1101WebTests` (`B161_*`). `BuildProvenance`
 (`GridSim.Core.Diagnostics.SupplyChain`) exposes the version, commit, toolchain (the .NET SDK version stamped at build
 time), SBOM hash and deterministic build hash at runtime, so an emitted estimate or audit entry can be correlated with
 the build that produced it. The build hash is an identity label over those metadata strings, not an integrity proof:
@@ -409,7 +409,7 @@ the numeric part must still equal the source `<Version>`, the GitHub Release is 
 package or container image is pushed for a candidate; the candidate's Release files still pass every gate and get the
 attestation. The web-image job passes the source-tree state into the image build (`SOURCE_TREE`), so the image can
 attest a release build only from a clean tree (section 4.5). These steps are pinned by `WorkflowReleaseGateTests`,
-`WorkflowContractTests` and `BugHunt1101WebTests` (`B195_*`, `B176_*`).
+`WorkflowContractTests` and `Regression1101WebTests` (`B195_*`, `B176_*`).
 
 What happened at RC-1. None of those workflow steps ran for a published file. At RC-1 the workflow's first step
 accepted only a `vMAJOR.MINOR.PATCH` tag, so the pushes of `v2.0.195-rc1.0` (2026-10-30) and `v2.1.000-RC-1`
@@ -424,7 +424,7 @@ the workflow would publish unsigned, with a warning, if it ran; the RC-1 signatu
 the build machine.
 
 Evidence: `SupplyChainManifestTests` (lock-file pin and build provenance), `WorkflowReleaseGateTests`,
-`WorkflowContractTests`, `ThirdPartyNoticesTests`, `AvaloniaTelemetryOptOutTests`, `BugHunt1101WebTests` (`B161_*`
+`WorkflowContractTests`, `ThirdPartyNoticesTests`, `AvaloniaTelemetryOptOutTests`, `Regression1101WebTests` (`B161_*`
 SDK pin and locked restore, `B195_*` candidate tags); `RC1.md` (the RC-1 file list, SHA-256 values and signing
 statement).
 
@@ -509,7 +509,7 @@ workflow publishes five (section 4.3) and made RC-3 and RC-4.
     recorded Partially achieved in the manifest (`distrusted-source`, `resilience`, and since 2.1.008
     `supply-chain` and `secure-sdlc-attestation`, whose descriptions now name the gap; section 9): 14 of the 18 in-scope controls are recorded Achieved, `rbac` among them (15 of 18 at
     2.1.005), so even a release build reads `NOT COMPLIANT` until they are closed. Evidence for the release-build
-    rule and the manifest statuses: `BugHunt1101WebTests` (`B176_*`, `B196_*`), `ComplianceAttestationTests`.
+    rule and the manifest statuses: `Regression1101WebTests` (`B176_*`, `B196_*`), `ComplianceAttestationTests`.
 - **Support, including updates and patches.** [`SECURITY.md`](../../SECURITY.md) (owner policy, 2026-11-01)
   states the support period (the latest release; earlier releases are not patched, and a .NET runtime fix arrives in
   a new GridSim build because the builds are self-contained), private reporting through GitHub private vulnerability
@@ -552,11 +552,11 @@ baseline for the services is documented in `docs/developer/deploy/` and technica
   malformed value stops start-up; `AllowedHosts=*` restores the old behaviour with a start-up warning. The systemd and
   nginx examples set `AllowedHosts=gridsim.example.com`;
 - since 2.1.008 every web answer carries (by default) `Content-Security-Policy: frame-ancestors 'none'` (since 2.1.140
-  the full policy `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, `BugHunt1101WebSecurityTests` `B179_*`),
+  the full policy `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, `Regression1101WebSecurityTests` `B179_*`),
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`
   (`Site.SecurityHeaders`; `GridSim:FrameAncestors` names sites allowed to frame the pages), and outside Development the
   host sends HSTS (`max-age=31536000`, no sub-domains, no preload) on HTTPS requests, never for the loopback names;
-  `GridSim:Hsts=false` leaves HSTS to the reverse proxy. Evidence: `BugHunt1101WebTests` (`B170_*`, `B179_*`).
+  `GridSim:Hsts=false` leaves HSTS to the reverse proxy. Evidence: `Regression1101WebTests` (`B170_*`, `B179_*`).
 
 Not in the baseline: before 2.1.140 the Content-Security-Policy set only `frame-ancestors`, with no script or resource
 policy, so the headers stopped framing and content-type sniffing but not injected script. Since 2.1.140 the policy
@@ -601,14 +601,14 @@ What exists at this release:
   sessions through a visitor's browser. The check trusts the request's `Host` header; since 2.1.008 that header has
   already passed the `AllowedHosts` list (B1), so a DNS-rebinding page, which arrives under the attacker's host name,
   gets a 400 before the socket is reached. With `AllowedHosts=*` an origin equal to the host is accepted only for a
-  loopback host, and otherwise only when listed in `GridSim:AllowedOrigins`. Evidence: `BugHunt1101WebTests`
+  loopback host, and otherwise only when listed in `GridSim:AllowedOrigins`. Evidence: `Regression1101WebTests`
   (`B170_*`).
 - **Network listeners bound to loopback by default (since 2.1.008).** `pmu-ingest --live udp://:port` listens on
   127.0.0.1 (it listened on every interface); a listener on another interface needs `--live-udp-source <pmu-ip>` or,
   on purpose, `--live-udp-any-sender`, or the run stops before listening (exit 2). `interpose` listens on 127.0.0.1
   when no address is given; a listener reachable from other machines needs `--allow-client <ip>[,<ip>...]` or, on
   purpose, `--allow-any-client` (exit 2 otherwise), and a client silent for `--idle-seconds` (default 120) is dropped
-  so it cannot hold the single slot (`InterposeAccessPolicy`). Evidence: `BugHunt1101WebTests` (`B173_*`, `B174_*`),
+  so it cannot hold the single slot (`InterposeAccessPolicy`). Evidence: `Regression1101WebTests` (`B173_*`, `B174_*`),
   `Cf5LiveC37118Tests`.
 
 Role-based access-control gate (`GridSim.Core.Security`), enforced by the web host since 2026-11-01
@@ -686,7 +686,7 @@ invariant are now built and tested.
   the earlier cache keyed on size and write time is gone), a replay counts as bundled only when its model has the
   shipped network's bus ids and branch ends (`BundledNetworks.SameTopology`), and web bridge sessions pass the licence
   gate when the server's topology arrives; since 2.1.010 the desktop apps gate a replay and a GDA bridge topology the
-  same way (`BundledNetworks.IsShippedTopology`). Evidence: `BugHunt1101WebTests` (`B171_*`, `B172_*`, `B178_*`,
+  same way (`BundledNetworks.IsShippedTopology`). Evidence: `Regression1101WebTests` (`B171_*`, `B172_*`, `B178_*`,
   `B198_*`). The release signing private key is not in the repository: it is held by the owner, outside the repository,
   and RC-1 was signed on the owner's build machine; the repository secrets the release workflow is written to read are
   not set. The `signing/` folder holds the public certificate. The licence key is signed, not encrypted (it is
@@ -737,7 +737,7 @@ invariant are now built and tested.
   1024 frames that are not DATA frames (`C37118LiveOptions.MaxNonDataFrames`), instead of buffering them until the
   timeout, and the web usage log is rotated once it passes `Analytics:MaxLogBytes` (default 16 MiB; the old file kept
   as `usage-<UTC stamp>.jsonl`, the visit count carried in `usage.jsonl.visits`), so start-up no longer reads an
-  ever-growing file. Evidence: `ResilienceOptionsTests`, `BridgeEndpointSettingTests`, `BugHunt1101WebTests`
+  ever-growing file. Evidence: `ResilienceOptionsTests`, `BridgeEndpointSettingTests`, `Regression1101WebTests`
   (`B177_*`, `B188_*`). The solve REST calls are capped per instance (`GridSim:MaxConcurrentSolves`, 503 when full;
   `GridSim:SolveTimeoutSeconds`, 504) and each `/ws/sim` socket has a token bucket on its `step` and `start` frames
   (`GridSim:WsControlBurst`, `GridSim:WsControlRatePerSecond`), settings read and checked at start-up
@@ -849,7 +849,7 @@ against it, so truncation from the end and a whole-log rewrite are caught. The a
 estimator through `Audit:LogPath`. Since 2.1.008 the web resident estimator's entry names exactly the window files it
 estimated (input `windows-consumed`: each file's name and SHA-256, hashed before and after its load, a file that
 changed during the read skipped and named), instead of a hash of the whole folder taken at start-up
-(`ReplayDirectoryWindowFeed.ConsumedInput`; evidence `BugHunt1101WebTests`, `B175_*`). `gridsim audit verify` and
+(`ReplayDirectoryWindowFeed.ConsumedInput`; evidence `Regression1101WebTests`, `B175_*`). `gridsim audit verify` and
 `gridsim audit show` check and display a log, and the web and desktop apps have an AUDIT LOG viewer.
 
 CAF-relevant properties:
@@ -953,7 +953,7 @@ telemetry rows measure one quantity, the screen keeps the smallest sigma (failin
 and since 2.1.010 for a branch flow on a single line between two buses too, so a loose second meter (a
 pseudo-measurement) no longer widens the margin enough to hide a rating breach. Only where parallel circuits join the
 same two buses (a breach names its buses, not its circuit) is the widest circuit's bound kept (gap register item 16,
-closed; `BugHunt1101WebTests`, `B189_*`). The screen refuses to
+closed; `Regression1101WebTests`, `B189_*`). The screen refuses to
 screen an estimate that did not converge, or whose chi-square test did not run, rather than reading "not run" as a
 pass.
 
@@ -1075,24 +1075,24 @@ marks an outcome the host environment or operator organisation owns.
 | A2 / B4 / C1 | Physics-conformance audit | `Physics.PhysicsLaws`, `Physics.PhysicsCheckRegistry.HardGateLaws` | Achieved | `PhysicsAuditTests`, `FeasibleKclGateTests` |
 | A3 / B3 | Data-provenance labelling | `Diagnostics.ProvenanceTag` | Achieved | `AssetProvenanceTests` |
 | A3 / A4 | SBOMs, dependency audit, code scanning | CycloneDX SBOMs (the workflow is written to attach five - CLI, web host, GridSim.Core, Avalonia app, WPF app - each stamped into its artefact; RC-1 carries one, for the CLI, made on the owner's build machine); vulnerable-package gate in CI and the release workflow; NuGet audit warnings are build errors on every build; CodeQL `security-extended` (`codeql.yml`, by hand only); Dependabot; `THIRD-PARTY-NOTICES.md`; build telemetry off; runtime telemetry guard (`Diagnostics.TelemetryGuard`, exit code 78) | Partially achieved (the RC-1 desktop apps and NuGet package were published with no SBOM; RC-3 and RC-4 went through the workflow that builds one for each; CI runs on every push to main, weekly and at release, CodeQL by hand only, section 4.4) | `ThirdPartyNoticesTests`, `WorkflowContractTests`, `AvaloniaTelemetryOptOutTests`, `TelemetryGuardTests`, `OfflineOperationTests` |
-| A4 | Lock files, build provenance and release provenance | `packages.lock.json` (`RestorePackagesWithLockFile=true`; locked-mode restore on GitHub Actions and in the image build, SDK pinned to 10.0.401 by `global.json`, since 2.1.008; a local restore is not locked); `Diagnostics.SupplyChain.BuildProvenance` (version/commit/build SDK/SBOM-hash/build-hash, an identity label); in `release.yml`, each artefact's own SBOM hash injected into the CLI, web image, desktop app and NuGet builds and checked on each CLI binary and desktop bundle, the linux-x64 CLI rebuilt byte for byte as a release gate, and a signed build-provenance attestation over every Release file and the image (the package is attested in `publish.yml`) | Partially achieved (the workflow did not run for RC-1: no published file is attested and no release passed the CI gate; it accepts a candidate tag since 2.1.008, and RC-3 and RC-4 were made through it, section 4.4) | `SupplyChainManifestTests`, `WorkflowReleaseGateTests`, `WorkflowContractTests`, `BugHunt1101WebTests` (`B161_*`, `B195_*`) |
+| A4 | Lock files, build provenance and release provenance | `packages.lock.json` (`RestorePackagesWithLockFile=true`; locked-mode restore on GitHub Actions and in the image build, SDK pinned to 10.0.401 by `global.json`, since 2.1.008; a local restore is not locked); `Diagnostics.SupplyChain.BuildProvenance` (version/commit/build SDK/SBOM-hash/build-hash, an identity label); in `release.yml`, each artefact's own SBOM hash injected into the CLI, web image, desktop app and NuGet builds and checked on each CLI binary and desktop bundle, the linux-x64 CLI rebuilt byte for byte as a release gate, and a signed build-provenance attestation over every Release file and the image (the package is attested in `publish.yml`) | Partially achieved (the workflow did not run for RC-1: no published file is attested and no release passed the CI gate; it accepts a candidate tag since 2.1.008, and RC-3 and RC-4 were made through it, section 4.4) | `SupplyChainManifestTests`, `WorkflowReleaseGateTests`, `WorkflowContractTests`, `Regression1101WebTests` (`B161_*`, `B195_*`) |
 | A4 | Release signing | One self-signed certificate checked by its pinned thumbprint. RC-1: Authenticode on the three Windows executables and an author signature on the NuGet package, made on the owner's build machine; Linux binaries, `SHA256SUMS.txt` and the SBOM not signed. In the workflow: the Windows CLI, the Windows WPF and Avalonia executables and the NuGet package, skipped with a warning when the signing secret is absent (it is not set; the private key is held by the owner outside the repository) | Achieved in-component for the Windows executables and the package (self-signed certificate: accepted residual, owner decision 2026-11-01) | `RC1.md`; `WorkflowContractTests`, `WorkflowReleaseGateTests` |
-| A4.b | Secure-SDLC attestation | `Diagnostics.SupplyChain.ComplianceManifest` (hand-maintained inventory) + `ComplianceAttestation` (manifest hash bound to the build identity; `IsCompliant` only for a release build with every in-scope control recorded Achieved; since 2.1.008 a release build needs a 64-hex SBOM hash, a known commit and a clean source tree, and any other build is NOT ATTESTED and `compliance verify` exits 1) | Partially achieved (the verdict reads NOT COMPLIANT while four controls are Partially achieved, 14 of 18 Achieved; a local build of a clean tree given any 64-hex value still reports a release build; download integrity rests on workflow steps that did not run for RC-1 and which ran for RC-3 and RC-4; the manifest records `supply-chain` and `secure-sdlc-attestation` Partially achieved since 2.1.008) | `ComplianceAttestationTests`, `BugHunt1101WebTests` (`B176_*`, `B196_*`) |
-| B1 | Secure-configuration baseline | `docs/developer/deploy/`, technical ch. 35, `Site.TrustedProxies`, non-root container, systemd hardening | Achieved in-component (bridge `ws://` refused unless `GridSim:BridgeAllowUnencrypted=true`; `AllowedHosts` host list and security headers with HSTS since 2.1.008, the default CSP covering framing, a script policy optional; `compose.yml` read-only with no capabilities) | `Cf2OpenCodeFindingsTests` (trusted proxies), `BridgeEndpointSettingTests`, `BugHunt1101WebTests` (`B170_*`, `B179_*`) |
-| B2 | Authentication and exposure | Cookie sign-in, replay-only gate (`GridSim:ReplayOnly`), `/ws/sim` origin check (`GridSim:AllowedOrigins`) behind the `AllowedHosts` list; `pmu-ingest` UDP and `interpose` listeners on loopback by default with sender and client rules | Achieved (as compensating controls) | `WebSecurityDoc2Tests`, `WebHostDoc2Tests`, `BugHunt1101WebTests` (`B170_*`, `B173_*`, `B174_*`) |
+| A4.b | Secure-SDLC attestation | `Diagnostics.SupplyChain.ComplianceManifest` (hand-maintained inventory) + `ComplianceAttestation` (manifest hash bound to the build identity; `IsCompliant` only for a release build with every in-scope control recorded Achieved; since 2.1.008 a release build needs a 64-hex SBOM hash, a known commit and a clean source tree, and any other build is NOT ATTESTED and `compliance verify` exits 1) | Partially achieved (the verdict reads NOT COMPLIANT while four controls are Partially achieved, 14 of 18 Achieved; a local build of a clean tree given any 64-hex value still reports a release build; download integrity rests on workflow steps that did not run for RC-1 and which ran for RC-3 and RC-4; the manifest records `supply-chain` and `secure-sdlc-attestation` Partially achieved since 2.1.008) | `ComplianceAttestationTests`, `Regression1101WebTests` (`B176_*`, `B196_*`) |
+| B1 | Secure-configuration baseline | `docs/developer/deploy/`, technical ch. 35, `Site.TrustedProxies`, non-root container, systemd hardening | Achieved in-component (bridge `ws://` refused unless `GridSim:BridgeAllowUnencrypted=true`; `AllowedHosts` host list and security headers with HSTS since 2.1.008, the default CSP covering framing, a script policy optional; `compose.yml` read-only with no capabilities) | `Cf2OpenCodeFindingsTests` (trusted proxies), `BridgeEndpointSettingTests`, `Regression1101WebTests` (`B170_*`, `B179_*`) |
+| B2 | Authentication and exposure | Cookie sign-in, replay-only gate (`GridSim:ReplayOnly`), `/ws/sim` origin check (`GridSim:AllowedOrigins`) behind the `AllowedHosts` list; `pmu-ingest` UDP and `interpose` listeners on loopback by default with sender and client rules | Achieved (as compensating controls) | `WebSecurityDoc2Tests`, `WebHostDoc2Tests`, `Regression1101WebTests` (`B170_*`, `B173_*`, `B174_*`) |
 | B2 | Role-based access-control gate | `Security.OperationRole`, `IdentityContext`, `RoleGuard.Require`, `AccessDeniedException`; enforced by the web host (`Site.AccessControl`) on `POST /api/solve` (Analyst), `GET /api/topology` (Viewer), every `/ws/sim` control (Operator) and the dashboard's live session and actions (Operator; studies Analyst), from `GridSim.<role>` role claims or `GridSim:AnonymousRole` (default Operator on a loopback-only instance, Viewer otherwise); each denial a `SecurityEventKind.AccessDenied` audit entry when the host has an audit log; replay-only remains the production control | Achieved (the dashboard is gated and a host with `Audit:LogPath` and no resident estimator audits its denials in its own log; a host with no audit log still refuses) | `RoleGuardTests`, `CafB2RoleGateWebTests`, `Rc4FixesSecurityTests`, `AccessDenialAuditOwnLogTests` |
 | B3 | Data-protection keys at rest | `Site.KeyRingProtection` (DPAPI / PKCS#12; certificate password resolved through `ISecretStore`) | Achieved in-component (Linux without a certificate is a deploying-party step) | `WebSecurityDoc2Tests`, `Cf3OpenCodeFindingsTests` |
 | B3 | Secrets management | `Security.ISecretStore` (`EnvironmentSecretStore`, `DirectorySecretStore`, `CompositeSecretStore`, `NullSecretStore`), BCL-only; web `Secrets:Directory` | Achieved (no OS-keychain or vault backend ships) | `SecretStoreTests`, `DirectorySecretStoreTests`, `NoSecretInAuditTests` |
 | B4 | Feasibility acceptance gate | `Estimation.FeasibleWlsStep` (Ring C) -> `EstimationStatus.Infeasible` | Achieved | `FeasibleEstimationTests`, `FeasibleKclGateTests` |
 | B4 | Fail-loud status doctrine | `Estimation.EstimationStatus` (`Unobservable`/`NonFinite`/`Infeasible`) | Achieved | `ObservabilityTests`, `DenseEstimationLimitsTests`, `EstimationRobustnessFixTests` |
 | B4 | Build hardening gate | `Directory.Build.props` (warnings-as-errors, analysers, nullable) | Achieved | CI build |
-| B4 | Resource limits | `GridSim:MaxSessions` (64), `GridSim:MaxSessionsPerClient` (16, per signed-in subject or remote address), `GridSim:MaxConcurrentSolves` (8, 503 beyond) and `GridSim:SolveTimeoutSeconds` (120, 504 after) on `/api/solve` and `/api/topology`, a per-socket token bucket on `/ws/sim` `step` and `start` frames (`GridSim:WsControlBurst` 20, `GridSim:WsControlRatePerSecond` 5), `/ws/sim` 16 KiB frame cap, Modbus frame cap; `Net.ResilienceOptions` bridge message cap (8 MiB) and in-flight-query cap (256); `MeasurementSet.Load` measurement cap; C37.118 non-DATA frame cap (1024); usage-log rotation (`Analytics:MaxLogBytes`, 16 MiB) | Achieved in-component (edge rate limiting is deploying-party) | `WebHostDoc2Tests`, `ResilienceOptionsTests`, `BugHunt1101WebTests` (`B177_*`, `B188_*`), `GA7E3Batch2WebTests`, `GA7E4WebTests` |
+| B4 | Resource limits | `GridSim:MaxSessions` (64), `GridSim:MaxSessionsPerClient` (16, per signed-in subject or remote address), `GridSim:MaxConcurrentSolves` (8, 503 beyond) and `GridSim:SolveTimeoutSeconds` (120, 504 after) on `/api/solve` and `/api/topology`, a per-socket token bucket on `/ws/sim` `step` and `start` frames (`GridSim:WsControlBurst` 20, `GridSim:WsControlRatePerSecond` 5), `/ws/sim` 16 KiB frame cap, Modbus frame cap; `Net.ResilienceOptions` bridge message cap (8 MiB) and in-flight-query cap (256); `MeasurementSet.Load` measurement cap; C37.118 non-DATA frame cap (1024); usage-log rotation (`Analytics:MaxLogBytes`, 16 MiB) | Achieved in-component (edge rate limiting is deploying-party) | `WebHostDoc2Tests`, `ResilienceOptionsTests`, `Regression1101WebTests` (`B177_*`, `B188_*`), `GA7E3Batch2WebTests`, `GA7E4WebTests` |
 | B5 | Service resilience / health | `Net.ResilienceOptions` (limits and transport policy applied to every bridge client; bounded `BackoffDelay` schedule driven by `BridgeReconnectSupervisor` in the web host and the desktop app, off by default); `Simulation.Health.ServiceLevelObjective` + `HealthProbe`; an SLO breach at the end of a `serve` / resident run is an `AvailabilityDegraded` security event | Partially achieved (supervised reconnect off by default; not yet confirmed by a release test run) | `ResilienceOptionsTests`, `BridgeEndpointSettingTests`, `HealthProbeTests`, `AuditWiringTests`, `BridgeClientRobustnessTests`, `BridgeReconnectSupervisorTests`, `BridgeReconnectHostWiringTests` |
 | C1 | Hash-chained audit | `Diagnostics.AuditLog`, `AuditLogEntry` | Achieved | `AuditLogTests`, `AuditLogDeletionTests` |
 | C1 | Audit persistence | `Diagnostics.AuditLogWriter`, `AuditLogFile`, `AuditEvent`, `AuditRunRecorder` (`gridsim-audit/1`); `--audit-log` on `estimate`, `crossval`, `interpose`, `serve`; web host `Audit:LogPath`; `gridsim audit verify` / `show` | Achieved | `AuditLogFileTests`, `AuditRunRecorderTests`, `EstimationAuditTrailTests` |
 | C1 | Audit anchoring | `Diagnostics.AuditAnchor`, `AuditAnchorFile` (`gridsim-audit-anchor/1`), checked on every open; `SignedAuditAnchor` (detached ECDSA P-256 over the anchor) via `--audit-sign-key` / `--audit-verify-key`, `Audit:AnchorSigningKeyPath` / `Audit:AnchorVerificationKeyPath`, `audit verify --pubkey`, `audit keygen`; `--audit-anchor`, `Audit:AnchorPath` | Achieved (protection against a key-holding host needs the private key off the host, section 6.2) | `AuditLogFileTests`, `Doc3AuditAnchorTests`, `SignedAuditAnchorTests`, `AuditWiringTests` |
 | C1 | Per-event security logging | `Diagnostics.SecurityAudit.Record` via `AuditRunRecorder.RecordSecurityEvent` at the detection sites of `estimate`, `serve`, `interpose` and the web resident estimator; forwarded by `JsonLinesAuditSink` (`--audit-forward`, `Audit:ForwardPath`) | Achieved (`AccessDenied` from the web host's role gate since 2026-11-01; no product site yet for `DistrustedSource`, `DependencyAlert`; `AuditChainBroken` refused and reported on stderr, not logged, section 6.1) | `SecurityAuditTests`, `AuditWiringTests` |
-| C1 / C2 | Residual-cloaked FDIA detection | `Estimation.Security.FdiaScreen`, `FdiaScreenReport` (incl. `AnchorInconsistent` with `protectedAnchors`) | Achieved (out-of-envelope and feasible-landing sub-classes; tightest-meter bound for bus and single-line branch quantities since 2.1.010) | `FdiaProtectedAnchorTests`, `FdiaCloakedAttackTests`, `FdiaScreenTests`, `BugHunt1101WebTests` (`B189_*`) |
+| C1 / C2 | Residual-cloaked FDIA detection | `Estimation.Security.FdiaScreen`, `FdiaScreenReport` (incl. `AnchorInconsistent` with `protectedAnchors`) | Achieved (out-of-envelope and feasible-landing sub-classes; tightest-meter bound for bus and single-line branch quantities since 2.1.010) | `FdiaProtectedAnchorTests`, `FdiaCloakedAttackTests`, `FdiaScreenTests`, `Regression1101WebTests` (`B189_*`) |
 | C2 | Security-event aggregation / threat hunting | `Diagnostics.Incident.SecurityEventMonitor` (an `IAuditSink`), attached by `--incident-log` / `Audit:IncidentLogPath` | Achieved | `SecurityEventMonitorTests`, `AuditWiringTests` |
 | D1 | Deterministic estimate and replay for forensics | `WlsStateEstimator`, `GdaReplayLoop`; no clock in estimation code | Achieved | `EstimatorDeterminismTests`, `GdaReplayDeterminismTests`, `EstimationClockIndependenceTests`, `Doc16NumericsDeterminismTests` |
 | D1 | Live-data quarantine | `QuarantineLiveStore` (refuses the evidence lake) | Achieved | `QuarantineLiveStoreTests` |
@@ -1143,7 +1143,7 @@ what closed them.
    build-provenance attestation to every Release file and the image. Those workflow steps did not run for
    RC-1; they ran for RC-3 and RC-4. Since 2.1.008 the SDK is pinned by `global.json` and CI restores in locked
    mode (item 13). Since 2026-11-01 every Action is pinned to a full commit SHA. Evidence: `SupplyChainManifestTests`,
-   `WorkflowReleaseGateTests`, `BugHunt1101WebTests` (`B161_*`).
+   `WorkflowReleaseGateTests`, `Regression1101WebTests` (`B161_*`).
 4. **Service resilience (B5) - open (Partially achieved); resource limits (B4) - closed in-component.**
    `ResilienceOptions` (bridge message cap, in-flight-query cap; `ws://` refused unless allowed) is
    applied to every bridge client, and an SLO breach at the end of a `serve` / resident run is an
@@ -1181,7 +1181,7 @@ what closed them.
     has a provenance attestation, none was built behind the CI matrix gate, no web image or web SBOM exists, and the
     binaries' "release build" flag came from a local build. Done since: the workflow accepts a release-candidate tag
     (the numeric part must equal `<Version>`; marked a pre-release; no NuGet package or image pushed for a candidate;
-    `BugHunt1101WebTests`, `B195_*`), the manifest records `supply-chain` and `secure-sdlc-attestation` as Partially
+    `Regression1101WebTests`, `B195_*`), the manifest records `supply-chain` and `secure-sdlc-attestation` as Partially
     achieved, naming this gap (`B196_*`, `ComplianceAttestationTests`), and **RC-3 and RC-4 were published by pushing the tag,
     so through the workflow**, and RC-3's release run (run 44012398517) had 30 jobs green, the whole CI matrix and the reproducible
     build included, and "NuGet packages" and "Push web image (GHCR)" skipped. Still open: RC-1 itself carries none of this; the workflow differs from RC-1 in the CLI (it builds
@@ -1206,7 +1206,7 @@ what closed them.
     release commit, recorded before publication, and the large-case run on a machine that holds it.
 13. **Build environment and source repository (A4.b) - open, narrowed at 2.1.008.** Done since: a release build needs
     a 64-hex `GridSimSbomSha256`, a known commit and a clean source tree, recorded in the build
-    (`BuildProvenance.ReleaseRefusal`, `GridSimSourceTree`; `BugHunt1101WebTests`, `B176_*`); the SDK is pinned to
+    (`BuildProvenance.ReleaseRefusal`, `GridSimSourceTree`; `Regression1101WebTests`, `B176_*`); the SDK is pinned to
     10.0.401 by `global.json` with no roll-forward, every workflow and the image use it, and restores on GitHub Actions
     and in the image build run in locked mode (`B161_*`). Still open: the release build that was published ran on the
     owner's development machine; the release-build check proves form and a clean tree, not that the hash is a real
@@ -1234,7 +1234,7 @@ what closed them.
     runs), which stops a DNS-rebinding page reaching `/ws/sim`; every answer carries `Content-Security-Policy:
     frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy:
     strict-origin-when-cross-origin` by default, and outside Development HSTS is sent on HTTPS requests; the systemd
-    and nginx examples set the public name. Evidence: `BugHunt1101WebTests` (`B170_*`, `B179_*`), `Site.HostAllowList`,
+    and nginx examples set the public name. Evidence: `Regression1101WebTests` (`B170_*`, `B179_*`), `Site.HostAllowList`,
     `Site.SecurityHeaders`. A script policy is available, off by default (`GridSim:ScriptCsp`, `ScriptCspPolicyTests`); it
     carries no nonce, so `enforce` blocks inline scripts, and `report-only` is the way to start. Left as stated
     limits, not gaps: the default CSP covered framing only until 2.1.140, when it became the full same-origin policy
@@ -1242,7 +1242,7 @@ what closed them.
 16. **FDIA margin rule for branch flows (C1) - closed at 2.1.010.** `FdiaScreen` now bounds a branch-flow breach by
     the tightest meter on the line, as it does for bus meters; only parallel circuits between the same two buses keep
     the widest circuit's bound, because a breach names its buses, not its circuit. The estimate itself is unchanged;
-    only the screen's significance margin moves. Evidence: `BugHunt1101WebTests` (`B189_*`), `FdiaScreenTests`.
+    only the screen's significance margin moves. Evidence: `Regression1101WebTests` (`B189_*`), `FdiaScreenTests`.
 17. **Incident plan not exercised (D1) - open.** The script for the first tabletop exercise, a mock CVE scored 7.5
     (CVSS v3.1) taken from private report to published fix, automatic notice and the deploying OES's Regulation 11
     decision, is written with its record form ([`tabletop-cve-exercise.md`](tabletop-cve-exercise.md)). Neither it
@@ -1329,7 +1329,7 @@ ones still planned.
   `SecurityEventMonitorTests` (burst escalation), `IncidentRouterTests` (one incident per detection, no future-dated
   claim), `DistrustedSourceTests`, `SecretStoreTests`, `NoSecretInAuditTests`, `SupplyChainManifestTests` and
   `ComplianceAttestationTests`: the controls built this release.
-- `BugHunt1101WebTests` (the 2.1.008 to 2.1.010 fixes, one test group per fix): `B161_*` SDK pin and locked restore;
+- `Regression1101WebTests` (the 2.1.008 to 2.1.010 fixes, one test group per fix): `B161_*` SDK pin and locked restore;
   `B176_*` release-build rule (64-hex SBOM hash, known commit, clean tree); `B195_*` candidate tags; `B196_*` manifest
   statuses; `B170_*` host allow-list; `B179_*` security headers and HSTS; `B173_*` and `B177_*` C37.118 UDP sender rule
   and non-DATA frame cap; `B174_*` `interpose` client rule and idle drop; `B171_*`, `B172_*`, `B178_*` and `B198_*`

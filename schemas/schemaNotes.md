@@ -271,7 +271,7 @@ bus number and machine ID, quotes and surrounding blanks removed, case kept), fo
 
 ## 5. What is NOT supported yet (do not invent it)
 
-- **Time-varying profiles** (generation, demand, loading or rating over time): no schema kind exists. Mark is building
+- **Time-varying profiles** (generation, demand, loading or rating over time): no schema kind exists. The author is building
   the profile data first (Parquet lakes, intended to ship as data submodules); the GridSim integration will be designed
   afterwards. Do not invent a profile format inside these schemas; keep profiles in your own Parquet design and expect
   a dedicated kind and binding to be added later, additively, within v2.

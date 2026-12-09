@@ -58,7 +58,7 @@ public static class TwoAxisMachine
             ? Finite(InertiaSeconds, nameof(InertiaSeconds)) : throw new ArgumentOutOfRangeException(nameof(InertiaSeconds), "H must be > 0.");
         /// <summary>
         /// Synchronous d-axis reactance Xd (pu); must be finite, &gt; 0 and at least <see cref="Xdp"/>.
-        /// <para>N266 (LF5, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the D-DOC-056 rule, which
+        /// <para>N266 (LF5, October 2026): the D-DOC-056 rule, which
         /// SubtransientMachine already applies, now applied here too. Xd and Xq were the only reactances not validated,
         /// although both drive the flux equations as <c>Xd - X'd</c> and <c>Xq - X'q</c> (and Xq the equilibrium's
         /// <c>Iq = Vinf sin(delta) / (Xq + Xe)</c>): a zero, negative or NaN value, or one below its transient reactance,

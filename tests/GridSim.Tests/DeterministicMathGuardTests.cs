@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// D1 (October 2026, Mark's determinism rule 2026-10-04): the analyser that keeps GridSim's numerics deterministic. It
+/// D1 (October 2026, the determinism rule): the analyser that keeps GridSim's numerics deterministic. It
 /// reads the COMPILED GridSim.Core.dll (and GridSim.Gda, GridSim.Gpu and the gridsim CLI) (System.Reflection.Metadata), decodes the IL of every method body, and fails if any
 /// call or method-pointer load targets a platform-dependent maths member:
 /// <list type="bullet">

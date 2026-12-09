@@ -238,7 +238,7 @@ public static class EmtLineStudyRunner
         void Positive(string name, double v) { if (!(v > 0) || !double.IsFinite(v)) bad.Add(FormattableString.Invariant($"{name} must be a positive finite number; got {v:R}")); }
         if (r.Segments < 1 || r.Segments > LossyLineExpansion.MaxSegments) bad.Add($"segments must be 1 to {LossyLineExpansion.MaxSegments}");
         Positive("source.amplitudeV", r.Source.AmplitudeV);
-        // GPT #1339: the waveform and load switches read every other value as the last known kind; an undefined kind is
+        // #1339: the waveform and load switches read every other value as the last known kind; an undefined kind is
         // refused here with the other input problems.
         if (!Enum.IsDefined(r.Source.Kind)) bad.Add(FormattableString.Invariant($"source.kind {(int)r.Source.Kind} is not a defined source kind"));
         if (!Enum.IsDefined(r.Termination.Kind)) bad.Add(FormattableString.Invariant($"termination.kind {(int)r.Termination.Kind} is not a defined termination kind"));

@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N317 (LF6; Ruling R1, Mark delegated EE calls 2026-10-04; ruled by main: a timing miss does not downgrade
+/// N317 (LF6; ruled by main: a timing miss does not downgrade
 /// "Reproduced", the verdict is on the value and the timing gap is printed beside it): the gb-2019-08-09 event model
 /// carries the response the system had, from the record, through the existing response-service machinery, instead of the
 /// generic governor (20 % of demand responsive, 5 % droop, 8 s lag) and 1 %/Hz load damping:

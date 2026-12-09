@@ -144,7 +144,7 @@ public sealed class MapStatePayloadTests
         var shape = new SimWebSocket.FrameShape();
         Assert.Null(shape.Apply(env).AssetGraph);
         shape.IncludeAssetGraph = true;
-        // Moved 2026-10 (N154, Ruling R1, Mark delegated 2026-10-04): the EXPERIMENTAL wave field is now opt-in on
+        // Moved 2026-10 (N154): the EXPERIMENTAL wave field is now opt-in on
         // /ws/sim as the asset graph is, and this frame carries one, so "nothing removed" needs both opt-ins. Before:
         // only IncludeAssetGraph = true was set here; after: IncludeWaveField = true as well. The assertion's intent (a
         // connection that asks for everything gets the very same frame) is unchanged.

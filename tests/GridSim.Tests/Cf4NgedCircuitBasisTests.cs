@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N347 (CF4, October 2026; Ruling R1): NGED's LTDS circuit impedances (Table 1 R1 / X1 / B1) are percent on 100 MVA,
+/// N347 (CF4, October 2026): NGED's LTDS circuit impedances (Table 1 R1 / X1 / B1) are percent on 100 MVA,
 /// proved against NGED's own Table 4 Thevenin impedances (see <see cref="GdaModelBuilder.NgedCircuitConvention"/>).
 /// The proof's published figures are replayed here, and the reader is pinned on a synthetic NGED-shaped lake.
 /// </summary>

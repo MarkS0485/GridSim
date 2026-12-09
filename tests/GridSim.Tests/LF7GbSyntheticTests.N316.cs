@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N316 (LF7, October 2026; Ruling R1, Mark delegated EE calls 2026-10-04: one name, one case). The CLI name
+/// N316 (LF7, October 2026: one name, one case). The CLI name
 /// <c>gb-synthetic</c> (alias <c>synthetic</c>, any case) is the shipped <c>data/gb-synthetic</c> folder for EVERY verb,
 /// resolved in the one place every verb resolves a case name (Program.cs <c>LoadNamed</c>, and <c>CaseFolderOf</c> for
 /// the positional-versus---dir agreement check). It used to build the network in memory (SyntheticGb.Build) for every

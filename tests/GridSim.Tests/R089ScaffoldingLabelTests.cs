@@ -28,7 +28,7 @@ public class R089ScaffoldingLabelTests
     public void Step_position_and_bitstring_types_stay_counted_unsupported(byte typeId)
     {
         // Moved 2026-10 (END-PASS CF2 row 1, end pass; IEC 60870-5-101 / 104 type ids 5 M_ST_NA_1, 32 M_ST_TB_1, 7 M_BO_NA_1,
-        // 33 M_BO_TB_1 decoded by N337, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): N337 reverses R089's
+        // 33 M_BO_TB_1 decoded by N337): N337 reverses R089's
         // "stay unsupported" rule, so the pipeline decoder now turns these four types into points; the old behaviour no
         // longer exists for them (other unsupported types are still counted: Iec104DoublePointTimedTests). The name is kept
         // so existing references still resolve. Before -> after: Assert.False(IsSupportedType) -> Assert.True(IsSupportedType),

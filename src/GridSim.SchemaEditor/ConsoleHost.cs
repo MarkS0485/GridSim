@@ -3,7 +3,7 @@ using GridSim.SchemaEditor.Ui;
 namespace GridSim.SchemaEditor;
 
 /// <summary>
-/// The ONLY code that touches <see cref="Console"/> (Mark's decision D2: a full-screen console UI for a local app).
+/// The ONLY code that touches <see cref="Console"/> (decision D2: a full-screen console UI for a local app).
 /// It refuses redirected input or output (a script should use --check), treats Ctrl+C as a key so it goes through
 /// the unsaved-changes question, hides the cursor except at the edit caret, reads one key at a time, redraws only
 /// the rows that changed (all rows after a resize, checked before every frame), and restores the console in a

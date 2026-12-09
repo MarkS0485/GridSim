@@ -554,7 +554,7 @@ public sealed class Rc5Wp18DifferentialTests
         Assert.Contains("G8 B4: pass", g.StdOut, StringComparison.Ordinal);
     }
 
-    // ---- review fixes (2.1.116) ----------------------------------------------------------------------------------------
+    // ---- fixes (2.1.116) ----------------------------------------------------------------------------------------
 
     [Fact]
     public void T9_87T_without_winding_data_is_refused_unless_YNyn0()

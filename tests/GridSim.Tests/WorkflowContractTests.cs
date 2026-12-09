@@ -83,7 +83,7 @@ public class WorkflowContractTests
     }
 
     /// <summary>
-    /// F25 (Ruling R1, 2026-10-04): the 1.0 ship scope is the CLI as self-contained binaries for three platforms,
+    /// F25 (2026-10-04): the 1.0 ship scope is the CLI as self-contained binaries for three platforms,
     /// GridSim.Core as a NuGet package and the web app as the replay-only container image. GA-5 (owner decision,
     /// 2026-11-01) adds the two desktop apps as RC-1 shipped them: the WPF app for Windows x64 and the Avalonia app for
     /// Windows x64 and Linux x64. GridSim.Gda and the GDA data are not release artefacts. The
@@ -135,7 +135,7 @@ public class WorkflowContractTests
     }
 
     /// <summary>
-    /// F13 (Ruling R1): the Windows CLI binary is Authenticode-signed and the NuGet package signed, with the certificate
+    /// F13 (): the Windows CLI binary is Authenticode-signed and the NuGet package signed, with the certificate
     /// read from repository secrets BY NAME (never a value in the repository). GR-359: with the secrets absent the
     /// release builds unsigned and says so in the log, unless the repository variable GRIDSIM_ALLOW_UNSIGNED_RELEASE is
     /// 'false', when it fails before it builds.

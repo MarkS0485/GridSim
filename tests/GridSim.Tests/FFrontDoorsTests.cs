@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// F front doors (October 2026 review, R079 and the R095 remainder; Ruling R1): engines that existed in Core with tests
+/// F front doors (October 2026, R079 and the R095 remainder): engines that existed in Core with tests
 /// but no production entry point now have one. Each partial file covers one front door: the pure parsing / model edits
 /// (src/GridSim.Cli/FrontDoorsCli.cs, linked into this project) are pinned directly, and the verb or flag itself is run
 /// as a real process (CliProcess) for its output, its refusals and its exit codes. With the new flag or verb absent no

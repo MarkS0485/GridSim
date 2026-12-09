@@ -16,7 +16,7 @@ Not at present. At present licences are issued gratis: no payment is required fo
 intention to charge. Anyone who emails mark@gridsimdigitaltwin.co.uk for a licence today receives a Network Operator (DNO)
 licence, which has no restrictions. That is not a promise that licences will always be gratis; GridSim ships with a
 licence mechanism so that the terms can be applied if that is ever needed, for example to support its development.
-The licence covers the software, not Mark's time: support, custom work or other commitments on your terms need a
+The licence covers the software, not the author's time: support, custom work or other commitments on your terms need a
 separate agreement and compensation.
 
 ## What data does it use?

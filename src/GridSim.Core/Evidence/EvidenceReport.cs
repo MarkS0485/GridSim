@@ -114,7 +114,7 @@ public sealed record EvidenceReport(
         // ---- credibility gate: recorded vs simulated (no device) ----
         ReplayResult baseline = ReplayValidator.Validate(ev, cfg);
         bool unlocked = baseline.Verdict == ReplayVerdict.Reproduced;
-        // CF6 (main's ruling on N359 / CF6-F3, Ruling R1): a placeholder or synthetic event is a legitimate study input,
+        // CF6 (the decision on N359 / CF6-F3): a placeholder or synthetic event is a legitimate study input,
         // but nothing computed from it may carry more trust than it has. The event's effective tag is the weakest of its
         // parts; the dossier's event tag, the simulated column and the avoided cost inherit it (downgrade only). The
         // recorded column keeps the outcome's own tag; the counterfactual column stays Counterfactual (an output tag).

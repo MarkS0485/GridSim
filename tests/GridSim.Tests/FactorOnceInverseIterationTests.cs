@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R124 (October 2026 review): GeneralEigen's inverse iteration refactorised the same shifted matrix on every one of
+/// R124 (October 2026): GeneralEigen's inverse iteration refactorised the same shifted matrix on every one of
 /// its 40 iterations. It now factors once and back-substitutes. That is only acceptable if the factor-once solve is
 /// BIT-IDENTICAL to the one-shot SolveDense on the same matrix and right-hand side, through a whole inverse-iteration
 /// sequence (each step's normalised output is the next step's right-hand side). This pins it on shifted matrices that

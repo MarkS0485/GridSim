@@ -41,8 +41,8 @@ namespace GridSim.Core.Dynamics.Models;
 /// stiff synthetic reference source at that bus (<see cref="Prepared.IslandReferences"/>) - otherwise the converter
 /// current sources and held admittances there would have no voltage reference and float.</para>
 ///
-/// <para><b>One network engine at every size</b> (N271, October 2026; ruled by main under Mark's determinism rule
-/// 2026-10-04, Ruling R1: Mark delegated EE calls 2026-10-04). Every case is prepared on the sparse full network
+/// <para><b>One network engine at every size</b> (N271, October 2026; ruled by main under the determinism rule
+/// 2026-10-04). Every case is prepared on the sparse full network
 /// (<see cref="SparseRmsNetwork"/>: machines as Norton sources behind <c>X''</c>, factored once per stage with the same
 /// sparse LU as the fault network, N233). Before, a case of up to 1,500 buses was prepared on a Kron-reduced dense
 /// admittance and only larger ones (gb-full) on the sparse network. The two are the same linear model, but they are
@@ -606,7 +606,7 @@ public static class SubtransientInit
             // Solved terminal condition, split across co-located units by scheduled share.
             Complex it = Complex.Conjugate(new Complex(pShare, qShare) / vt);
 
-            // Bug hunt 2026-10-29, finding 23 (decided, documented): with a unit transformer folded in, X'' here already holds
+            // Defect sweep 2026-10-29, finding 23 (decided, documented): with a unit transformer folded in, X'' here already holds
             // UnitTransformerXPu, so |E''| = |V_t + jX''I_t| is the EMF behind X'' + Xt, not the machine's air-gap flux,
             // and Se(|E''|) is over-stated by the transformer drop. The seeded point is still an exact equilibrium (the
             // kernel uses the same expression), so this is a modelling approximation of the GENROU saturation input, not an
@@ -694,7 +694,7 @@ public static class SubtransientInit
             string name = names.Count == 1 ? names[0] : $"{names.Count} converters @ bus {grp.Key.Bus}";
             RmsConverterParameters cp = grp.Key.Forming ? RmsConverterParameters.GridFormingWithLimit(kPu)
                 : RmsConverterParameters.WithLimit(grp.Key.Blocks ? 0.0 : kPu);
-            // R196 / R238 (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): a grid-forming
+            // R196 / R238 (D2 nominal frequency, October 2026): a grid-forming
             // unit turns its virtual speed into an angle rate with its NominalHz, which defaulted to the GB 50 Hz whatever
             // the network ran at. The converters belong to this model, so they take its nominal frequency, the same value
             // the machines' swing now integrates at (RmsTransientStability.ResolveNominalHz). For a 50 Hz model this is
@@ -862,7 +862,7 @@ public static class SubtransientInit
     /// it has no flux dynamics.</summary>
     public const double IslandReferenceX = 1e-3;
 
-    // ---- Named literals (October 2026 review, WS13 R169). Each value is unchanged.
+    // ---- Named literals (October 2026, WS13 R169). Each value is unchanged.
 
     /// <summary>Open-circuit time constants (s) of a synthetic island reference. Its reactances are flat
     /// (<see cref="IslandReferenceX"/>) so these never shape a trajectory; they are typical round-rotor values

@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Workstream 4, "one convergence contract" (October 2026 review): a non-converged state must never flow into a
+/// Workstream 4, "one convergence contract" (October 2026): a non-converged state must never flow into a
 /// result reported as success. Pins R039 (OLTC loop), R040 (fault analysis, protection cascade/assessment and the
 /// other studies that start from a solved state), R024 (DC-OPF stall reported feasible), R296 (viz frames), R225
 /// (contingency screens mislabel solver errors and swallow cancellation).

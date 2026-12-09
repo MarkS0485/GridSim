@@ -190,7 +190,9 @@ public sealed class ComputePhase5Tests : IDisposable
         File.WriteAllText(P("owner-present"), "");
         Server server = StartServer();
         string job = JobIdOf(Compute(server, "submit", study, "--partition", "5"));
-        (Process client, StringBuilder output) = StartClient(server, policy, "--owner-opt-in", "--idle-exit", "8");
+        // --idle-exit counts the time the owner is present too: 8 s let a slow runner's client stop before the presence file
+        // was removed, and the job then never ran. The client is killed at the end, so a long limit costs nothing.
+        (Process client, StringBuilder output) = StartClient(server, policy, "--owner-opt-in", "--idle-exit", "120");
         Assert.True(WaitFor(output, "not working: the presence signal is set"), output.ToString());
         Thread.Sleep(2000);
         Assert.Contains("queued", Compute(server, "status", job).StdOut);

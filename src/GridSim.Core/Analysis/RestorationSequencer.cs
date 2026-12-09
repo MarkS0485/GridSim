@@ -61,7 +61,7 @@ public static class RestorationSequencer
         double qLimitTolMvar = 1.0,
         PowerFlowOptions? options = null)
     {
-        // GPT #606: the checks' own thresholds. A NaN bound or tolerance made every comparison false, so a violation or
+        // #606: the checks' own thresholds. A NaN bound or tolerance made every comparison false, so a violation or
         // a pinned generator was never reported; reversed bounds or a negative tolerance were nonsense.
         if (!double.IsFinite(vMin) || !double.IsFinite(vMax) || !(vMin <= vMax))
             throw new ArgumentOutOfRangeException(nameof(vMin), FormattableString.Invariant(
@@ -80,7 +80,7 @@ public static class RestorationSequencer
                 throw new ArgumentException($"Restoration sequence names branch '{name}', which is not in model '{model.Name}'.", nameof(energizeOrder));
             if (!sequenced.Add(name))
                 throw new ArgumentException($"Restoration sequence names branch '{name}' more than once.", nameof(energizeOrder));
-            // GPT #604: a name shared by several branches would close all of them at one step; refused as ambiguous.
+            // #604: a name shared by several branches would close all of them at one step; refused as ambiguous.
             if (sharedNames.Contains(name))
                 throw new ArgumentException($"Restoration sequence names branch '{name}', which names more than one branch of model '{model.Name}'; give each sequenced branch a unique name.", nameof(energizeOrder));
         }
@@ -161,7 +161,7 @@ public static class RestorationSequencer
 
                     if (qMax.ContainsKey(id))
                     {
-                        // gen = injection + load. GPT #462: the load at the SOLVED voltage (LoadAtVoltage: a constant-power
+                        // gen = injection + load. #462: the load at the SOLVED voltage (LoadAtVoltage: a constant-power
                         // bus gets its stored Qd back untouched, so only a voltage-dependent ZIP load moves).
                         double qGen = r.QInjMvar[i] + (busById.TryGetValue(id, out Bus? lb) ? LoadAtVoltage.Mw(lb, vm).QMvar : 0.0);
                         if (qGen >= qMax[id] - qLimitTolMvar && double.IsFinite(qMax[id])) pinned.Add(id);

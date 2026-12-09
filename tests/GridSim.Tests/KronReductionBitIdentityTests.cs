@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R126 (October 2026 review, S5): Kron reduction now keeps its active nodes in an array (O(1) removal), copies the
+/// R126 (October 2026, S5): Kron reduction now keeps its active nodes in an array (O(1) removal), copies the
 /// pivot row once per step, and computes the update term for exactly-zero pivot-row entries once per (row, zero sign
 /// pattern), skipping it when it is exactly (+0, +0). Every reduced admittance must be bit-for-bit what the original
 /// loop gives: compared here with the original, kept verbatim, on network admittances (IEEE 14, 118, 300 and a

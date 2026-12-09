@@ -317,7 +317,7 @@ public static class SclReader
         {
             string path = sub + "/" + Name(v, $"substation '{sub}'");
             XElement? voltage = v.Element(Ns + "Voltage");
-            // GPT #745: one Voltage per level (the schema's cardinality); a second one was skipped, first value winning.
+            // #745: one Voltage per level (the schema's cardinality); a second one was skipped, first value winning.
             if (v.Elements(Ns + "Voltage").Skip(1).Any())
                 throw new SclFormatException($"{fileName}: voltage level '{path}' has more than one Voltage element; refused.");
             _levels.Add(new SclVoltageLevel(sub, Attr(v, "name"), path, voltage?.Value.Trim(),

@@ -9,7 +9,7 @@ using Gen = GridSim.Tests.StrictMathMirror.Gen;
 namespace GridSim.Tests;
 
 /// <summary>
-/// D1 (October 2026, Mark's determinism rule 2026-10-04): GridSim's fdlibm port (<see cref="DetMath"/>) is checked
+/// D1 (October 2026, the determinism rule): GridSim's fdlibm port (<see cref="DetMath"/>) is checked
 /// bit for bit against Java's <c>StrictMath</c>, which the Java specification defines as the results of FDLIBM 5.3.
 ///
 /// Reference: tests/GridSim.Tests/fixtures/strictmath/strictmath-vectors.txt, written by

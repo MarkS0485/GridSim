@@ -35,7 +35,7 @@ may show CRLF).
   gives its source as the GB SQSS review working group's publicly available data on the National Grid website.
 - Both MATPOWER networks are also redistributed in pandapower (BSD-3-Clause, University of Kassel and Fraunhofer IEE)
   and GBreducednetwork.m in PyPSA-GB (MIT), which is why they are bundled here.
-- **Decided (N125, Ruling R1, 2026-10-04): kept bundled, with attribution.** The two Edinburgh-archive files ship in
+- **Decided (N125, 2026-10-04): kept bundled, with attribution.** The two Edinburgh-archive files ship in
   every release that carries `data/` (the command line binaries) and stay unaltered. The attribution travels with
   them: this README (sources, citations, the archive's own words, checksums) and the "Bundled network data" section of
   [`THIRD-PARTY-NOTICES.md`](../../../THIRD-PARTY-NOTICES.md), which ships beside every binary. Anyone publishing
@@ -53,7 +53,7 @@ may show CRLF).
   shift 2 deg). Its generator outputs are an OPF starting point, not a balanced dispatch: they sum to 75,012.14 MW
   against 56,325.86 MW of demand, so a power flow of the file as shipped makes the slack (Sellindge) absorb the
   surplus. `gencost` is labelled "Made up" in the file.
-- **Decided (N130, Ruling R1, October 2026): gb-reduced-29 is NOT rebalanced.** Reasons, benchmarked against MATPOWER
+- **Decided (N130, October 2026): gb-reduced-29 is NOT rebalanced.** Reasons, benchmarked against MATPOWER
   and pandapower: (1) the file is source data kept unaltered under N125, and its checksum above is its identity;
   (2) it is a cross-check case: MATPOWER `runpf` and pandapower `runpp` of this same file also put the whole
   imbalance (18,686.28 MW of generation over demand, less the losses) on the slack, so GridSim solving the file as
@@ -112,7 +112,7 @@ from neso.energy (not reachable from the build environment), and NESO's redistri
 on the pages, so they are not bundled. GridSim now has a PowerFactory DGS importer (`gridsim dgs-import`, RC4 R4-11 part C), written from
 the public DGS format description and tested only on synthetic hand-written files: it carries the provenance tag
 `FormatFromPublicDescription`, refuses what it cannot confirm, and lists every unsupported class by name. (This replaces the earlier
-stance that an importer would be written only against a real exported file; the owner's decision 5 supersedes it for the build.)
+stance that an importer would be written only against a real exported file; the decision 5 supersedes it for the build.)
 Acceptance on a real project (an import that reproduces the CGMES and RAW import of the same project), the DGS write and round
 trip, and the migration report on real data remain AWAITING FILES.
 

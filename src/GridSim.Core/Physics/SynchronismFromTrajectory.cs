@@ -3,7 +3,7 @@ using GridSim.Core.Dynamics.Distributed;
 namespace GridSim.Core.Physics;
 
 /// <summary>
-/// N246 (October 2026; Ruling R1, Mark delegated EE calls 2026-10-04): builds the law 9 input
+/// N246 (October 2026): builds the law 9 input
 /// (<see cref="SynchronismSample"/>) from a dynamics run's OWN trajectory, so a fault study can score synchronism on
 /// what it actually integrated.
 ///

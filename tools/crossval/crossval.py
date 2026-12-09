@@ -10,7 +10,7 @@ exceeds the tolerance.
 This is the "our solver is validated against a named industry tool" evidence. It is deliberately dumb: it does
 NOT trust GridSim's math - it rebuilds from the raw inputs GridSim recorded and re-solves independently.
 
-N243 (October 2026, Mark's machine-epsilon rule: "Machine epsilon to known tools is a must ... it is hard proof the
+N243 (October 2026, the machine-epsilon rule: "Machine epsilon to known tools is a must ... it is hard proof the
 numerical core is executing the math correctly"). The comparison used to pass at 1e-3 pu. It is now made
 like-for-like and judged at machine-epsilon level:
 
@@ -597,7 +597,7 @@ def q_limit_comparison(doc, net):
 def diff(doc, tol):
     model = doc["model"]
     result = doc["result"]
-    model_bus_count = check_result_covers_model(doc)   # exactly one result row per model bus (external review, RC5)
+    model_bus_count = check_result_covers_model(doc)   # exactly one result row per model bus (review, RC5)
     ppc, id_to_row, info = build_ppc(model, result)
     net, pp_tol, pp_iters = solve_pandapower(ppc, model)
 

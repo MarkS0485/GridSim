@@ -520,7 +520,7 @@ public sealed class Rc5Wp30SclImportTests : IDisposable
         Assert.Equal(["$.transformers[0]: power transformer 'S3/HV/T1' has no winding named 'W7'."], ex2.Problems);
     }
 
-    // ---- 9. review fixes: unstated switches, hidden equipment, CT across levels, params ranges, voltage rounding --------
+    // ---- 9. fixes: unstated switches, hidden equipment, CT across levels, params ranges, voltage rounding --------
 
     private static string Msg(string path, string kind) =>
         $"switch '{path}' ({kind}) has no state: the SCL substation section holds none and the params file's switches give none. "

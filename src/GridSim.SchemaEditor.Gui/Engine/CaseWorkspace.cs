@@ -38,7 +38,7 @@ internal sealed class CaseWorkspace
     };
 
     /// <summary>
-    /// Open a case: any case of any size, with or without a licence (B183, Mark 2026-11-29: "we don't require one for a
+    /// Open a case: any case of any size, with or without a licence (B183, 2026-11-29: "we don't require one for a
     /// case editor"). Throws the I/O and format exceptions <see cref="CaseSession.OpenV1"/> / <see cref="CaseSession.OpenV2"/>
     /// document; never <see cref="CaseLicenceDeniedException"/>.
     /// </summary>

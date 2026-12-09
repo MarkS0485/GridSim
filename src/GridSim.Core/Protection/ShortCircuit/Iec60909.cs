@@ -205,7 +205,7 @@ public static class Iec60909
         if (denom == 0.0) return 2.0;
         // Near kappa = 2 the numerator e^x - 1 cancels: computed as Exp(x) - 1 it keeps only about eps / |x| relative
         // accuracy (1e-9 at |x| = 2e-7), and the old cut |l| < 1e-9 returned exactly 2 where the true m is about
-        // 2 + 2 denom. Bug hunt 2026-11-01 (#169): for |x| < 1 the numerator is taken by expm1, which has no
+        // 2 + 2 denom. Defect sweep 2026-11-01 (#169): for |x| < 1 the numerator is taken by expm1, which has no
         // cancellation, so m is good to a few ulp right down to x = 0. For |x| >= 1 the cancellation costs at most
         // one rounding of 1 against e^x, so that branch keeps the Exp(x) - 1 form and every value there is bit for bit
         // as before. Where the line falls: |x| >= 1 needs |ln(kappa - 1)| >= 1 / (4 f Tk), about R/X >= 0.0017 at
@@ -734,7 +734,7 @@ public static class Iec60909
         // #1003: an infinite (or NaN) nominal voltage makes the base current baseMva / (sqrt3 kV) zero, so every duty reads 0 kA.
         if (!double.IsFinite(nominalKvLL)) throw new ArgumentOutOfRangeException(nameof(nominalKvLL), "Nominal voltage must be finite.");
         if (baseMva <= 0.0) throw new ArgumentOutOfRangeException(nameof(baseMva), "System base MVA must be > 0.");
-        // Bug hunt 2026-11-01 (#167): the same time and frequency checks as FromThevenin. They were missing here, so
+        // Defect sweep 2026-11-01 (#167): the same time and frequency checks as FromThevenin. They were missing here, so
         // Tk = 0 gave m = (e^0 - 1) / 0 = NaN and a NaN Ith came back as a valid duty, and a negative breaker time put
         // idc above sqrt(2) Ik''.
         if (!(f0Hz > 0.0) || !double.IsFinite(f0Hz))
@@ -846,7 +846,7 @@ public static class Iec60909
     /// through all three sequence networks (the reported current is the earth current <c>|3 I0|</c>). On an
     /// ungrounded fault bus (no earth path) the fault is the line-to-line fault between the two shorted phases, and the
     /// duty returned is the <see cref="LineToLine"/> duty (Ik'' the faulted-phase line current, earth current zero,
-    /// <see cref="Duty.DlgLineToEarthRatio"/> NaN); before bug hunt 2026-11-01 #163 it was an all-zero duty. See
+    /// <see cref="Duty.DlgLineToEarthRatio"/> NaN); before defect sweep 2026-11-01 #163 it was an all-zero duty. See
     /// <see cref="SingleLineToGround"/> for the parameters.
     /// </summary>
     public static Duty DoubleLineToGround(
@@ -876,7 +876,7 @@ public static class Iec60909
 
         if (!grounded && type == UnbalancedFaultType.DoubleLineToGround)
         {
-            // Bug hunt 2026-11-01 (#163): with no earth path (Z0 infinite) a double-line-to-earth fault is still two
+            // Defect sweep 2026-11-01 (#163): with no earth path (Z0 infinite) a double-line-to-earth fault is still two
             // phases shorted together; only the earth connection carries nothing. Its sequence connection is the
             // line-to-line one: with Z0 -> infinity, I0 = -I1 Z2 / (Z2 + Z0) -> 0 and I2 = -I1 Z0 / (Z2 + Z0) -> -I1, the
             // line-to-line equations (IEC 60909-0:2016 subclause 7.3, line-to-line short circuit, Ik2'' = c Un / |Z1 + Z2|;
@@ -987,7 +987,7 @@ public static class Iec60909
     }
 
     /// <summary>
-    /// N134 (CF3, October 2026; Ruling R1): the ratio <c>fc / f</c> of IEC 60909-0's equivalent-frequency method
+    /// N134 (CF3, October 2026): the ratio <c>fc / f</c> of IEC 60909-0's equivalent-frequency method
     /// (Method C): <c>fc = 20 Hz</c> on a 50 Hz system and <c>24 Hz</c> on a 60 Hz system, 0.4 of nominal in both. As
     /// quoted from IEC 60909-0:2001 subclause 4.3.1.2 c), which is IEC 60909-0:2016 subclause 8.1.2 "Multiple-fed short
     /// circuit" (the 2016 contents list has no 8.1.3; checked [VERIFY] 2026-10-11; the 0.4 itself is also given by Phase to
@@ -1039,7 +1039,7 @@ public static class Iec60909
     /// is taken as 3 x Z1, the textbook overhead-line ratio; the literal default of <see cref="SingleLineToGround"/>).</summary>
     public const double DefaultLineZeroSeqRatio = 3.0;
 
-    // ---- N134 rest (CF4, October 2026; Ruling R1): Method C for idc and for the unbalanced duties ----------------------
+    // ---- N134 rest (CF4, October 2026): Method C for idc and for the unbalanced duties ----------------------
     //
     // IEC 60909-0's equivalent-frequency method (Method C) finds an R/X by solving the fault network with every reactance
     // at a lower frequency fc and scaling back: R/X = (Rc / Xc) * (fc / f). For the PEAK, fc / f = 0.4 (N134). For the DC
@@ -1325,7 +1325,7 @@ public static class Iec60909
     /// (pu and kA), its rated current (kA), its near-generator factor mu, its single-fed breaking current mu * Ik''_G
     /// (kA), and <see cref="VoltageRatio"/>, the magnitude of the initial voltage difference across its subtransient
     /// reactance relative to the equivalent source, <c>|dU''_G| / (c Un / sqrt 3) = |I_G| X''d / c</c> (pu), which the
-    /// meshed-network breaking current weights its decay by. #165 (bug hunt 2026-11-01): that is <c>|V_G| / c</c> only
+    /// meshed-network breaking current weights its decay by. #165 (defect sweep 2026-11-01): that is <c>|V_G| / c</c> only
     /// when no unit transformer is modelled; with one, the network bus voltage V_G also holds the transformer drop, which
     /// the weight used to include (X''d 0.2, XT 0.15, mu 0.7 at the fault bus: deduction 0.300 Ik''_G instead of
     /// 0.171 Ik''_G, so Ib was 0.129 Ik''_G too low).</summary>

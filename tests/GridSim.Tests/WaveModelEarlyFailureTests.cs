@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R018 / N021 (October 2026 review): <c>ClassicalInit.FromSolvedCase</c> finds a missing rotor (no machine, or a
+/// R018 / N021 (October 2026): <c>ClassicalInit.FromSolvedCase</c> finds a missing rotor (no machine, or a
 /// machine with H not &gt; 0) only after building the dense YBus and the dense (n + g)^2 augmented admittance, about
 /// 1.46 GB on gb-full, and <c>WaveField.Compute</c> reached it on every EXPERIMENTAL frame. Core now names the certain
 /// failures without building anything (<c>ClassicalInit.CertainNoRotorFailure</c>, <see cref="ContinuumWaveModel.CanForm"/>),

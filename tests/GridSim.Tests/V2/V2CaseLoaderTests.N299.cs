@@ -8,7 +8,7 @@ using static GridSim.Tests.V2.V2TestSupport;
 namespace GridSim.Tests.V2;
 
 /// <summary>
-/// N299 (October 2026, LF5; Ruling R1): the JSON v2 case writer (<see cref="V2CaseWriter"/>), so <c>gridsim convert</c> can
+/// N299 (October 2026, LF5): the JSON v2 case writer (<see cref="V2CaseWriter"/>), so <c>gridsim convert</c> can
 /// round-trip a v2 case with its N234 fault sequence data. Pinned: every bundled case's v2 projection, loaded, written and
 /// loaded again, gives the same model in every field (bar the bundles the writer reports as not written) and the same
 /// solve to the bit; the sequence-data case keeps every sequence field; the output is byte-stable (writing the loaded-back
@@ -19,7 +19,7 @@ public sealed partial class V2CaseLoaderTests
     /// <summary>The model the writer promises to give back, as a fresh model (so no cache the write may have filled in
     /// <paramref name="m"/> is compared): every part of <paramref name="m"/>, the asset-dynamics and protection bundles and
     /// the element classes included (N321).</summary>
-    /// <remarks>Moved 2026-10 (LF7 N321, Ruling R1: Mark delegated EE / product calls 2026-10-04; ruled by main: "the v2
+    /// <remarks>Moved 2026-10 (LF7 N321; ruled by main: "the v2
     /// writer writes templates and bindings"): this was WithoutBundles, the model less its asset-dynamics and protection
     /// bundles and every element's DynamicsClass, because the writer left them out (with a note). The writer now writes
     /// them as local templates, bindings, element templates and placed devices, so the promise is the whole model.
@@ -68,7 +68,7 @@ public sealed partial class V2CaseLoaderTests
         Assert.True(n1.All(b => b < 0x80), "the network file is plain ASCII");
         Assert.Equal((byte)'\n', n1[^1]);
 
-        // Moved 2026-10 (LF7 N321, Ruling R1; see WithBundles): every bundled case is now written whole, bundles included,
+        // Moved 2026-10 (LF7 N321; see WithBundles): every bundled case is now written whole, bundles included,
         // so no bundled case leaves a note. Before: a case with an asset-dynamics bundle (gb-full, gb-synthetic) noted
         // "the authored asset-dynamics bundle ... is not written", one with protections (gb-synthetic) "the protection
         // bundle ... is not written", and the element template references were counted as not written; only a case with

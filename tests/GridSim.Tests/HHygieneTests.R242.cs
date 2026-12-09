@@ -71,7 +71,7 @@ public sealed partial class HHygieneTests
             new[] { "Dynamics", "Distributed", "MultiDomainSwing.cs" },
             new[] { "Fleet", "FleetDynamics.cs" },
         };
-        // Moved 2026-10 (B1 R080, Ruling R1: Mark delegated EE calls 2026-10-04; source: the R080 finding, "factor the
+        // Moved 2026-10 (B1 R080; source: the R080 finding, "factor the
         // per-substep responder update into one shared function used by all five"): the seven governor-lag copies are now
         // ONE, in SwingResponders.Advance, which every engine below constructs. Before: each engine file had to contain
         // "SwingKernel.GovernorLagIncrement(". After: no engine may keep its own lag (the unchanged DoesNotMatch), each must

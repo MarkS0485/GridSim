@@ -111,7 +111,7 @@ public sealed record ProtectionSettings
 
     /// <summary>
     /// The nominal frequency (Hz) the absolute 81U / 81O pickups above are written for. D2 nominal frequency (October 2026,
-    /// with N017; Ruling R1: Mark delegated EE calls 2026-10-04): G99 is the GB code, so its 47.5 / 52.0 Hz are settings for
+    /// with N017): G99 is the GB code, so its 47.5 / 52.0 Hz are settings for
     /// a 50 Hz system (<see cref="Dynamics.FrequencyLimits.NominalHz"/>, the default). Applied to a 60 Hz system (the WSCC
     /// 9-bus is one) they are meaningless: its healthy 60 Hz steady state would read as "above the 52.0 Hz overfrequency
     /// pickup" and operate 81O. A frequency element whose system nominal differs from this value is therefore reported

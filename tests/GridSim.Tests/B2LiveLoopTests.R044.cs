@@ -72,7 +72,7 @@ public sealed partial class B2LiveLoopTests
     {
         var integ = new AssetAwareFrequencyIntegrator(40_000, AssetTestHelpers.BaseDemandMw, TrippingFleet(),
             secondaryRestorationTauS: RestoreTauS);
-        // Moved 2026-10 (C1, final batch; B2 R044, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the test's
+        // Moved 2026-10 (C1, final batch; B2 R044): the test's
         // own arithmetic. A first-order lag with tau 300 s leaves 500 e^-12 = 0.00307 MW after 3600 s (12 tau), above the
         // 1e-3 MW tolerance: measured RestoredMw 499.99692809862296 = 500 (1 - e^-12) exactly. Run 15 tau instead
         // (500 e^-15 = 1.5e-4 MW, inside 1e-3). Before -> after: afterS 3600 -> 4500; tolerances unchanged.
@@ -87,7 +87,7 @@ public sealed partial class B2LiveLoopTests
     {
         var off = new AssetAwareFrequencyIntegrator(40_000, AssetTestHelpers.BaseDemandMw, LfddFleet());
         var on = new AssetAwareFrequencyIntegrator(40_000, AssetTestHelpers.BaseDemandMw, LfddFleet(), secondaryRestorationTauS: RestoreTauS);
-        // Moved 2026-10 (C1, final batch; B2 R044, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): as above,
+        // Moved 2026-10 (C1, final batch; B2 R044): as above,
         // 400 e^-12 = 0.002458 MW after 12 tau (measured -399.99754247889985); 15 tau gives 400 e^-15 = 1.2e-4 MW. Before ->
         // after: afterS 3600 -> 4500 for both runs (the run without restoration holds its shed block either way).
         double fOff = LossThenQuiet(off, 3000, afterS: 4500), fOn = LossThenQuiet(on, 3000, afterS: 4500);

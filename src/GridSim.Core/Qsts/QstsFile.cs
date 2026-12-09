@@ -75,7 +75,7 @@ public static class QstsFile
                 if (be.ValueKind == JsonValueKind.String && be.GetString() == "all") buses = null;
                 else if (be.ValueKind == JsonValueKind.Array) buses = be.EnumerateArray().Select((e, i) => IntOf(e, l.Path("buses") + $"[{i}]")).ToArray();
                 else throw l.Bad("buses", "\"all\" or an array of bus ids");
-                // Bug hunt 2026-10-29, finding 81: an empty list binds the profile to no bus, so it would be silently
+                // Defect sweep 2026-10-29, finding 81: an empty list binds the profile to no bus, so it would be silently
                 // inert for the whole study. Refused; a profile that should not apply is left out of "loads".
                 if (buses is { Count: 0 }) throw l.Bad("buses", "\"all\" or a non-empty array of bus ids (an empty list binds the profile to nothing)");
                 loads.Add(new QstsLoadBinding(buses, l.Str("profile", required: true)!, l.Bool("scaleP") ?? true, l.Bool("scaleQ") ?? true));

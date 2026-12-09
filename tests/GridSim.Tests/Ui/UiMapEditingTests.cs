@@ -558,7 +558,7 @@ public sealed class UiMapEditingTests
         // The second add collides with the first: refused, the first undone, the bytes as before.
         AuthoringResult r = a.ApplyAsOne("two adds", new[] { add, add });
         Assert.False(r.Ok);
-        // Test changed 2026-10-24 (agreed by Mark): the refused group now puts the undo and redo history back exactly
+        // Test changed 2026-10-24: the refused group now puts the undo and redo history back exactly
         // as it was before the group, so its undone step is no longer left on the redo list (a Redo would have replayed
         // half of a refused group). The history was empty before the group, so it is empty after it.
         Assert.EndsWith("The 1 step(s) already applied for 'two adds' were undone, so the case and its undo and redo history are as before.", r.Message, StringComparison.Ordinal);

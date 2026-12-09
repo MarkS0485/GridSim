@@ -66,7 +66,7 @@ public static class ForwardInferenceGuard
 
     /// <summary>Throw <see cref="ForwardInferenceException"/> if <paramref name="stampUtc"/> is newer than the horizon.</summary>
     /// <remarks>GR-365 (November 2026): a supplied <paramref name="utcNow"/> later than the real clock is clamped to the
-    /// real clock, so it can never move the horizon forward (bug hunt 2026-10-29 finding 82 had left it unclamped). The
+    /// real clock, so it can never move the horizon forward (defect sweep 2026-10-29 finding 82 had left it unclamped). The
     /// explicit deferral <see cref="DateTime.MaxValue"/> is kept: the live RTU path passes it to hand this check to the
     /// consuming engine, which re-checks against the real clock (RtuMeasurementSetMapper, pinned by
     /// RtuMeasurementSetMapperTests). A caller that takes its "now" from outside (a client, a command line) still passes

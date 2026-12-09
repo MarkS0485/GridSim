@@ -35,7 +35,7 @@ public sealed partial class B5ConverterModelsTests
             Forming = FormingMode.Vsm, VirtualInertiaMwS = 20_000, FormingDampingMwPerHz = 500, FormingSetpointMw = 3,
             SystemResponseServices = N291Services(),
         });
-        // Moved 2026-10 (LF4 N311, Ruling R1, ruled by main): a droop former carries no virtual inertia (a non-zero
+        // Moved 2026-10 (LF4 N311, ruled by main): a droop former carries no virtual inertia (a non-zero
         // VirtualInertiaMwS under Droop is now refused by name). Before: 5_000. After: 0. The fleet / lumped
         // equivalence is still asserted bit for bit on it.
         yield return ("droop from 50.07", new DynamicsConfig

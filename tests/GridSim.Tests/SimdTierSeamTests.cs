@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R102 (October 2026 review): nothing failed if a vector width silently stopped being used. The existing
+/// R102 (October 2026): nothing failed if a vector width silently stopped being used. The existing
 /// <see cref="SimdKernelsTests"/> only exercise the tier THIS machine selects, so on the i3-N305 dev box (no AVX-512)
 /// the AVX-512 arms never ran, and a broken or deleted arm would pass. These tests drive every tier's arm through the
 /// explicit-tier seam (Vector512 / Vector256 / Vector128 run in software where the hardware lacks them: slow but

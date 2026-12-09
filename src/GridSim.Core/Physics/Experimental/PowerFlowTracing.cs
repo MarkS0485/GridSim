@@ -26,7 +26,7 @@ namespace GridSim.Core.Physics.Experimental;
 /// </summary>
 public static class PowerFlowTracing
 {
-    // ---- Named thresholds (October 2026 review, WS13 R186). All in MW; values unchanged.
+    // ---- Named thresholds (October 2026, WS13 R186). All in MW; values unchanged.
 
     /// <summary>A generation, through-flow or branch flow at or below this (MW) is treated as zero: it neither
     /// sources nor carries traced power, and is never used as a divisor.</summary>

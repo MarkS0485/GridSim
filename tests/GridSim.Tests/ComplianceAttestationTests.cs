@@ -15,7 +15,7 @@ namespace GridSim.Tests;
 /// a local build never attests compliance, and a release build does only when every in-scope control is Achieved; and
 /// the manifest is self-verifying: every test class an in-scope control names as its evidence must exist here.
 ///
-/// Ruling (2026-10-15, the review gap closure): three tests here used to assert the hard-coded Achieved literals back
+/// Decision (2026-10-15, the review gap closure): three tests here used to assert the hard-coded Achieved literals back
 /// (every control Achieved, the running build compliant, the report saying COMPLIANT), which made the verdict a
 /// constant. They are replaced by the tests below, which check the verdict's real inputs.
 /// </summary>

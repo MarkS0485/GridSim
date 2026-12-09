@@ -1,6 +1,6 @@
 # 36. Known limitations and design decisions
 
-This chapter lists behaviour that a full adversarial review of the code (October 2026) found questionable, and that is
+This chapter lists behaviour that a full review of the code (October 2026) found questionable, and that is
 kept as it is on purpose. For each entry it says what happens, when it shows, and why the behaviour stays. Two reasons
 recur:
 

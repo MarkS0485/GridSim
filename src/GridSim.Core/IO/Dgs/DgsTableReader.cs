@@ -230,7 +230,7 @@ public static class DgsTableReader
             foreach (DgsRow r in general.Rows)
             {
                 string d = r.Text("Descr") ?? "", v = r.Text("Val") ?? "";
-                // GPT #749: one Version row; a repeated one is refused (the last one used to win, whatever came first).
+                // #749: one Version row; a repeated one is refused (the last one used to win, whatever came first).
                 if (d == "Version" && version is not null) problems.Add($"line {r.Line}: the General table has a second row with Descr = Version; the version must be given once.");
                 if (d == "Version") version ??= v; else gen.Add((d, v, r.Line));
             }

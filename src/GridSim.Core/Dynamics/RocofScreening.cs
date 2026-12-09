@@ -59,7 +59,7 @@ public static class RocofScreening
     }
 
     /// <summary>
-    /// N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; the band convention is B2's, see
+    /// N297 (B4, October 2026; the band convention is B2's, see
     /// <see cref="FrequencyBands"/>): as above, with the statutory and LFDD flags graded against <paramref name="bands"/>,
     /// the bands of the screened system (normally <see cref="FrequencyBands.ForNominal"/> at the model's nominal). Before,
     /// every screen graded against the absolute GB edges (49.5 / 48.8 Hz), so a 60 Hz case's nadirs (about 60 Hz) could
@@ -86,7 +86,7 @@ public static class RocofScreening
             double remaining = Math.Max(SwingKernel.MinInertiaMwS, systemInertiaMwS - c.InertiaContributionMwS);
             // The mass the swing actually integrates on: FrequencyDynamics.Simulate adds the device's real rotational
             // inertia to what it is given and floors the sum (SwingKernel.SwingInertia). The pre-check and the
-            // closed-form RoCoF below must judge THAT mass (bug hunt 2026-10-29, finding 12): with only `remaining` a
+            // closed-form RoCoF below must judge THAT mass (defect sweep 2026-10-29, finding 12): with only `remaining` a
             // fitted device could flag a contingency as not integrable (nadir NaN, every breach set) although the
             // simulate would have run stably, and its closed-form RoCoF ignored the device. With no device fitted
             // (DeviceRotationalInertiaMwS = 0) swingE is `remaining` exactly, so every such result is unchanged.
@@ -154,7 +154,7 @@ public static class RocofScreening
         // figure for the same loss and inertia). N297 (B4): its nadirs are now graded against the GB bands about 60 Hz
         // (statutory 59.5, LFDD 58.8 Hz); before, against 49.5 / 48.8 Hz, which a 60 Hz nadir could never reach.
         config = SwingKernel.ConfigForModel(model, config, "RocofScreening.Screen");
-        // N321 (LF7, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the system inertia is the N289 total,
+        // N321 (LF7, October 2026): the system inertia is the N289 total,
         // GridModel.SystemInertiaMwS (only rotating mass counts: a unit whose type is a KNOWN converter technology adds
         // nothing, whatever H its data carries), and each loss takes out only what that unit put in
         // (GridModel.RotatingInertiaMwS: H x MBase, or exactly 0 for a converter). trip has done the same since N314; this

@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Workstream 4 (October 2026 review), the study-level half of the convergence contract: R027 (a diverged
+/// Workstream 4 (October 2026), the study-level half of the convergence contract: R027 (a diverged
 /// subtransient run reported in synchronism), R223 (AC-OPF converged when its loop never settled), R226
 /// (continuation at the nose), R234 (bolted fault at the source returned NaN), R261 (a chi-square test that never
 /// ran recorded as PASS).
@@ -83,7 +83,7 @@ public class ConvergenceContractStudyTests
         MeasurementSet set = SyntheticMeasurements.Sample(m, truth);
         EstimationResult off = new WlsStateEstimator().Estimate(m, set, new EstimationOptions { DetectBadData = false });
         Assert.Equal(ChiSquareOutcome.NotRun, off.ChiSquareTest);
-        // Moved 2026-10 (N208, Ruling R1 follow-up, Mark delegated 2026-10-04): a chi-square test that did not run is
+        // Moved 2026-10 (N208): a chi-square test that did not run is
         // recorded as "not run" in so many words. Before: "chi2=n/a". After: "chi2=not-run" (one token, since the audit
         // line is key=value fields). The intent of the test (never PASS for a test that did not run) is unchanged.
         Assert.Contains("chi2=not-run", EstimationAuditTrail.Record(new GridSim.Core.Diagnostics.AuditLog(), DateTime.UnixEpoch, null, off).Summary);

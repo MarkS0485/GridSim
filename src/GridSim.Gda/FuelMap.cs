@@ -52,7 +52,7 @@ public static class FuelMap
     /// Representative inertia constant H (MWs/MVA) per canonical type, exactly the values this importer has always
     /// used: nuclear 5, CCGT 5, OCGT 4, gas 4, coal 4, biomass 4, pumped storage 3, hydro 3, CHP 2.5, reciprocating
     /// engines 1; converter-connected plant (wind, solar, storage including hydrogen, tidal, interconnectors), a grid
-    /// infeed and anything unrecognised 0. (Frequency / inertia values: DEFERRED with Mark; not changed here.)
+    /// infeed and anything unrecognised 0. (Frequency / inertia values: DEFERRED; not changed here.)
     /// </summary>
     public static double InertiaH(string canonicalType) => canonicalType switch
     {

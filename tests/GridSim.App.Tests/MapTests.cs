@@ -553,7 +553,7 @@ public sealed class MapTests
 
             // their keys, after the File and Run menus and before Help.
             // Test retargeted 2026-10-20 (UI programme integration): Help now stays the last menu (MenuOrders.Last); the
-            // assertion is unchanged in strength (the whole bar, in order), with the WPF-sensible order Mark asked for.
+            // assertion is unchanged in strength (the whole bar, in order), with the WPF-sensible order.
             // their keys, after the File, Help and Run menus.
             Assert.Equal(new[] { "_File", "_Run", "_View", "_Help" },
                 w.FindControl<Menu>("MenuBar")!.Items.OfType<MenuItem>().Select(m => (string?)m.Header));

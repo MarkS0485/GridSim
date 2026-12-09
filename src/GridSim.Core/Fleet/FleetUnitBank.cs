@@ -4,7 +4,7 @@ namespace GridSim.Core.Fleet;
 
 /// <summary>
 /// The fast-response states of a fleet of devices, shared by the batch <see cref="FleetDynamics.Simulate"/> and the live
-/// <see cref="MultiDeviceFrequencyIntegrator"/> (October 2026 review, R080, stream B1: one copy of the unit loop instead
+/// <see cref="MultiDeviceFrequencyIntegrator"/> (October 2026, R080, stream B1: one copy of the unit loop instead
 /// of two). Each unit has its own deadband, first-order lag and onset stagger, and all of them see one system frequency;
 /// the fleet's fast response is the sum of the independently clamped, independently staggered unit outputs, which is
 /// why fleet FFR is non-additive.
@@ -91,8 +91,7 @@ public sealed class FleetUnitBank
             }
             else
             {
-                // Inside the deadband. R253 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls
-                // 2026-10-04): the unit RE-ARMS once the frequency has stayed inside its deadband for its own latency
+                // Inside the deadband. R253 (October 2026, stream B1): the unit RE-ARMS once the frequency has stayed inside its deadband for its own latency
                 // (StaggerSeconds), so the next excursion meets the detection delay again. Before, a unit armed on the
                 // first excursion stayed armed for good, so in a continuously running live twin every later event met an
                 // already-armed fleet and the stagger was a no-op: the defect the event-relative arming was meant to fix.

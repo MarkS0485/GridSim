@@ -128,7 +128,7 @@ public sealed record UcResult(
 /// <item>Logic: u(t) - u(t-1) = v(t) - w(t), from the unit's initial state.</item>
 /// <item>Minimum up / down time (Rajan and Takriti): the starts in the last UT periods &lt;= u(t); the stops in the last
 /// DT periods &lt;= 1 - u(t); a unit inside its initial minimum time is held in its state. The windows are horizon-local
-/// (GPT #1005): a start or stop within UT / DT periods of the end is held only to the last period, with no carry-over
+/// (#1005): a start or stop within UT / DT periods of the end is held only to the last period, with no carry-over
 /// obligation beyond the horizon; a rolling study carries the end state into the next run's InitiallyOn /
 /// InitialPeriods.</item>
 /// <item>Ramps: P(t) - P(t-1) &lt;= RU u(t-1) + max(RU, Pmin) v(t), and the mirror for falling output with stops.</item>
@@ -161,7 +161,7 @@ public static class UnitCommitment
             throw new ArgumentOutOfRangeException(nameof(options), options.PeriodHours, "The period length must be a finite number of hours above 0.");
         if (options.QuadraticSegments < 1)
             throw new ArgumentOutOfRangeException(nameof(options), options.QuadraticSegments, "A quadratic cost needs at least one segment.");
-        // GPT #1007: the column cap is checked before any horizon-sized allocation (the period arrays included). Every
+        // #1007: the column cap is checked before any horizon-sized allocation (the period arrays included). Every
         // unit has at least three columns per period (on, start, stop), so a problem with more than MaxColumns / 3
         // unit-periods could never pass the cap checked after the build; it is refused here, in long arithmetic.
         if (options.MaxColumns < 1)
@@ -340,7 +340,7 @@ public static class UnitCommitment
         if (options.EnforceLineLimits)
             for (int l = 0; l < model.Branches.Count; l++)
                 if (model.Branches[l].InService && model.Branches[l].RateAMva > 0) rated.Add(l);
-        // Bug hunt 2026-11-01 (#184): a contingency is secured by holding every rated branch's POST-outage flow within
+        // Defect sweep 2026-11-01 (#184): a contingency is secured by holding every rated branch's POST-outage flow within
         // its rating, so with line limits off there is nothing to hold and the listed outages would be secured against
         // nothing. They used to be validated (and their LODF columns built) and then silently ignored: the result read
         // Optimal with no N-1 rows and no note, as if the outages had been secured. Refused instead, naming the count,
@@ -559,7 +559,7 @@ public static class UnitCommitment
             }
             else if (curve.Quadratic != 0)
             {
-                // GPT #831: a quadratic unit with a range gives quadSegments columns per period, so a segment count above
+                // #831: a quadratic unit with a range gives quadSegments columns per period, so a segment count above
                 // the column cap could never pass it; refuse it before the break points are allocated.
                 if (pmax > pmin && quadSegments > maxColumns)
                     throw new ArgumentException(FormattableString.Invariant(

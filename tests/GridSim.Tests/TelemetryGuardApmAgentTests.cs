@@ -7,7 +7,7 @@ namespace GridSim.Tests;
 /// The APM agent families the telemetry guard refuses through the environment: Datadog, New Relic, Dynatrace,
 /// AppDynamics, Elastic APM and Honeycomb. Each refused name is one vendor's own, so an ordinary developer environment
 /// does not trip the guard; the "carries on" cases pin that, including names that only resemble a refused one. The
-/// guard is strict everywhere (Mark's ruling): Datadog's DD_ENV and DD_SERVICE are each refused on their own, whatever
+/// guard is strict everywhere (the decision): Datadog's DD_ENV and DD_SERVICE are each refused on their own, whatever
 /// DD_TRACE_ENABLED says.
 /// <para>Every case drives the pure decision (<see cref="TelemetryGuard.Decide"/> or
 /// <see cref="TelemetryGuard.CheckEnvironment"/>) over made-up facts; the test host's environment is never changed. The

@@ -57,7 +57,7 @@ public sealed record OltcRegulationCheck(string Transformer, int ControlsBus, do
 /// </summary>
 public static class TapOptimizer
 {
-    // ---- Named constants (October 2026 review, WS13 R156). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R156). Values unchanged.
 
     /// <summary>A schedule counts as an improvement only when it lowers the objective (sum of squared pu
     /// deviations) by more than this.</summary>

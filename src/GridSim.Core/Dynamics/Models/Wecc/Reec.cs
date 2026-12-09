@@ -307,7 +307,7 @@ public sealed class Reec : IReecModel
             // Same footnote: with Tpord = 0 the lag and the freeze of s5 are bypassed; the Pmax / Pmin limits still apply.
             _pord = Math.Clamp(o.Psel, p.Pmin, p.Pmax);
         }
-        // Order of the rate limit and the speed multiplication with PFlag = 1 (bug hunt 2026-10-29, finding 29; confirmed
+        // Order of the rate limit and the speed multiplication with PFlag = 1 (defect sweep 2026-10-29, finding 29; confirmed
         // 2026-10-31, GitHub issue #5): the rate limit acts on Pref (state s6) and the speed multiplies its output
         // (Psel = _prl * Wg), before the PFlag switch and the Tpord lag (s5). That is the order drawn in the REEC_A block
         // diagram of EPRI 3002006525 (2015, Figure 3-1, docs/reference/models/S276) and again in EPRI 3002027129 (2023,

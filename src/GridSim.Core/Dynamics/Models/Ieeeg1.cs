@@ -26,7 +26,7 @@ namespace GridSim.Core.Dynamics.Models;
 /// The dynamics are the exact-discretised <see cref="FirstOrderLag"/> and <see cref="LeadLag"/> blocks, plus the
 /// exact piecewise solution of the rate-limited valve servo (below).
 ///
-/// <para><b>R083 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04).</b> Before, the model
+/// <para><b>R083 (October 2026, stream B3).</b> Before, the model
 /// had no valve opening / closing rate limits (Uo / Uc) and no LP-shaft fractions (K2 / K4 / K6 / K8), so IEEEG1 data
 /// whose response is rate-limited (most published steam data: Uo about 0.1 pu/s, Uc about -1 pu/s) could not be
 /// reproduced, and a data set with LP fractions silently lost that share of the power. Both are now in. With the new
@@ -56,7 +56,7 @@ public sealed class Ieeeg1
     /// <param name="governorLeadSeconds">Governor lead T2 (s), &gt;= 0.</param>
     /// <param name="governorLagSeconds">Governor lag T1 (s), &gt; 0; or 0 together with a zero lead (pure gain).</param>
     /// <param name="valveTimeSeconds">Valve/gate servo time constant T3 (s), 0 or above; 0 makes it instantaneous. A negative
-    /// value is refused (bug hunt 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
+    /// value is refused (defect sweep 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
     /// <param name="chestSeconds">Steam-chest time constant T4 (s).</param>
     /// <param name="reheatSeconds">Reheater time constant T5 (s).</param>
     /// <param name="crossoverSeconds">Crossover time constant T6 (s).</param>

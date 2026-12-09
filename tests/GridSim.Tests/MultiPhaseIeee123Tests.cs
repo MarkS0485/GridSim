@@ -234,7 +234,7 @@ public class MultiPhaseIeee123Tests
     {
         MultiPhaseFeeder f = Feeder();
         Assert.Contains("sequence fault study", Assert.Throws<ArgumentException>(() => SequenceFaultStudy.Thevenin(f.Model, 13)).Message, StringComparison.Ordinal);
-        // Moved 2026-10 (N167, authorised by Mark's 2026-10-02 best-judgement ruling): the branch-current estimator now
+        // Moved 2026-10 (N167 2026-10-02 best-judgement decision): the branch-current estimator now
         // models every element of this feeder (laterals, line charging, regulators, switches, capacitors, ZIP / delta
         // loads; validated in N167ExtendedElementSolversTests), so the refusal this line pinned was the defect N167
         // removes. Before: Assert.Throws<ArgumentException> with "branch-current estimator" in the message. After: no

@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS13 (R138, R140, R160, R161, R164-R170, R172): bare literals in the EMT, impedance,
+/// October 2026, WS13 (R138, R140, R160, R161, R164-R170, R172): bare literals in the EMT, impedance,
 /// small-signal and RMS machine models were named. The naming must not move a single number, so each test pins a
 /// new constant to EXACTLY the literal it replaced (exact <c>Assert.Equal</c> on doubles), and a few source-level
 /// checks make sure the literal did not survive next to its new name.
@@ -21,8 +21,8 @@ public sealed class Ws13DynamicsConstantsAntiDriftTests
     [Fact]
     public void Converter_defaults_equal_the_literals_they_replaced()
     {
-        // R138: the three converter models kept their DIFFERENT defaults (recorded for Mark), named.
-        // Moved 2026-10 (B5 R138, Ruling R1: Mark delegated EE calls 2026-10-04; source: R138 in FULL-REVIEW-2026-10.md, "define
+        // R138: the three converter models kept their DIFFERENT defaults (recorded for the maintainer), named.
+        // Moved 2026-10 (B5 R138; source: R138 in FULL-REVIEW-2026-10.md, "define
         // shared constants in one place ... and use them in all three models"; the 20 Hz choice and its literature are on
         // ConverterDefaults): EmtPllBandwidthHz (20.0), ImpedancePllBandwidthHz (5.0) and SmallSignalPllBandwidthHz (5.0) are
         // one constant, PllBandwidthHz = 20.0 (EMT unchanged; impedance and small-signal placeholders 5.0 -> 20.0);
@@ -40,11 +40,11 @@ public sealed class Ws13DynamicsConstantsAntiDriftTests
         Assert.Equal(0.05, ConverterDefaults.SmallSignalGfmActuateTauSeconds);
         Assert.Equal(0.25, ConverterDefaults.SmallSignalGflActuateTauSeconds);
         Assert.Equal(2.0, ConverterDefaults.SmallSignalGflDroopMwPerHzPerMw);
-        // R140: grid-forming impedance placeholders (two of them unit-inconsistent, left for Mark).
+        // R140: grid-forming impedance placeholders (two of them unit-inconsistent, left for the maintainer).
         Assert.Equal(0.20, ConverterDefaults.GfmVirtualReactancePu);
         Assert.Equal(5.0, ConverterDefaults.GfmPowerLoopBandwidthHz);
         Assert.Equal(0.05, ConverterDefaults.GfmVirtualROverX);
-        // Moved 2026-10 (B5 R140, Ruling R1: Mark delegated EE calls 2026-10-04; source: R140 in FULL-REVIEW-2026-10.md,
+        // Moved 2026-10 (B5 R140; source: R140 in FULL-REVIEW-2026-10.md,
         // "derive dp and taup from per-unit quantities (droop in pu on rating, H_virtual from synInertia, f0 and
         // S_rated)", and the VSM / droop equivalence of D'Arco and Suul, IEEE Trans. Smart Grid 5(1), 2014): the two
         // unit-inconsistent scalings GfmDampingToSyncResistanceScale (0.01) and GfmSynInertiaToTauScale (1e-4) and the floor
@@ -66,7 +66,7 @@ public sealed class Ws13DynamicsConstantsAntiDriftTests
         var unit = new RmsConverterUnit(0, "u", 1.0, 0.5, 0.0, System.Numerics.Complex.One, new RmsConverterParameters());
         var conv = new ThreePhaseConverter(0, unit);
         Assert.Equal(20.0, conv.PllBandwidthHz);
-        // Moved 2026-10 (D2 R138, Ruling R1: Mark delegated EE calls 2026-10-04; source: R138 in FULL-REVIEW-2026-10.md, "make
+        // Moved 2026-10 (D2 R138; source: R138 in FULL-REVIEW-2026-10.md, "make
         // ThreePhaseSource inherit the engine frequency unless set explicitly"): the source default was an independent 50.0,
         // so an engine built at 60 Hz still drove 50 Hz sources. It is now null = "the engine's frequency"; the effective
         // value in an engine at the default 50 Hz is still 50.0 (D2NominalFrequencyTests.R138_*). Before: 50.0. After: null.

@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace GridSim.Tests;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// N230 (October 2026, Mark's ruling: loopback test). TEST-ONLY RTU clients for the process-level `interpose` tests
+// N230 (October 2026, the decision: loopback test). TEST-ONLY RTU clients for the process-level `interpose` tests
 // (InterposeLoopbackProcessTests.cs). They play the field device: they connect to the interposer listening on the
 // loopback interface and push protocol frames at it, exactly as the CF5 (N340) tests play a PMU for pmu-ingest --live.
 //
@@ -30,7 +30,7 @@ namespace GridSim.Tests;
 /// (it does so when its process stops), collecting anything the interposer sent back.</param>
 /// <param name="Fragment">True: send all the frames as one byte run cut at awkward places (inside headers and bodies),
 /// so the interposer's TCP reassembly is exercised. False: each frame is written on its own.</param>
-/// <param name="Iec104Outstation">True: play a REAL IEC 104 outstation (main's ruling on N230 question 3). After the
+/// <param name="Iec104Outstation">True: play a REAL IEC 104 outstation (the decision on N230 question 3). After the
 /// connect it sends nothing until the controlling station (the interposer) sends STARTDT act; anything else first is a
 /// failure. It then sends STARTDT con, then <paramref name="Frames"/>; while it waits for the interposer to close it
 /// answers TESTFR act with TESTFR con. False: a raw byte pusher (Modbus, and the "connects and leaves" case).</param>

@@ -589,7 +589,7 @@ public static class MatpowerParser
             int fromBus = WholeNumber(r[0], "dcline", i, "F_BUS", caseName);
             int toBus = WholeNumber(r[1], "dcline", i, "T_BUS", caseName);
             bool dcInService = Status(r[2], "dcline", i, "BR_STATUS", caseName);
-            // GPT #773: both ends must be buses of mpc.bus (a dangling DC line used to be carried, and written back out).
+            // #773: both ends must be buses of mpc.bus (a dangling DC line used to be carried, and written back out).
             if (!busDefined(fromBus) || !busDefined(toBus))
                 throw new InvalidDataException(
                     $"MATPOWER case '{caseName}': mpc.dcline row {i + 1} joins bus {(busDefined(fromBus) ? toBus : fromBus)}, which is not defined in mpc.bus.");
@@ -707,7 +707,7 @@ public static class MatpowerParser
         // IO-05: the continued statement is built in a StringBuilder (string concatenation copied the whole statement again
         // for every continuation line, quadratic in the number of lines).
         var pending = new StringBuilder();
-        // Bug hunt 2026-10-29, finding 49: MATLAB block comments. A line that holds only "%{" opens a block and one that
+        // Defect sweep 2026-10-29, finding 49: MATLAB block comments. A line that holds only "%{" opens a block and one that
         // holds only "%}" closes it (blocks nest, as in MATLAB); every line inside is comment. Only "%" line comments
         // used to be stripped, so the text of a commented-out block was parsed as live data (a commented-out
         // mpc.gencost became real costs without a word). Each removed line is kept as an empty line, so line numbers

@@ -43,7 +43,7 @@ public static class PsseRawWriter
     /// not written: the writer exists to make round-trip fixtures and prove layouts, and 33 is the oldest layout a
     /// current PSS/E reads. Revision 36 (RC5 WP34) is the revision 35 records with the revision 36 header and an <c>@!</c>
     /// heading line naming the fields of each record group (see <see cref="Revision36"/>).</summary>
-    public static readonly IReadOnlyList<int> WritableRevisions = Array.AsReadOnly(new[] { 33, 34, 35, 36 });   // GPT #661: not castable back to the array
+    public static readonly IReadOnlyList<int> WritableRevisions = Array.AsReadOnly(new[] { 33, 34, 35, 36 });   // #661: not castable back to the array
 
     /// <summary>Write <paramref name="model"/> as RAW text in <paramref name="revision"/>'s layout.</summary>
     public static PsseWriteResult Write(GridModel model, int revision = 33)
@@ -62,7 +62,7 @@ public static class PsseRawWriter
         var notes = new List<string>();
         var sb = new StringBuilder();
 
-        // Bug hunt 2026-10-29, finding 47: the reader trims every name (PsseRecord.Str), so a name written with a leading
+        // Defect sweep 2026-10-29, finding 47: the reader trims every name (PsseRecord.Str), so a name written with a leading
         // or trailing blank reads back without it, and a comparison by name after the round trip (InFileOrder, the OLTC
         // transformer lookup) can miss. The name is still written as given; the asymmetry is now stated in the notes
         // instead of being silent.
@@ -565,7 +565,7 @@ public static class PsseRawWriter
             { Skip("have a target and deadband that VMA and VMI cannot give back to the bit ((VMA + VMI) / 2 and (VMA - VMI) / 2)"); continue; }
             if (!(o.MinTap > 0) || Positions(o.MinTap, o.MaxTap, o.StepPu) is not int ntp)
             { Skip("have a step that (RMA - RMI) / (NTP - 1) cannot give back to the bit for any whole NTP"); continue; }
-            // Bug hunt 2026-10-29, finding 46: PSS/E reads a POSITIVE CONT as regulated from the winding 2 side. An OLTC
+            // Defect sweep 2026-10-29, finding 46: PSS/E reads a POSITIVE CONT as regulated from the winding 2 side. An OLTC
             // that regulates the transformer's own winding-1 bus (the branch's from bus) is stepped by GridSim as the
             // near side, which PSS/E writes as a NEGATIVE CONT; it used to be written positive, which PSS/E steps the
             // other way (and the reader now refuses). Every other controlled bus is written as before.

@@ -39,7 +39,7 @@ public static class InertiaEstimator
 
     /// <summary>
     /// Equivalent system inertia constant H (seconds) on a given MVA base: H = E / S_base. A base that is not a finite
-    /// number of MVA above 0 is refused (bug hunt 2026-10-29, finding 19): it used to return NaN for a base of 0 or below
+    /// number of MVA above 0 is refused (defect sweep 2026-10-29, finding 19): it used to return NaN for a base of 0 or below
     /// (and NaN for a NaN base, which passed the old "&lt;= 0" test), and a NaN H silently poisons whatever is built on it.
     /// </summary>
     public static double EstimateHSeconds(double deltaPMw, double rocofHzPerS, double baseMva, double nominalHz = FrequencyLimits.NominalHz)

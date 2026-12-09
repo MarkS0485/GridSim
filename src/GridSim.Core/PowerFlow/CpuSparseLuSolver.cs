@@ -34,7 +34,7 @@ public sealed class CpuSparseLuSolver : ISparseLinearSolver
         if (_q is null || !SamePattern(a))
         {
             _q = SparseLu.Ordering(a);
-            // CBH-005 (bug hunt 2026-11-28): copies, as FixedPatternSparseLuSolver and the EMT engines keep. Holding the
+            // CBH-005 (defect sweep 2026-11-28): copies, as FixedPatternSparseLuSolver and the EMT engines keep. Holding the
             // matrix's own arrays meant a caller that rewrote a CsrMatrix's structure in place changed the "old" pattern
             // with it, the comparison passed and the stale ordering was reused (a one-ulp history dependence).
             _rowPtr = (int[])a.RowPtr.Clone();

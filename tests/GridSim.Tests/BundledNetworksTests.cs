@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R002 (October 2026 review): the CLI's bundled-network list lacked <c>data/gb-full</c>, so the free tier refused
+/// R002 (October 2026): the CLI's bundled-network list lacked <c>data/gb-full</c>, so the free tier refused
 /// the shipped 3,539-bus GB case on every CLI verb (exit 2) while the Web and WPF apps loaded it. All three front-ends
 /// now ask <see cref="BundledNetworks"/>; these tests pin the list and guard against a front-end growing its own again.
 /// </summary>
@@ -63,7 +63,7 @@ public class BundledNetworksTests
     [Fact]
     public void Matching_ignores_case_and_separator()
     {
-        // Moved 2026-10 (N216, docs-session finding, Ruling R1: Mark delegated 2026-10-04): the two paths this test pinned
+        // Moved 2026-10 (N216, docs-session finding:): the two paths this test pinned
         // as bundled sit under an arbitrary C:\Repo\DATA\... tree, not under the shipped data root. Accepting ANY
         // data/<bundled folder> segment wherever it sits is the licence bypass N216 reports (a user network copied under
         // such a folder escaped the tier limit), so the expectation encoded the defect. Before:
@@ -74,7 +74,7 @@ public class BundledNetworksTests
         string root = BundledNetworks.DataRoots[0];
         string gbFull = Path.Combine(root, "gb-full", "buses.json");
         Assert.True(BundledNetworks.IsBundledPath(gbFull.Replace('\\', '/')));
-        // Moved 2026-10 (B2, final batch; LF5 N229, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): since
+        // Moved 2026-10 (B2, final batch; LF5 N229): since
         // N229 "bundled" also checks the file content against the manifest, and case118.m lives at data/matpower/lib/ (the
         // old path has no file). Before -> after: Path.Combine(root, "matpower", "case118.m") -> Path.Combine(root,
         // "matpower", "lib", "case118.m"). The case and separator matching this test is about is unchanged.

@@ -41,7 +41,7 @@ public class MultiPhaseJsonLoaderTests
     {
         (2, new[] { 7107.0, 7140.0, 7121.0 }, new[] { -0.3, -120.3, 119.6 }),
         // Moved 2026-10 (END-PASS VERIFY row 2, end pass; IEEE 4 Node Test Feeder solution tables, revised 2006-09-19,
-        // Gr Y-Gr Y step-down balanced node 3 prints 2247.6 / -3.7, N066, Ruling R1 and Mark's go on the end-pass moves
+        // Gr Y-Gr Y step-down balanced node 3 prints 2247.6 / -3.7, N066 and on the end-pass moves
         // 2026-10-11): the 2247.0 was a copying error. Before -> after: node 3 phase a 2247.0 -> 2247.6 V. GridSim 2247.4140 V
         // at -3.69430 deg (measured on the endpass-v branch at 1.95.274, not a suite run log):
         // residual -0.1860 V, inside this test's 0.5 V tolerance (unchanged); strictly it is 0.136 V outside the 0.05 V half
@@ -207,8 +207,8 @@ public class MultiPhaseJsonLoaderTests
     [InlineData("\"length\": 2000, \"lengthUnit\": \"ft\"", "\"length\": -2000, \"lengthUnit\": \"ft\"", "$.lines[0].length")]
     [InlineData("\"id\": \"line3-4\"", "\"id\": \"line1-2\"", "$.lines[1].id")]                       // duplicate branch id
     [InlineData("\"id\": \"t2-3\"", "\"id\": \"line1-2\"", "$.transformers[0].id")]                   // shared id space
-    // Moved 2026-10 (N168, 1.95.251, the same R059 / N062 rule as the delta-load case below: Mark's 2026-10-02
-    // best-judgement ruling): delta / grounded-wye step-down transformers are now modelled and validated against the IEEE 4
+    // Moved 2026-10 (N168, 1.95.251, the same R059 / N062 rule as the delta-load case below: the 2026-10-02
+    // best-judgement decision): delta / grounded-wye step-down transformers are now modelled and validated against the IEEE 4
     // Node Test Feeder's published D-GrY results, so "d-gy" is accepted; the case keeps checking that a transformer
     // connection the loader does not model is refused at its path, with a value that is still unmodelled. Before: "d-gy"
     // refused at $.transformers[0].connection. After: "d-d" refused there.
@@ -216,14 +216,14 @@ public class MultiPhaseJsonLoaderTests
     // against the IEEE 4 Node Test Feeder's published D-D and Y-D results. Before: "d-d" refused at
     // $.transformers[0].connection. After: "open-delta" (an open connection, still unmodelled) refused there.
     [InlineData("\"connection\": \"gy-gy\"", "\"connection\": \"open-delta\"", "$.transformers[0].connection")]
-    // Moved 2026-10 (N168, 1.95.254, the R059 / N062 rule, Mark's 2026-10-02 best-judgement ruling): off-nominal ratios
+    // Moved 2026-10 (N168, 1.95.254, the R059 / N062 rule, the 2026-10-02 best-judgement decision): off-nominal ratios
     // are now modelled (proved by the per-unit invariance tests in Dist3phOffNominalTransformerTests), so 4.2 kV on a 4.16
     // kV bus loads. The case keeps checking that an unusable rated voltage is refused at its path. Before: 4.2 refused as
     // off-nominal. After: 41.6 (kV entered ten times too large, more than 20 % from the bus base) refused there.
     [InlineData("\"kvLLTo\": 4.16", "\"kvLLTo\": 41.6", "$.transformers[0].kvLLTo")]                  // implausible rated kV
     [InlineData("\"rPercent\": 1.0, \"xPercent\": 6.0", "\"rPercent\": 0, \"xPercent\": 0", "$.transformers[0]")]
     [InlineData("\"bus\": 4, \"connection\": \"wye\"", "\"bus\": 5, \"connection\": \"wye\"", "$.loads[0].bus")]
-    // Moved 2026-10 (R059 / N062, authorised by Mark's 2026-10-02 best-judgement ruling): delta loads are now modelled,
+    // Moved 2026-10 (R059 / N062 2026-10-02 best-judgement decision): delta loads are now modelled,
     // so "delta" is accepted; the case keeps checking that a connection the loader does not know is refused at its path,
     // with a value that is still unknown. Before: "delta" refused at $.loads[0].connection. After: "star" refused there.
     [InlineData("\"connection\": \"wye\"", "\"connection\": \"star\"", "$.loads[0].connection")]

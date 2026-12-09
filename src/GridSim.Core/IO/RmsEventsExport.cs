@@ -105,7 +105,7 @@ public static class RmsEventsExport
 
     /// <summary>The machines CSV text (see the class remarks). <paramref name="machineBuses"/> is the bus of each machine
     /// trace in trace order; the last <paramref name="islandReferences"/> traces are synthetic island references.</summary>
-    /// <param name="everySteps">Main's ruling on CF6-F5: write every N-th integration step (k = 0, N, 2N, ...); 1 (the
+    /// <param name="everySteps">Main's decision on CF6-F5: write every N-th integration step (k = 0, N, 2N, ...); 1 (the
     /// default) writes every step, so the default file is exactly the full-resolution one. Must be 1 or more.</param>
     public static string MachinesCsvText(MultiMachineSubtransient.Result run, IReadOnlyList<int> machineBuses, int islandReferences,
         IReadOnlyList<string> headerLines, string indicativeNote, int everySteps = 1)

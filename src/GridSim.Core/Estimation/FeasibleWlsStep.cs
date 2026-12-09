@@ -24,7 +24,7 @@ namespace GridSim.Core.Estimation;
 /// The constraint block is row-equilibrated (every constraint row, its C^T column and its right-hand side scaled
 /// by an exact power of two near sqrt(max diag G)) so constraint pivots are not lost under the relative pivot
 /// floor beside a gain of 1e6-1e8; this rescales only the multipliers. The angle-difference rows carry a
-/// hysteresis band like the thermal rows (R257 follow-up, ruling Q12). The generator-Q rows carry a band too and are
+/// hysteresis band like the thermal rows (R257 follow-up, decision Q12). The generator-Q rows carry a band too and are
 /// released on the sign of their previous multiplier (N043), so a Qg at its limit is neither cycled nor frozen.
 ///
 /// Load-bearing invariant: with no equality constraint and no active inequality the augmented system
@@ -41,7 +41,7 @@ internal sealed class FeasibleWlsStep : IWlsStep
     internal const double ThermalHysteresisFraction = 1e-3;
 
     /// <summary>Hysteresis of an active across-branch angle-difference constraint, as a fraction of the angle limit
-    /// (R257 follow-up, ruling Q12): the row is active once |theta_f - theta_t| exceeds (1 - this) x limit, and its
+    /// (R257 follow-up, decision Q12): the row is active once |theta_f - theta_t| exceeds (1 - this) x limit, and its
     /// right-hand side is clamped so it can only hold or pull the difference back towards the limit, never push a
     /// difference that is under the limit up onto it. The same scheme as the thermal block. Without it the angle
     /// active set switched on and off at the boundary (released at the limit, re-tripped by the data the next
@@ -372,7 +372,7 @@ internal sealed class FeasibleWlsStep : IWlsStep
         // Active angle-difference constraints: |theta_from - theta_to| <= AngleDiffMaxRad. Trivial
         // Jacobian (+1 at the from angle column, -1 at the to angle column).
         //
-        // Hysteresis (R257 follow-up, ruling Q12), the same two details as the thermal block below: (1) the row is
+        // Hysteresis (R257 follow-up, decision Q12), the same two details as the thermal block below: (1) the row is
         // active from (1 - AngleHysteresisFraction) x limit, so a difference sitting AT the limit keeps its row
         // instead of being released and re-tripped by the data next iteration (the old 1e-9 trigger cycled on and
         // off at the boundary); (2) the right-hand side is clamped so the row can only HOLD a difference inside the
@@ -477,7 +477,7 @@ internal sealed class FeasibleWlsStep : IWlsStep
             }
         }
 
-        // Row equilibration of the constraint block (R257 follow-up, ruling Q12). The free gain G = H^T W H has
+        // Row equilibration of the constraint block (R257 follow-up, decision Q12). The free gain G = H^T W H has
         // entries of 1e6-1e8 with standard sigmas, while a constraint row (a Jacobian row, or +-1 for an angle) has
         // entries of order 1. After elimination a constraint pivot is about |C|^2 / |G|, i.e. about |G|^2 below
         // the largest KKT entry, which falls under the shared relative pivot floor (1e-12 x max|A|): case14 at its

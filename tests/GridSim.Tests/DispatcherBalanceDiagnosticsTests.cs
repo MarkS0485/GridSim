@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R076 (October 2026 review): the Dispatcher promised to sanity-check that the slack stays within its capacity but
+/// R076 (October 2026): the Dispatcher promised to sanity-check that the slack stays within its capacity but
 /// never did. <see cref="Dispatcher.BalanceDetailed"/> now reports a marginal target outside [Pmin, Pmax] and the slack-bus
 /// count, without changing the balanced model (no silent clamp).
 /// </summary>

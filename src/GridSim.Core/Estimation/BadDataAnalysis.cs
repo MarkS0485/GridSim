@@ -60,7 +60,7 @@ internal static class BadDataAnalysis
     /// forms h_i^T G^-1 h_i; the Omega/criticality logic is identical to the dense path. H rows arrive
     /// as the estimator's sparse Jacobian rows.
     ///
-    /// <para>October 2026 review (R010/R117): this stage was about 95% of a default gb-full estimate
+    /// <para>October 2026 (R010/R117): this stage was about 95% of a default gb-full estimate
     /// (122 s of 128 s on the i3 reference machine). Each row used to run a FULL forward and back solve
     /// with two fresh s-length allocations (3.9 GB of garbage per gb-full pass). It now uses
     /// <see cref="SparseLuFactorization.InverseQuadraticForm"/>, which does only the part of each solve

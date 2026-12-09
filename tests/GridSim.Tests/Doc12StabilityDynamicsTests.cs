@@ -15,7 +15,7 @@ namespace GridSim.Tests;
 
 /// <summary>
 /// DOC-12 (October 2026): stability and dynamics, docs-session findings D-DOC-051, 052, 054-056, 131-134, 191, 192 and
-/// 213 (review-progress/2026-10/DOCS-FINDINGS-TRIAGE.md, stream 12; Ruling R1: Mark delegated 2026-10-04). The library
+/// 213 (review-progress/2026-10/DOCS-FINDINGS-TRIAGE.md, stream 12:). The library
 /// rules are pinned in process with exact Assert.Equal; the CLI behaviour runs the real gridsim binary
 /// (CliProcess.RunBuilt) and checks what a script sees: the exit code and the line printed.
 /// </summary>
@@ -446,7 +446,7 @@ public sealed class Doc12StabilityDynamicsTests
     [Fact]
     public void D131_all_stable_sweep_keeps_its_line()
     {
-        // Moved 2026-10 (B5 R138, Ruling R1: Mark delegated EE calls 2026-10-04; source: R138 in FULL-REVIEW-2026-10.md, one
+        // Moved 2026-10 (B5 R138; source: R138 in FULL-REVIEW-2026-10.md, one
         // PLL default for the three converter models): the flag-built grid-following PLL placeholder moved 5 Hz -> 20 Hz,
         // and a faster PLL is the destabilising direction on a weak grid, so case9's unflagged sweep may no longer be
         // stable at SCR 1 (to be seen at the batch). This test pins the TEXT of the all-stable line, not the default, so it
@@ -500,7 +500,7 @@ public sealed class Doc12StabilityDynamicsTests
     // ---- D-DOC-191 / 213: comments say what the code does -------------------------------------------------------------
 
     /// <summary>D-DOC-191: the CctSearch comment states the measured WSCC-9 pocket, which the screen reports. #447: since
-    /// the #350 re-base (Mark's ruling: case9 MBase = rating) the pocket is bus 1's (CCT 336 ms, holds again at 350 ms);
+    /// the #350 re-base (the decision: case9 MBase = rating) the pocket is bus 1's (CCT 336 ms, holds again at 350 ms);
     /// bus 2's is gone (226 ms, no pocket), so the comment and this test moved to bus 1 together.</summary>
     [Fact]
     public void D191_cct_search_comment_matches_the_run()
@@ -511,11 +511,11 @@ public sealed class Doc12StabilityDynamicsTests
         Assert.DoesNotContain("174 (348 ms) holds again", src, StringComparison.Ordinal);
         CliProcess.Result r = CliProcess.RunBuilt("stability", "case9", "--screen");
         AssertExit(0, r);
-        // Moved 2026-10 (A6, final batch; D2 N017, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): case9 is
+        // Moved 2026-10 (A6, final batch; D2 N017): case9 is
         // 60 Hz, so the bus 2 CCT scales by 1 / sqrt(1.2) (D2 predicted 342 / sqrt(1.2) = 312.2 ms); the non-monotone
         // pocket remains. Before -> after: "342   NON-MONOTONE: holds again at 350 ms" -> "312   NON-MONOTONE: holds
         // again at 320 ms". The source-comment checks above (the 50 Hz CctSearch measurement) are unchanged.
-        // Moved 2026-12 (#447, #350 re-base; proof: Mark's ruling made the old case9 machine data wrong, so a pocket measured
+        // Moved 2026-12 (#447, #350 re-base; proof: the decision made the old case9 machine data wrong, so a pocket measured
         // on it is a property of wrong data). Measured on main 823b684d: bus 2 is 226 ms with no pocket; the pocket is
         // bus 1's: "336   NON-MONOTONE: holds again at 350 ms".
         Assert.Contains("336   NON-MONOTONE: holds again at 350 ms", r.StdOut, StringComparison.Ordinal);

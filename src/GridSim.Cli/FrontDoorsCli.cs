@@ -7,8 +7,7 @@ using GridSim.Core.Model;
 namespace GridSim.Cli;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// F front doors (October 2026 review, R079 and the R095 remainder; Ruling R1: Mark delegated the EE / product calls
-// 2026-10-04). Several engines in Core were finished and tested but no user could reach them: no verb, no flag. This file
+// F front doors (October 2026, R079 and the R095 remainder). Several engines in Core were finished and tested but no user could reach them: no verb, no flag. This file
 // holds the pure parts of the new front doors (parsing and the small model edits), with no console and no process exit,
 // so the tests drive them directly (the file is linked into the test project, as VerbHelp.cs and StorageCli.cs are).
 // Program.cs does the flag reading, the printing and the exit codes, exactly as every other verb does.
@@ -45,7 +44,7 @@ internal static class FrequencyTraceFile
     public const int MinimumSamples = 3;
 
     /// <summary>
-    /// N314 (LF5, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the nominal frequencies a trace's own
+    /// N314 (LF5, October 2026): the nominal frequencies a trace's own
     /// samples may name: the two AC system frequencies in use (50 Hz: GB, Europe; 60 Hz: North America, the WSCC / IEEE
     /// cases). They are 10 Hz apart, twice <see cref="MaxOffsetFromNominalHz"/>, so a sample can lie within the margin of
     /// at most one of them and the inference is never ambiguous. Any other nominal (a 25 Hz or 16.7 Hz railway system) is
@@ -97,7 +96,7 @@ internal static class FrequencyTraceFile
     /// number); every other line is exactly two fields, a finite time of 0 s or more and a finite frequency within
     /// <see cref="MaxOffsetFromNominalHz"/> of the nominal; times strictly increase; at least <see cref="MinimumSamples"/> rows.
     ///
-    /// <para>The nominal (N314, LF5, October 2026; Ruling R1): <paramref name="nominalHz"/> when given (checked with
+    /// <para>The nominal (N314, LF5, October 2026): <paramref name="nominalHz"/> when given (checked with
     /// <see cref="IsAcceptableNominal"/>; <c>--nominal-hz</c>). When it is null, the trace names its own: the standard
     /// nominal (50 or 60 Hz) the FIRST data row lies within 5 Hz of, and every later row is then held to that nominal. EE
     /// call: the first row is the pre-disturbance state of a loss-of-infeed window (the fitter's own input shape), the
@@ -184,7 +183,7 @@ internal static class FrequencyFitCli
 
     /// <summary>
     /// The recorded pre-event frequency: the last sample strictly before the loss instant, or null when the trace starts
-    /// at or after the loss (the model then starts at nominal, its historical behaviour). EE call (Ruling R1): the swing
+    /// at or after the loss (the model then starts at nominal, its historical behaviour). EE call (): the swing
     /// model's services and governor respond to the ABSOLUTE frequency, so a trace that was already 0.05 Hz low before the
     /// loss is fitted from where it really started (<see cref="DynamicsConfig.InitialFrequencyHz"/>, the replay's own rule,
     /// gb-2023-12-22), not from 50 Hz with the offset blamed on the damping.

@@ -91,7 +91,7 @@
     /// (Frame.Operator.LargestLossMw).</summary>
     [Parameter] public double LargestLossMw { get; set; }
     [Parameter] public string LargestLossName { get; set; } = "-";
-    /// <summary>N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the session case's nominal
+    /// <summary>N297 (B4, October 2026): the session case's nominal
     /// frequency. The what-if runs at it and grades against the GB bands about it. Default 50 Hz (every GB case).</summary>
     [Parameter] public double NominalHz { get; set; } = FrequencyLimits.NominalHz;
 
@@ -141,7 +141,7 @@
         double demand = Math.Max(1.0, DemandMw);
         var ev = new[] { new FrequencyEvent(1.0, -Math.Abs(loss)) };
 
-        // N297 (B4, October 2026; Ruling R1): the swing runs at the case's nominal (a default config at 50 Hz, exactly
+        // N297 (B4, October 2026): the swing runs at the case's nominal (a default config at 50 Hz, exactly
         // the config it always used), so case9 (60 Hz) agrees with CLI `trip`.
         DynamicsConfig studyCfg = TripWhatIf.StudyConfig(NominalHz);
         _base = FrequencyDynamics.Simulate(inertiaMwS, demand, ev, studyCfg);

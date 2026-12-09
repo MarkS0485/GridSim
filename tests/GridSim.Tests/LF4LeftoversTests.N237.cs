@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N237 (LF4, Ruling R1): gb-2019-08-09 was "Reproduced" on the nadir VALUE only. The simulated nadir (about 48.82 Hz)
+/// N237 (LF4): gb-2019-08-09 was "Reproduced" on the nadir VALUE only. The simulated nadir (about 48.82 Hz)
 /// is the model's first arrest at about 14 s; the recorded 48.8 Hz is the LFDD dip at 75.9 s (ESO interim report of 16
 /// August 2019, Table 1: LFDD at 16:53:49.398, fault at 16:52:33.490), and the real first arrest was a shallower 49.1 Hz at
 /// about 25 s. The record now carries the nadir time, and the replay and the evidence dossier state the timing gap in
@@ -31,7 +31,7 @@ public sealed partial class LF4LeftoversTests
     [Fact]
     public void N237_the_2019_replay_states_that_its_nadir_time_is_not_reproduced()
     {
-        // Moved 2026-10 (LF6 N317, Ruling R1 (Mark delegated EE calls 2026-10-04); source ESO S192 Tables 1, 3 and 4): the
+        // Moved 2026-10 (LF6 N317 (); source ESO S192 Tables 1, 3 and 4): the
         // 2019 event now carries the recorded response, and its simulated nadir is the LFDD instant (76.0 s against the
         // recorded 75.9 s), so the CURRENT event has no timing note (pinned in Lf6CalibrationBoundsTests.N317). This test
         // keeps checking the N237 mechanism on the event as it was (generic governor, 1 %/Hz damping, RoCoF trip at 3.0 s),
@@ -61,7 +61,7 @@ public sealed partial class LF4LeftoversTests
     [Fact]
     public void N237_the_evidence_dossier_carries_the_timing_statement_with_the_baseline_verdict()
     {
-        // Moved 2026-10 (LF6 N317, Ruling R1; source ESO S192 Tables 1, 3 and 4): as above, the dossier statement is checked
+        // Moved 2026-10 (LF6 N317; source ESO S192 Tables 1, 3 and 4): as above, the dossier statement is checked
         // on the 2019 event as it was before N317; the current event's dossier carries none (Lf6CalibrationBoundsTests.N317).
         GridEvent ev = Lf6CalibrationBoundsTests.Pre2019N317(EventCatalog.Get("gb-2019-08-09", utcNow: N237Now));
         EvidenceReport rep = EvidenceReport.Build(EvidenceSpec.Default(ev, new DeviceConfig("lf4-n237-test", 10_000, 500)));

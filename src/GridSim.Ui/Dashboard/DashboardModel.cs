@@ -44,7 +44,7 @@ public class DashboardModel : ObservableModel
     private string _freq = "50.00"; public string Freq { get => _freq; set => Set(ref _freq, value); }
     private string _freqDev = "+0.00"; public string FreqDev { get => _freqDev; set => Set(ref _freqDev, value); }
     private double _freqAngle; public double FreqAngle { get => _freqAngle; set => Set(ref _freqAngle, value); }
-    // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the frequency dial's end labels, the
+    // N273 (October 2026, stream B2): the frequency dial's end labels, the
     // full-scale deviation (+/-0.5 Hz) about the case's own nominal: "49.5" / "50.5" for every GB case.
     private string _freqDialLowText = "49.5"; public string FreqDialLowText { get => _freqDialLowText; set => Set(ref _freqDialLowText, value); }
     private string _freqDialHighText = "50.5"; public string FreqDialHighText { get => _freqDialHighText; set => Set(ref _freqDialHighText, value); }
@@ -119,7 +119,7 @@ public class DashboardModel : ObservableModel
 
     // Idle interconnector cut-off: Q10 (2026-10, ruled) - ONE shared value, StatusLampRules.IdleInterconnectorMw =
     // 0.5 MW (the web value; the smaller threshold hides less), via StatusLampRules.IsIdleInterconnector. The WPF
-    // used its own 5 MW here (IdleLinkMw) and the difference was reported for a ruling; that constant is removed.
+    // used its own 5 MW here (IdleLinkMw) and the difference was reported for a decision; that constant is removed.
 
     /// <summary>A two-pole synchronous machine's speed (rpm) at nominal frequency: 60 x 50 Hz / 1 pole pair.</summary>
     public const double TwoPoleSyncRpm = GridSim.Core.Presentation.PresentationConstants.TwoPoleSyncRpm;   // N023: the one shared copy (was the literal 3000.0)
@@ -172,9 +172,9 @@ public class DashboardModel : ObservableModel
         // it into the status here means the " FREQUENCY EVENT" lamp reflects the live frequency every tick and
         // self-clears on recovery, instead of being set once by TripAtBus and overwritten next tick.
         // GB operational limit +/-0.2 Hz, strictly outside: the shared Core rule (Q10, 2026-10), same as the web lamp.
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): about the frame's own nominal
+        // N273 (October 2026, stream B2): about the frame's own nominal
         // (FrequencyBands.ForModel: the GB constants themselves for every 50 Hz case).
-        // N041 (B4, October 2026; Ruling R1; source EREC G99 Issue 2 Table 10.1 and Ofgem's DC0079 decision, see
+        // N041 (B4, October 2026; source EREC G99 Issue 2 Table 10.1 and Ofgem's DC0079 decision, see
         // StatusLampRules.RocofEventHzPerS): a RoCoF above the GB loss-of-mains setting (1 Hz/s) is a FREQUENCY EVENT
         // too, the same rule as the web lamp. Before: the desktop lamp had no RoCoF test (the web used 0.125 Hz/s).
         bool freqEvent = StatusLampRules.IsFrequencyDeviationEvent(f.FrequencyHz, GridSim.Core.Dynamics.FrequencyBands.ForModel(f.Model))
@@ -424,7 +424,7 @@ public class DashboardModel : ObservableModel
     /// <summary>Drive the frequency dial directly (used by the live wander and by trip playback).</summary>
     public void SetFrequency(double hz)
     {
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the deviation is taken from the
+        // N273 (October 2026, stream B2): the deviation is taken from the
         // current case's nominal (the last frame's model; the GB 50 Hz before the first frame), and the dial's end labels
         // follow it. For every 50 Hz case this is the old arithmetic on the same 50.0.
         double nominalHz = _lastModel?.FrequencyHz ?? FrequencyLimits.NominalHz;
@@ -736,7 +736,7 @@ public class DashboardModel : ObservableModel
     private string _inertiaGva = " - "; public string InertiaGva { get => _inertiaGva; set => Set(ref _inertiaGva, value); }
     private string _rpm = "3000"; public string Rpm { get => _rpm; set => Set(ref _rpm, value); }
     private double _rpmAngle; public double RpmAngle { get => _rpmAngle; set => Set(ref _rpmAngle, value); }
-    // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the GRID SPEED dial's end labels (the frequency dial's ends as a two-pole speed): "2970" / "3030" at 50 Hz.
+    // N273 (October 2026, stream B2): the GRID SPEED dial's end labels (the frequency dial's ends as a two-pole speed): "2970" / "3030" at 50 Hz.
     private string _rpmDialLowText = "2970"; public string RpmDialLowText { get => _rpmDialLowText; set => Set(ref _rpmDialLowText, value); }
     private string _rpmDialHighText = "3030"; public string RpmDialHighText { get => _rpmDialHighText; set => Set(ref _rpmDialHighText, value); }
     private string _torque = " - "; public string Torque { get => _torque; set => Set(ref _torque, value); }
@@ -870,7 +870,7 @@ public class DashboardModel : ObservableModel
         RenewableMw = $"{renew / 1000.0:F2} GW";
         InertiaGva = $"{model.SystemInertiaGvaS:F1}";
 
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the case's own nominal and its
+        // N273 (October 2026, stream B2): the case's own nominal and its
         // two-pole synchronous speed (50.0 Hz and exactly 3000.0 rpm for every GB case: the old numbers).
         double nominalHz = model.FrequencyHz;
         double syncRpm = GridSim.Core.Presentation.PresentationConstants.TwoPoleSyncRpmAt(nominalHz);
@@ -968,7 +968,7 @@ public class DashboardModel : ObservableModel
     /// </summary>
     public void AnalyseTrip(double remainingInertiaMwS, double demand, double lostMw, string label)
     {
-        // N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the compare runs at the current case's
+        // N297 (B4, October 2026): the compare runs at the current case's
         // nominal (the last frame's model; GB 50 Hz before the first frame) and grades against the GB bands about it, as
         // the web TRIP / DEVICE and TSGB tabs do (TripWhatIf). At 50 Hz the config is the default one it always used.
         double nominalHz = _lastModel?.FrequencyHz ?? FrequencyLimits.NominalHz;

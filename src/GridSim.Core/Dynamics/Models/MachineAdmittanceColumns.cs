@@ -9,7 +9,7 @@ namespace GridSim.Core.Dynamics.Models;
 
 /// <summary>
 /// The machine-only reduced admittance of a dense RMS network, held for a fast and BIT-IDENTICAL product
-/// <c>I_m = Y E</c> (R116, October 2026 review, S5).
+/// <c>I_m = Y E</c> (R116, October 2026, S5).
 ///
 /// <para>The historical product (<see cref="DenseMachineNetwork.MultiplyMachineInto"/>) walks <c>Complex[,]</c> one
 /// element at a time and accumulates each machine current over the columns in ascending order:

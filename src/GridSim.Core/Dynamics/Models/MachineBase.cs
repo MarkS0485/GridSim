@@ -6,8 +6,7 @@ namespace GridSim.Core.Dynamics.Models;
 /// <summary>
 /// The one rule for the MVA base a machine's per-unit dynamic data (inertia H, reactances X'd, X''d, ...) is
 /// written on, shared by the classical (<see cref="Distributed.ClassicalInit"/>) and the subtransient
-/// (<see cref="SubtransientInit"/>) initialisations (D-DOC-055, docs-session finding, Ruling R1: Mark delegated
-/// 2026-10-04).
+/// (<see cref="SubtransientInit"/>) initialisations (D-DOC-055, docs-session finding).
 ///
 /// <para>The rule: a positive <see cref="Generator.MBase"/> is the machine base; a zero or negative MBase means "not
 /// given" and the SYSTEM base (<see cref="GridModel.BaseMva"/>) is used instead, which is the MATPOWER convention (its

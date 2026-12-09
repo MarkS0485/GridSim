@@ -7,7 +7,7 @@ namespace GridSim.Tests;
 
 /// <summary>
 /// GR-305: the interposer judged the forward-inference horizon on a window's instant (its newest time tag) only, so a
-/// point stamped long before the others was merged into the same snapshot. The owner's decision: an opt-in limit on the
+/// point stamped long before the others was merged into the same snapshot. The decision: an opt-in limit on the
 /// spread of time tags in one window, off by default. Pinned: with no limit a widely spread window maps exactly as
 /// before; with a limit it is refused whole (cleared, counted in SpreadRefused, not a map error, marked so the CLI can
 /// tell it from a crosswalk mismatch), on both flush overloads; a window inside the limit maps; untagged points take no

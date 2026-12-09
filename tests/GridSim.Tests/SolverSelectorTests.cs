@@ -48,7 +48,7 @@ public class SolverSelectorTests
     public void Resolve_routes_radial_to_sweep_meshed_to_dense_and_large_to_sparse()
     {
         Assert.Equal(SolverKind.DistributionSweep, SolverSelector.Resolve(RadialFeeder()));
-        // Moved 2026-10 (N057, Ruling R1, Mark delegated 2026-10-04): meshed networks route sparse at every size now.
+        // Moved 2026-10 (N057): meshed networks route sparse at every size now.
         // Before: Assert.Equal(SolverKind.DenseNewton, SolverSelector.Resolve(IeeeCases.Case9())); after: SparseNewton.
         // Dense is still reached by a threshold above the bus count (the old 200-bus crossover here).
         Assert.Equal(SolverKind.SparseNewton, SolverSelector.Resolve(IeeeCases.Case9()));

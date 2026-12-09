@@ -68,7 +68,7 @@ public static class HumanScaleProjection
     {
         double genMw = f.GenerationMw;
         double demandMw = f.DemandMw;
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the frame model's own nominal (50.0, the
+        // N273 (October 2026, stream B2): the frame model's own nominal (50.0, the
         // constant, for every GB case).
         double nominalHz = f.Model.FrequencyHz;
         double freq = f.FrequencyHz > 1 ? f.FrequencyHz : nominalHz;

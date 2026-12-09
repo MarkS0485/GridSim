@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R132 remainder (October 2026 review, S5): in WAVE mode the map was sent the wave field on every new tick (229,908
+/// R132 remainder (October 2026, S5): in WAVE mode the map was sent the wave field on every new tick (229,908
 /// bytes of JSON on gb-full, byte-identical tick after tick). <see cref="NetworkMap.SameWaveField"/> decides when a
 /// field is bit-for-bit the one already on the map, so it is not sent again. These pin that it only says "same" when
 /// every number would serialise identically.

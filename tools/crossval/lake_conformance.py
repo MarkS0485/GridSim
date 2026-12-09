@@ -14,7 +14,7 @@ physically admissible - across years of real GB grid history.
 Usage:
   python lake_conformance.py [--lake <derived-dir>] [--case gb-spine] [--route presolved,estimated]
                              [--max-periods N] [--tol MVA] [--out conformance-lake.csv] [--gate]
-The lake defaults to $GDA_DATA_ROOT/Derived when GDA_DATA_ROOT is set, else to $GDA_ROOT/Derived (D06, Ruling R1,
+The lake defaults to $GDA_DATA_ROOT/Derived when GDA_DATA_ROOT is set, else to $GDA_ROOT/Derived (D06,
 and N206: both variables name the DataSources folder itself, exactly as the CLI's `gda` verb reads them, so the
 Derived directory sits directly under either). A variable that is set but is not a folder is refused naming the
 variable (exit 2), with no fall back from GDA_DATA_ROOT to GDA_ROOT; a value is never printed. R214 (October 2026):

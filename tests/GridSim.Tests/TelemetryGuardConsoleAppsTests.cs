@@ -9,7 +9,7 @@ namespace GridSim.Tests;
 /// <summary>
 /// The case editor (GridSim.SchemaEditor) and the script console (gridsim-script, GridSim.Scripting.Console) run the
 /// telemetry guard as their first statement, with the same exit code 78 as every other GridSim app, and their assemblies
-/// carry the build marker. The guard is strict everywhere (Mark's ruling of 2026-11-25), so neither app has a way round
+/// carry the build marker. The guard is strict everywhere (the decision of 2026-11-25), so neither app has a way round
 /// it.
 /// <para>The entry points are checked in their source (the guard ends the process, so it cannot be called in the test
 /// host); the markers are read from the built assemblies' metadata without loading them; and each app is started for

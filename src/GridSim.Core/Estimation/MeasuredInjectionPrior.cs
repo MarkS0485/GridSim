@@ -14,7 +14,7 @@ namespace GridSim.Core.Estimation;
 ///
 /// Model construction: every bus's net injection is read off the set's PInjMw/QInjMvar rows
 /// (several rows at one bus are redundant meters of the same injection and are combined by their inverse-variance
-/// weighted mean, bug hunt 2026-11-01 #183; unmeasured buses default to zero injection). Buses injecting more than
+/// weighted mean, defect sweep 2026-11-01 #183; unmeasured buses default to zero injection). Buses injecting more than
 /// <see cref="PvThresholdMw"/> become PV at <see cref="PvSetpointPu"/> (a generating site holds
 /// its voltage - without var support a pure-PQ conversion sags unrealistically); everything
 /// else is PQ with the measured injection as (negative) load. The slack keeps its reference
@@ -28,7 +28,7 @@ public static class MeasuredInjectionPrior
     /// <summary>Voltage setpoint for measured generating sites (grid-code operating band).</summary>
     public const double PvSetpointPu = 1.01;
 
-    // ---- Named constants (October 2026 review, WS13 R174). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R174). Values unchanged.
 
     /// <summary>Smallest reactive-capability base (MVA) given to a measured PV site: the site's Q range is
     /// +/-<see cref="QCapabilityRatio"/> x max(|P|, this), so a small site still has room to hold voltage.</summary>
@@ -57,7 +57,7 @@ public static class MeasuredInjectionPrior
     /// warm start and as the value source for voltage-schedule prior measurements.</summary>
     public static PowerFlowResult Solve(GridModel model, MeasurementSet set, IPowerFlowSolver solver)
     {
-        // Bug hunt 2026-11-01 (#183): the WLS treats EVERY PInjMw / QInjMvar row as an observation of the WHOLE bus
+        // Defect sweep 2026-11-01 (#183): the WLS treats EVERY PInjMw / QInjMvar row as an observation of the WHOLE bus
         // injection (MeasurementModel: a PInjMw row's h(x) is the bus's net injection), so two rows at one bus are two
         // redundant meters of one quantity, not two parts of it. The prior used to SUM them: two redundant 300 MW meters
         // built a 600 MW bus, so the prior-solved VmPu rows (sigma 0.02, excluded from chi-square per N078) and the warm

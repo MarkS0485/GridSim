@@ -1,6 +1,6 @@
 namespace GridSim.Core.Dynamics.Emt;
 
-/// <summary>DYN-18 (ruling 14): a travelling-wave line the EMT engine modelled as a pi branch because its travel time
+/// <summary>DYN-18 (decision 14): a travelling-wave line the EMT engine modelled as a pi branch because its travel time
 /// <paramref name="TauSeconds"/> is shorter than the step <paramref name="StepSeconds"/> (a Bergeron line needs at least one
 /// step of delay; stretching it to one step would model a longer line).</summary>
 /// <param name="Id">The line's element id.</param>

@@ -659,7 +659,7 @@ internal static partial class PlanningStudyCommand
                         Int(b.Item1.GetProperty("to"), ba + ".to"), Int(b.Item1.GetProperty("sign"), ba + ".sign"));
                 }).ToArray();
                 string itfName = Str(x.Item1.GetProperty("name"), at + ".name");
-                // GPT #1266: the name enters the request fingerprint's delimited text, so its delimiters are refused.
+                // #1266: the name enters the request fingerprint's delimited text, so its delimiters are refused.
                 if (itfName.IndexOfAny(TransferPlanningStudy.InterfaceNameDelimiters) >= 0)
                     throw new PlanningManifestException(at + ".name must not contain = < , ; a tab or a line break.");
                 return new TransferInterface(itfName, branches,

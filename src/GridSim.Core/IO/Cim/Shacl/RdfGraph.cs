@@ -88,7 +88,7 @@ public sealed class RdfGraph
     private int _blank;
 
     public int Count => _triples.Count;
-    // GPT #645: Triples and About are read-only (live) views, so a caller cannot cast them back to the lists and add a
+    // #645: Triples and About are read-only (live) views, so a caller cannot cast them back to the lists and add a
     // triple the set and the indexes do not hold.
     public IReadOnlyList<RdfTriple> Triples => _triples.AsReadOnly();
 

@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N203 / N204 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): the gb-synthetic builder marks the
+/// N203 / N204 (October 2026): the gb-synthetic builder marks the
 /// line-commutated links and sizes its radial ladder to its peak demand, and data/gb-synthetic was regenerated from it,
 /// so the built-in name and the folder are one network.
 /// </summary>

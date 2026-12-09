@@ -18,7 +18,7 @@ internal static class RecordRead
         return record.Kind == JsonSourceKind.Object ? record.FindMember(name, comparer)?.Value : null;
     }
 
-    /// <summary>A member's value as an int, when it is a whole number in range; null otherwise. Bug hunt 2026-10-29,
+    /// <summary>A member's value as an int, when it is a whole number in range; null otherwise. Defect sweep 2026-10-29,
     /// finding 35: a whole number written with a fraction part (<c>12.0</c>) counts, as it does for the v2 loader
     /// (JsonWhole) and the schema's integer. It used to read only an integral literal, so a bus written "id": 12.0 was
     /// not indexed as bus 12 (references to it were reported dangling, and it could be deleted while referenced) and a

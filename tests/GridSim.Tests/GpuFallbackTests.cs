@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R038 (October 2026 review): a GPU/ROCm sparse solver returns null when its iterative solve breaks down or
+/// R038 (October 2026): a GPU/ROCm sparse solver returns null when its iterative solve breaks down or
 /// stalls, and documents that the caller then falls back to a direct CPU factorisation - but the sparse Newton
 /// engine went straight to ILU0/BiCGSTAB and never tried the exact CPU LU. A step the device cannot solve is now
 /// retried on the CPU direct LU first.

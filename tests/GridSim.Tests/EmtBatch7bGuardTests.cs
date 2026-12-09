@@ -15,7 +15,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, EMT batch 7b (2026-12-05): the guards of GridSim.Core.Dynamics.Emt (nodal and partitioned solvers, lines,
+/// defect sweep, EMT batch 7b (2026-12-05): the guards of GridSim.Core.Dynamics.Emt (nodal and partitioned solvers, lines,
 /// converters, MMC, LCC and VSC stations, nonlinear elements, machines, the emt3 study). Each test names its tracker id.
 /// Every valid input runs exactly as before; these are malformed inputs that used to be accepted, crash with a raw runtime
 /// exception, or leave a half-built network behind, and views a caller could cast back to their backing collections.

@@ -111,7 +111,7 @@ public sealed class AcExciter
     /// <summary>
     /// The quadratic saturation through (E1, SE1) and (E2, SE2): VE*SE(VE) = B (VE - A)^2 for VE above A. From
     /// SE(E) = B (E - A)^2 / E at both points, (E1 - A) / (E2 - A) = sqrt(SE1 E1 / (SE2 E2)) = r, so
-    /// A = (E1 - r E2) / (1 - r) and B = SE2 E2 / (E2 - A)^2. Both SE 0: no saturation (A = 0, B = 0). DYN-02 (ruling 15):
+    /// A = (E1 - r E2) / (1 - r) and B = SE2 E2 / (E2 - A)^2. Both SE 0: no saturation (A = 0, B = 0). DYN-02 (decision 15):
     /// one SE 0 is the curve starting at that point, A = E1 and B = SE2 E2 / (E2 - E1)^2 (with the SE 0 point called 1).
     /// A point at or below 0, equal points, or a curve that does not rise is refused.
     /// <para>DYN-01: the two points are taken in either order. IEEE 421.5 names E1 the point at the ceiling and E2 the one
@@ -124,7 +124,7 @@ public sealed class AcExciter
     {
         static string F(double v) => v.ToString("R", CultureInfo.InvariantCulture);
         if (se1 == 0 && se2 == 0) return (0, 0);
-        // DYN-02 (ruling 15): one SE of 0 with the other above 0 (EXDC2's E1 = 0, SE1 = 0) is the curve that starts at the SE 0
+        // DYN-02 (decision 15): one SE of 0 with the other above 0 (EXDC2's E1 = 0, SE1 = 0) is the curve that starts at the SE 0
         // point: A = E there, B = SE E / (E - A)^2 at the other point, so it passes through both. The point with SE 0 must
         // lie below the other (a curve starting above its own positive point cannot pass through it). Said in the DYR
         // reader's notes (SaturationStartsAtZeroPoint).

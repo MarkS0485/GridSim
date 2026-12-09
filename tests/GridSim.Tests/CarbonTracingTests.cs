@@ -30,7 +30,7 @@ public class CarbonTracingTests
     [InlineData("nuclear", 0.0)]
     [InlineData("wind offshore", 0.0)]
     // Moved 2026-10 (END-PASS CF4 row 3, end pass; NESO "Carbon Intensity Regional Forecast Methodology", May 2024,
-    // Table 1 (direct combustion), the one per-fuel table of R145 / R146, Ruling R1 and Mark's go on the end-pass moves
+    // Table 1 (direct combustion), the one per-fuel table of R145 / R146 and on the end-pass moves
     // 2026-10-11): tracing now reads the one sourced table instead of its own unsourced set. Before -> after: coal 910 ->
     // 937, ccgt 360 -> 394 gCO2/kWh (observed: Actual 937 and 394, 1.95.273-275 runs); nuclear and wind 0 unchanged;
     // tolerance (0 dp) unchanged.
@@ -59,7 +59,7 @@ public class CarbonTracingTests
         // Sum of load CO2 == the traced generation to loads * intensity. For a single coal source that is
         // (total load MW) * 0.937 tCO2/MWh (losses are not delivered to load, so not counted).
         // Moved 2026-10 (END-PASS CF4 row 4, end pass; NESO Carbon Intensity methodology May 2024 Table 1, coal 937
-        // gCO2/kWh, R145 / R146, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): coal is the NESO figure.
+        // gCO2/kWh, R145 / R146): coal is the NESO figure.
         // Before -> after: 70 x 0.91 = 63.7 -> 70 x 0.937 = 65.59 tCO2/h (observed: Actual 65.58999999751137, 1.95.273-275
         // runs); the conservation it tests and the tolerance (1 dp) unchanged.
         double totalLoadMw = 70.0;
@@ -71,7 +71,7 @@ public class CarbonTracingTests
     public void The_fuel_classifier_orders_specific_fuels_before_generic_gas()
     {
         // Moved 2026-10 (END-PASS CF4 row 5, end pass; NESO Carbon Intensity methodology May 2024 Table 1, direct
-        // combustion, R145 / R146, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): the classifier now reads the
+        // combustion, R145 / R146): the classifier now reads the
         // one sourced table (generic gas takes the CCGT figure; interconnectors 0 under direct accounting). Before -> after:
         // Coal 0.91 -> 0.937 (observed: Actual 0.93700000000000006, 1.95.273-275 runs); "CCGT gas" 0.36 -> 0.394; OCGT 0.44
         // -> 0.651; "gas" 0.40 -> 0.394; "interconnector" 0.20 -> 0.0 (these four not reached in the failing run; the same

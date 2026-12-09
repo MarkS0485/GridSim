@@ -34,7 +34,7 @@ public static class StatusLampRules
     /// frequency.
     /// <para>Why it compares against the band edges instead of computing <c>|f - 50| &gt; 0.2</c>: in binary floating
     /// point <c>50 - 49.8</c> is 0.20000000000000284 and <c>50.2 - 50</c> is 0.20000000000000284, both GREATER than the
-    /// double 0.2, so the subtraction form fires on the edges themselves and could never express the ruling's reason
+    /// double 0.2, so the subtraction form fires on the edges themselves and could never express the decision's reason
     /// ("0.2 Hz is inside the operational limit"). Doubles near 50 are spaced about 7.1e-15 apart, so no frequency
     /// gives a difference exactly equal to the double 0.2, and the old web <c>&gt;=</c> and WPF <c>&gt;</c> forms were
     /// in fact identical. Comparing f directly with the literal edges 49.8 and 50.2 is the exact real-number meaning
@@ -48,7 +48,7 @@ public static class StatusLampRules
     }
 
     /// <summary>
-    /// N273 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the same strict rule against
+    /// N273 (October 2026, stream B2): the same strict rule against
     /// the operational band of the frame's OWN system (<paramref name="bands"/>, normally
     /// <see cref="FrequencyBands.ForNominal"/> at the model's nominal), so a 60 Hz case is not a FREQUENCY EVENT for ever.
     /// With <see cref="FrequencyBands.Gb"/> the edges are the same constants as above, so every 50 Hz verdict is
@@ -63,7 +63,7 @@ public static class StatusLampRules
     }
 
     /// <summary>
-    /// N041 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the RoCoF (Hz/s) above which the lamp
+    /// N041 (B4, October 2026): the RoCoF (Hz/s) above which the lamp
     /// reads FREQUENCY EVENT in BOTH shells: the GB loss-of-mains RoCoF protection setting, 1 Hz/s
     /// (<see cref="FrequencyLimits.RocofLimitModernHzPerS"/>). Sources: EREC G99 Issue 2 (docs/reference S124)
     /// s.10.6.7.1 Table 10.1, LoM (RoCoF) 1 Hz/s with a 0.5 s time delay; Ofgem's DC0079 decision (S109, 15 December

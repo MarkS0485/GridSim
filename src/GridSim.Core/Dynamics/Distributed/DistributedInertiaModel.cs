@@ -97,7 +97,7 @@ public sealed class DistributedInertiaModel : IInertiaModel
     }
 
     /// <summary>
-    /// Bug hunt 2026-10-29, finding 21: the placements of the delegating (forming and single-domain) paths. They have one
+    /// Defect sweep 2026-10-29, finding 21: the placements of the delegating (forming and single-domain) paths. They have one
     /// mass, so every event acts wholly on it and an event's <see cref="FrequencyEvent.AtBus"/> cannot change anything;
     /// the location used to be checked against the bus list and then dropped with nothing in the result saying so
     /// (EventPlacements was null). Each event is now recorded with the single domain taking the whole step and a rule
@@ -117,7 +117,7 @@ public sealed class DistributedInertiaModel : IInertiaModel
     }
 
     /// <summary>
-    /// R060 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): place every event on the
+    /// R060 (October 2026, stream B1): place every event on the
     /// swing-mass domains. Before R060 every event landed on the domain with the largest summed rated MVA, whatever was
     /// lost and wherever, although the code called it "the domain hosting the single largest unit"; all per-domain
     /// nadirs and RoCoFs and the per-bus RoCoF map depend on this choice.

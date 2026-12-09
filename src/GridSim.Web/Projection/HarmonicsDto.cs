@@ -52,7 +52,7 @@ public sealed record HarmonicComplianceRowDto(
 
 /// <summary>
 /// Which harmonic sources the on-demand web study injects (N151). <see cref="Synthetic"/> is the default: one synthetic
-/// six-pulse source at the largest-demand bus, with the G5 Issue 5 Table B.3 six-pulse profile since N131 (Ruling R1);
+/// six-pulse source at the largest-demand bus, with the G5 Issue 5 Table B.3 six-pulse profile since N131 ();
 /// <see cref="SyntheticIdeal"/> is the same source with the idealised 1/h spectrum the default used before. The two converter
 /// choices are the opt-in per-converter rule of Core (<see cref="ConverterHarmonicSources"/>, N036: G5 Issue 5 Table
 /// B.3 profiles, one source per converter-interfaced unit), the same as the CLI's

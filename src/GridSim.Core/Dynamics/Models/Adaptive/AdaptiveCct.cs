@@ -45,7 +45,7 @@ public static class AdaptiveCct
         while (hi - lo > toleranceSeconds)
         {
             double mid = lo + 0.5 * (hi - lo);
-            // CBH-011 (bug hunt 2026-11-28): a tolerance below the spacing of doubles at the critical time cannot be met. Once
+            // CBH-011 (defect sweep 2026-11-28): a tolerance below the spacing of doubles at the critical time cannot be met. Once
             // lo and hi are adjacent doubles the midpoint rounds to one of them, the trial repeats a known answer and the bracket
             // never shrinks; the search used to loop for ever (each trial a full simulation). It stops at the finest bracket a
             // double can hold and says so.

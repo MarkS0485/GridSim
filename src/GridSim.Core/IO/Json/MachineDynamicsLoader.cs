@@ -240,7 +240,7 @@ public sealed class MachineDynamicsSet
 }
 
 /// <summary>
-/// F23 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): reads a machine dynamic data file,
+/// F23 (October 2026, stream B3): reads a machine dynamic data file,
 /// <c>gridsim-dynamics/2</c> (<c>schemas/v2/dynamics.schema.json</c>), and turns it into the RMS study's per-machine
 /// <see cref="SubtransientInit.MachineData"/> (reactances, time constants, inertia, damping, saturation, leakage, governor)
 /// and exciters, replacing the CLI's synthetic GENROU defaults for every machine the file covers. JSON first; a PSS/E
@@ -334,7 +334,7 @@ public static class MachineDynamicsLoader
         "pss2Tw4S", "pss2T7S", "pss2Ks2", "pss2Ks3", "pss2T8S", "pss2T9S", "pss2Ks1", "pss2T1S", "pss2T2S", "pss2T3S", "pss2T4S" };
 
     /// <summary>The required parameters of each controller model (besides <c>model</c>).</summary>
-    // GPT #667: the schema lists are read-only wrappers, so a caller cannot cast one back to its (shared) array.
+    // #667: the schema lists are read-only wrappers, so a caller cannot cast one back to its (shared) array.
     public static IReadOnlyList<string> RequiredFor(string model) => Array.AsReadOnly(model switch
     {
         "SEXS" => new[] { "sexsLeadS", "sexsLagS", "sexsGain", "sexsExciterTimeS" },
@@ -502,7 +502,7 @@ public static class MachineDynamicsLoader
         {
             int unit = JsonWhole.Int(u, "unit");
             label = $"at bus {bus.ToString(CultureInfo.InvariantCulture)} unit {unit.ToString(CultureInfo.InvariantCulture)}";
-            // Bug hunt 2026-10-29, finding 43: 'unit' counts the bus's units in CASE order, out-of-service units included,
+            // Defect sweep 2026-10-29, finding 43: 'unit' counts the bus's units in CASE order, out-of-service units included,
             // as the message and the author's file (generation.json / the network file) read. It used to count the
             // in-service units only, so an out-of-service unit earlier at the same bus silently shifted the binding to
             // the next machine. The case-order unit is mapped to its in-service position, and a unit that is out of
@@ -629,7 +629,7 @@ public static class MachineDynamicsLoader
         {
             try { sat = new SubtransientMachine.SaturationCurve(sa10, sa12); }
             catch (ArgumentOutOfRangeException ex) { problems.Add($"{at}/params: saturation: {ex.Message}"); }
-            // R7-06 (ruling 15, DYN-02): said here as the DYR reader says it.
+            // R7-06 (decision 15, DYN-02): said here as the DYR reader says it.
             if (sat is not null && sa10 == 0 && sa12 > 0)
                 notes.Add("saturationS10 is 0 and saturationS12 above 0: read as the curve that starts at 1.0 pu (A = 1, B through the 1.2 point)");
         }
@@ -643,7 +643,7 @@ public static class MachineDynamicsLoader
         if (problems.Count > before) return null;
 
         if (exciterModel is not null) exciter = new ExciterData(exciterModel, exciterParams!, pss) { PssModel = pssModel };
-        // R7-06 (ruling 15, DYN-02): an exciter with exactly one saturation SE of 0 is read as the curve that starts at that
+        // R7-06 (decision 15, DYN-02): an exciter with exactly one saturation SE of 0 is read as the curve that starts at that
         // point; said here as the DYR reader says it.
         if (exciterModel is not null && SaturationStartsAtZeroPoint(exciterParams!))
             notes.Add($"exciter {exciterModel}: one saturation point has SE 0, read as the curve that starts there (A = E of that point, B through the other point)");

@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R114 (October 2026 review): the EMT engines solved every step through SparseLuFactorization.Solve, which allocates
+/// R114 (October 2026): the EMT engines solved every step through SparseLuFactorization.Solve, which allocates
 /// two fresh n-vectors, and re-derived the RCM ordering on every refactor. They now solve into reused buffers
 /// (SolveInto) and reuse the ordering while the CSR pattern is unchanged. Both must be bit-identical.
 /// </summary>

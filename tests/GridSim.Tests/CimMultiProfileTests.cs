@@ -57,7 +57,7 @@ public class CimMultiProfileTests
         Assert.Equal(2.5, line.X);
         CimLoad load = Assert.Single(net.Loads);
         Assert.Equal(("n2", 12.5, 3.2), (load.Node, load.P, load.Q));   // p/q joined from the SSH description
-        // Moved 2026-10 (Q2, authorised by Mark): the SSH fixture used to give the generating machine
+        // Moved 2026-10 (Q2): the SSH fixture used to give the generating machine
         // RotatingMachine.p = 13.0 and expect gen.P == 13.0, pinning the same R267 defect as
         // CimImporterTests.Parses_loads_and_generators_with_their_nodes. CGMES SSH uses the LOAD sign convention
         // (ENTSO-E CGMES 2.4.15, IEC 61970-600-2), so a 13 MW generating machine is written p = -13.0 and imports

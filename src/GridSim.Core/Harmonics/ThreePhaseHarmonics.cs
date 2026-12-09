@@ -81,7 +81,7 @@ public sealed record ThreePhasePenetrationResult(
 }
 
 /// <summary>
-/// N348 / N149 rest (CF4, October 2026; Ruling R1): an active-front-end converter on a three-phase feeder, as resonant
+/// N348 / N149 rest (CF4, October 2026): an active-front-end converter on a three-phase feeder, as resonant
 /// plant through its internal impedance (ENA EREC G5 Issue 5 s.3.29 p.17, docs/reference S139; the positive-sequence
 /// study's <see cref="HarmonicModelOptions.ActiveFrontEndReactancePu"/>). <paramref name="ReactancePu"/> (at the
 /// fundamental) and <paramref name="ResistancePu"/> are per-unit on the unit's own three-phase rating

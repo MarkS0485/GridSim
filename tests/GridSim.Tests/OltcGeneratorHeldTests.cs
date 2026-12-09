@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N046 (October 2026, best-judgement ruling): the steady-state solver's instantaneous OLTC loop
+/// N046 (October 2026, best-judgement decision): the steady-state solver's instantaneous OLTC loop
 ///   - HOLDS the tap of an OLTC whose controlled bus is generator-regulated (PV or slack), as the passive plant does:
 ///     no tap position can move a bus an AVR holds, and regulating it ran the tap to its limit (on gb-full 71 taps
 ///     went from 1.0 to 1.0999999999999996);

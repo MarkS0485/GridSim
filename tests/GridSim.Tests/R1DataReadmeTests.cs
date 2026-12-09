@@ -17,7 +17,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Rulings R1 (Mark delegated 2026-10-04), data READMEs: N147 / N148 / N190 (gb-full) and N191 / N192 (gb-synthetic).
+/// Decisions R1 (), data READMEs: N147 / N148 / N190 (gb-full) and N191 / N192 (gb-synthetic).
 /// Each test pins the figures the README quotes against the data, so a data change shows up here.
 /// </summary>
 public sealed class R1DataReadmeTests
@@ -61,7 +61,7 @@ public sealed class R1DataReadmeTests
     [Fact]
     public void N191_N192_gb_synthetic_readme_records_the_design_properties_and_the_folder_differences()
     {
-        // Moved 2026-10 (N203 / N204, Ruling R1 follow-up, Mark delegated 2026-10-04): the builder now marks the three
+        // Moved 2026-10 (N203 / N204): the builder now marks the three
         // line-commutated links and data/gb-synthetic was regenerated from it, so the README no longer records a
         // folder-vs-builder difference. Before -> after: README strings "The folder is NOT regenerated" and
         // "`\"converterFaultCurrentPu\": 0.0`" -> "This folder is the builder's output" and

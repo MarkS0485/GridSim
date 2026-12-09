@@ -115,7 +115,7 @@ public enum OutageKind
 }
 
 /// <summary>
-/// N124 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): who picks up the real power a
+/// N124 (October 2026, stream B3): who picks up the real power a
 /// generator or bus outage takes away, in the post-contingency steady state.
 /// <para>The reference tools offer the same three choices and default to the first: PSS/E AC contingency analysis
 /// (ACCC) has a generation dispatch mode (disabled, the swing bus takes the change; or subsystem machines by reserve,
@@ -237,7 +237,7 @@ public sealed record CorrectiveRedispatch(
 /// </summary>
 public static partial class ContingencyAnalysis
 {
-    // ---- Named constants (October 2026 review, WS13 R153). Values unchanged. The voltage band itself is the
+    // ---- Named constants (October 2026, WS13 R153). Values unchanged. The voltage band itself is the
     // ---- shared VoltageLimits.OperationalLowPu/HighPu (R136).
 
     /// <summary>Weight of a voltage excursion beyond the operational band in <see cref="StressScore"/>: score points
@@ -1552,7 +1552,7 @@ public static partial class ContingencyAnalysis
     }
 
     /// <summary>
-    /// N124 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): share an outage's net lost
+    /// N124 (October 2026, stream B3): share an outage's net lost
     /// real power <paramref name="lostMw"/> (MW; positive = generation lost, so the others must produce more) among the
     /// remaining units of <paramref name="reduced"/>, the post-outage model, before its re-solve.
     /// <para><b>Who takes part.</b> Every unit of <paramref name="reduced"/> (the in-service list) that is a synchronous
@@ -1632,7 +1632,7 @@ public static partial class ContingencyAnalysis
         var moved = new Generator[n];
         for (int i = 0; i < n; i++) moved[i] = delta[i] == 0.0 ? gens[i] : gens[i] with { Pg = gens[i].Pg + sign * delta[i] };
         string what = raise ? "lost" : "surplus";
-        // Bug hunt 2026-10-29, finding 72 (decided, documented): "left to the reference" means the reduced model's slack
+        // Defect sweep 2026-10-29, finding 72 (decided, documented): "left to the reference" means the reduced model's slack
         // bus, which after a reference-unit outage is the re-elected one (the largest remaining unit), and that is the
         // intended absorber. The note does not name it because its exact text is pinned (B3GovernorsDynamicDataTests,
         // N124); the reference is the Slack bus of the post-outage model the result is reported on.

@@ -50,7 +50,7 @@ The intended sequence is:
 
 This preserves the deterministic core while allowing probabilistic protection outcomes to be assessed at the same simulation instants. Lockstep concerns simulated time; parallel workers need not complete at the same wall-clock instant. Probabilistic execution must remain reproducible under the simulator's determinism requirements.
 
-Context: the supplied 8 November 2026 discussion raised timestamp alignment between deterministic and probabilistic results. Mark's proposed solution is to use the base-solve/fanout structure to enforce alignment by construction. The other participant's separate-clock assumption and suggested acceptance conditions are context, not additional requirements adopted here.
+Context: the supplied 8 November 2026 discussion raised timestamp alignment between deterministic and probabilistic results. The proposed solution is to use the base-solve/fanout structure to enforce alignment by construction. The other participant's separate-clock assumption and suggested acceptance conditions are context, not additional requirements adopted here.
 
 This records the requested direction. Probability models, sampling, protection actions and result presentation remain to be specified; no implementation has been made.
 

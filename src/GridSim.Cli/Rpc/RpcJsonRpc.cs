@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace GridSim.Cli;
 
 /// <summary>
-/// #443 (owner's ruling 2026-11-30): <c>gridsim rpc --protocol jsonrpc</c>, the JSON-RPC 2.0 framing of the level 2
+/// #443 (decision 2026-11-30): <c>gridsim rpc --protocol jsonrpc</c>, the JSON-RPC 2.0 framing of the level 2
 /// operations (<see cref="RpcProtocol.LabelJsonRpc"/>). Each line is one request object or one batch (an array of request
 /// objects); each answer is one line. The operations, their arguments and every rule of the endpoint (the verb allow-list,
 /// the local-address rule, the token over <c>--listen</c>, the working-folder confinement, the line bound) are exactly those of

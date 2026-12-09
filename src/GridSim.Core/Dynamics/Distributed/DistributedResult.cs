@@ -24,7 +24,7 @@ public sealed record DistributedResult(
     CouplingReport? Coupling = null);
 
 /// <summary>
-/// R060 (October 2026 review, stream B1): how one frequency event was placed on the speed domains of the distributed
+/// R060 (October 2026, stream B1): how one frequency event was placed on the speed domains of the distributed
 /// model: the fraction of the step each swing-mass domain took at the instant it happened (adding to one), and the rule
 /// that decided it, in plain English, so a report can say why the per-domain nadirs and RoCoFs look as they do.
 /// </summary>

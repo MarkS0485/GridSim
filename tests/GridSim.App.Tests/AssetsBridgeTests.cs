@@ -118,7 +118,7 @@ public sealed class AssetsBridgeTests
             Assert.True(page.AssetVisible);
 
             // Test retargeted 2026-10-20 (UI programme ASSETS 5-view/S6): this pinned quirk S6 as is (the same substation
-            // reached by the tree asked nothing and kept the card hidden). Mark's decision 4 (ASSETS plan section 8) fixes
+            // reached by the tree asked nothing and kept the card hidden). decision 4 (ASSETS plan section 8) fixes
             // S6: every route to a substation page in bridge mode asks for and fills the card. The assertions are kept in
             // kind and made stronger: the tree route is still a new page (asserted as before), and where the old test
             // asserted that no query was sent and the card stayed hidden, it now asserts exactly ONE more query, the same

@@ -113,7 +113,7 @@ public class V1SchemaTests
                 Assert.True(prop.TryGetProperty("description", out _), $"{where}: no description (the editor's help line)");
                 Type t = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
 
-                // Moved 2026-10 (N101, authorised by Mark's 2026-10-02 best-judgement ruling and the coordinator's approval
+                // Moved 2026-10 (N101 2026-10-02 best-judgement decision and the coordinator's approval
                 // of the N101 rule): the three generator limits the loader reads through InfinityTolerantDoubleConverter
                 // (qMinMvar, qMaxMvar, pMaxMw: MATPOWER's unlimited Inf / -Inf, written by convert since F24) used to be
                 // pinned to "type": "number", which encoded the defect itself: the schema refused a case the loader

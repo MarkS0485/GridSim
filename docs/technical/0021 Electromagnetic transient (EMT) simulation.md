@@ -872,7 +872,7 @@ without it.
 ## Limits
 
 - The `t = 0` sample shows the de-energised `t = 0-` state, not the `t = 0+` rest state; showing the rest state would move
-  the trajectory digests pinned in `EmtUntappedBitIdentityTests` (N032, open for Mark).
+  the trajectory digests pinned in `EmtUntappedBitIdentityTests` (N032, open).
 - The three-phase engine has no builder from a `GridModel` and no CLI verb; it is reachable from code only.
 - `ThreePhaseSource.FreqHz` defaults to 50 Hz regardless of the engine's `frequencyHz` (R138).
 - Phase-shifting transformers are refused: a real-valued single-phase network has no element for a complex ratio.

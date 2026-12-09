@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N208 (Ruling R1 follow-up, 2026-10-04: "a chi-square test that did not run reports null, never a pass"). After N078
+/// N208 (2026-10-04: "a chi-square test that did not run reports null, never a pass"). After N078
 /// a gb-spine estimate can keep no redundancy (dof 0): the chi-square test does not run (threshold NaN), but the
 /// estimate export still said <c>chiSquarePassed: true</c> (the estimator's legacy flag is vacuously true then) and the
 /// GDA builder stored that as a pass. Now the export writes <c>chiSquarePassed</c> as true / false only when the test

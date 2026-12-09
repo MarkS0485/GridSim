@@ -49,7 +49,7 @@ internal static class NewtonShell
 
     /// <summary>
     /// THE canonical Newton step, shared by the dense and sparse engines so they are bit-identical
-    /// (Mark's ruling 2, October 2026). Solves <c>J dx = f</c> with the CPU direct sparse LU (minimum-degree
+    /// (the decision 2, October 2026). Solves <c>J dx = f</c> with the CPU direct sparse LU (minimum-degree
     /// column order, partial pivoting); if that reports the Jacobian singular, retries with
     /// ILU(0)-preconditioned BiCGSTAB. Returns <c>false</c> - stop, report non-convergence - when neither
     /// produces a step or the step is not finite: a NaN/Inf step must never be applied.

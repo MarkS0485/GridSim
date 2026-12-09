@@ -21,7 +21,7 @@ public class EditorUiTests
     [Fact]
     public void The_root_screen_shows_title_breadcrumb_sections_and_key_bar()
     {
-        // Test input changed 2026-10-24 (agreed by Mark): the display name was "data/uk" (7 characters), which made the
+        // Test input changed 2026-10-24: the display name was "data/uk" (7 characters), which made the
         // 80-column title exactly 80 wide once the version became "2.0.NNN" (7 characters, one fewer than "1.95.NNN"),
         // so the tier fitted and the rule below was no longer exercised. With a 10-character display name the title
         // with the tier is wider than 80 and without it fits, for any version string of 5 to 10 characters.
@@ -73,7 +73,7 @@ public class EditorUiTests
         // The plan's key-sequence: uk > Generation > hydro > station > unit > capacityMva, F10, file token checked.
         using var copy = new TempCopy(CaseDir("uk"));
         byte[] before = File.ReadAllBytes(Path.Combine(copy.Dir, "generation.json"));
-        // Test input changed 2026-10-24 (agreed by Mark): the display name was "uk-copy" (7 characters), which let the
+        // Test input changed 2026-10-24: the display name was "uk-copy" (7 characters), which let the
         // full modified-file flag fit in exactly 80 columns once the version became "2.0.NNN", so the count form below
         // was no longer exercised. A 10-character name keeps it exercised for any version string of 5 to 10 characters.
         EditorDriver d = Open(copy.Dir, "uk-working");
@@ -287,9 +287,9 @@ public class EditorUiTests
     }
 
     /// <summary>
-    /// B183 (Mark, 2026-11-29: "we don't require one for a case editor"). This test used to be
+    /// B183 (2026-11-29: "we don't require one for a case editor"). This test used to be
     /// A_case_the_licence_refuses_exits_2 (a 20-bus user case under a 10-bus licence exited 2 with the gate's message).
-    /// The owner's ruling changed the behaviour it pinned: the editor needs no licence, so the same case under the same
+    /// The decision changed the behaviour it pinned: the editor needs no licence, so the same case under the same
     /// licence now opens and its check passes (exit 0), with nothing on standard error. The licence is still enforced
     /// where GridSim runs a case; the editor's warning over 1,500 buses is in B183EditorLicenceWarningTests.
     /// </summary>

@@ -59,7 +59,7 @@ public class ProtectionVoltageTests
     {
         // With the default context (LocalVoltagePu 1.0), a UV stage set below nominal never operates -
         // codifying that voltage protections need the network feed, they are not silently mis-firing.
-        // Moved 2026-10 (B4 R137, Ruling R1: Mark delegated EE calls 2026-10-04; source EREC G99 Issue 2 s.10.6.7.1 Table
+        // Moved 2026-10 (B4 R137; source EREC G99 Issue 2 s.10.6.7.1 Table
         // 10.1): the dwell must be authored. Before: no uvTripDwellS (read as 0 s). After: uvTripDwellS = 0.0, the same.
         var c = new ProtectionController(ProtClass("uv", (AssetParams.UvTripPu, 0.9), (AssetParams.UvTripDwellS, 0.0)), 1, 300);
         for (int i = 0; i < 100; i++)

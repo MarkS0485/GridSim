@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// CF6 (N356, ruled by main under Ruling R1): <see cref="EstimationMethod.Lav"/> is the exact least-absolute-values
+/// CF6 (N356): <see cref="EstimationMethod.Lav"/> is the exact least-absolute-values
 /// estimate (CF5's linear-programming form), <see cref="EstimationMethod.LavLp"/> is an alias of it with identical
 /// results, and the old IRLS form is <see cref="EstimationMethod.LavIrls"/>, unchanged and marked approximate. A LAV
 /// estimate reports its own objective, sum |r| / sigma (<see cref="EstimationResult.LavObjective"/>), and its chi-square
@@ -189,7 +189,7 @@ public class Cf6LavExactTests
         Assert.Equal(8, (int)EstimationMethod.LavIrls);
     }
 
-    // ------------------------------------------------------------------ export and audit (main's ruling on CF6-F1)
+    // ------------------------------------------------------------------ export and audit (the decision on CF6-F1)
 
     private static readonly SolveExportMeta ExportMeta = new("case14", "cpu", "c", "2026-10-11T00:00:00Z", 1.0, "test");
 

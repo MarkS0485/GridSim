@@ -66,7 +66,7 @@ public class PresolvedReplayTests : IDisposable
     {
         PresolvedReplay replay = PresolvedReplay.Load(_dir);
         SimFrame midway = replay.Frames[1]; // tick 50 - not in the CSV
-        // Moved 2026-10 (D2 N017, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003, Example
+        // Moved 2026-10 (D2 N017; source: Anderson and Fouad 2003, Example
         // 2.6, see IeeeCases.Wscc9NominalFrequencyHz): a frame with no CSV row shows the model's nominal frequency, and the
         // case9 export now carries the WSCC system's 60 Hz. Before: 50.0. After: 60.0 (the same expression,
         // snap.Model.FrequencyHz, PresolvedReplay.cs:93).

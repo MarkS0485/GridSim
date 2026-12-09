@@ -117,7 +117,7 @@ public class LicensingTests
         var expired = new Entitlement("u@x.com", "X", LicenceTier.Academic, 5000, Today.AddDays(-10), Today.AddDays(-1), "e");
         var live = expired with { Expires = Today.AddDays(365) };
 
-        // Moved 2026-10 (Q7 / R274, authorised by Mark: "always default back to a free tier"). This line asserted
+        // Moved 2026-10 (Q7 / R274: "always default back to a free tier"). This line asserted
         // that an expired Academic key DENIES a 100-bus model, which left a lapsed customer worse off than an
         // unlicensed user (the free Personal tier allows 1,500 buses and never expires). An expired key now falls
         // back to the free tier: 100 buses is allowed, and a model over the free cap is still denied, naming the expiry.

@@ -138,8 +138,7 @@ public sealed record PowerFlowOptions
     /// <c>Bus.VmaxPu</c>) where it has them, instead of the one operational band. A STUDY setting, read by the
     /// contingency screen's voltage check (<c>ContingencyAnalysis</c>); the Newton engines never read it, so it changes
     /// no solved number. The Core default stays OFF, so a Core caller's options mean what they always meant. The CLI
-    /// contingency verbs (nminus1, nminus2, n-1-1) turn it ON by default since N092 (Ruling R1, Mark delegated
-    /// 2026-10-04: PSS/E, PowerWorld and MATPOWER judge buses against the per-bus limits in the data) and OFF with
+    /// contingency verbs (nminus1, nminus2, n-1-1) turn it ON by default since N092 (PSS/E, PowerWorld and MATPOWER judge buses against the per-bus limits in the data) and OFF with
     /// <c>--global-vlimits</c>; <c>--bus-vlimits</c> is kept as a no-op alias.
     /// </summary>
     public bool PerBusVoltageLimits { get; init; } = false;

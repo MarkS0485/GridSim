@@ -108,7 +108,7 @@ public sealed class SolverBackend
             : null;
 
     /// <summary>
-    /// The dense / sparse threshold this backend routes by (N057, Ruling R1, Mark delegated 2026-10-04). On the CPU it is
+    /// The dense / sparse threshold this backend routes by (N057). On the CPU it is
     /// the shared power-flow rule, <see cref="SolverSelector.DefaultSparseThreshold"/> (0 since N057: every Newton solve is
     /// sparse; the CPU engines are bit-identical, so only speed and memory change). On a GPU device the dense engine is
     /// the device's dense LU, which is outside the CPU bit-identity contract and was not re-benched, so the GPU routing

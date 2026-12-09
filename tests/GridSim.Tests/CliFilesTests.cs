@@ -192,7 +192,7 @@ public sealed class CliFilesTests : IDisposable
         Assert.Equal("x", File.ReadAllText(bundled));
     }
 
-    // #521 (GPT bug hunt P1): a comma is a legal file-name character, so a literal input such as "case,copy.m" must stay one
+    // #521 (defect sweep P1): a comma is a legal file-name character, so a literal input such as "case,copy.m" must stay one
     // input; it used to be split as a --cases list into two missing pieces, and --out could then name and overwrite it.
     [Fact]
     public void P1_521_an_input_whose_name_holds_a_comma_is_still_an_input()
@@ -208,7 +208,7 @@ public sealed class CliFilesTests : IDisposable
         Assert.Throws<OutputRefusedException>(() => CliFiles.Output(c, "result file"));
     }
 
-    // #520 (GPT bug hunt P1): a v2 case manifest's network and asset files are read by the run, so they are inputs too.
+    // #520 (defect sweep P1): a v2 case manifest's network and asset files are read by the run, so they are inputs too.
     [Fact]
     public void P1_520_the_files_a_v2_manifest_lists_are_inputs()
     {
@@ -227,10 +227,10 @@ public sealed class CliFilesTests : IDisposable
         Assert.Null(CliFiles.WhyRefused(Path.Combine(_dir, "x.json")));
     }
 
-    // #1365 / #1372 (GPT bug hunt): a verb that reads a path the start-up classification could not see declares it; an
+    // #1365 / #1372 (defect sweep): a verb that reads a path the start-up classification could not see declares it; an
     // existing file becomes an input, an existing folder a protected folder, a name that is not on disk changes nothing.
     [Fact]
-    public void Gpt_1365_1372_a_declared_input_file_or_folder_is_never_written()
+    public void Fix_1365_1372_a_declared_input_file_or_folder_is_never_written()
     {
         string m = Touch("modal-case.m");
         string bindings = Touch(Path.Combine("models", "machines.json"), "{}");
@@ -252,10 +252,10 @@ public sealed class CliFilesTests : IDisposable
         Assert.Null(CliFiles.WhyRefused(fresh));
     }
 
-    // #1370 (GPT bug hunt): bare --enableExport is a switch (its path is given only as --enableExport=<path>), so the case
+    // #1370 (defect sweep): bare --enableExport is a switch (its path is given only as --enableExport=<path>), so the case
     // folder after it is classified as a case folder, not as the switch's output value.
     [Fact]
-    public void Gpt_1370_a_case_folder_after_bare_enableExport_stays_protected()
+    public void Fix_1370_a_case_folder_after_bare_enableExport_stays_protected()
     {
         string sys = Touch(Path.Combine("case.json", "system.json"), "{}");
         string folder = Path.Combine(_dir, "case.json");

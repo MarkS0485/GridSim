@@ -98,7 +98,7 @@ public sealed class ScadaService
                 case Kind.SystemFreq:
                     value = f.FrequencyHz;
                     // Normal band 49.9-50.1 (shared ScadaThresholds P2; R139 / R149: FrequencyLimits.NormalBand*, not the
-                    // +/-0.2 Hz operational band), not the wider statutory band. N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04):
+                    // +/-0.2 Hz operational band), not the wider statutory band. N273 (October 2026, stream B2):
                     // the band about the frame's own nominal (the constants themselves at 50 Hz).
                     alarm = ScadaThresholds.IsFrequencyAlarm(f.FrequencyHz, f.Model.FrequencyHz);
                     invalid = !double.IsFinite(f.FrequencyHz);

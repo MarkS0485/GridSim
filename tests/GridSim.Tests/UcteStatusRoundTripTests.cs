@@ -220,7 +220,7 @@ public class UcteStatusRoundTripTests
     [Fact]
     public void Without_a_source_read_a_negative_impedance_branch_is_written_as_an_equivalent_element_and_reads_back()
     {
-        // Coordinator ruling: with no source, a branch with a negative R or X is written with status 1 (9 out of
+        // Coordinator decision: with no source, a branch with a negative R or X is written with status 1 (9 out of
         // service), since UCTE-DEF lets only an equivalent element carry a negative impedance; the notes name it. Written
         // as 0 it would be refused on read-back ("R and X of a real element must not be negative").
         // Branches as read: L1, L3 (negative), the coupler L5 (a plain line without the source), L7, T1, T3 (negative).

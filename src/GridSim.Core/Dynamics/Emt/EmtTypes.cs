@@ -65,7 +65,7 @@ public sealed record EmtOptions
 }
 
 /// <summary>
-/// Named numerical constants of the single-phase and three-phase EMT engines (October 2026 review, WS13: R160,
+/// Named numerical constants of the single-phase and three-phase EMT engines (October 2026, WS13: R160,
 /// R161). Each one replaced a bare literal of exactly the same value, so no trajectory moves.
 /// </summary>
 public static class EmtConstants

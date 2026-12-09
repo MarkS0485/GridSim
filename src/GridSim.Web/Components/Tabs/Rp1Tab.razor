@@ -2,7 +2,7 @@
 
 @if (!AppliesHere)
 {
-    @* N301 (LF3, Ruling R1): RP1 is a NESO GB 50 Hz product page; on a case at another nominal it is hidden with the
+    @* N301 (LF3): RP1 is a NESO GB 50 Hz product page; on a case at another nominal it is hidden with the
        shared one-line reason (FrequencyRiskPresenter), not re-based. The projection still computes every figure. *@
     <div class="stub">@GridSim.Core.Presentation.FrequencyRiskPresenter.Rp1NotApplicableReason(NominalHz)</div>
 }
@@ -156,7 +156,7 @@ else
 @code {
     [Parameter] public FrameEnvelope? Frame { get; set; }
 
-    /// <summary>N301 (LF3, Ruling R1): the case's nominal frequency (SimSession.NominalHz). The page shows only when
+    /// <summary>N301 (LF3): the case's nominal frequency (SimSession.NominalHz). The page shows only when
     /// <see cref="GridSim.Core.Presentation.FrequencyRiskPresenter.Rp1AppliesAt"/> says it applies (exactly 50 Hz);
     /// the default is the GB nominal, so a caller that does not pass it sees the page as before.</summary>
     [Parameter] public double NominalHz { get; set; } = GridSim.Core.Dynamics.FrequencyLimits.NominalHz;

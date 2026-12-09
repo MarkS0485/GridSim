@@ -57,7 +57,7 @@ public class ConstrainedKktEquilibrationTests
 
     // Before N044 every one of these was Unobservable at iteration 0.
     [Theory]
-    // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the four J values
+    // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the four J values
     // below moved because the truth power flow, the Box-Muller noise (log, cos) and the measurement functions now use
     // GridSim's deterministic fdlibm sin / cos / atan2 / log instead of the Windows C runtime. Before -> after:
     // 57/0 8.866349637239787E-20 -> 8.882245439379705E-20; 57/1 388.9259565332666 -> 388.92595653326845;
@@ -93,7 +93,7 @@ public class ConstrainedKktEquilibrationTests
     }
 
     [Theory]
-    // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the case57 and
+    // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the case57 and
     // case118 J values moved because the truth power flow, the Box-Muller noise (log, cos) and the measurement functions now
     // use GridSim's deterministic fdlibm routines instead of the Windows C runtime (case14 did not move). The case57 noisy J
     // is the value N175 saw differ on Linux (407.14427112449448 there). Before -> after: 57/0 1.7150735191148933E-23 ->

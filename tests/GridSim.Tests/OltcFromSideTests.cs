@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R013 (October 2026 review): the OLTC outer loop used to assume the controlled bus is always the To
+/// R013 (October 2026): the OLTC outer loop used to assume the controlled bus is always the To
 /// (untapped) end of the transformer branch, where lowering the tap raises the bus. The Branch tap sits on
 /// the From end (V_to ~ V_from / a), so for an OLTC regulating its From bus the rule is reversed
 /// (V_from ~ a * V_to): raising the tap raises the bus. With the old rule such an OLTC stepped the wrong way

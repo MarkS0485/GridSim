@@ -61,7 +61,7 @@ public class GbReferenceCrossCheckTests
         GridModel m = Gb29();
         PowerFlowResult r = new NewtonRaphsonPowerFlow().Solve(m, PfOptions);
         Assert.True(r.Converged);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: generation 58231.686081460124 -> 58231.68608146015; side-cut
         // flows 2039.86113179131, 5747.547961074001, 6490.237991534751, 12464.200294955155 -> 2039.86113179131, 5747.54796107399,
         // 6490.237991534737, 12464.200294955164.
@@ -81,7 +81,7 @@ public class GbReferenceCrossCheckTests
         S10TestSupport.AssertBitIdentical("gb-reduced-29 dslack dense vs sparse", r, sparse.Solve(m, PfOptions));
         Assert.True(r.Converged);
         Assert.Equal(7, dense.LastPasses);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: imbalance -18316.54732822068 -> -18316.547328220688; loss
         // 369.73260441774084 -> 369.7326044177099; generation 56695.592604417754 -> 56695.59260441771; max loading 66.36695254816127
         // -> 66.36695254816104; side-cut flows 1140.7169505839834, 3003.932414253936, 2988.1789189807632, 4745.373223631851 ->
@@ -108,7 +108,7 @@ public class GbReferenceCrossCheckTests
             new DistributedSlackPowerFlow(new SparseNewtonRaphsonPowerFlow(), ParticipationRule.Pmax).Solve(m, PfOptions));
         Assert.True(r.Converged);
         Assert.Equal(8, dense.LastPasses);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: loss 341.41531248968545 -> 341.4153124897141; generation
         // 56667.275312489684 -> 56667.27531248971; max loading 90.20653128976625 -> 90.20653128976627; boundary flows
         // 1147.338345604764, 3013.3707364550805, 3009.5283892811663, 4785.358216398061 -> 1147.3383456047648, 3013.3707364550364,
@@ -134,7 +134,7 @@ public class GbReferenceCrossCheckTests
         GridModel m = MatpowerUnitNormalizer.Normalize(MatpowerParser.ParseFile(Path.Combine(Data, GbReferenceModels.Gb2224RelativePath)));
         PowerFlowResult r = new SparseNewtonRaphsonPowerFlow().Solve(m, PfOptions);
         Assert.True(r.Converged);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: generation 61302.46991104913 -> 61302.46991104905; loss
         // 1224.9099110491472 -> 1224.9099110490408.
         Assert.Equal(61302.469911049426, SolvedGeneration(m, r));
@@ -151,7 +151,7 @@ public class GbReferenceCrossCheckTests
         PowerFlowResult rf = ContingencyAnalysis.CreateStudySolver(full).Solve(full, ContingencyAnalysis.StudyOptions);
         Assert.True(rf.Converged);
         Assert.Equal(53284.997572214575, full.Buses.Sum(b => b.Pd));
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: generation 53808.126425048205 -> 53808.12642504887; loss
         // 523.1288528336736 -> 523.1288528342689; boundary flows 1670.7787461364737, 3779.626723418185, 3340.5799117624283,
         // 8535.77075152331, -2534.8000886880695 -> 1670.778746136451, 3779.6267234181432, 3340.5799117624165, 8535.77075152322,

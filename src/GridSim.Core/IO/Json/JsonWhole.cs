@@ -19,7 +19,7 @@ internal static class JsonWhole
         if (value.ValueKind == JsonValueKind.Number)
         {
             if (value.TryGetInt32(out int i)) return i;
-            // GPT #693: judge the exact decimal value first, so a fraction or an out-of-range value that rounds onto a whole
+            // #693: judge the exact decimal value first, so a fraction or an out-of-range value that rounds onto a whole
             // double (2147483647.0000001 is the double of int.MaxValue) is refused, not narrowed. The double test stays only
             // for a number decimal cannot hold.
             if (value.TryGetDecimal(out decimal m))

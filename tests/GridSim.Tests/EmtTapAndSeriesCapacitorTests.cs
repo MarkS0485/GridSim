@@ -13,7 +13,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R078 (October 2026 review): the EMT build used to drop every transformer tap and phase shift and turned a
+/// R078 (October 2026): the EMT build used to drop every transformer tap and phase shift and turned a
 /// negative series reactance (series compensation) into a plain resistor without a word. It now models the tap
 /// as an ideal From-side transformer and X &lt; 0 as a series R-C arm, and refuses by name what it cannot model.
 /// These tests validate the new elements against INDEPENDENT oracles (closed-form circuit responses, the phasor

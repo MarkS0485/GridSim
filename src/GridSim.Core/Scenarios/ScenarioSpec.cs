@@ -113,7 +113,7 @@ public sealed record ScenarioSpec(
 /// </summary>
 public static class ScenarioCorners
 {
-    // ---- Corner multipliers (October 2026 review, WS13 R194). Values unchanged. Provenance: engineering
+    // ---- Corner multipliers (October 2026, WS13 R194). Values unchanged. Provenance: engineering
     // ---- brackets chosen when the corners were introduced, NOT fitted to recorded events; they are deliberately
     // ---- asymmetric (the pessimistic corner pulls harder than the optimistic one pushes) because a slow or weak
     // ---- response is the outcome a security study must not under-state. The H0 export references these names

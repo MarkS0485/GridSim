@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R090 (October 2026 review): GeneralEigen's biorthonormality guard only threw when |psi^H phi| was ALSO tiny, so a
+/// R090 (October 2026): GeneralEigen's biorthonormality guard only threw when |psi^H phi| was ALSO tiny, so a
 /// badly converged pair (psi^H phi = 0.5) passed silently and the tolerance parameter had almost no effect; and the
 /// documented left-vector inverse iteration on A^T was dead code. The guard now fails on |psi^H phi - 1| above the
 /// tolerance, and every pair Decompose returns is biorthonormal to that bound.

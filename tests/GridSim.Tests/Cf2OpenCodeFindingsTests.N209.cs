@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N209 / N210 (CF2, October 2026; Ruling R1): the gb-synthetic ratings stay as built and the two limitations are
+/// N209 / N210 (CF2, October 2026): the gb-synthetic ratings stay as built and the two limitations are
 /// documented with their reasons in data/gb-synthetic/README.md. N210: MID / LDN have one 1,000 MVA supergrid
 /// transformer each, overloaded whatever the dispatch (a topology property, N191). N209: YRK G8P4 132/33 and MID G2P1S3
 /// 33/11 are single units sized to peak demand, pushed just past their rating by the AC-OPF's loss-inflated final pass.
@@ -33,7 +33,7 @@ public sealed partial class Cf2OpenCodeFindingsTests
         string readme = File.ReadAllText(Path.Combine(dir, "README.md"));
         Assert.Contains("**Two supergrid transformers are overloaded whatever the dispatch (N210).**", readme, StringComparison.Ordinal);
         Assert.Contains("**Two radial transformers sit just past one unit at the AC-OPF's final pass (N209).**", readme, StringComparison.Ordinal);
-        Assert.Equal(2, CountOrdinal(readme, "**Decided (Ruling R1, October 2026): kept, documented.**"));
+        Assert.Equal(2, CountOrdinal(readme, "**Decided (October 2026): kept, documented.**"));
     }
 
     private static int CountOrdinal(string text, string what)

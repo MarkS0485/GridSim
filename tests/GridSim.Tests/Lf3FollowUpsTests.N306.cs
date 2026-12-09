@@ -137,7 +137,7 @@ public sealed partial class Lf3FollowUpsTests
         Assert.True(r.Converged, solver.LastNote);
         CimSwitchFlow f = Assert.Single(bridged.SwitchFlows(r));
         Assert.NotNull(f.PMw);
-        // Moved 2026-10 (C5, final batch; LF3 N306, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (C5, final batch; LF3 N306): the
         // test's own expectation. Side A (node n2a) holds only L1's end and no machine with a solved Q, so Kirchhoff's
         // current law at n2a fixes the switch's Q; it is undetermined only when solved-Q machines sit on BOTH sides.
         // N306 works: the controlled solve moves the Q basis from side B (G2's bus, now solved) to side A. Probed on

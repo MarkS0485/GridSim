@@ -271,7 +271,7 @@ public static class SparseBoundedSimplex
         {
             var v = new double[m];
             for (int q = 0; q < colRows[j].Count; q++) v[colRows[j][q]] = colVals[j][q];
-            // CBH-009 (bug hunt 2026-11-28): with no rows (a bounds-only LP, which the validator accepts) the basis is
+            // CBH-009 (defect sweep 2026-11-28): with no rows (a bounds-only LP, which the validator accepts) the basis is
             // empty, Refactor leaves no factors, and B^-1 a_j is the empty vector; the solve used to dereference the
             // missing factors (NullReferenceException) as soon as a column could improve.
             if (m == 0) return v;

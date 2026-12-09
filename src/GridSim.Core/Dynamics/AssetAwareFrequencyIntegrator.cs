@@ -16,7 +16,7 @@ namespace GridSim.Core.Dynamics;
 /// are the one swing kernel's, <see cref="SwingResponders"/>, the same copy every engine of the family uses. Before
 /// R080 this integrator ignored the recorded services and the pre-event frequency and floored the demand at 1 MW.</para>
 ///
-/// <para>R044 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): optional SECONDARY RESTORATION of
+/// <para>R044 (October 2026, stream B2): optional SECONDARY RESTORATION of
 /// the standing change the fleet imposes (the cumulative infeed its trips removed, net of the demand its protection
 /// devices hold shed), see the constructor's <c>secondaryRestorationTauS</c>. The live loop turns it on with the same
 /// 300 s time constant it applies to manual trips; the default (none) leaves every other caller, and the batch twin,
@@ -124,7 +124,7 @@ public sealed class AssetAwareFrequencyIntegrator : IFrequencyIntegrator
         SwingKernel.RequireLiveStep(dtSeconds, eventMw, nameof(AssetAwareFrequencyIntegrator));
         int nSub = SwingKernel.LiveSubStepCount(dtSeconds, _resp.Forming, _f0, _eForming);
         double h = dtSeconds / nSub;
-        // Bug hunt 2026-10-29, finding 18: the batch twin's explicit-Euler damping bound, at this call's sub-step.
+        // Defect sweep 2026-10-29, finding 18: the batch twin's explicit-Euler damping bound, at this call's sub-step.
         SwingKernel.RequireLiveDampingStable(h, _f0, _resp.DampingMwPerHz, _e, _resp.Forming, nameof(AssetAwareFrequencyIntegrator));
         double f = FrequencyHz;
         // R044: the exact first-order-lag gain over one sub-step, 1 - exp(-h / tau) (as -expm1 for accuracy at small

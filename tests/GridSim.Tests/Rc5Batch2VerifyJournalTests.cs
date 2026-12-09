@@ -55,7 +55,7 @@ public sealed class Rc5Batch2VerifyJournalTests : IDisposable
         // bytes). SEC-27 (2.1.156): a job that names --model-plugins is never re-run at all (a re-run never loads code), so
         // it is CANNOT-REPLAY by the replay policy before any input or store object is looked at, and no re-run starts. (The
         // pin used to read "plug-in assembly missing", the label rule's refusal, which ran because plug-in jobs were
-        // re-runnable; ruling 4 of the 2026-11-25 bug hunt makes them never re-runnable, so that reason is no longer reached.)
+        // re-runnable; decision 4 of the 2026-11-25 defect sweep makes them never re-runnable, so that reason is no longer reached.)
         File.Delete(dll);
         string report = P("tampered.json");
         CliProcess.Result r = Validate(_dir, journal, "--json", report);

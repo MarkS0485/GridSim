@@ -6,7 +6,7 @@ namespace GridSim.Tests;
 /// <summary>
 /// Anti-drift pins (October 2026 docs-programme finding: no test asserted these). Each constant shapes the PATH a
 /// solver takes and so, for any case that touches it, the bits of the answer. Changing one is a numerics change that
-/// needs re-validation and Mark's agreement, not a tidy-up; these tests make such a change impossible to miss.
+/// needs re-validation and agreement, not a tidy-up; these tests make such a change impossible to miss.
 /// The values are pinned exactly (IEEE-754 bit patterns), as the documentation quotes them.
 /// </summary>
 public class PowerFlowStepConstantsPinTests

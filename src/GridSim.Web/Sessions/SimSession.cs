@@ -246,7 +246,7 @@ public sealed class SimSession : IAsyncDisposable
         SessionId = sessionId;
         Source = source;
         Topology = topology;
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the nominal the displays grade
+        // N273 (October 2026, stream B2): the nominal the displays grade
         // against is the case's own: a live session's LiveSim runs at the model's nominal; a replay plays its model's; a
         // bridge feed is the GB lake (50 Hz). Every GB session gets FrequencyBands.Gb, so its displays are unchanged.
         NominalHz = live?.NominalHz ?? replay?.LayoutModel.FrequencyHz ?? GridSim.Core.Dynamics.FrequencyLimits.NominalHz;
@@ -328,10 +328,10 @@ public sealed class SimSession : IAsyncDisposable
         };
     }
 
-    /// <summary>N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the nominal frequency (Hz) of this session's case.</summary>
+    /// <summary>N273 (October 2026, stream B2): the nominal frequency (Hz) of this session's case.</summary>
     public double NominalHz { get; }
 
-    /// <summary>N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the GB frequency bands about <see cref="NominalHz"/> the header lamp and sparkline use.</summary>
+    /// <summary>N273 (October 2026, stream B2): the GB frequency bands about <see cref="NominalHz"/> the header lamp and sparkline use.</summary>
     public GridSim.Core.Dynamics.FrequencyBands Bands { get; }
 
     /// <summary>N063: the engine requested when this session was created (<see cref="SolverKind.Auto"/> for replay and

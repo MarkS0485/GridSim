@@ -64,7 +64,7 @@ public sealed class N179N180ModalExportAndMessagesTests
     // Proof: the COI rate a grid-forming df/dt term reads is f0/M_T sum_i M_i omega_i', and the speed rows carry
     // + sum_inv p / (Base M_T), so the rate row must hold f0 / (M_T Base) on each inverter power state. It held 0. In the
     // minimal case (one machine H = 5, D = 0, one GFM with tau = 0.05 and synthetic inertia x Base M_T / f0, x = 1) the
-    // actuator pole is -(1 + x) / tau = -40, where the old row gave -20 (CoreReviewFix3Tests); the independent reference is
+    // actuator pole is -(1 + x) / tau = -40, where the old row gave -20 (CoreFix3Tests); the independent reference is
     // the review's central finite difference of the COI RoCoF through the A rows, column 0.03125 = f0 / (M_T Base) against
     // the code's 0. With the row corrected, gb-synthetic has no right-half-plane eigenvalue: the two were an artefact of
     // the missing term. The case is still genuinely defective after the fix: the eigenvalue near -10 is repeated with
@@ -125,7 +125,7 @@ public sealed class N179N180ModalExportAndMessagesTests
         Assert.True(r.ExitCode == 2, r.ToString());
         Assert.Contains("has no synchronous machine with an inertia constant (H > 0)", r.StdErr, StringComparison.Ordinal);
         Assert.Contains("a MATPOWER file has no inertia (or frequency) fields", r.StdErr, StringComparison.Ordinal);
-        // Moved 2026-10 (B1 N275 / D2 O6, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 notes O6, modal
+        // Moved 2026-10 (B1 N275 / D2 O6; source: D2 notes O6, modal
         // frequencies scale with sqrt(f0)): the note no longer calls the 50 Hz assumption "harmless" (it is harmless only
         // for this exit). Before: "separate and harmless 50 Hz assumption". After: it is "a separate 50 Hz assumption and
         // not the reason for this exit" and names --frequency-hz. The pin's purpose (the message says the frequency note is

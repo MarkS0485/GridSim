@@ -13,7 +13,7 @@ namespace GridSim.Ui.Assets.Editing;
 // UI programme Phase 4.1: the ASSETS tab in AUTHOR mode (ASSETS plan section 3.5, "Author: no live values (no frame;
 // nothing stale is shown as live, fail loud). OVERVIEW is replaced by the record summary; PROPERTIES is editable;
 // Check = SaveGate.Run(CheckOnly:true); Save = SaveGate -> CaseCommitter; bundled cases are Save As only."). The same
-// split layout as Run mode (Mark: "Really really like it": extended, not replaced): a tree on the left, sub-tabs over
+// split layout as Run mode (extended, not replaced): a tree on the left, sub-tabs over
 // the page on the right. Here the tree is the CASE FILE's records (the authoring session's collections), not the solved
 // model: Author mode reads no frame at all, so nothing on these pages can be a live value (plan Q5, answer (a)).
 //   - Home: OVERVIEW is the case summary (counts per role, the files and which are dirty, the last Check); CHECK lists

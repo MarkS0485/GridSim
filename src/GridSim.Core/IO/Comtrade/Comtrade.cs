@@ -195,7 +195,7 @@ public static class ComtradeReader
         var digital = new List<bool>[nd];
         for (int k = 0; k < na; k++) analog[k] = new List<double>();
         for (int k = 0; k < nd; k++) digital[k] = new List<bool>();
-        // IO-11 (ruling 19; follows C37.111, not checked against the standard's text): the time stamp's unit is microseconds,
+        // IO-11 (decision 19; follows C37.111, not checked against the standard's text): the time stamp's unit is microseconds,
         // or nanoseconds when the configuration gives its start time to nanosecond precision (more than six decimal places;
         // only the 2013 format writes it so).
         double stampUnit = FractionDigits(cfg.Start) > 6 ? 1e9 : 1e6;
@@ -237,7 +237,7 @@ public static class ComtradeReader
                 string pos() => $"COMTRADE data line {i + 1}";
                 long n = ToLong(f[0], "the sample number", pos());
                 long? stamp = f[1].Length == 0 ? null : ToLong(f[1], "the time stamp", pos());
-                // IO-11 (ruling 19 and R2-14; follows C37.111, not checked against the standard's text): an empty analog
+                // IO-11 (decision 19 and R2-14; follows C37.111, not checked against the standard's text): an empty analog
                 // field, and 99999 in a file of revision 1999 or later, mark a missing value; a 1991 file's 99999 is data.
                 Add(n, stamp, k => f[2 + k].Length == 0 || (cfg.RevisionYear >= 1999 && f[2 + k] == "99999")
                         ? double.NaN : ToReal(f[2 + k], $"analog channel {k + 1}", pos()),
@@ -264,7 +264,7 @@ public static class ComtradeReader
                 {
                     ReadOnlySpan<byte> r = data.AsSpan(off, size);
                     int p = 8 + aBytes * k;
-                    // IO-11 (ruling 19 and R2-14; follows C37.111, not checked against the standard's text): the most negative
+                    // IO-11 (decision 19 and R2-14; follows C37.111, not checked against the standard's text): the most negative
                     // word (0x8000, 0x80000000) is the missing-data code in a file of revision 1999 or later; in a 1991
                     // BINARY file it is data.
                     return cfg.FileType switch
@@ -507,7 +507,7 @@ public static class ComtradeWriter
             foreach (double v in series.Analog[k].Values)
             {
                 double stored = Stored(v, scale[k], options.FileType);
-                // GPT #575: a finite value the file type cannot hold is refused: beyond single precision for FLOAT32 (it was
+                // #575: a finite value the file type cannot hold is refused: beyond single precision for FLOAT32 (it was
                 // written as infinity), or, for BINARY / BINARY32, a channel whose scale underflows (a subnormal peak) or a
                 // stored integer outside the type's range (its minimum is the missing-value code).
                 double limit = options.FileType == ComtradeFileType.Binary ? 32767.0 : options.FileType == ComtradeFileType.Binary32 ? 2147483647.0 : double.MaxValue;

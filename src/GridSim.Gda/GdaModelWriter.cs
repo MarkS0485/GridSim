@@ -14,7 +14,7 @@ namespace GridSim.Gda;
 /// Output is written to a git-ignored directory: the derived grid data never enters
 /// the repository.
 ///
-/// <para>N212 (Ruling R1 follow-up, 2026-10-04: lossless). Every generator field a JSON v1 case can carry is written
+/// <para>N212 (2026-10-04: lossless). Every generator field a JSON v1 case can carry is written
 /// when it differs from what the loader assumes when the key is absent, so a written model reloads with the same
 /// generators: <c>pMinMw</c> (absent = 0), <c>pMaxMw</c> (absent = the capacity), <c>qOutputMvar</c> (absent = 0),
 /// <c>dynamicsClass</c>, <c>converterInterfaced</c>, <c>powerFlowOnly</c>, <c>unitTransformerXPu</c>,

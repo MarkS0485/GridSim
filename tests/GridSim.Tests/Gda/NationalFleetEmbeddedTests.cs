@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests.Gda;
 
 /// <summary>
-/// R016 (October 2026 review): the Embedded Register must obey the same connected-only
+/// R016 (October 2026): the Embedded Register must obey the same connected-only
 /// rule as the TEC and Interconnector registers, and a connected project must count its
 /// connected MW, not its future cumulative MW. Tiny synthetic registers, no real data.
 /// </summary>

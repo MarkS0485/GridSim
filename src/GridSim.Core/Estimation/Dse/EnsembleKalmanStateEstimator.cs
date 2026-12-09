@@ -10,7 +10,7 @@ namespace GridSim.Core.Estimation.Dse;
 /// own sample covariances. The estimate is the ensemble mean. Deterministic for a fixed seed (all random
 /// draws are ordered), so it is testable like the estate's other seeded machinery.
 ///
-/// <para>N264 (October 2026, stream LF4; Ruling R1 and Mark's determinism rule): every window draws its random numbers
+/// <para>N264 (October 2026, stream LF4 and the determinism rule): every window draws its random numbers
 /// from its OWN stream, <c>new Random(WindowSeed(seed, k))</c>, where k counts the windows the filter has COMMITTED so far
 /// (the first window is k = 0 and uses the seed itself, so its numbers are unchanged). Before N264 one
 /// <see cref="Random"/> ran across all windows, and draws taken by a step that then failed could not be given back, so

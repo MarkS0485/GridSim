@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R257 follow-up (ruling Q12, 2026-10-02): the Feasible KKT row-equilibrates its constraint block and the
+/// R257 follow-up (decision Q12, 2026-10-02): the Feasible KKT row-equilibrates its constraint block and the
 /// angle-difference rows carry a hysteresis band. These tests pin:
 ///   - with the STANDARD sigmas (free gain ~1e7), case14 at its true state with one active angle row is
 ///     solvable (it was declared singular: the constraint pivot fell under the relative pivot floor), and the
@@ -111,7 +111,7 @@ public class FeasibleKktEquilibrationTests
         // Before the equilibration the KKT was declared singular at iteration 0 (Infeasible, 0 iterations) in all
         // four cases.
         //
-        // Moved 2026-10 (N043, authorised by Mark's best-judgement ruling): this pinned case118 at noise 1 at
+        // Moved 2026-10 (N043 best-judgement decision): this pinned case118 at noise 1 at
         // MaxIterations, the defect itself (the generator-Q active set had no hysteresis and cycled between a
         // constrained and an unconstrained step: 30 iterations, J 877.8811728901087). With the N043 band and
         // multiplier-sign release it converges in 8 iterations (J 877.8811650453016), so all four cases now

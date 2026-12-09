@@ -172,7 +172,7 @@ public abstract class FluxMachineElement : NodalElement
         Array.Copy(_initF, FPrev, N);
         Omega = _initOmega; Theta = _initTheta; Alpha = 0.0; Te = _initTe; _tNow = 0.0;
         Array.Clear(_iAbc);
-        // CBH-018 (bug hunt 2026-11-28): the solved currents and stator voltages are read by the t = 0 probes (field
+        // CBH-018 (defect sweep 2026-11-28): the solved currents and stator voltages are read by the t = 0 probes (field
         // current, power, voltage) before the first step writes them, so they go back to their initial values on every run;
         // a second run on the same network used to start from the previous run's last values. dynamics-012 (#128): the
         // initial values are the initialised state (currents from the initial fluxes, the initial stator voltages and

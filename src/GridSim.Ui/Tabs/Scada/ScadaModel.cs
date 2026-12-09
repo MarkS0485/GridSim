@@ -416,7 +416,7 @@ public class ScadaModel : ObservableModel
         }
 
         // --- frequency band ---
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the alarm band about the frame's
+        // N273 (October 2026, stream B2): the alarm band about the frame's
         // own nominal (ScadaThresholds.IsFrequencyAlarm: the 49.9 / 50.1 constants themselves at 50 Hz, the same text).
         double nominalHz = frame.Model.FrequencyHz;
         bool fInBand = !ScadaThresholds.IsFrequencyAlarm(frame.FrequencyHz, nominalHz);

@@ -222,7 +222,7 @@ public static class Ieee1584ArcFlash
         ArgumentNullException.ThrowIfNull(r);
         var bad = new List<string>();
         bool Finite(string name, double v) { if (double.IsFinite(v)) return true; bad.Add($"{name} is not a finite number"); return false; }
-        // GPT #1338: an undefined configuration used to pass as open air and then throw from the coefficient table.
+        // #1338: an undefined configuration used to pass as open air and then throw from the coefficient table.
         if (!Enum.IsDefined(r.Configuration)) bad.Add(FormattableString.Invariant($"configuration {(int)r.Configuration} is not one of the five IEEE 1584-2018 electrode configurations"));
         if (r.Phases != 3) bad.Add($"phases = {r.Phases}: IEEE 1584-2018 covers three-phase AC only");
         if (Finite("frequencyHz", r.FrequencyHz) && r.FrequencyHz is not (50.0 or 60.0)) bad.Add(FormattableString.Invariant($"frequency {r.FrequencyHz:R} Hz: only 50 or 60 Hz"));

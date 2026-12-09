@@ -9,10 +9,10 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N202 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): the NPg full-lake build stopped converging once
+/// N202 (October 2026): the NPg full-lake build stopped converging once
 /// the N184 join placed 86 demand rows. Two changes, both NPg only:
 /// <list type="number">
-/// <item>NPg takes UKPN's infeed rule (<see cref="LtdsDataset.InfeedPerGspGroupPerIsland"/>, N194), as the ruling says.
+/// <item>NPg takes UKPN's infeed rule (<see cref="LtdsDataset.InfeedPerGspGroupPerIsland"/>, N194), as the decision says.
 /// On its own that was not enough (full lake: still not converged, mismatch 4.63E-001 -> 1.84E-001).</item>
 /// <item>The cause of the unsolvable island: NPg's transformer table names a winding "Harrogate GT2B" where the circuit
 /// table names its busbars "Harrogate GT2B 132kV" and "Harrogate GT2B 33kV", so keyed by (name, voltage) 308 windings on

@@ -59,7 +59,7 @@ public sealed class VerbHelpTests
     {
         string text = VerbHelp.Render(Chapter(), "nminus2")!;
         Assert.StartsWith("gridsim nminus2  (manual ch. 19: docs/manual/0019 CLI reference.md#nminus2)", text, StringComparison.Ordinal);
-        // Moved 2026-10 (N092, Ruling R1, Mark delegated 2026-10-04): per-bus voltage limits are now the default, so the
+        // Moved 2026-10 (N092): per-bus voltage limits are now the default, so the
         // usage line offers the flag that restores the old view instead of the old opt-in (still accepted as a no-op
         // alias). Before: "... [--top N] [--bus-vlimits] (alias n-2)"; after: "... [--top N] [--global-vlimits] (alias n-2)".
         Assert.Contains("gridsim nminus2 [<case>] [--dir <path>] [--candidates N] [--exhaustive] [--top N] [--global-vlimits] (alias n-2)", text, StringComparison.Ordinal);

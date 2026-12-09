@@ -16,11 +16,11 @@
 # version shows without a commit.
 
 # ---------------------------------------------------------------------------------------------- build ---
-# Bug #161: the SDK image is pinned to the exact SDK in global.json (10.0.404), not the floating 10.0 tag, so the
+# Bug #161: the SDK image is pinned to the exact SDK in global.json (10.0.405), not the floating 10.0 tag, so the
 # image restores the same implicit package versions the committed packages.lock.json files record. Change both together.
-# GR-423: also pinned by digest (the multi-arch index digest of that tag on mcr.microsoft.com, resolved 2026-11-01), so a
+# GR-423: also pinned by digest (the multi-arch index digest of that tag on mcr.microsoft.com, resolved 2026-12-09), so a
 # re-pushed tag cannot change the build image. Update tag and digest together.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 WORKDIR /src
 # The SDK's own usage telemetry stays off while the image is built.
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
@@ -65,9 +65,9 @@ RUN dotnet publish src/GridSim.Web/GridSim.Web.csproj -c Release -p:PublishProfi
         -p:GridSimSourceTree="${SOURCE_TREE}" --no-restore
 
 # -------------------------------------------------------------------------------------------- runtime ---
-# The runtime the pinned SDK bundles (10.0.404 carries runtime 10.0.15), pinned for the same reason, and by digest
+# The runtime the pinned SDK bundles (10.0.405 carries runtime 10.0.16), pinned for the same reason, and by digest
 # (GR-423; the image is Ubuntu 24.04).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15@sha256:aac50ceef10391e78a899e3d2ccd00bbafa2dcb56ccf4586cbccf00edb84fc21 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS runtime
 
 # GR-423: no packages are installed. The health check used to install curl from the distribution at build time, an
 # unpinned package; it now uses bash's built-in /dev/tcp, so the runtime image is the pinned base plus the app.

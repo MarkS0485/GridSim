@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N307 (LF3; ruled by main under Ruling R1): a shared remote voltage control (machines at several buses regulating one
+/// N307 (LF3; ruled by main under): a shared remote voltage control (machines at several buses regulating one
 /// remote bus) shares its reactive output in proportion to each machine's reactive range (powsybl; the PSS/E RMPCT
 /// default), and a transformer's magnetising conductance g is represented half at each end exactly where the branch puts
 /// each half of its susceptance b (PSS/E and PowerFactory carry the iron loss; it used to be listed as not represented).

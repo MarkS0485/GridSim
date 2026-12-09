@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R004 / R109 (October 2026 review): the analysis entry points (contingency screens, loss contingency, AC-OPF,
+/// R004 / R109 (October 2026): the analysis entry points (contingency screens, loss contingency, AC-OPF,
 /// continuation, tap optimiser, restoration) and the parameterless <see cref="SteadyStateSolver"/> (REST /solve,
 /// viz export) defaulted to the DENSE Newton engine for every model, so gb-full ran dense. They now default to
 /// the shared rule (<see cref="SolverSelector.CreateNewton"/>: sparse past 200 buses). The engines are

@@ -15,7 +15,7 @@ namespace GridSim.Tests.Scheduling;
 /// once under heavy machine load: the scheduler drains the High jobs first and only then the Low ones, so when the High
 /// drain (thread-pool start-up included) took longer than 150 ms the deadline had already passed before the Low job was
 /// pulled, and the Low job came back Deferred (never started), not Cancelled. The scheduler did the right thing; the
-/// test raced the wall clock. As agreed with Mark, that test is left exactly as it is.
+/// test raced the wall clock. As agreed, that test is left exactly as it is.
 ///
 /// These tests prove the same contract with no wall clock at all. The scheduler links the caller's token into its
 /// deadline token (RunCycle's outerCt), so cancelling that token is exactly what the deadline timer does, at a moment

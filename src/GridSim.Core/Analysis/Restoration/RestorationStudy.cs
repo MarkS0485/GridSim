@@ -313,7 +313,7 @@ public static class RestorationStudy
         var generators = new List<Generator>();
         for (int g = 0; g < model.Generators.Count; g++)
             if (live.Contains(model.Generators[g].Bus)) { generators.Add(model.Generators[g]); generatorMap.Add(g); }
-        // GPT #612: an OLTC is carried by the identity of the branch it drives in the full model (the solver's own
+        // #612: an OLTC is carried by the identity of the branch it drives in the full model (the solver's own
         // name-and-controlled-bus rule), not by its name alone, so a duplicate-named transformer cannot take over the
         // record when the first one is open. With unique names this is the same set of records as the old name filter.
         int[] oltcBranch = SteadyStateSolver.MapOltcRecordsToBranches(model);

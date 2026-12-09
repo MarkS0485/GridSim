@@ -193,7 +193,7 @@ public class N061PmuIngestTests
     [Fact]
     public void Pmu_ingest_decodes_a_clean_capture_and_exits_0()
     {
-        // Moved 2026-10 (D-DOC-108, docs-session finding, Ruling R1: Mark delegated 2026-10-04): this "clean" capture gave
+        // Moved 2026-10 (D-DOC-108, docs-session finding:): this "clean" capture gave
         // PMU B the STAT word 0x8000 in every frame, which is data error 10 (PMU in test mode / do not use) under IEEE
         // C37.118.2. Passing such samples on as clean data with exit 0 is the defect D-DOC-108 reports; pmu-ingest now
         // drops them and exits 3 (proved in Doc3CliHorizonProcessTests). So the clean capture's PMU B carries STAT 0;

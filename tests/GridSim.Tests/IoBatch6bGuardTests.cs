@@ -24,7 +24,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, IO batch 6b (2026-12-05): the guards and read-only results of GridSim.Core.IO, second half (v2 case
+/// defect sweep, IO batch 6b (2026-12-05): the guards and read-only results of GridSim.Core.IO, second half (v2 case
 /// folder links, COMTRADE, machine dynamics, the case editor, provenance manifests, CGMES DY and GL, JSON writers, Modbus,
 /// PyPSA boundaries, harmonic sources, RAWX, MATPOWER, SCL, IEC 104). Each test names its tracker id. Every valid input
 /// is read exactly as before; these cases are malformed inputs that used to be accepted, or results a caller could change

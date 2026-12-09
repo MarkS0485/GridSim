@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// D2 nominal frequency (October 2026; Ruling R1: Mark delegated EE calls 2026-10-04).
+/// D2 nominal frequency (October 2026).
 ///
 /// <para>The rule these tests pin: a dynamic study of a model integrates at THAT model's nominal frequency
 /// (<see cref="GridModel.FrequencyHz"/>) unless the caller explicitly overrides it, and a 50 Hz model gives exactly the
@@ -85,7 +85,7 @@ public sealed class D2NominalFrequencyTests
     [Fact]
     public void R238_classical_cct_scales_with_the_square_root_of_the_frequency()
     {
-        // Moved 2026-10 (C6, final batch; D2 R238, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the old
+        // Moved 2026-10 (C6, final batch; D2 R238): the old
         // check compared the 60 Hz CCT with the 50 Hz CCT / sqrt(1.2) within 3 steps, both at the SAME 5 s post-clear window.
         // That is not what the physics scales: the undamped swing (2H / ws) d2(delta)/dt2 = Pm - Pe depends on time only
         // through t * sqrt(ws), so the whole trial (step AND post-clear window) must be scaled, and then the match is exact.

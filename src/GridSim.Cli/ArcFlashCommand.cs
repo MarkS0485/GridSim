@@ -41,7 +41,7 @@ internal static class ArcFlashCommand
             if (!(busKv > 0) || Math.Abs(busKv - q.Equipment.SystemVoltageKv) > VoltageMatchTolerance * q.Equipment.SystemVoltageKv)
                 throw new InvalidDataException($"The IEC 60909 fault bus {sc.Bus} has base voltage {busKv:R} kV, which does not match the equipment " +
                     $"voltage {q.Equipment.SystemVoltageKv:R} kV (tolerance {VoltageMatchTolerance:P1}); the fault duty would be for another voltage level.");
-            // GPT #1340: the duty is computed on the case's impedances, which are on the case's nominal frequency.
+            // #1340: the duty is computed on the case's impedances, which are on the case's nominal frequency.
             if (model.FrequencyHz != q.Equipment.FrequencyHz)
                 throw new InvalidDataException($"The IEC 60909 fault case has nominal frequency {model.FrequencyHz:R} Hz, which does not match the equipment " +
                     $"frequency {q.Equipment.FrequencyHz:R} Hz; the fault duty would be for another system frequency.");

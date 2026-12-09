@@ -7,7 +7,7 @@ namespace GridSim.Core.Harmonics;
 /// shunt and no modelled source impedance (synchronous machines are the main harmonic path to ground; see
 /// <see cref="HarmonicModelOptions.IncludeGeneratorSources"/> and <see cref="HarmonicModelOptions.Study"/>).
 ///
-/// <para>Fail loud (October 2026 review, R001): every harmonic solver used to substitute a ZERO voltage
+/// <para>Fail loud (October 2026, R001): every harmonic solver used to substitute a ZERO voltage
 /// vector for a singular solve, which the indices then reported as 0% THD and the IEEE-519 check as
 /// "Compliant" - a wrong answer that looked like a clean pass. A singular order is now an error that names
 /// the order, never a result.</para>

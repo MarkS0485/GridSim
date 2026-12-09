@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- GridSim.SchemaEditor (Mark's decision D1, SCHEMA-EDITOR-PLAN.md): a full-screen, text-mode inventory manager
+  <!-- GridSim.SchemaEditor (the decision D1, SCHEMA-EDITOR-PLAN.md): a full-screen, text-mode inventory manager
        for case files. It holds ONLY the user interface (state machine, renderer, views, key map, console host); the
        format engine (lossless JSON text layer, schema catalogue, case session, operations, save gate) is in Core
        under IO/Json/Lossless and IO/Json/CaseEditing. It references Core only (no Gpu or Gda, so no ILGPU or Parquet

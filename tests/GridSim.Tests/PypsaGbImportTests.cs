@@ -175,7 +175,7 @@ public class PypsaGbImportTests
         PowerFlowResult s = new SparseNewtonRaphsonPowerFlow().Solve(m, PfOptions);
         Assert.True(s.Converged);
         Assert.Equal(21, s.Iterations);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: mismatch 3.240963053485757E-12 -> 1.4708234630234074E-12; loss MW
         // 2066.1979255895526 -> 2066.1979255895403; loss MVAr 19056.015442012864 -> 19056.015442012897; Vmin 0.8731466354519171 ->
         // 0.8731466354519183; boundary flows 2058.9468105179208 -> 2058.9468105179226, 5786.771814384412 -> 5786.771814384755,
@@ -333,7 +333,7 @@ public class PypsaGbImportTests
         CliProcess.Result r = CliProcess.RunBuilt("pf", "pypsa-gb-reduced", "--top", "1");
         Assert.True(r.ExitCode == 0, r.ToString());
         Assert.Contains("Power flow - pypsa-gb-reduced (29 buses)", r.StdOut, StringComparison.Ordinal);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the printed
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the printed
         // mismatch follows the pinned solve above. Before -> after: 3.24E-012 -> 1.47E-012 (losses print unchanged).
         Assert.Contains("converged in 21 iteration(s), mismatch 1.53E-012 pu   losses 2066.198 MW / 19056.015 MVAr", r.StdOut, StringComparison.Ordinal);
         Assert.Contains("note: pypsa-gb-reduced: 96 of 99 line(s) equal a branch of 'GBreducednetwork'", r.StdErr, StringComparison.Ordinal);

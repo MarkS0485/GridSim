@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N199 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): a built-in case must equal its MATPOWER file.
+/// N199 (October 2026): a built-in case must equal its MATPOWER file.
 ///
 /// <para>The only built-in name that was typed out in code while a <c>data/matpower/lib</c> file of the same case ships is
 /// <c>case9</c> (case14, case30, case57, case118, case300, case145, case24 / rts and cigre are parsed from those very
@@ -28,7 +28,7 @@ namespace GridSim.Tests;
 /// </summary>
 public sealed class N199AlignedCase9Tests
 {
-    // Moved 2026-10 (D2 N017, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad, "Power System
+    // Moved 2026-10 (D2 N017; source: Anderson and Fouad, "Power System
     // Control and Stability", 2nd ed. 2003, Example 2.6, and Sauer and Pai 1998 ch. 7; see IeeeCases.Wscc9NominalFrequencyHz): the
     // built-in case9 now carries the WSCC system's real 60 Hz, which no MATPOWER file can state. The file is read with that
     // same declared frequency (what `--frequency-hz 60` does on the CLI, N187), so "every field equals the file" still
@@ -252,7 +252,7 @@ public sealed class N199AlignedCase9Tests
         // Source pin: the other IEEE / CIGRE factories go through Mpc (the embedded .m), and Case9 now does too, with no
         // hand-typed bus table left.
         string src = File.ReadAllText(Path.Combine(CliProcess.Root(), "src", "GridSim.Core", "IO", "IeeeCases.cs"));
-        // Moved 2026-10 (A9, final batch; D2 N017, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): case9
+        // Moved 2026-10 (A9, final batch; D2 N017): case9
         // still reads its embedded file, now declared at its published 60 Hz. Before -> after: the pinned line
         // "GridModel file = Mpc(case9, IEEE 9-bus (WSCC));" gains the argument Wscc9NominalFrequencyHz.
         Assert.Contains("GridModel file = Mpc(\"case9\", \"IEEE 9-bus (WSCC)\", Wscc9NominalFrequencyHz);", src, StringComparison.Ordinal);

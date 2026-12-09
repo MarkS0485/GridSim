@@ -1,4 +1,4 @@
-"""Validation tools (Mark-only): GridSim against the rival tools through the Lab Mode harness, GridSim's own
+"""Validation tools (maintainer-only): GridSim against the rival tools through the Lab Mode harness, GridSim's own
 cross-validation sidecars, divergence triage and the breaking-change regression check.
 
 These tools exist only when the plugin option ``enable_compare`` is true and the harness path is set (environment
@@ -661,7 +661,7 @@ def divergence_triage(ctx, bundle: str, tool: Optional[str] = None, evidence: bo
     element diff disagrees) or agreement, with the reasons. evidence=true attaches the independent checks of both
     sides: each harness gate, GridSim's physics-check, and the residual check and physics audit sidecars on GridSim's
     answer and on the rival's (AC power flow). A disagreement is evidence, not proof: it does not say which side is
-    wrong, and no core or determinism change follows from it without Mark. record_finding=true appends the result to
+    wrong, and no core or determinism change follows from it without the maintainer. record_finding=true appends the result to
     the private findings store .gridsim-mcp/findings/findings.jsonl in the workspace."""
     st = _settings_or_refuse()
     config = ctx.pool.config
@@ -690,7 +690,7 @@ def divergence_triage(ctx, bundle: str, tool: Optional[str] = None, evidence: bo
             rows.append(row)
     doc = {"bundle": _rel(config.workspace, folder), "runType": manifest.get("runType"),
            "gridSimCommit": manifest.get("gridSimCommit"), "triage": rows, "note": EVIDENCE_NOT_PROOF,
-           "rules": ["no core or determinism change is proposed without Mark",
+           "rules": ["no core or determinism change is proposed without the maintainer",
                      "a test change needs a mathematical proof that the old expectation was wrong"]}
     finding_file = None
     if record_finding:

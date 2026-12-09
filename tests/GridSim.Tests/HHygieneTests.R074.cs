@@ -6,7 +6,7 @@ namespace GridSim.Tests;
 
 /// <summary>R074: the dead distributed per-domain asset sampling path (no production caller; only StepCoi was used) is
 /// deleted. The lumped StepCoi path, which every integrator uses, is untouched. AssetDomainAttributionTests exercised
-/// only the deleted path and went with it (recorded in the H-stream notes for main / Mark).</summary>
+/// only the deleted path and went with it (recorded in the H-stream notes for main).</summary>
 public sealed partial class HHygieneTests
 {
     [Fact]

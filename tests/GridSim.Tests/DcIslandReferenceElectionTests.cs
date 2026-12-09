@@ -10,7 +10,7 @@ namespace GridSim.Tests;
 /// <summary>
 /// #119: DistributionFactors elects each slack-less DC island's reference "the way the AC island pre-pass does", but
 /// when every unit on the island is scheduled at 0 MW it took the first bus carrying ANY generator (a synchronous
-/// condenser included), while IslandPartition (bug hunt finding 8) elects the bus with the largest real-power
+/// condenser included), while IslandPartition (defect sweep finding 8) elects the bus with the largest real-power
 /// capability. The DC election now follows the AC rule, so the PTDF reference is the AC solve's slack.
 /// </summary>
 public class DcIslandReferenceElectionTests

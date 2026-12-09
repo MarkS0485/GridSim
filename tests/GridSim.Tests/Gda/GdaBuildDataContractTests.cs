@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests.Gda;
 
 /// <summary>
-/// The GDA build data contract (October 2026 review, workstream WS7): what the LTDS
+/// The GDA build data contract (October 2026, workstream WS7): what the LTDS
 /// builder is allowed to put into a model, and where. Every test builds a tiny
 /// synthetic <see cref="LtdsDataset"/> (no real grid data) that reproduces one review
 /// finding's failure scenario, then pins the corrected behaviour with exact figures.

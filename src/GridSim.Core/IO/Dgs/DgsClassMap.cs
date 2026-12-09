@@ -41,7 +41,7 @@ public sealed record DgsAttributeMap(string Name, DgsDisposition Disposition, Dg
 /// <param name="GridSimKind">The record kind it becomes ("" for classes that do not become equipment).</param>
 public sealed record DgsClassMapEntry(string Class, DgsDisposition Disposition, string GridSimKind, string Note, IReadOnlyList<DgsAttributeMap> Attributes)
 {
-    // GPT #665: a read-only copy, so a caller cannot cast the attribute list back to the array and change the mapping.
+    // #665: a read-only copy, so a caller cannot cast the attribute list back to the array and change the mapping.
     public IReadOnlyList<DgsAttributeMap> Attributes { get; init; } = Array.AsReadOnly(Attributes.ToArray());
 
     public DgsAttributeMap? Attribute(string name) => Attributes.FirstOrDefault(a => a.Name == name);
@@ -54,7 +54,7 @@ public static class DgsClassMap
     private const DgsDisposition M = DgsDisposition.Mapped, X = DgsDisposition.Approximated, C = DgsDisposition.Carried, R = DgsDisposition.Refused;
     private const DgsConfidence Ok = DgsConfidence.Confirmed, Un = DgsConfidence.Unconfirmed;
 
-    // GPT #665: Entries and RefusedClasses are read-only wrappers (not castable back to the arrays).
+    // #665: Entries and RefusedClasses are read-only wrappers (not castable back to the arrays).
     public static readonly IReadOnlyList<DgsClassMapEntry> Entries = Array.AsReadOnly(new DgsClassMapEntry[]
     {
         new("ElmTerm", M, "connectivity node", "A terminal is one connectivity node; its class and ID are kept as the node id.", new[]

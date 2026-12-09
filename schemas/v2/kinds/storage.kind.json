@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "storage",
   "title": "Energy storage (DC store and chemistry)",
-  "description": "The energy store behind a converter: the v1 DC-source keys (DcSources.FromClass) and the scalar chemistry-preset parameters (BatteryChemistryLibrary). Omitted for want of a unit: cell capacity (Ah), resistances R0/R1/R2 (ohm), activation energies (J/mol), VMin/VMax (V), C-rate limits (1/h), self-discharge (per 30 days), cell mass (kg), specific heat (J/kg/K), passive cooling (W/K), calendar fade per sqrt(day): NOT DECLARED (finding for Mark): the closed unit vocabulary has no unit for these, so the parameter cannot be declared without inventing or misstating a unit. dcVoltageV was a unit gap until Q24 (2026-10) added V to the vocabulary; it is declared below.",
+  "description": "The energy store behind a converter: the v1 DC-source keys (DcSources.FromClass) and the scalar chemistry-preset parameters (BatteryChemistryLibrary). Omitted for want of a unit: cell capacity (Ah), resistances R0/R1/R2 (ohm), activation energies (J/mol), VMin/VMax (V), C-rate limits (1/h), self-discharge (per 30 days), cell mass (kg), specific heat (J/kg/K), passive cooling (W/K), calendar fade per sqrt(day): NOT DECLARED: the closed unit vocabulary has no unit for these, so the parameter cannot be declared without inventing or misstating a unit. dcVoltageV was a unit gap until Q24 (2026-10) added V to the vocabulary; it is declared below.",
   "params": {
     "capacityMwh": {
       "type": "number",

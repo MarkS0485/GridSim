@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N042 (the classical twin of R106 / ruling Q15): the CLASSICAL critical clearing time is searched on the
+/// N042 (the classical twin of R106 / decision Q15): the CLASSICAL critical clearing time is searched on the
 /// integration-step grid and reported as the longest whole-step clearing time that keeps synchronism. These tests
 /// pin that contract:
 ///   - every reported CCT is an exact whole number of 2 ms steps (StableSteps * step, bit for bit);
@@ -28,7 +28,7 @@ public class ClassicalCctStepQuantisedTests
     // WSCC-9 solved, with the CLI's Anderson-Fouad transient reactances per machine.
     private static (GridModel Model, PowerFlowResult Pf, double[] Xdp) Case9()
     {
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model
@@ -52,9 +52,9 @@ public class ClassicalCctStepQuantisedTests
     }
 
     // Exact values (whole steps) per WSCC-9 bus, and the continuous boundary inside each bracket.
-    // Moved 2026-12 (#350 / #448; Mark's ruling 2026-11-30: case9 machine data on each machine's rating as MBase, the
+    // Moved 2026-12 (#350 / #448; the decision 2026-11-30: case9 machine data on each machine's rating as MBase, the
     // published Anderson-Fouad values). The old pins (bus1 275, bus2 171, bus3 165, bus4 259, bus6 167, bus7 305, bus8 178,
-    // bus9 380) were measured on the data Mark ruled wrong, so they are proven wrong with it. Measured on main 823b684d
+    // bus9 380) were measured on the data ruled wrong, so they are proven wrong with it. Measured on main 823b684d
     // (W:\Claude\reports\350-tail-decisions-2026-12-05.md A2): bus1 184, bus2 124, bus3 146, bus4 172 (a stable pocket at
     // 179), bus6 136, bus7 176, bus8 126, bus9 218; the same values ClassicalFaultEdgeToleranceTests pins.
     // The old third column was the pre-quantisation continuous bisection ON THE OLD DATA (1.95.089); nothing in the new data
@@ -128,7 +128,7 @@ public class ClassicalCctStepQuantisedTests
     public void Case9_bus5_loses_synchronism_from_236_steps()
     {
         // #446 (#350): bus 5 used to survive the whole 1 s window (500 steps, UnstableSteps null). On the re-based case9
-        // data (Mark's #350 ruling: MBase = rating, the published values) it loses synchronism at step 236, measured on
+        // data (the #350 decision: MBase = rating, the published values) it loses synchronism at step 236, measured on
         // main 823b684d (the old Assert.Null(UnstableSteps) failed with 236), so the old claim was a property of the data
         // ruled wrong. The bracket is one step wide (the search's contract, as at every other bus): the first loss from
         // below is 236 steps and the last clearing time that holds is the step before it (235 steps, 0.47 s). The

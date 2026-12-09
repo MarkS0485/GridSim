@@ -103,7 +103,7 @@ public static class H0StudyExport
                     kneeFraction = s.KneeFraction,
                 }),
                 events = result.Losses.OrderBy(e => e.AtSeconds).Select(e => new EventRow { atSeconds = e.AtSeconds, deltaPMw = e.DeltaPMw }),
-                // R178 (October 2026 review, H hygiene stream): the factors are ScenarioCorners' own constants (they were
+                // R178 (October 2026, H hygiene stream): the factors are ScenarioCorners' own constants (they were
                 // copied here as literals, the same values, so no number in the file moves), and each corner now also
                 // carries the cap Apply puts on the scaled responsive fraction: 1.0 for the best corner, null (no cap)
                 // for the nominal and worst corners, exactly as ScenarioCorners.Apply does. A sidecar that re-integrates

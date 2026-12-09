@@ -74,7 +74,7 @@ telemetry switched off on every build (`AvaloniaTelemetryOptOutTests`), and the 
 2.1.008 the SDK is fixed: `global.json` pins 10.0.401 (the SDK RC-1 was built with) with `rollForward` `disable`, so
 any machine without exactly that SDK refuses to build; every workflow installs it from that file
 (`global-json-file: global.json`), and the container image builds on `sdk:10.0.401`; CI restores NuGet packages in
-locked mode (`BugHunt1101WebTests`, `B161_*`). Since 2026-11-01 every GitHub Action in every workflow is pinned to a
+locked mode (`Regression1101WebTests`, `B161_*`). Since 2026-11-01 every GitHub Action in every workflow is pinned to a
 full commit SHA, with its release tag in a comment, and the CycloneDX SBOM tool is installed at a named version.
 The release workflow, which the CI-cadence deviation in section 1 relies on, did not build RC-1; it built RC-3 and
 RC-4.
@@ -196,7 +196,7 @@ workflow, the five SBOMs come first, each artefact is built with the hash of its
 GridSim.Core SBOM's), and each CLI binary must report `release build  yes` and exactly that SBOM hash, or the release
 stops; each desktop bundle must contain its hash; for RC-1 the owner did this by hand for the CLI. Since 2.1.008 the release-build flag needs a 64-hex SBOM hash, a
 known commit and a clean source tree, recorded in the build as `GridSimSourceTree` (`BuildProvenance.ReleaseRefusal`;
-`BugHunt1101WebTests`, `B176_*`); it still does not prove the hash is a real SBOM's or that the workflow built the
+`Regression1101WebTests`, `B176_*`); it still does not prove the hash is a real SBOM's or that the workflow built the
 binary, so a local build of a clean tree can set it. The reproducible-build check in the workflow (linux-x64 CLI
 only, a gate on the Release job, green in the RC-3 and RC-4 runs) is the route that shows a binary is the released one.
 
@@ -224,7 +224,7 @@ surface unmapped; the container runs as a non-root user bound to localhost; the 
 only from an allow-listed proxy. Since 2.1.008 the web host answers only the loopback host names unless `AllowedHosts`
 names others, and sends framing, content-type, referrer and (outside Development, on HTTPS) HSTS headers by default;
 `pmu-ingest --live udp://:port` and `interpose` listen on 127.0.0.1 by default, and a listener reachable from other
-machines needs a named sender or client, or an explicit opt-out flag (`BugHunt1101WebTests`, `B170_*`, `B179_*`,
+machines needs a named sender or client, or an explicit opt-out flag (`Regression1101WebTests`, `B170_*`, `B179_*`,
 `B173_*`, `B174_*`). Defaults are the safe choice, and relaxing them is an explicit configuration act.
 
 ---
@@ -262,14 +262,14 @@ A general post-incident review template is folded into `incident-response.md`.
 | SSDF practice | GridSim control | Evidence | Status |
 |---|---|---|---|
 | PO.1 | `UnderstandingRestrictions.md` invariants; `CONTRIBUTING.md` criteria | `RestrictionInvariantTests` | Achieved |
-| PO.3 | Declared toolchain, SDK pinned by `global.json` (10.0.401, no roll-forward) since 2.1.008, analysers, CodeQL `security-extended` (by hand), Dependabot, telemetry off, CI / release / publish workflows | `WorkflowContractTests`, `WorkflowReleaseGateTests`, `AvaloniaTelemetryOptOutTests`, `BugHunt1101WebTests` (`B161_*`) | Partially achieved (the release workflow did not build RC-1; it built RC-3 and RC-4; Actions SHA-pinned since 2026-11-01) |
+| PO.3 | Declared toolchain, SDK pinned by `global.json` (10.0.401, no roll-forward) since 2.1.008, analysers, CodeQL `security-extended` (by hand), Dependabot, telemetry off, CI / release / publish workflows | `WorkflowContractTests`, `WorkflowReleaseGateTests`, `AvaloniaTelemetryOptOutTests`, `Regression1101WebTests` (`B161_*`) | Partially achieved (the release workflow did not build RC-1; it built RC-3 and RC-4; Actions SHA-pinned since 2026-11-01) |
 | PO.4 | Warnings-as-errors; NuGet audit as an error; release gated on the full CI matrix (as written); release-build and SBOM-hash check on each CLI binary, SBOM-hash check on each desktop bundle | CI build; `WorkflowReleaseGateTests`; `ComplianceAttestationTests`; `RC1.md` | Partially achieved (the CI gate did not apply to RC-1) |
 | PO.5 | Hosted release build gated on CI and provenance attestation, as written; RC-1 built on the owner's machine; reproducible-build check for the linux-x64 CLI a gate on the Release job (green in the RC-3 and RC-4 runs); RC-3 and RC-4 built by the workflow; desktop apps in the ship scope | `WorkflowReleaseGateTests`; `RC1.md` | Partially achieved |
 | PS.2 | Authenticode on the three Windows executables and NuGet signing (self-signed, pinned thumbprint; the workflow signs the same three and the package); SHA256SUMS; provenance attestation in the workflow (RC-3 and RC-4), absent for RC-1 | `RC1.md`; `WorkflowReleaseGateTests`; `WorkflowContractTests` | Partially achieved (Linux files rest on checksums alone) |
 | PS.3 | RC-1 and RC 1.0 Releases with SHA256SUMS and the CLI SBOM; append-only CHANGELOG | `VersionContractTests` | Partially achieved (no published SBOM for the desktop apps or package at RC-1, five built by the workflow since; no attestation for RC-1; unsigned tags up to RC-4) |
 | PW.4 | Minimal declared dependency set; `THIRD-PARTY-NOTICES.md` | `ThirdPartyNoticesTests` | Achieved |
 | PW.5 | Nullable, analysers, warnings-as-errors, fail-loud validation | CI build; `MeasurementSet` tests | Achieved |
-| PW.6 | Lock files, restored in locked mode on CI and in the image build; SDK pinned; SBOM hash injected and checked; build SDK and source-tree state stamped; release build needs a 64-hex SBOM hash, a known commit and a clean tree (since 2.1.008) | `SupplyChainManifestTests`; `WorkflowReleaseGateTests`; `BugHunt1101WebTests` (`B161_*`, `B176_*`) | Partially achieved (a local restore is not locked; a local build of a clean tree can still set the release-build flag; the reproducible-build check gates the release and was green in the RC-3 and RC-4 runs) |
+| PW.6 | Lock files, restored in locked mode on CI and in the image build; SDK pinned; SBOM hash injected and checked; build SDK and source-tree state stamped; release build needs a 64-hex SBOM hash, a known commit and a clean tree (since 2.1.008) | `SupplyChainManifestTests`; `WorkflowReleaseGateTests`; `Regression1101WebTests` (`B161_*`, `B176_*`) | Partially achieved (a local restore is not locked; a local build of a clean tree can still set the release-build flag; the reproducible-build check gates the release and was green in the RC-3 and RC-4 runs) |
 | PW.8 | Security-control tests; vulnerable-package gate | the named security tests | Achieved |
 | RV.1 | Dependabot alerts; NuGet audit and the vulnerable-package gate; CodeQL (by hand); security contact | CI build; `codeql.yml` | Partially achieved (disclosure policy and support period stated in `SECURITY.md`; CodeQL by hand; policy not yet exercised by a release; 2.1.074 carries the first fixes under it) |
 

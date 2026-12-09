@@ -739,7 +739,7 @@ public sealed class QstsEngine
                             // D4 (#518): the step stops unsettled on the LAST CONSISTENT iterate: the device set points r was
                             // solved with, not the ones the final update proposed (which no solve evaluated). The record used
                             // to pair the new PV / storage powers with the previous solve's voltages and flows (0.027 MVAr
-                            // apart on GPT's two-bus volt-var case). A settled step never comes here, so its bits are as before.
+                            // apart on 's two-bus volt-var case). A settled step never comes here, so its bits are as before.
                             RestoreSolvedSetPoints();
                             settled = false;
                             break;

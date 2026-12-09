@@ -8,7 +8,7 @@
       "gridsim.scripting": {
         "type": "Project",
         "dependencies": {
-          "GridSim.Core": "[2.1.73, )"
+          "GridSim.Core": "[2.1.186, )"
         }
       }
     }

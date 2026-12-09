@@ -413,8 +413,8 @@ public sealed partial class Lf5RemainingTests
     {
         Assert.False(typeof(MultiDeviceFrequencyIntegrator).IsPublic);
         string mdfi = File.ReadAllText(RepoPath("src", "GridSim.Core", "Dynamics", "MultiDeviceFrequencyIntegrator.cs"));
-        Assert.Contains("// Internal use (F stream, R079, Ruling R1): the live twin of FleetDynamics, pinned equal to it by B1;", mdfi, StringComparison.Ordinal);
+        Assert.Contains("// Internal use (F stream, R079): the live twin of FleetDynamics, pinned equal to it by B1;", mdfi, StringComparison.Ordinal);
         string conv = File.ReadAllText(RepoPath("src", "GridSim.Core", "Dynamics", "Models", "RmsConverter.cs"));
-        Assert.Contains("Internal use (F stream, R079, Ruling R1): no case format supplies a converter's DC store", conv, StringComparison.Ordinal);
+        Assert.Contains("Internal use (F stream, R079): no case format supplies a converter's DC store", conv, StringComparison.Ordinal);
     }
 }

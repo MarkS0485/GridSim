@@ -121,7 +121,7 @@ public class CliInterposeServeGdaFindingsTests
     {
         string body = Body(Src("GridSim.Cli", "Program.cs"), "void RunGdaReplay(List<string> a, string root)");
         Assert.Contains("isCaseDir ? Gated.Dir(caseName) : LoadNamed(caseName, root)", body);
-        // Moved 2026-10 (N079, Ruling R1, Mark delegated 2026-10-04): every verb's default output now goes through one
+        // Moved 2026-10 (N079): every verb's default output now goes through one
         // helper, DefaultResultsPath ("results/..." relative to the current directory), so the pinned text moved from
         // ?? Path.Combine("results", $"gda-replay-{caseLabel}") to ?? DefaultResultsPath($"gda-replay-{caseLabel}"). The
         // folder is the same (results/gda-replay-<case> under the current directory); the intent of the pin is kept.

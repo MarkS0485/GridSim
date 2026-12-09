@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R029 (October 2026 review): the positive-sequence harmonic Y(h) applied the fundamental transformer phase
+/// R029 (October 2026): the positive-sequence harmonic Y(h) applied the fundamental transformer phase
 /// shift to every order and carried zero-sequence triplens through every transformer; the load-shunt model gave
 /// a net-exporting bus a negative resistance and scaled a leading load like a reactor. These tests pin the
 /// balanced-harmonic mode (<see cref="HarmonicModelOptions.BalancedHarmonicSequences"/>, on in

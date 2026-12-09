@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS11 R010/R117: the sparse residual-covariance stage (normalised residuals and
+/// October 2026, WS11 R010/R117: the sparse residual-covariance stage (normalised residuals and
 /// criticality flags) no longer runs a full forward and back solve, with two fresh s-length allocations, per
 /// measurement. It uses <see cref="SparseLuFactorization.InverseQuadraticForm"/> (only the part of each
 /// solve that can reach the row's own entries, in a reused workspace) spread over the cores. These tests pin

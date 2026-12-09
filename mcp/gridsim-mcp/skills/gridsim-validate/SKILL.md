@@ -14,8 +14,8 @@ say so and stop. Do not reach for another route to the rival tools.
 1. **A disagreement is evidence, not proof.** It says where to look, never which side is wrong. Every tool is first
    judged against physics by its own gate (residual, feasibility, independent reference); only answers that pass are
    compared.
-2. **No change to GridSim's solver core or determinism is proposed without Mark.** A finding describes what was seen
-   and the evidence. A proposed fix to core numerics or determinism is written as a question for Mark, not as a patch.
+2. **No change to GridSim's solver core or determinism is proposed without the maintainer.** A finding describes what was seen
+   and the evidence. A proposed fix to core numerics or determinism is written as a question for the maintainer, not as a patch.
 3. **A test change needs a mathematical proof** that the old expectation was wrong (derivation, closed form or an
    independent reference to the stated tolerance). "The tools disagree" is not a proof.
 4. **Findings go to the private store** `.gridsim-mcp/findings/findings.jsonl` in the workspace (divergence_triage
@@ -27,20 +27,20 @@ say so and stop. Do not reach for another route to the rival tools.
 1. **Preflight.** `preflight`: the build tag, version and commit of the GridSim under test. A comparison is about that
    build; say which.
 2. **Reproduce first.** `reproduce_check` on the GridSim side: a result that does not reproduce bit for bit on the same
-   build is itself the finding (and a determinism question for Mark).
+   build is itself the finding (and a determinism question for the maintainer).
 3. **Compare.** `compare(mode, case, tools)`: one correctness-only Lab cell. Report, per tool, the status (`pass`,
    `gate-fail`, `n/a`, `unavailable`) with its reason, the cross-check, and the element diff maxima (max |dVm|, |dVa|
    per bus; |dP|, |dQ| per branch; dPg per bus for dcopf) with where they occur. Cite the bundle path and the case
    SHA-256 the harness solved. The first call starts the rival workers (minutes); later calls reuse them.
 4. **Triage.** `divergence_triage(bundle)` sorts each rival tool into exactly one class:
    - **GridSim gate fail**: GridSim's own answer fails the physics gate. Highest priority: cite the gate reason and
-     the physics-check and residual evidence. Report to Mark; no core change proposed.
+     the physics-check and residual evidence. Report to the maintainer; no core change proposed.
    - **rival gate fail**: the other tool's answer fails the gate. Not a GridSim finding, but record it.
    - **documented model difference**: a known, written-down difference explains it: PowerModels' `compute_dc_pf`
      ignores branch tap ratios and phase shifts; MATPOWER's CPF limits the slack generator's Q (GridSim does not);
      GridSim refuses the EXDC2 exciter that ANDES runs. Name it; it is not a disagreement.
    - **genuine disagreement**: both answers pass their gates, yet the cross-check fails or the element diff exceeds
-     the triage thresholds. This is the interesting class: attach both sides' evidence and write it up for Mark.
+     the triage thresholds. This is the interesting class: attach both sides' evidence and write it up for the maintainer.
    - **agreement** (both pass, everything agrees) and **not compared** (a side did not run; the reason says why).
 5. **Evidence of both sides.** divergence_triage attaches each harness gate, GridSim's `physics-check`, and the
    `residual_check` and `physics_audit` sidecars on GridSim's answer and on the rival's answer placed into the same
@@ -73,8 +73,8 @@ cases the lab generates itself, so the same rules hold for every finding.
    leaf buses, drop generators, loop branches and shunts, set taps to nominal) that still shows the same finding.
    Quote the reproducer's size, its steps and its file hashes; `caselab_reproduce` rebuilds it from its recipe and
    expects the same hashes and the same finding.
-5. **Proposals are text only.** A finding's `proposal` is a sentence for Mark, never a patch. A documented model
-   difference proposes nothing; a GridSim gate fail or a genuine disagreement is a question for Mark, with both
+5. **Proposals are text only.** A finding's `proposal` is a sentence for the maintainer, never a patch. A documented model
+   difference proposes nothing; a GridSim gate fail or a genuine disagreement is a question for the maintainer, with both
    sides' evidence; a test change needs a mathematical proof.
 6. **Designing cases yourself.** `caselab_propose()` returns a template, the class ranges and the instructions; fill
    it, aiming at a stated reason for tools to differ, and send it back with `caselab_propose(case=...)`. The server

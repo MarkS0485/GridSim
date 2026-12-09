@@ -17,7 +17,7 @@ gridsim synth --out <dir>                    # write the builder's output, seed 
 
 ## Design properties of the topology (N171, N191)
 
-These follow from the builder's design and are kept as they are (Ruling R1, N191): changing them would move every
+These follow from the builder's design and are kept as they are (N191): changing them would move every
 gb-synthetic number. A study on this network should read its N-1 results with them in mind.
 
 - **Two-node zones get one 400 kV circuit.** Each zone gets max(2, round(30 x its demand share)) 400 kV nodes, joined
@@ -36,7 +36,7 @@ gb-synthetic number. A study on this network should read its N-1 results with th
   choose (the 1.95.146 measurement in the table below; `dcopf` lists them as lines no dispatch can relieve, `acopf`
   leaves them out and says so). Reason: the builder gives each 275 kV node ONE 1,000 MVA supergrid transformer, and
   the Midlands and London 275 kV rings draw more from the 400 kV layer than one unit carries. Real GB substations of
-  that duty have several interbus transformers in parallel. **Decided (Ruling R1, October 2026): kept, documented.**
+  that duty have several interbus transformers in parallel. **Decided (October 2026): kept, documented.**
   The fix is a topology change of the kind N191 ruled out (a second SGT, or n units sized to the flow, would halve
   the impedance and move every gb-synthetic number, and the pins on them), not a rating correction: raising only the
   rating would break the folder's own convention that n units are written as R / n, X / n, rating x n. A study that
@@ -46,7 +46,7 @@ gb-synthetic number. A study on this network should read its N-1 results with th
   peak apparent demand of everything it feeds (the EREC P2 intact-network basis: installed capacity at least the
   group demand), but the flow at its sending end also carries the series losses downstream, which the loss-inflated
   final pass adds. `acopf` leaves both out and names them; it does not hide them.
-  **Decided (Ruling R1, October 2026): kept, documented.** A loss margin in the sizing rule would double other branches too and move every gb-synthetic
+  **Decided (October 2026): kept, documented.** A loss margin in the sizing rule would double other branches too and move every gb-synthetic
   number for two overloads of under half a per cent; a real transformer of either size carries that much on its
   cyclic rating (IEC 60076-7 loading guide; not on disk, [VERIFY]), which the OPF does not model (it holds RateA as a hard limit).
 
@@ -63,7 +63,7 @@ exist only here (the builder writes none).
 
 Before the regeneration (N192) the folder was an older copy: its 14 corridor names carried an en dash (`NSC` U+2013
 `SSC 400`, now `NSC-SSC 400`), and it alone marked Moyle, IFA and BritNed line-commutated. Two builder changes made the
-copy and the builder agree (Ruling R1 follow-up, Mark delegated 2026-10-04):
+copy and the builder agree ():
 
 - **N203, line-commutated links.** The builder marks Moyle, IFA and BritNed as line-commutated (LCC) HVDC links:
   `"converterFaultCurrentPu": 0` (no fault current, and the line-commutated harmonic profile). The other

@@ -55,7 +55,7 @@ public class CimEquipmentTests
 
     private static string Nonlinear(string id, string node, string body, params (int Section, string B, string G)[] points) =>
         $"""<cim:NonlinearShuntCompensator rdf:ID="_{id}">{Name(id)}{body}</cim:NonlinearShuntCompensator>""" + T(id + "_t", id, node)
-        // Moved 2026-10 (C4, final batch; CIM2 N286, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (C4, final batch; CIM2 N286): the
         // helper named every point _{id}_p{section}, so two points for one section shared one rdf:ID and the importer
         // merged them as one object (the mRID merge EQ / TP / SSH rely on) before the duplicate-section check could see
         // two. Each point now has its own rdf:ID: a repeated section gets the suffix _{k} (k = its position in the list), so
@@ -434,7 +434,7 @@ public class CimEquipmentTests
             Pec("pe2", "n1", El("PowerElectronicsConnection.p", "-1")),
             """<cim:AsynchronousMachine rdf:ID="_m3"><cim:RotatingMachine.p>5</cim:RotatingMachine.p><cim:RotatingMachine.q>3</cim:RotatingMachine.q></cim:AsynchronousMachine>""" + T("m3_t", "m3", "n2")));
         CimNetwork rt = CimImporter.Parse(CimExporter.Export(net));
-        // Moved 2026-10 (C3, final batch; CIM2 N286, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (C3, final batch; CIM2 N286): the
         // test's own count. The document holds the slack machine G1 plus q1, q2 (external network injections), e1, e2
         // (equivalent injections) and pe1, pe2 (power-electronics units): seven generators. Probed with 7, every
         // round-trip equality below holds exactly. Before -> after: 6 -> 7.

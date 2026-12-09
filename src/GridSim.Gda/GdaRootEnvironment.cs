@@ -1,11 +1,11 @@
 namespace GridSim.Gda;
 
 /// <summary>
-/// D06 (Ruling R1, Mark delegated 2026-10-04): which environment variable names the GDA lake root when the caller gives
+/// D06 (): which environment variable names the GDA lake root when the caller gives
 /// no explicit <c>--root</c>.
 ///
 /// <para>The GDA estate's own convention is <c>GDA_DATA_ROOT</c> (its server configuration sets it, and its Python
-/// builders and downloaders read it). GridSim used to read only <c>GDA_ROOT</c>. The ruling: GridSim reads
+/// builders and downloaders read it). GridSim used to read only <c>GDA_ROOT</c>. The decision: GridSim reads
 /// <c>GDA_DATA_ROOT</c> first and falls back to <c>GDA_ROOT</c>, so a machine set up for either works. Both name the
 /// same folder: the lake directory that holds <c>NationalGrid/</c>, <c>NESO/</c> and the other publishers.</para>
 ///

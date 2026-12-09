@@ -107,7 +107,7 @@ public sealed class PhaseAngleInferedTypedReaderTests : IDisposable
     {
         string d = NewDir("strings");
         const int n = 500;
-        // Moved 2026-10 (Q5, authorised by Mark): row 7 held "not a time" and row 8 a null timestamp, and the test
+        // Moved 2026-10 (Q5): row 7 held "not a time" and row 8 a null timestamp, and the test
         // expected both readers to SKIP them silently (n - 2 samples), i.e. it pinned the N035 / R299 defect. An
         // unparseable or missing timestamp is now an error in both readers. The parity of the typed path is checked
         // on the clean partition (all n rows), and each bad row separately must be refused identically by both.
@@ -152,7 +152,7 @@ public sealed class PhaseAngleInferedTypedReaderTests : IDisposable
     [Fact]
     public async Task Nulls_take_the_reference_defaults_and_null_times_skip_the_row()
     {
-        // Moved 2026-10 (Q5, authorised by Mark): this test used to require both readers to SKIP rows with a null
+        // Moved 2026-10 (Q5): this test used to require both readers to SKIP rows with a null
         // timestamp and to fill null values with the defaults (phase 0, f 50.0 Hz, RoCoF 0), asserting that "the
         // f_hz default reached" a sample - i.e. it pinned the N035 / R299 defect (a missing frequency reported as a
         // nominal 50.0 Hz). The name is kept so the history is traceable; the expectation now is that nullable
@@ -232,7 +232,7 @@ public sealed class PhaseAngleInferedTypedReaderTests : IDisposable
     [Fact]
     public async Task Several_parts_unsorted_rows_a_column_missing_from_one_part_and_a_variant_header_read_identically()
     {
-        // Moved 2026-10 (Q5, authorised by Mark): part 1 used to have no rocof column and the test required both
+        // Moved 2026-10 (Q5): part 1 used to have no rocof column and the test required both
         // readers to give its row the default RoCoF 0 - i.e. it pinned the N035 / R299 defect (a missing value read
         // as a plausible number). Part 1 now carries its rocof column, so the rest of the test (variant header
         // spelling, several parts, unsorted parts, duplicate times kept in stable order) is checked exactly as
@@ -315,7 +315,7 @@ public sealed class PhaseAngleInferedTypedReaderTests : IDisposable
     [Fact]
     public async Task An_unchanged_week_is_served_from_the_cache_and_a_changed_one_is_read_again()
     {
-        // Moved 2026-10 (Q5, authorised by Mark): both partitions here used to carry only timestamp_utc and
+        // Moved 2026-10 (Q5): both partitions here used to carry only timestamp_utc and
         // phase_deg_off000, relying on the silent f_hz = 50.0 / RoCoF = 0 defaults (N035 / R299) that are now an
         // error. They now carry f_hz and rocof_hz_per_s columns; what the test checks (the cache hit, and a re-read
         // after the files change) is unchanged.
@@ -370,7 +370,7 @@ public sealed class PhaseAngleInferedTypedReaderTests : IDisposable
             samples.Add(new PhaseAngleSample(t, i, 50.0, 0.0));   // PhaseDeg = original index, to tell duplicates apart
         }
         var series = new PhaseAngleInferedSeries(samples);
-        // Moved 2026-10 (Q5, authorised by Mark): this test used to require At to answer series.Samples[0] whenever
+        // Moved 2026-10 (Q5): this test used to require At to answer series.Samples[0] whenever
         // the linear scan found nothing at or before the instant (k = -5 .. first sample), and to answer the last
         // sample however long after the end (up to k = 309 against samples ending near 299 s) - the R299 defect.
         // The binary search is still checked against the verbatim linear scan at every instant, with the age limit

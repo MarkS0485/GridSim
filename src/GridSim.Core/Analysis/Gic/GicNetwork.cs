@@ -73,7 +73,7 @@ public sealed class GicNetwork
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(file);
-        if (!Enum.IsDefined(file.DistanceModel))   // GPT #1444: an undefined model used to fall through to WGS84
+        if (!Enum.IsDefined(file.DistanceModel))   // #1444: an undefined model used to fall through to WGS84
             throw new InvalidDataException($"gic file: distance model {((int)file.DistanceModel).ToString(Inv)} is not a defined model.");
         var busById = new Dictionary<int, Bus>();
         foreach (Bus b in model.Buses) busById.TryAdd(b.Id, b);
@@ -91,7 +91,7 @@ public sealed class GicNetwork
         var unitByBranch = new Dictionary<int, GicTransformer>();
         foreach (GicTransformer t in file.Transformers)
         {
-            // GPT #1444: the parser maps known strings only, but a typed GicFile can carry any value; an undefined type
+            // #1444: the parser maps known strings only, but a typed GicFile can carry any value; an undefined type
             // used to build no DC element and report zero GIC as if the transformer were open.
             if (!Enum.IsDefined(t.Type))
                 throw new InvalidDataException($"transformer '{t.Branch}': type {((int)t.Type).ToString(Inv)} is not a defined transformer type.");
@@ -110,7 +110,7 @@ public sealed class GicNetwork
             foreach (string k in lineKm.Keys.Order(StringComparer.Ordinal))
             {
                 if (!keyIndex.ContainsKey(k)) throw new InvalidDataException($"line distance '{k}': no branch has this key in the case.");
-                // GPT #874: a non-finite override reached the induced source and gave non-finite currents.
+                // #874: a non-finite override reached the induced source and gave non-finite currents.
                 (double dn, double de) = lineKm[k];
                 if (!double.IsFinite(dn) || !double.IsFinite(de))
                     throw new InvalidDataException($"line distance '{k}': the north and east kilometres must be finite numbers.");

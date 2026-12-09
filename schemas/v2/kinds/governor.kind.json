@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "governor",
   "title": "Governor (primary frequency response)",
-  "description": "Speed governor: the lumped centre-of-inertia response of the frequency model and the per-machine TGOV1, IEEEG1, hydro and GAST governor models (whose required parameters have no code default). Frequency: Mark-gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired); model and droopPu stay true because they also set the Mark-gated lumped frequency model, as do the lumped-only governorTimeConstantS and responsiveFraction.",
+  "description": "Speed governor: the lumped centre-of-inertia response of the frequency model and the per-machine TGOV1, IEEEG1, hydro and GAST governor models (whose required parameters have no code default). Frequency: gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired); model and droopPu stay true because they also set the gated lumped frequency model, as do the lumped-only governorTimeConstantS and responsiveFraction.",
   "params": {
     "model": {
       "type": "enum",

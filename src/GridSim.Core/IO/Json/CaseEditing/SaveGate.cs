@@ -195,7 +195,7 @@ internal static class SaveGate
     /// copy of a case manifest that imports nothing, and reports its verdict as a note: "the v2 loader reads the case"
     /// or "WARNING: the v2 loader refuses the case: ...". The verdict is a note, not an error, because refusing the save
     /// on it changes what saves (an existing editor test saves a two-bus case the loader refuses for an island with no
-    /// slack); that ruling was Q32 (QUESTIONS-FOR-MARK.md, N327; see CF5 below). A case that imports library templates is not loaded:
+    /// slack); that decision was Q32 (QUESTIONS-FOR-MARK.md, N327; see CF5 below). A case that imports library templates is not loaded:
     /// imports resolve against the shipped data folder beside the program that loads the case, which the editor cannot
     /// know, so the note keeps saying the loader is not run and how to check a load. A lone network file is not loaded
     /// either (the loader reads a case manifest).

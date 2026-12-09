@@ -9,7 +9,7 @@ namespace GridSim.Tests;
 /// <summary>
 /// #350: the built-in case9 carries the Anderson and Fouad WSCC 9-bus machine data, published on the 100 MVA base (H 23.64 /
 /// 6.40 / 3.01 s; X'd 0.0608 / 0.1198 / 0.1813 pu), converted onto each machine's rating, which stays its MBase (247.5 / 192 /
-/// 128 MVA; Mark 2026-12-01, industry norms: machine and controller data are per-unit on the rating). It read the 100 MVA
+/// 128 MVA; 2026-12-01, industry norms: machine and controller data are per-unit on the rating). It read the 100 MVA
 /// values as if they were on the ratings, which put 2.5 / 1.9 / 1.3 times the published stored energy on the machines and
 /// divided X'd by the same factors on the system base.
 /// <para>Expectations changed 2026-12-01 with the encoding (these tests were added with #350 and never released): MBase is

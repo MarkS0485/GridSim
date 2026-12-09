@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R085 (October 2026 review): the small-signal assembler accepted includeSoc and discarded it, the GFL reduction
+/// R085 (October 2026): the small-signal assembler accepted includeSoc and discarded it, the GFL reduction
 /// labelled its frequency-rate state as a PLL angle (exported on the wire), and Kext was documented as MW/rad while it
 /// is per-unit on the system base.
 /// </summary>

@@ -125,7 +125,7 @@ public sealed class PairScreenProblem
         IReadOnlyList<int>? candidates = null, Func<int, double[]>? firstState = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        // GPT #915: an undefined mode built no first-state flows and was then evaluated as N-1-1.
+        // #915: an undefined mode built no first-state flows and was then evaluated as N-1-1.
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown pair screen mode.");
         int[] set = OutageModels.Resolve(model, candidates);
         if (set.Length < 2) throw new ArgumentException("A pair screen needs at least two candidate branches.", nameof(candidates));
@@ -493,7 +493,7 @@ public static class PairOutageScreen
     {
         ArgumentNullException.ThrowIfNull(problem);
         if (chunkRows < 1) throw new ArgumentOutOfRangeException(nameof(chunkRows));
-        // GPT #915: a directly built problem with an undefined mode, or an N-1-1 problem without its first-state flows.
+        // #915: a directly built problem with an undefined mode, or an N-1-1 problem without its first-state flows.
         if (!Enum.IsDefined(problem.Mode)) throw new ArgumentOutOfRangeException(nameof(problem), problem.Mode, "Unknown pair screen mode.");
         if (problem.Mode == PairScreenMode.NMinus1Minus1 && problem.FirstFlow is null)
             throw new ArgumentException("An N-1-1 pair screen problem needs its first-state flows (FirstFlow).", nameof(problem));

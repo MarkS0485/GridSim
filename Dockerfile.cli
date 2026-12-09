@@ -23,9 +23,9 @@
 # SOURCE_REVISION, SBOM_SHA256 and SOURCE_TREE are the same provenance arguments as the web image; see Dockerfile.
 
 # ---------------------------------------------------------------------------------------------- build ---
-# The same SDK image as the web Dockerfile: the exact SDK in global.json (10.0.404), pinned by digest. Change the two
+# The same SDK image as the web Dockerfile: the exact SDK in global.json (10.0.405), pinned by digest. Change the two
 # Dockerfiles and global.json together.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 WORKDIR /src
 # The SDK's own usage telemetry stays off while the image is built.
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
@@ -67,8 +67,8 @@ RUN dotnet publish src/GridSim.Cli/GridSim.Cli.csproj -c Release -p:PublishProfi
         -p:GridSimSourceTree="${SOURCE_TREE}" --no-restore
 
 # -------------------------------------------------------------------------------------------- runtime ---
-# runtime-deps of the runtime the pinned SDK bundles (10.0.404 carries 10.0.15), pinned by digest (Ubuntu 24.04).
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0.15@sha256:e6702e45635272155c2aa35568bcbdb975595c0afa73e2656a973d0a87703282 AS runtime
+# runtime-deps of the runtime the pinned SDK bundles (10.0.405 carries 10.0.16), pinned by digest (Ubuntu 24.04).
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0.16@sha256:b1a0b1e8116082810ca5962a25a5fbbbc5c1254562305454f6747122dbf25545 AS runtime
 
 # No packages are installed: the image is the pinned base plus the published folder.
 WORKDIR /app

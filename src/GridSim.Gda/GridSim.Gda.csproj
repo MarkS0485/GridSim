@@ -20,7 +20,7 @@
          vulnerable package on 2026-10-03 (Snappier is now 1.3.1), so the suppression
          only hid future advisories. NuGet audit warnings are errors here
          (TreatWarningsAsErrors), and CI runs the same vulnerable-package gate. -->
-    <!-- F25 (Ruling R1, 2026-10-04): GridSim.Gda is NOT a release artefact. GDA is a model the author uses, not
+    <!-- F25 (2026-10-04): GridSim.Gda is NOT a release artefact. GDA is a model the author uses, not
          something that ships, so there is no GridSim.Gda NuGet package: `dotnet pack` skips this project and
          publish.yml packs GridSim.Core only. The assembly still ships inside the CLI, because the `gda` verbs stay
          there (they need a GDA data lake). The package metadata below is kept so the decision can be reversed in

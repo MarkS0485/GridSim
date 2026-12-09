@@ -89,7 +89,7 @@ else
 @code {
     [Parameter] public FrameEnvelope? Frame { get; set; }
 
-    /// <summary>N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the session case's nominal
+    /// <summary>N297 (B4, October 2026): the session case's nominal
     /// frequency (SimSession.NominalHz). The what-if swing runs at it and grades against the GB bands about it
     /// (FrequencyBands), so case9 (60 Hz) agrees with CLI `trip`. Default 50 Hz: every GB case exactly as before.</summary>
     [Parameter] public double NominalHz { get; set; } = FrequencyLimits.NominalHz;
@@ -147,7 +147,7 @@ else
         _device = null; _sizing = null;
         if (_mode == "auto")
         {
-            // R148 (B4, October 2026; Ruling R1): the one pair of sizing targets every what-if surface uses
+            // R148 (B4, October 2026): the one pair of sizing targets every what-if surface uses
             // (TripWhatIf: 0.125 Hz/s and the statutory low edge). Before: 0.5 Hz/s and 49.5 Hz, literals, while the TSGB
             // card and the desktop sized the same loss to 0.125 Hz/s.
             _sizing = TsgbSizer.SizeForTargets(inertia, Demand, _lossMw,

@@ -56,7 +56,7 @@ public sealed class N064AuditShowAndIrlsExportTests : IDisposable
         ms[victim] = ms[victim] with { Value = ms[victim].Value + 30 * ms[victim].Sigma };
         MeasurementSet bad = set with { Measurements = ms };
         // Moved 2026-10 (END-PASS CF6 rows 2 and 3, end pass; N356, EstimationMethod.Lav is now the exact LP form and the
-        // old IRLS form is EstimationMethod.LavIrls, the same code bit for bit, Ruling R1 and Mark's go on the end-pass moves
+        // old IRLS form is EstimationMethod.LavIrls, the same code bit for bit and on the end-pass moves
         // 2026-10-11): the two tests that use this helper pin the IRLS cap flag in the export and the audit line; that
         // behaviour still exists on LavIrls, so the helper is pointed there and both tests keep their old expectations
         // exactly (on Lav: observed irlsCapReached false and an outcome ending "measurements=122 fdia=clear", 1.95.273-275
@@ -124,7 +124,7 @@ public sealed class N064AuditShowAndIrlsExportTests : IDisposable
         string outcome = EstimationAuditTrail.Outcome("Wls", est, set.Measurements.Count);
         Assert.DoesNotContain("irls", outcome, StringComparison.Ordinal);
         // The exact pre-N064 layout, rebuilt field by field.
-        // Moved 2026-10 (N208, Ruling R1 follow-up, Mark delegated 2026-10-04): the not-run text of the rebuilt layout.
+        // Moved 2026-10 (N208): the not-run text of the rebuilt layout.
         // Before: "n/a". After: "not-run". (This fixture's test runs and passes, so the expected line is unchanged.)
         string chi2 = est.ChiSquareTest == ChiSquareOutcome.Passed ? "PASS" : est.ChiSquareTest == ChiSquareOutcome.Failed ? "FAIL" : "not-run";
         Assert.Equal(string.Create(System.Globalization.CultureInfo.InvariantCulture,

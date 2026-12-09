@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.App.Tests;
 
 /// <summary>
-/// GPT bug hunt, batch 11 (2026-12-05): the desktop Script Console. A run record never overwrites an earlier one (#673), a
+/// defect sweep, batch 11 (2026-12-05): the desktop Script Console. A run record never overwrites an earlier one (#673), a
 /// run record that cannot be written still ends the session cleanly (#682), closing the console while a statement runs
 /// leaves the recording open until it finishes (#672), and a line typed while a statement runs stays in the box (#806).
 /// </summary>

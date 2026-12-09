@@ -19,14 +19,14 @@ namespace GridSim.Tests;
 /// </summary>
 public class TwoAreaFourMachineTests
 {
-    // Moved 2026-10 (D2 N017, Ruling R1: Mark delegated EE calls 2026-10-04; source: Kundur, "Power System Stability and
+    // Moved 2026-10 (D2 N017; source: Kundur, "Power System Stability and
     // Control", 1994, Example 12.6, and IEEE PES TR-18 (2015): the two-area system is a 60 Hz system): the swing is
     // integrated at the case's own nominal frequency instead of a literal 50 Hz. Before: F0 = 50.0. After: the model's
     // FrequencyHz, 60.0. Every assertion here is a ratio or a bound (mode ordering, coherence, boundedness), which the
     // undamped classical swing keeps under the time scaling t -> t * sqrt(60 / 50) that the change amounts to.
     // Moved 2026-10 (END-PASS VERIFY row 4, end pass; the two-area system's 60 Hz confirmed via Kundur Example 12.6 and the
-    // IEEE PES PSDP report, TR-18's chapter not confirmed (the task force orders two-area as Benchmark 3), Ruling R1 and
-    // Mark's go on the end-pass moves 2026-10-11): comment-only citation correction above, no number moves. Before ->
+    // IEEE PES PSDP report, TR-18's chapter not confirmed (the task force orders two-area as Benchmark 3) and
+    //): comment-only citation correction above, no number moves. Before ->
     // after: "IEEE PES TR-18 (2015) ch. 2" -> "IEEE PES TR-18 (2015)".
     private static readonly double F0 = IeeeCases.TwoAreaFourMachine().FrequencyHz;
 

@@ -257,7 +257,7 @@ public sealed class UiAssetNavigatorTests
             var reference = new AssetExplorerModel();
             reference.Update(frames[0].Frame, frames[0].Clock);
             WpfRoute(reference, node, m)();
-            // Test changed 2026-10-24 (agreed by Mark): a SUBSTATIONS voltage-level group now opens its page filtered to
+            // Test changed 2026-10-24: a SUBSTATIONS voltage-level group now opens its page filtered to
             // that level (ASSETS A3 follow-up), so the reference is the WPF route's page with that level's chip clicked,
             // through the same public call a chip click makes; every value is still compared exactly.
             if (node.GroupKv is double groupKv && reference.Current is IKvFilteredFleet referenceFleet) referenceFleet.ApplyKvFilter(groupKv);

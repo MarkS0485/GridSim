@@ -24,7 +24,7 @@ public sealed record PackStepResult(
 /// </summary>
 public sealed class PackModel
 {
-    // ---- Named constants (October 2026 review, WS13 R198). Values unchanged.
+    // ---- Named constants (October 2026, WS13 R198). Values unchanged.
 
     /// <summary>Guard (dimensionless or efficiency) against a zero divisor: the derate temperature span and the
     /// coulombic efficiency are floored at this.</summary>
@@ -35,7 +35,7 @@ public sealed class PackModel
 
     /// <summary>Two per-cell currents (A) that agree to within this are the same limit when naming why a step was
     /// limited. ABSOLUTE: the review (R198) notes a relative test would be more robust for large currents; that
-    /// changes only reason strings, but it is left for Mark with the other tolerance-policy questions.</summary>
+    /// changes only reason strings, but it is left for the maintainer with the other tolerance-policy questions.</summary>
     public const double LimitMatchToleranceA = 1e-9;
 
     /// <summary>A step is reported as LIMITED when the delivered DC power differs from the request by more than
@@ -251,7 +251,7 @@ public sealed class PackModel
     }
 
     /// <summary>
-    /// R231 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): a copy with identical state
+    /// R231 (October 2026, stream B2): a copy with identical state
     /// that, when <paramref name="keepAgeing"/> is true, also carries this pack's ageing model and its accumulated fade (a
     /// deep copy: the two packs then age independently). <paramref name="keepAgeing"/> false is <see cref="Clone()"/>, the
     /// look-ahead copy. A pack that does not track ageing gives a copy that does not either.
@@ -297,7 +297,7 @@ public sealed class PackModel
     /// without any BMS limit binding, for discharge and for charge (both returned positive). Found by bisection
     /// on a simulated copy, so it includes the voltage sag building up over the horizon (the RC and SoC dynamics),
     /// the SoC window and heating - a short pulse and a 30-minute delivery give very different answers, and
-    /// chemistries differ exactly there. Bug hunt 2026-10-29, finding 64 (documented): both powers are at the pack's DC
+    /// chemistries differ exactly there. Defect sweep 2026-10-29, finding 64 (documented): both powers are at the pack's DC
     /// TERMINALS (after the cells' internal loss, before the converter). StorageDispatch.FromPack relies on that: it caps
     /// grid-side discharge at this x the converter efficiency and charge at this / the converter efficiency, and then
     /// applies the cell efficiency only in the energy balance, which is consistent only for terminal watts.

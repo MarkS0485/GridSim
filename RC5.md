@@ -478,7 +478,7 @@ published optima. It is not validated against measurements from a real power sys
 On one Windows 11 x64 machine (8 cores, 8 GB RAM), .NET SDK 10.0.401:
 
 - Release build of every project with 0 warnings.
-- Each package ran its own test slices and the documentation slice in Release on its own commit, and each core-review
+- Each package ran its own test slices and the documentation slice in Release on its own commit, and each core
   fix its own test slices, with no failures.
 - On this commit, before the tag, every RC-5 test class together and every slice the programme touched were run in
   Release, one at a time: the power-flow, DC, batch, storage, OPF, SCOPF, MATPOWER, loss, reduction, interchange
@@ -491,7 +491,7 @@ On one Windows 11 x64 machine (8 cores, 8 GB RAM), .NET SDK 10.0.401:
   tests. The three longest documentation tests ran on their own, with no time limit.
 - Tests that RC-4 shipped and this release changes are listed with their reasons in the CHANGELOG under 2.1.074 and
   2.1.075 (audit-log start, compliance attestation, unit protection, template kind counts, the Newton retry), and under
-  2.1.100 for the core-review fixes (the DGS capacitor sign, the REEC_C SOCmin limit, the PSS/E VSC test data and the
+  2.1.100 for the core fixes (the DGS capacitor sign, the REEC_C SOCmin limit, the PSS/E VSC test data and the
   defective-matrix modal export), each with its derivation beside it. The shared-writer verb list gained the eight new
   verbs (2.1.091). Every other test change is to a test added in this release series.
 - Documentation checks: `tools/docs/lint.py` (0 failing) and `tools/wiki/gen_cli_reference.py --check`.

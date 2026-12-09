@@ -373,7 +373,7 @@ public class TransformerFleetModel<TRow>(AssetExplorerModel explorer) : AssetPag
         Count = txs.Count.ToString();
         Bands = bands.Count > 0 ? string.Join(" / ", bands.Take(3).Select(s => s.Replace("->", "/").Replace(" kV", ""))) + " kV" : " - ";
         MeanLoading = loadN > 0 ? $"{loadSum / loadN:F0}%" : " - ";
-        // ASSETS fix S12 (2026-10-20, Mark approved fixing the quirks as their own slices): "OLTC FITTED" counts the
+        // ASSETS fix S12 (2026-10-20): "OLTC FITTED" counts the
         // TRANSFORMERS that have at least one OLTC record mapped to them, by the solver's own rule
         // (SteadyStateSolver.MapOltcRecordsToBranches, read through oltcByBranch above, the same table that tags each
         // row "OLTC"). Before this fix it counted OLTC RECORDS (m.Oltcs.Count), which overstated the tile where two
@@ -570,7 +570,7 @@ public class TransformerDetailModel<TReading, TEvent>(int index, int fromBus, in
     }
 
     // --- PROTECTION panel: the case's own settings when it has any for this transformer (ASSETS fix S7) ----------
-    // ASSETS fix S7 (2026-10-20, Mark approved; plan section 7 Q4, recommendation (b): "replace with real data where the
+    // ASSETS fix S7 (2026-10-20; plan section 7 Q4, recommendation (b): "replace with real data where the
     // case has it, keep the tag otherwise"). Before this fix the PROTECTION panel always showed the five fixed demo rows
     // above, tagged STATIC DEMO, even when the case carries authored protections (protections.json, GridModel.Protections).
     // Now, on every refresh:

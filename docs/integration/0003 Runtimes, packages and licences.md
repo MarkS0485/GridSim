@@ -5,7 +5,7 @@ what is bit-identical on each, how to get the library into a build, and which li
 
 ## Runtimes
 
-GridSim.Core targets one framework, `net10.0`, and the repository pins one SDK, 10.0.404, in `global.json` with
+GridSim.Core targets one framework, `net10.0`, and the repository pins one SDK, 10.0.405, in `global.json` with
 `rollForward: disable`. The sample, its tests and its benchmark target `net10.0` for the same reason: they reference Core,
 and Core is built and tested on .NET 10 alone.
 
@@ -29,7 +29,7 @@ equality ([technical ch. 46](<../technical/0046 Determinism - specification and 
 | Operating system (Windows, Linux, macOS) | Yes | The CI matrix; elementary functions come from `DetMath`, not the C library |
 | Architecture (x64, Arm64) | Yes | macOS on Apple silicon, Linux Arm64 and Windows Arm64 run the `normal` and `hwintrinsic-off` legs against the same pins |
 | Dense vs sparse Newton-Raphson | Yes | `DenseSparseParityTests` |
-| Machine culture | Yes | Every format site passes the invariant culture; `BugHunt1101WebTests.B193_*` run the web host under `de-DE` |
+| Machine culture | Yes | Every format site passes the invariant culture; `Regression1101WebTests.B193_*` run the web host under `de-DE` |
 | Containers | Yes | A container is the operating system and CPU underneath it; the tier is chosen from the CPU the container sees (chapter 10) |
 | 32-bit processes | Not supported | GridSim runs on 64-bit operating systems only |
 | GPU solvers | Deterministic per device, not bit-identical to the CPU | Chapter 25 |

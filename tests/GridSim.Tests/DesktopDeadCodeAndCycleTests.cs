@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R101 (October 2026 review): dead code from abandoned work (the placeholder asset page and its template), a CYCLE tab
+/// R101 (October 2026): dead code from abandoned work (the placeholder asset page and its template), a CYCLE tab
 /// whose ResidentCycleService worker threads were never disposed, and a base-solve time that was always passed as 0 so
 /// the CYCLE tab showed " - ". Source-level. (The checks on the WPF window and view-model went with the WPF app,
 /// 2026-11-30.)

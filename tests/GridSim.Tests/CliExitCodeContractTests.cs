@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R022 / R023 / R220 / R221 (October 2026 review): CLI verbs printed "DID NOT CONVERGE" and exited 0, ran fault and
+/// R022 / R023 / R220 / R221 (October 2026): CLI verbs printed "DID NOT CONVERGE" and exited 0, ran fault and
 /// protection studies on a non-converged state, and signalled non-convergence with three different exit codes.
 /// The documented convention (user manual ch. 19) is exit 3 for a validation failure, which includes any reported
 /// non-convergence. The test project does not reference the CLI, so these are source-level anti-drift checks over

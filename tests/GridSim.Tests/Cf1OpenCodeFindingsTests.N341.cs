@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N341 / N343 (CF1, October 2026; Ruling R1, Mark delegated EE calls 2026-10-04). The CCT criterion is the first loss:
+/// N341 / N343 (CF1, October 2026). The CCT criterion is the first loss:
 /// the largest clearing time below which EVERY trial holds synchronism (what PSS/E and PowerFactory report); a stable
 /// pocket above it is a note, never the CCT. The 5 s post-clear window stays the documented default (first-swing
 /// stability) and every CCT explanation now says so. These tests prove the criterion exhaustively on the two case9 buses
@@ -69,7 +69,7 @@ public sealed partial class Cf1OpenCodeFindingsTests
             + "stability, the range in which the classical constant-E' model holds); an undamped system can lose synchronism on a "
             + "later swing, so a longer window can give a shorter CCT.";
 
-        // #447 (#350 re-base; proof: Mark's ruling made the old case9 machine data wrong). Before: bus 7 at 60 Hz was 275
+        // #447 (#350 re-base; proof: the decision made the old case9 machine data wrong). Before: bus 7 at 60 Hz was 275
         // steps (550 ms), first loss 276, a pocket at 279 (558 ms). Measured on main 823b684d: bus 7 is 322 ms with no
         // pocket, so the pocket example moves to bus 1: CCT 336 ms (168 steps), holds again at 350 ms (175 steps).
         CliProcess.Result one = CliProcess.RunBuilt("stability", "case9", "--fault-bus", "1");

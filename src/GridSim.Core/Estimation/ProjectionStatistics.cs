@@ -6,7 +6,7 @@ namespace GridSim.Core.Estimation;
 /// (which is computed against the possibly-contaminated fit and can itself be masked by multiple interacting
 /// errors), PS looks only at the geometry of the rows in state space, so it cannot be masked.
 ///
-/// NOT YET WIRED (R259, October 2026 review): this doc used to call PS "the leverage source for the Schweppe-Huber
+/// NOT YET WIRED (R259, October 2026): this doc used to call PS "the leverage source for the Schweppe-Huber
 /// GM estimator", but <c>EstimationMethod.SchweppeGm</c> uses the hat-matrix normalised residual from
 /// <c>IWlsStep.NormalizedResiduals</c> (with the declared weights since 1.95.038), not PS. PS is a tested building
 /// block kept for that wiring (the Mili weight a_i = min(1, (d / PS_i)^2) multiplying the Huber threshold); note

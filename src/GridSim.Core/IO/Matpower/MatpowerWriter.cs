@@ -96,7 +96,7 @@ public static class MatpowerWriter
             Row(sb, g.Bus.ToString(Inv), Finite(g.Pg, at + " Pg"), Finite(g.Qg, at + " Qg"), Limit(g.Qmax, at + " Qmax"),
                 Limit(g.Qmin, at + " Qmin"), Finite(g.Vg, at + " Vg"), Finite(g.MBase, at + " mBase"), g.InService ? "1" : "0",
                 Limit(g.Pmax, at + " Pmax"), Limit(g.Pmin, at + " Pmin"));
-            // Bug hunt 2026-10-29, finding 48: PMIN is written like PMAX, QMAX and QMIN, so -Inf (which MATPOWER's own
+            // Defect sweep 2026-10-29, finding 48: PMIN is written like PMAX, QMAX and QMIN, so -Inf (which MATPOWER's own
             // cases use, and which the parser reads) round-trips; it used to be refused as "cannot hold".
             // The parser reads mBase 0 as the system base and refuses a negative one, so a negative mBase is refused
             // here too rather than written into a file that cannot be read back.

@@ -390,7 +390,7 @@ public class Doc4ProtectionIec60909Tests
         var ex = Assert.Throws<InvalidDataException>(() => new ProtectionModel(lib, new[] { new ProtectionInstance("d1", "uf", 5, capacity) }).ValidateAgainst(m));
         Assert.Contains("capacityMw", ex.Message, StringComparison.Ordinal);
         Assert.Throws<InvalidDataException>(() => new ProtectionController(Prot("uf", (AssetParams.UfTripHz, 49.0)), 5, capacity));
-        // Moved 2026-10 (B4 R137, Ruling R1: Mark delegated EE calls 2026-10-04; source EREC G99 Issue 2 s.10.6.7.1 Table
+        // Moved 2026-10 (B4 R137; source EREC G99 Issue 2 s.10.6.7.1 Table
         // 10.1): a protection class must author each stage's dwell. Before: Prot("uf", (UfTripHz, 49.0)) (dwell read as
         // 0 s). After: the same class with ufTripDwellS = 0.0 written out; the capacity check this test is about is
         // unchanged (it runs before the stages are built, so the refusal above is still the capacity one).
@@ -465,7 +465,7 @@ public class Doc4ProtectionIec60909Tests
     [Fact]
     public void D096_a_sourceless_island_elsewhere_changes_no_bit_and_the_sparse_path_now_solves()
     {
-        // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the fault networks are now the sparse engine at every
+        // Moved 2026-10 (N233, the determinism rule): the fault networks are now the sparse engine at every
         // size, and the dense LU is a test oracle under FaultNetworkSystem.DenseReferenceScope (D-DOC-231's ForceSparseScope
         // is gone). Each check below is kept at its old strength: "dense" now means the oracle scope, "sparse" the default.
         GridModel c9 = IeeeCases.Case9();
@@ -524,7 +524,7 @@ public class Doc4ProtectionIec60909Tests
         foreach (Bus b in m.Buses)
         {
             if (!(b.BaseKv > 0)) continue;
-            // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the default is now the sparse engine; the dense LU
+            // Moved 2026-10 (N233, the determinism rule): the default is now the sparse engine; the dense LU
             // is the test oracle under DenseReferenceScope (was: dense default, sparse under ForceSparseScope). Same check.
             Iec60909.Duty dense;
             using (FaultNetworkSystem.DenseReferenceScope()) dense = Iec60909.ThreePhase(m, b.Id);
@@ -632,7 +632,7 @@ public class Doc4ProtectionIec60909Tests
         Assert.Equal(ProtectionConfidence.NotCheckable, rep.Verdicts.Single(v => v.Device == "78").Confidence);
 
         // The same verdicts as the full assessment given the same trajectory (one shared function per element).
-        // Moved 2026-10 (D2 N017, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003, Example
+        // Moved 2026-10 (D2 N017; source: Anderson and Fouad 2003, Example
         // 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now a 60 Hz system, and the trajectory above is a 50 Hz
         // run judged against the G99 (50 Hz) settings. Comparing like with like, the full assessment uses case9 at the
         // trajectory's own 50 Hz nominal (the power flow is unchanged by the frequency). Before: IeeeCases.Case9() (then

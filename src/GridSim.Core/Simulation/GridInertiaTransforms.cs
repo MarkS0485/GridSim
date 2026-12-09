@@ -58,7 +58,7 @@ public static class GridInertiaTransforms
 
     /// <summary>
     /// <see cref="SetGfmFraction(GridModel, double, string, string)"/>, also returning the fraction it REALISED.
-    /// <para>R289 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04). Converter units are whole units, so
+    /// <para>R289 (B4, October 2026). Converter units are whole units, so
     /// the greedy fill (largest first, until the tagged MW reaches the target) can overshoot the request by up to one
     /// unit's MW: on the H0StudyEngineTests fleet (wind 2,000 / 1,500, storage 800 / 600 MW) a 0.25 request tags the
     /// 2,000 MW unit, a realised 2000 / 4900 = 0.408. The study used to record only the requested value, so plotted axes

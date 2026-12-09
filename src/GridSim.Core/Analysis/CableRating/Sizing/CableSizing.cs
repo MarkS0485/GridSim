@@ -69,14 +69,14 @@ public static class CableSizing
         if (c.DeviceRatingA is double d && (!(d > 0.0) || !double.IsFinite(d))) bad.Add("device rating must be finite and above 0 A");
         else if (c.DeviceRatingA is double d2 && d2 < c.DesignCurrentA) bad.Add(FormattableString.Invariant($"device rating {d2} A is below the design current {c.DesignCurrentA} A (Ib <= In is required)"));
         if (!(c.SystemVoltageV > 0.0)) bad.Add("system voltage must be above 0 V");
-        else if (!double.IsFinite(c.SystemVoltageV)) bad.Add("system voltage must be a finite number");   // GPT #584: infinity made every drop 0 %
+        else if (!double.IsFinite(c.SystemVoltageV)) bad.Add("system voltage must be a finite number");   // #584: infinity made every drop 0 %
         if (c.Phases is not (1 or 3)) bad.Add("phases must be 1 or 3");
         if (!(c.LengthM > 0.0)) bad.Add("length must be above 0 m");
         if (!(c.PowerFactor > 0.0 && c.PowerFactor <= 1.0)) bad.Add("power factor must be above 0 and at most 1");
         if (c.LoadedConductors < 2) bad.Add("loaded conductors must be 2 or more");
         if (c.GroupCount is int g && g < 1) bad.Add("group count must be 1 or more");
         if (c.VoltDropLimitPercent is double v && !(v > 0.0)) bad.Add("voltage-drop limit must be above 0 percent");
-        else if (c.VoltDropLimitPercent is double vf && !double.IsFinite(vf)) bad.Add("voltage-drop limit must be a finite number");   // GPT #584
+        else if (c.VoltDropLimitPercent is double vf && !double.IsFinite(vf)) bad.Add("voltage-drop limit must be a finite number");   // #584
         if ((c.FaultCurrentA is null) != (c.FaultDurationS is null)) bad.Add("fault current and fault duration are given together or not at all");
         if (c.FaultCurrentA is double fi && !(fi > 0.0)) bad.Add("fault current must be above 0 A");
         if (c.FaultDurationS is double ft && !(ft > 0.0)) bad.Add("fault duration must be above 0 s");

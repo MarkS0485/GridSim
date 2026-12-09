@@ -31,7 +31,7 @@ public static class DomainAssignment
             DomainKind kind = sp.Kind;
             // A machine that carries rotational inertia (H > 0) is synchronous even if its type string
             // is unknown/blank (e.g. the WSCC case9 generators): default it to a 2-pole turbo-alternator.
-            // R239 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): ONLY for an unknown
+            // R239 (October 2026, stream B1): ONLY for an unknown
             // type. The override used to fire for every type PoleMap mapped to zero poles, including the ones it classifies
             // explicitly as converters (storage / battery / bess as synthetic inertia; wind, solar, interconnector as PLL),
             // so a battery whose data carried a synthetic-inertia H was merged into the turbo-alternator domain as real
@@ -60,8 +60,8 @@ public static class DomainAssignment
             double s = members.Sum(i => gens[i].MBase);                    // MVA
             double gvad = members.Sum(i => gens[i].MBase * Availability(gens[i]));
             double c = s > 0 ? gvad / s : 0.0;
-            // Synchronous speed n = 120 * f / poles (rpm). R196 remainder (D2 nominal frequency, October 2026; Ruling R1:
-            // Mark delegated EE calls 2026-10-04): this was 6000 / poles, the 50 Hz value, whatever the model ran at, so a
+            // Synchronous speed n = 120 * f / poles (rpm). R196 remainder (D2 nominal frequency, October 2026:
+            //): this was 6000 / poles, the 50 Hz value, whatever the model ran at, so a
             // 60 Hz two-pole machine was labelled 3000 rpm instead of 3600. It now takes the model's FrequencyHz. At 50 Hz
             // 120.0 * 50.0 is exactly 6000.0, so the value is bit-identical for every 50 Hz model. The rpm is a label
             // (the domain grouping is by pole count and kind, not by speed), so no frequency trajectory moves.

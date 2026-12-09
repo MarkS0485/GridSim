@@ -252,7 +252,7 @@ public sealed partial class CaseEditor
                         "r" => br with { R = v },
                         "x" => br with { X = v },
                         "b" => br with { B = v },
-                        // GPT #1424: an off-nominal ratio or a phase shift makes the branch a transformer, as Add infers
+                        // #1424: an off-nominal ratio or a phase shift makes the branch a transformer, as Add infers
                         // it, so reconfiguration never switches it as a plain line. A ratio of 0 or 1 or a zero shift
                         // leaves the branch type as it was.
                         "tap" => br with { TapRatio = v, IsTransformer = br.IsTransformer || (v != 0.0 && v != 1.0) },

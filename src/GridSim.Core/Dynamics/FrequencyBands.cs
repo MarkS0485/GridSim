@@ -3,7 +3,7 @@ using System.Globalization;
 namespace GridSim.Core.Dynamics;
 
 /// <summary>
-/// N273 (October 2026 review, stream B2; D2 open item O1; Ruling R1: Mark delegated EE calls 2026-10-04): the frequency
+/// N273 (October 2026, stream B2; D2 open item O1): the frequency
 /// band set a study or a live display grades a frequency against, for ONE system nominal frequency. The GB set
 /// (<see cref="Gb"/>) holds exactly the <see cref="FrequencyLimits"/> constants; <see cref="ForNominal"/> gives the same
 /// GB bands about another nominal.

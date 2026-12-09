@@ -1176,7 +1176,7 @@ public static partial class CimImporter
         Dictionary<string, double> inertia, ILookup<string, CimObject> fuelsOf, ILookup<string, CimObject> curvePointsOf,
         List<string> notes)
     {
-        // R267 (fixed 2026-10, Q2 authorised by Mark): the SIGN CONVENTION of the SSH machine set-points.
+        // R267 (fixed 2026-10, Q2 agreed): the SIGN CONVENTION of the SSH machine set-points.
         //
         // CGMES (ENTSO-E CGMES 2.4.15, IEC 61970-600-2, Steady State Hypothesis profile, RotatingMachine.p
         // and RotatingMachine.q) stores the active and reactive power of EVERY rotating machine in the LOAD
@@ -1363,7 +1363,7 @@ public static partial class CimImporter
     /// <item>two <c>rdf:ID</c> definitions of one mRID in DIFFERENT documents (two profiles each claiming to define the
     /// object; legal RDF/XML, since each document has its own base, but not the CGMES pattern): merged exactly as
     /// before (first value of each property wins, in document order) and listed in the notes by name, so the reader
-    /// sees it. EE call (Ruling R1): not refused, because a real exchange that repeats a boundary definition in two
+    /// sees it. EE call (): not refused, because a real exchange that repeats a boundary definition in two
     /// files is plausible and nothing in it is contradictory until a property differs, which the first-wins merge
     /// then states.</item>
     /// <item>an <c>rdf:ID</c> plus any number of <c>rdf:about</c> descriptions (the legitimate cross-profile merge,

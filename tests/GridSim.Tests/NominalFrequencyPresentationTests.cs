@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R196 (October 2026 review, S5): where the model frequency is available, a display reads it instead of a literal
+/// R196 (October 2026, S5): where the model frequency is available, a display reads it instead of a literal
 /// 50 Hz. Source-level, like <see cref="DesktopPresentationSourceContractTests"/> (the test project does not reference
 /// GridSim.Wpf).
 /// </summary>

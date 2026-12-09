@@ -147,7 +147,7 @@ default is fixed at 1,500. A model is refused when its bus count is greater than
 These are the licence terms; none of them is charged at present. Licences are issued gratis, and anyone who emails
 `mark@gridsimdigitaltwin.co.uk` for a licence today receives a Network Operator (DNO) licence, which has no restrictions. That is
 not a promise that licences will always be gratis: the licence mechanism ships so that the terms can be applied if that
-is ever needed, for example to support GridSim's development. A licence covers the software, not Mark's time; support,
+is ever needed, for example to support GridSim's development. A licence covers the software, not the author's time; support,
 custom work or other commitments on your terms need a separate agreement and compensation.
 
 ## Bundled networks and user networks

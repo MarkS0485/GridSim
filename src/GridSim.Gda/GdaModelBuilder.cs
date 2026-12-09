@@ -43,7 +43,7 @@ public sealed record LtdsDataset(
     public IReadOnlyList<string> SourceNotes { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// N184 (Ruling R1, Mark delegated 2026-10-04): join embedded generation to demand primaries on the canonical
+    /// N184 (): join embedded generation to demand primaries on the canonical
     /// primary-name key (<see cref="GdaModelBuilder.CanonicalPrimaryKey"/>) instead of the whitespace-and-case key.
     /// NGED's generation table names a primary "Wigston Magna 33 11 kV S Stn" where its demand table says
     /// "Wigston Magna 11", so the plain key placed 3 of its 897 generation rows; the canonical key places 308. Set by
@@ -54,7 +54,7 @@ public sealed record LtdsDataset(
     public bool CanonicalPrimaryJoin { get; init; }
 
     /// <summary>
-    /// N252 (CF3, October 2026; Ruling R1): the transformer impedances (two- and three-winding R1 / X1) are percent on
+    /// N252 (CF3, October 2026): the transformer impedances (two- and three-winding R1 / X1) are percent on
     /// 100 MVA whatever <see cref="Convention"/> says for the circuits. Set by <see cref="GdaModelBuilder.LoadNged"/>
     /// only; default false, so every other dataset builds exactly as before (UKPN and NPg already read their
     /// transformers on 100 MVA through <see cref="TransformerPercentOnRating"/> false).
@@ -71,7 +71,7 @@ public sealed record LtdsDataset(
     public bool TransformerPercentOn100Mva { get; init; }
 
     /// <summary>
-    /// N211 (October 2026, Ruling R1): words of a GSP / S/S group name that the publisher spells two ways, as
+    /// N211 (October 2026): words of a GSP / S/S group name that the publisher spells two ways, as
     /// alias -> canonical (upper case, whole words). The reader already wrote every row's group in the canonical
     /// spelling; the builder applies the same table to a <see cref="GdaBuildOptions.GspGroup"/> carve, so a user who
     /// types the alias still selects the group. Empty (the default) for every dataset but NPg
@@ -80,7 +80,7 @@ public sealed record LtdsDataset(
     public IReadOnlyDictionary<string, string> GroupWordAliases { get; init; } = new Dictionary<string, string>();
 
     // InfeedPerGspGroupPerIsland (N194, October 2026; default false, so NGED builds exactly as before; UKPN sets it, and
-    // NPg since N202, Ruling R1 follow-up, where the old single infeed per group left a 33 kV-only island unsolvable): place
+    // NPg since N202, where the old single infeed per group left a 33 kV-only island unsolvable): place
     // the GSP infeeds (slacks) per GSP group per connected island, at the GSP site itself. UKPN publishes a GSP's
     // board as several unconnected section nodes (Elstree GIS 132kV: ELSG10, ELSG11, ELSG12, ELSG13; Redbridge
     // Supergrid 33kV: REBR30, REBR32) with no couplers, so one GSP group falls into several islands, and the busiest
@@ -255,7 +255,7 @@ public static class GdaModelBuilder
           "not in service", "de-energ", "deenerg", "not energ", "un-energ", "unenerg" };
 
     /// <summary>
-    /// N347 (CF4, October 2026; Ruling R1): THE one place that says how NGED's LTDS circuit table is read. NGED's
+    /// N347 (CF4, October 2026): THE one place that says how NGED's LTDS circuit table is read. NGED's
     /// Table 1 R1 / X1 / B1 are PERCENT ON 100 MVA (B1 the percent charging), not ohms referred to the GSP voltage with B
     /// in microsiemens as GDA's normaliser (and GridSim before this) read them.
     /// <para><b>Proof</b> (as N252 proved the transformers): NGED's own Table 4 (ltds-table-4-fault-level.csv, the GDA
@@ -494,7 +494,7 @@ public static class GdaModelBuilder
             }
             string nm = Uniq($"TX {Short(t.Node1)}/{Short(t.Node2)} {t.Kv1:F0}/{t.Kv2:F0}");
 
-            // Orient every transformer branch HV -> LV (R014, October 2026 review).
+            // Orient every transformer branch HV -> LV (R014, October 2026).
             // The Branch tap sits on the From end (MATPOWER convention), so V_to ~ V_from / tap,
             // and SteadyStateSolver's OLTC loop LOWERS the tap to RAISE the bus it controls.
             // That rule is only right when the controlled bus is the To (untapped) end. The
@@ -523,7 +523,7 @@ public static class GdaModelBuilder
                     throw new InvalidOperationException(
                         $"GDA build invariant broken: OLTC on '{nm}' would control bus {lvEnd}, which is not the To end of its branch.");
 
-                // Tap limits come from the PUBLISHED tap range (R097, October 2026 review), not
+                // Tap limits come from the PUBLISHED tap range (R097, October 2026), not
                 // a hard-coded 0.9..1.1 for every unit. MinTap / MaxTap here are OFFSETS from the
                 // nominal ratio in percent: NGED 'Min Tap'/'Max Tap' and NPg 'Minimum/Maximum Tap %'
                 // publish them so; UKPN 'Tap_Range_*_Percent' publishes percent OF nominal (90 / 110)
@@ -650,7 +650,7 @@ public static class GdaModelBuilder
         // case-folded (GspKey and NormKey lower-case), so ordinal comparison is exact.
         var primaryToBus = new Dictionary<(string Gsp, string Primary), int>();
         var primaryKeysOnSeveralBuses = new HashSet<(string Gsp, string Primary)>();
-        // N205 (October 2026, Ruling R1): under the canonical key (NGED) the key folds one site's primaries of different
+        // N205 (October 2026): under the canonical key (NGED) the key folds one site's primaries of different
         // voltages together ("Courthouse Green 11" and "Courthouse Green 6.6" both give "courthousegreen"). Every bus a
         // key reaches is kept here with the voltage its demand row's NAME carries (null when the name carries none), in
         // data order, so a generator at such a site can join the bus of its own voltage instead of the last-listed one.
@@ -760,7 +760,7 @@ public static class GdaModelBuilder
         var generatorNameCount = new Dictionary<string, int>(StringComparer.Ordinal);
         int unmatchedGen = 0;
         double totalGenCap = 0;
-        // Connection-status filter (R015, October 2026 review). Every reader captures a
+        // Connection-status filter (R015, October 2026). Every reader captures a
         // status (NGED 'Connection Status', UKPN 'Connected_Accepted', NPg
         // 'Connected/Accepted'), but it used to be ignored, so plant that is only ACCEPTED to
         // connect was dispatched as if built. Counted only for rows that would otherwise
@@ -814,7 +814,7 @@ public static class GdaModelBuilder
             // The owning primary exists, but not on this build's network (another carve area,
             // or a row with no bus): unmatched, exactly as a name miss always was.
             if (!primaryToBus.TryGetValue((ownerGsp, primary), out int bus)) { unmatchedGen++; continue; }
-            // N205 (October 2026, Ruling R1): the canonical key names a SITE; where that site's demand rows sit on more
+            // N205 (October 2026): the canonical key names a SITE; where that site's demand rows sit on more
             // than one bus (its primaries of different voltages: "Courthouse Green 11" and "... 6.6"), the generator
             // joins by site AND voltage: the one bus whose demand name carries the generator's voltage (the lowest
             // voltage in its own name, "33 11 kV" -> 11, the primary's lower voltage as the demand table names it;
@@ -1325,7 +1325,7 @@ public static class GdaModelBuilder
         new(@"\d+(\.\d+)?", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// N205 (October 2026, Ruling R1): the voltage a primary substation NAME carries, in kV, as the canonical key's
+    /// N205 (October 2026): the voltage a primary substation NAME carries, in kV, as the canonical key's
     /// companion: the lowest number among the voltage tokens <see cref="CanonicalPrimaryKey"/> removes, which is the
     /// primary's lower (secondary) voltage, the one the NGED demand table names a primary by. "Wigston Magna 33 11 kV
     /// S Stn" and "Wigston Magna 11" give 11; "Courthouse Green 6.6" gives 6.6; "St. Austell 33/11kV S.Stn" gives 11; a
@@ -1355,7 +1355,7 @@ public static class GdaModelBuilder
     }
 
     /// <summary>
-    /// N184 (Ruling R1, Mark delegated 2026-10-04): the canonical key of a primary substation name, so the two NGED
+    /// N184 (): the canonical key of a primary substation name, so the two NGED
     /// vocabularies meet. The generation table writes "Wigston Magna 33 11 kV S Stn" or "Harbury 11 kV S Stn"; the demand
     /// table writes "Courthouse Green 11", "Cox Street 6.6" or "Pyle 33kV". Steps, in order:
     /// <list type="number">
@@ -1429,7 +1429,7 @@ public static class GdaModelBuilder
     private static readonly Regex GroupWord = new(@"\p{L}+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// N211 (October 2026, Ruling R1): <paramref name="group"/> with every whole word that is an alias in
+    /// N211 (October 2026): <paramref name="group"/> with every whole word that is an alias in
     /// <paramref name="aliases"/> (keys upper case) replaced by its canonical spelling, in the case style of the word it
     /// replaces (all upper, all lower, or capitalised). Every other character is kept exactly, so a name with no alias
     /// word comes back equal to itself, character for character.

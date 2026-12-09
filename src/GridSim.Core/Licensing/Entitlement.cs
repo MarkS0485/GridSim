@@ -25,7 +25,7 @@ public sealed record Entitlement(
     public const int FreeBusLimit = 1500;
 
     /// <summary>
-    /// F27 (Ruling R1, 2026-10-04): the GridSim major version this licence was issued for. LICENSE.md section 1 sells a
+    /// F27 (2026-10-04): the GridSim major version this licence was issued for. LICENSE.md section 1 sells a
     /// licence per major version, so a key issued for 1 works on every 1.x build and is refused on 2.x (see
     /// <see cref="LicenceGate"/>). A <c>v2</c> key carries it signed in its payload; a <c>v1</c> key (issued before the
     /// binding existed) reads as <see cref="LicenceKey.LegacyMajorVersion"/>, 1, the line it was issued on.

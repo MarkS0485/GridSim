@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R092 (October 2026 review): the registry's law names were a hand copy that had drifted from the audit. The audit
+/// R092 (October 2026): the registry's law names were a hand copy that had drifted from the audit. The audit
 /// now labels every headline law from <see cref="PhysicsCheckRegistry.Names"/>.
 /// </summary>
 public class PhysicsRegistryNamesTests

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- RC5 REVIEW-FIX-7: a hostile model plug-in that tries to write static fields of other assemblies, used by Rc5ReviewFix7PluginIsolationTests. It references GridSim.Core
+  <!-- RC5 REVIEW-FIX-7: a hostile model plug-in that tries to write static fields of other assemblies, used by Rc5Fix7PluginIsolationTests. It references GridSim.Core
        for the contract only (Private=false: Core is not copied beside it). The test project does not reference it, so building
        the tests does not build it; the solution build does, and the tests read its DLL from bin/<Configuration>/net10.0. -->
   <PropertyGroup>

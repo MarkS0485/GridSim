@@ -23,7 +23,7 @@ public static class PlanningStudyModes
     public const string InvalidCase = "INVALID CASE";
     public const string Failed = "FAILED";
 
-    // GPT #1265: a read-only wrapper over a private dictionary (same keys, same order), so a caller cannot cast the
+    // #1265: a read-only wrapper over a private dictionary (same keys, same order), so a caller cannot cast the
     // registry back to the dictionary and replace a mode.
     public static IReadOnlyDictionary<string, IPlanningStudyMode> Available { get; } =
         new System.Collections.ObjectModel.ReadOnlyDictionary<string, IPlanningStudyMode>(

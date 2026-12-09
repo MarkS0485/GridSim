@@ -13,7 +13,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R199-R213 (October 2026 review, WS13): bare literals in the presentation layer and the GDA build were named. These
+/// R199-R213 (October 2026, WS13): bare literals in the presentation layer and the GDA build were named. These
 /// tests (1) pin every new constant to the literal it replaced, so the naming provably changed no value, and (2) keep
 /// the desktop twin's copies equal to the web ones. The test project does not reference the desktop projects, so that
 /// side is read from source: <c>const double Name = value;</c>. (The WPF twin went with the WPF app, 2026-11-30.)
@@ -50,7 +50,7 @@ public class PresentationConstantsAntiDriftTests
         string src = Source("src", project, file);
         Match m = Regex.Match(src, @"const\s+(?:double|int)\s+" + Regex.Escape(name) + @"\s*=\s*([0-9_.eE+-]+)\s*;");
         if (m.Success) return double.Parse(m.Groups[1].Value.Replace("_", ""), CultureInfo.InvariantCulture);
-        // Moved 2026-10 (N023, authorised by Mark's 2026-10-02 best-judgement ruling): before, only a numeric literal
+        // Moved 2026-10 (N023 2026-10-02 best-judgement decision): before, only a numeric literal
         // was accepted, which REQUIRED the WPF app to keep its own copy of every shared value (the duplication N023
         // removes). The shared constants now live once in GridSim.Core.Presentation and the WPF twins refer to them,
         // so a reference to a Core presentation constant is resolved to its value here; every expected value in this

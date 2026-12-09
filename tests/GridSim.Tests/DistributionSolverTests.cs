@@ -34,7 +34,7 @@ public class DistributionSolverTests
     {
         string path = Dist("case33bw.m");
         Assert.True(File.Exists(path), $"missing {path}");
-        // Moved 2026-10 (N165, authorised by Mark's 2026-10-02 best-judgement ruling): ParseFile now normalises a raw
+        // Moved 2026-10 (N165 2026-10-02 best-judgement decision): ParseFile now normalises a raw
         // feeder by default; this test does the per-unit reduction by hand below, so it asks for the numbers as written.
         // Before: MatpowerParser.ParseFile(path). After: ParseFile(path, MatpowerUnitHandling.AsWritten). Expectations unchanged.
         GridModel raw = MatpowerParser.ParseFile(path, MatpowerUnitHandling.AsWritten);

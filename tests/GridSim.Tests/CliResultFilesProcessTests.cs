@@ -23,13 +23,13 @@ public sealed class CliResultFilesProcessTests
     // name | expected exit code | arguments ({FEEDER} / {MEAS} are the bundled dist3ph files).
     public static readonly TheoryData<string, int, string> Commands = new()
     {
-        // Moved 2026-10 (N199, Ruling R1 follow-up, Mark delegated 2026-10-04): the built-in case9 now reads case9.m, whose
+        // Moved 2026-10 (N199): the built-in case9 now reads case9.m, whose
         // generators carry Pmin 10 MW (the hand-coded copy had 0). Fixture before -> after (nothing else changed; demand
         // 315 MW and cost 15,750 GBP/h unchanged, every unit at 50 GBP/MWh): dispatch "gen bus 3 270.0 MW, gen bus 2 45.0
         // MW" -> "gen bus 3 270.0 MW, gen bus 2 35.0 MW, gen bus 1 10.0 MW".
         { "dcopf-case9", 0, "dcopf case9" },
         { "dcopf-case14-nolimits", 0, "dcopf case14 --no-limits --top 5" },
-        // Moved 2026-10 (N199, Ruling R1 follow-up, Mark delegated 2026-10-04): the same Pmin 10 MW. Before -> after:
+        // Moved 2026-10 (N199): the same Pmin 10 MW. Before -> after:
         // "converged in 5 iteration(s)  losses 12.242 MW  cost 16,362 GBP/h" -> "losses 11.615 MW  cost 16,331 GBP/h";
         // dispatch "gen bus 2 57.2 MW" -> "gen bus 2 46.6 MW" plus a new row "gen bus 1 10.0 MW" (gen bus 3 270.0 MW
         // unchanged); still 5 iterations, exit 0.
@@ -38,47 +38,47 @@ public sealed class CliResultFilesProcessTests
         { "taps-uk", 0, "taps uk" },
         { "ptdf-case9", 0, "ptdf case9 --bus 5" },
         { "lodf-case14", 0, "lodf case14 --branch 3" },
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the two
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the two
         // iec60909 fixtures moved because kappa = 1.02 + 0.98 exp(-3 R/X), m and idc(tb) now use GridSim's deterministic fdlibm exp
         // instead of the Windows C runtime. Before -> after (both fixtures): kappa 1.7351642985814113 -> 1.7351642985814115, m
         // 0.03250327876465887 -> 0.0325032787646589; idc(tb) 0.07666210893263964 -> 0.07666210893263962 (three-phase) and
         // 0.060355758039414426 -> 0.06035575803941442 (line-to-line min). Ik'', ip, Ib, Ith and R/X print unchanged.
-        // Moved 2026-10 (D-DOC-098, docs-session finding, Ruling R1: Mark delegated 2026-10-04): case9 is a meshed network
+        // Moved 2026-10 (D-DOC-098, docs-session finding): case9 is a meshed network
         // (a ring fed by three machines), where IEC 60909-0 Method B multiplies kappa by 1.15 (capped at 2.0); the fixture
         // pinned the series kappa(R/X), the defect. Before -> after (iec60909-case9, three-phase max, bus 5): "ip    =
         // 3.6032937549618294 kA  (kappa 1.7351642985814115, R/X 0.10501342238071008)" -> "ip    = 4.143787818206103 kA  (kappa
         // 1.995438943368623, R/X 0.10501342238071008, meshed network: 1.15 x kappa(R/X), Method B)". Ik'', Ib, Ik, Ith,
         // m, idc(tb) and Zth print unchanged (m keeps kappa(R/X)); exit 0 unchanged.
-        // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the fault network is now the sparse engine at every
+        // Moved 2026-10 (N233, the determinism rule): the fault network is now the sparse engine at every
         // size (case9 was factored on the dense complex LU), so the last digits moved. Before -> after: "Ik''  =
         // 1.4683989584292976 kA  (8.774528526143634 pu)" -> "1.4683989584292985 kA  (8.774528526143639 pu)"; "ip    =
         // 4.143787818206103 kA" -> "4.143787818206106 kA" (kappa, R/X unchanged); "Ib    = 1.4683989584292976 kA    Ik =
         // 1.4683989584292976 kA" -> both 1.4683989584292985; "Ith   = 1.4920720239184604 kA" -> "1.4920720239184613 kA"
         // (m unchanged); "idc(tb) = 0.07666210893263962 kA" -> "0.07666210893263968 kA"; "Zth   = 0.013092788564404883 +
         // j0.12467728665140522 pu" -> "0.013092788564404878 + j0.12467728665140516 pu". Exit 0 unchanged.
-        // Moved 2026-10 (A1, final batch; D2 N017, Ruling R1 and Mark's go on the final-batch moves 2026-10-10):
+        // Moved 2026-10 (A1, final batch; D2 N017):
         // case9 (WSCC) is a 60 Hz system, so the header reads 60 Hz and m / idc(tb) use f = 60 (m = m50 x 5/6 exactly, as D2
         // derived). Before -> after: "Maximum (50 Hz" -> "Maximum (60 Hz"; "Ith   = 1.4920720239184613 kA  (m 0.0325032787646589)
         // idc(tb) = 0.07666210893263968 kA" -> "Ith   = 1.4881526648788939 kA  (m 0.027086065637215752)    idc(tb) =
         // 0.03963009392407432 kA". Ik'', ip, Ib, Ik, kappa, R/X and Zth unchanged. Identical on Linux and Windows.
         { "iec60909-case9", 0, "iec60909 case9 --bus 5" },
-        // Moved 2026-10 (D-DOC-098 and D-DOC-097, docs-session findings, Ruling R1: Mark delegated 2026-10-04): the same
+        // Moved 2026-10 (D-DOC-098 and D-DOC-097, docs-session findings): the same
         // meshed kappa, and the Ik line now says which IEC 60909-0 rule the steady-state current follows. Before -> after:
         // "ip    = 2.8368581173588763 kA  (kappa 1.7351642985814115, R/X 0.10501342238071008)" -> "ip    =
         // 3.2623868349627076 kA  (kappa 1.995438943368623, R/X 0.10501342238071008, meshed network: 1.15 x kappa(R/X),
         // Method B)"; "Ib    = 1.1560643644458013 kA    Ik = 1.1560643644458013 kA" gains the note "  (unbalanced fault:
         // IEC 60909-0 takes no decay, Ik = Ib = Ik'')". Every other line unchanged; exit 0 unchanged.
-        // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the same engine change. Before -> after: Ik''
+        // Moved 2026-10 (N233, the determinism rule): the same engine change. Before -> after: Ik''
         // 1.1560643644458013 kA (6.908149645337832 pu) -> 1.1560643644458017 kA (6.908149645337835 pu); ip
         // 3.2623868349627076 -> 3.262386834962709 kA; Ib = Ik 1.1560643644458013 -> 1.1560643644458017 kA; Ith
         // 1.1747020699904083 -> 1.1747020699904087 kA; idc(tb) 0.06035575803941442 -> 0.06035575803941443 kA; Zth as in
         // iec60909-case9. kappa, R/X, m and exit 0 unchanged.
-        // Moved 2026-10 (A2, final batch; D2 N017, Ruling R1 and Mark's go on the final-batch moves 2026-10-10):
+        // Moved 2026-10 (A2, final batch; D2 N017):
         // the same 60 Hz rule. Before -> after: "Minimum (50 Hz" -> "Minimum (60 Hz"; "Ith   = 1.1747020699904087 kA  (m
         // 0.0325032787646589)    idc(tb) = 0.06035575803941443 kA" -> "Ith   = 1.17161637499512 kA  (m 0.027086065637215752)
         // idc(tb) = 0.031200607356919714 kA". Every other line unchanged.
         { "iec60909-case9-ll-min", 0, "iec60909 case9 --bus 5 --type ll --objective min" },
-        // Moved 2026-10 (D-DOC-158 and D-DOC-166, docs-session findings, Ruling R1: Mark delegated 2026-10-04): the relays
+        // Moved 2026-10 (D-DOC-158 and D-DOC-166, docs-session findings): the relays
         // were sorted by their raw margin, whose unit differs per element, and the busbar differential carried no
         // operating time. Before -> after: the header "Zf=0.000 pu" -> "Zf=j0.000 pu" (--zf is a reactance, D-DOC-166);
         // the 87 row's time "-" -> "inst" (an instantaneous unit protection); the three 21-Z3 rows (0.80 s: branches 1-5,
@@ -86,7 +86,7 @@ public sealed class CliResultFilesProcessTests
         // (the operating list is now fastest first); the closing line "... - primary clearance by 87 (Differential) on
         // bus 4." -> "... - primary clearance by 87 (Differential) on bus 4, instantaneously.". The same 23 rows, each
         // byte for byte; every number unchanged; exit 0 unchanged.
-        // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the fault network is now the sparse engine. The five
+        // Moved 2026-10 (N233, the determinism rule): the fault network is now the sparse engine. The five
         // 21-Z2 rows all operate in 0.30 s with the same margin in exact arithmetic (a far-end relay of a bolted fault sees
         // apparent Z = line Z exactly, so (zone-3 reach x Zline - Zapp) / Zline is the same for every branch); which of them comes
         // first was decided by the last bit of each margin, and those bits moved. Before -> after: the "21-Z2 | Distance |
@@ -100,25 +100,25 @@ public sealed class CliResultFilesProcessTests
         // unchanged; exit 0 unchanged.
         { "fault-case14", 0, "fault case14 --bus 4" },
         { "protection-check-case14", 0, "protection-check case14" },
-        // Moved 2026-10 (D-DOC-158 and D-DOC-166, docs-session findings, Ruling R1: Mark delegated 2026-10-04): the same
+        // Moved 2026-10 (D-DOC-158 and D-DOC-166, docs-session findings): the same
         // reorder as fault-case14 (header "Zf=0.000 pu" -> "Zf=j0.000 pu"; 87 time "-" -> "inst"; the three 21-Z3 rows
         // move up after the 21-Z2 rows). The closing "e.g." line names the first row, 87 at bus 4, before and after:
         // unchanged. The same 23 rows; every number unchanged; exit 0 unchanged.
-        // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the same reorder of the tied 21-Z2 rows as
+        // Moved 2026-10 (N233, the determinism rule): the same reorder of the tied 21-Z2 rows as
         // fault-case14 (branch 4-9 moves to the first 21-Z2 row). Every row byte for byte; exit 0 unchanged.
         // Moved 2026-10 (LF1 N270): the same reorder as fault-case14 (21-Z2 rows -> 2-4, 3-4, 4-5, 4-7, 4-9; 21-Z3 rows
         // -> 1-5, 2-5, 5-6). The closing "e.g." line names the first row, 87 at bus 4, before and after: unchanged.
         // Every row byte for byte; exit 0 unchanged.
         { "protection-check-case14-fault", 0, "protection-check case14 --fault-bus 4" },
         { "protection-check-case9-cascade", 0, "protection-check case9 --cascade" },
-        // Moved 2026-10 (G01, authorised by Mark's 2026-10-02 best-judgement ruling; source National Grid PS(T)010
+        // Moved 2026-10 (G01 2026-10-02 best-judgement decision; source National Grid PS(T)010
         // Issue 1 (docs/reference S158) Appendix A.5 p.11 and ENWL EPD350 Issue 6 (S165) s.4.3 p.10): the grade-chain
         // and grade-fail fixtures print the default CTI, which moved from an unsourced 0.3 s to 0.4 s. Before: "CTI
         // 0.3 s" (header, and the GRADED line of grade-chain); after: "CTI 0.4 s". Every time, margin, verdict and
         // exit code is unchanged (binding margin 0.5632 s >= 0.4 s; the failing margin 0.0650 s fails either CTI).
         { "grade-chain", 0, "grade --chain iec-si:100:0.1,iec-si:150:0.3 --current 1000,2000" },
         { "grade-fail", 3, "grade --chain iec-si:100:0.1,iec-si:150:0.1 --current 1000" },
-        // Moved 2026-10 (N107, authorised by Mark's 2026-10-02 best-judgement ruling): these four contingency fixtures
+        // Moved 2026-10 (N107 2026-10-02 best-judgement decision): these four contingency fixtures
         // pinned the defect itself, every non-converged outage labelled "islanded / no solution" whatever the cause.
         // Before -> after, and nothing else in the files changed:
         //   nminus1-case9, nminus2-case9, n-1-1-case9: every "ISLANDED      islanded / no solution" row and every
@@ -132,7 +132,7 @@ public sealed class CliResultFilesProcessTests
         // worse: overvoltage 1.067 p.u." (a bus already above the band in the base case pushed more than 0.005 pu further
         // out). Nothing else in the file changed; counts, verdict and exit code 3 unchanged.
         { "nminus1-case14", 3, "nminus1 case14" },
-        // Moved 2026-10 (N199, Ruling R1 follow-up, Mark delegated 2026-10-04): the built-in case9 now carries case9.m's
+        // Moved 2026-10 (N199): the built-in case9 now carries case9.m's
         // 0.9-1.1 pu per-bus limits, which nminus1 judges by default since N092, so it reports what nminus1 case9.m
         // always did. Before -> after: outage 8-9 (min V 0.938 pu) "VIOLATIONx1" -> "secure"; "9 outages screened  4
         // secure  2 with violations  3 islanded" -> "5 secure  1 with violations  3 islanded"; "NOT SECURE, 5 insecure
@@ -143,22 +143,22 @@ public sealed class CliResultFilesProcessTests
         { "domains-case14", 0, "domains case14" },
         { "domains-uk", 0, "domains uk" },
         { "dist3ph-sweep", 0, "dist3ph {FEEDER}" },
-        // Moved 2026-10 (D-DOC-166, docs-session finding, Ruling R1: Mark delegated 2026-10-04): dist3ph's --zf is a fault
+        // Moved 2026-10 (D-DOC-166, docs-session finding): dist3ph's --zf is a fault
         // RESISTANCE while fault / protection-check read --zf as a reactance, and nothing on screen said which. Before ->
         // after: "fault at bus 3 (4.16 kV LL), Zf = 0 pu, prefault E1 = 1.0 pu, infinite source;" -> "fault at bus 3
         // (4.16 kV LL), Zf = 0 pu (resistive), prefault E1 = 1.0 pu, infinite source;". Every other line and every number
         // unchanged; exit 0 unchanged.
         { "dist3ph-fault", 0, "dist3ph {FEEDER} fault --bus 3" },
-        // Moved 2026-10 (D-DOC-217, docs-session finding, Ruling R1: Mark delegated 2026-10-04): dist3ph estimate now prints
+        // Moved 2026-10 (D-DOC-217, docs-session finding): dist3ph estimate now prints
         // a per-measurement residual table after the voltages. The fixture was re-captured at the 1.95.206 batch: the old
         // 1,191-character output is an exact prefix of the new 2,378-character output; only the table is appended.
         { "dist3ph-estimate", 0, "dist3ph {FEEDER} estimate --measurements {MEAS}" },
-        // Moved 2026-10 (N105, authorised by Mark's 2026-10-02 best-judgement ruling): the losses-case14 fixture pinned the
+        // Moved 2026-10 (N105 2026-10-02 best-judgement decision): the losses-case14 fixture pinned the
         // missing header itself (the report started at "Total losses", naming no case). The fixture gains exactly one
         // first line, "Loss allocation - IEEE 14-bus (14 buses, 20 branches)"; every other line is byte-identical to
         // the 1.95.114 capture.
         { "losses-case14", 0, "losses case14" },
-        // Moved 2026-10 (D-DOC-125, D-DOC-190 and D-DOC-188, docs-session findings, Ruling R1: Mark delegated 2026-10-04):
+        // Moved 2026-10 (D-DOC-125, D-DOC-190 and D-DOC-188, docs-session findings):
         // the two fixtures pinned three defects in the text: the absolute 1e-4 MVA default tolerance (now the one rule,
         // BaseMva x 1e-8, which is 1e-6 on these 100 MVA cases), the law 8 detail naming "laws 1 and 6" (law 8 shares
         // its residual with law 6 only) and a law 9 detail that did not say the law was not scored. Before -> after,
@@ -170,7 +170,7 @@ public sealed class CliResultFilesProcessTests
         // ClassicalMultiMachine)" -> "NOT SCORED: steady-state snapshot at 50 Hz with no trajectory; law 9 is scored
         // only when a dynamics caller supplies a SynchronismSample, and no verb or export does".
         // Moved 2026-10 (END-PASS CF2 rows 5 and 6, end pass; N246, stability --clear now scores law 9 from its own run,
-        // Ruling R1 and Mark's go on the end-pass moves 2026-10-11): the law 9 note said no verb scores it, which N246
+        //): the law 9 note said no verb scores it, which N246
         // made untrue. Before -> after, fixture line 12 of both physics-check-case9.txt and physics-check-case14.txt
         // (also read by CliResultFilesFlaggedProcessTests): "..., and no verb or export does |" -> "...: stability --clear
         // (classical or --rms) scores it from its own run, no steady-state verb or export does |". Observed: the
@@ -184,7 +184,7 @@ public sealed class CliResultFilesProcessTests
         { "experimental-trace-losses-case9", 0, "experimental trace case9 --losses" },
         { "experimental-carbon-case14", 0, "experimental carbon case14" },
         { "experimental-boundaries-case9", 0, "experimental boundaries case9" },
-        // Moved 2026-10 (B5 R035, Ruling R1: Mark delegated EE calls 2026-10-04; source: R035 in FULL-REVIEW-2026-10.md, the
+        // Moved 2026-10 (B5 R035; source: R035 in FULL-REVIEW-2026-10.md, the
         // symmetric Jacobi solver was handed the asymmetric synchronising Laplacian; it now gets the symmetric part, and the
         // stiffness is reported in the MW/rad its name states). This fixture also carries D2's pending move (case9 is a
         // 60 Hz system since 1.95.210; at 50 Hz it printed 0.8048 / 0.805, 1.532, and D2's notes expected 0.8816 / 0.882,
@@ -196,17 +196,17 @@ public sealed class CliResultFilesProcessTests
         // power flow, ClassicalInit, the Jacobi solver and Analyze (dominant 0.90133330 Hz, the closest to a printed rounding
         // edge at 1.7e-5, far above the replica's round-off); CONFIRM at the batch.
         { "experimental-wave-case9", 0, "experimental wave case9" },
-        // Moved 2026-10 (A3, final batch; D2 N017, Ruling R1 and Mark's go on the final-batch moves 2026-10-10):
+        // Moved 2026-10 (A3, final batch; D2 N017):
         // at case9's 60 Hz the COI null-mode residual is eigen-solver noise of another size, predicted by D2 to move and still far
         // below the 1e-6 tolerance. Before -> after: "residual 8.501E-008 rad/s ... min |eigenvalue| = 8.501E-008 rad/s" ->
         // "residual 2.593E-008 rad/s ... = 2.593E-008 rad/s". Same bits on Linux and Windows.
         { "experimental-modal-consistency-case9", 0, "experimental modal-consistency case9" },
-        // Moved 2026-10 (N131, Ruling R1, Mark delegated 2026-10-04): the default synthetic harmonic source is the G5
+        // Moved 2026-10 (N131): the default synthetic harmonic source is the G5
         // Issue 5 Table B.3 six-pulse profile. Fixture before -> after: header "6-pulse source at bus 9" -> "6-pulse-g5
         // source at bus 9"; residual "3.469E-017 pu ... balanced to 3.47E-017 pu" -> "4.196E-017 pu ... balanced to
         // 4.20E-017 pu". Verdict [Holds] and exit 0 unchanged.
         { "experimental-harmonic-kcl-case9", 0, "experimental harmonic-kcl case9" },
-        // Moved 2026-10 (A4, final batch; D2 N017, Ruling R1 and Mark's go on the final-batch moves 2026-10-10):
+        // Moved 2026-10 (A4, final batch; D2 N017):
         // the passivity sweep is in h = f / f0, so at f0 = 60 Hz the minimum driving-point resistance moves; still positive-real.
         // Before -> after: "Re(Z) >= 7.99E-006 pu at bus 2" -> "Re(Z) >= 2.19E-005 pu at bus 2". Same bits on Linux and Windows.
         { "experimental-passivity-case9", 0, "experimental passivity case9" },

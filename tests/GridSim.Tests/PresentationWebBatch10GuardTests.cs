@@ -19,7 +19,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, batch 10 (2026-12-05): GridSim.Core Presentation and GridSim.Web (components, sessions, API, site;
+/// defect sweep, batch 10 (2026-12-05): GridSim.Core Presentation and GridSim.Web (components, sessions, API, site;
 /// its SSO test went with the estate single sign-on, retired and removed 2026-12-06).
 /// Each test names its tracker id. Every valid input renders and runs as before; these are malformed inputs that used to be
 /// accepted (extreme plot data, invalid SVG sizes, stale colouring input, incomplete security.txt contacts), views a caller

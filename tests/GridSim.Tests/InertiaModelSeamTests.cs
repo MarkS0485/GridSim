@@ -49,7 +49,7 @@ public class InertiaModelSeamTests
         IInertiaModel seam = new LumpedScalarInertiaModel();
 
         FrequencyResponse viaSeam = seam.Simulate(grid, BaseDemandMw, Loss);
-        // Moved 2026-10 (B1 N275, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 notes O4, RoCoF = f0 * deltaP / 2E):
+        // Moved 2026-10 (B1 N275; source: D2 notes O4, RoCoF = f0 * deltaP / 2E):
         // the seam is a model-based entry point, so it now runs case9 at case9's own 60 Hz (N017) instead of the config
         // default 50 Hz. Before: the direct call used the default config (50 Hz), the seam the same. After: the direct
         // call is given the model's nominal, which is what the seam now resolves with no config. The assertion (routing

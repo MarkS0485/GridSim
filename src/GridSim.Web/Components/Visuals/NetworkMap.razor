@@ -155,7 +155,7 @@
     [Parameter] public FrameEnvelope? Frame { get; set; }
     [Parameter] public bool IsBridge { get; set; }
 
-    /// <summary>N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the case's nominal frequency, the centre of the frequency wash (50 Hz for every GB case).</summary>
+    /// <summary>N273 (October 2026, stream B2): the case's nominal frequency, the centre of the frequency wash (50 Hz for every GB case).</summary>
     [Parameter] public double NominalHz { get; set; } = GridSim.Core.Dynamics.FrequencyLimits.NominalHz;
     [Parameter] public bool Playing { get; set; } = true;
 

@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS11 R119: the Householder QR used by the QR estimation method now keeps its working
+/// October 2026, WS11 R119: the Householder QR used by the QR estimation method now keeps its working
 /// copy column-major (contiguous column walks) and one reused Householder vector. Only storage changed, so the
 /// solution must be bit-identical to the original routine, kept here verbatim.
 /// </summary>

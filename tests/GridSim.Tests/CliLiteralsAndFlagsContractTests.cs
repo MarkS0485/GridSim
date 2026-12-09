@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R069, R070, R150, R151, R152 (October 2026 review): CLI flags that were accepted and ignored, a Modbus framing
+/// R069, R070, R150, R151, R152 (October 2026): CLI flags that were accepted and ignored, a Modbus framing
 /// bound looser than the protocol, and unnamed literals duplicated across Program.cs. Source-level anti-drift checks
 /// (the test project does not reference the CLI), plus a value check on the one table that moved into Core.
 /// </summary>

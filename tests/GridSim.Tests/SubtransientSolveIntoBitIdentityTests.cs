@@ -89,7 +89,7 @@ public class SubtransientSolveIntoBitIdentityTests
     }
 
     [Theory]
-    // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the six
+    // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the six
     // trajectory digests moved because the subtransient machines, converters and network interface now use GridSim's
     // deterministic fdlibm sin / cos / atan2 instead of the Windows C runtime. Before -> after: 2E7EF479... -> 683C7572...,
     // B0E17941... -> 53163F4F..., A3AB9C05... -> 2D35A7C2..., B81C2D16... -> A26160E5..., 9FA727CF... -> D0E5E11C...,

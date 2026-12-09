@@ -80,7 +80,7 @@ public sealed class ProtectionController : IActiveAssetDynamics
     }
 
     /// <summary>
-    /// N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; source Grid Code OC6.6.2 (Issue 6 Revision 20,
+    /// N297 (B4, October 2026; source Grid Code OC6.6.2 (Issue 6 Revision 20,
     /// docs/reference S078): the demand subject to LFDD "will be split into discrete MW blocks" whose "size (% Demand)" is
     /// set in Table CC.A.5.5.1a, i.e. a block is a SHARE of the demand on the feeders it disconnects). Tell the device the
     /// demand now running as a fraction of the demand its blocks were set against (the base case). A demand-shed stage
@@ -239,7 +239,7 @@ public sealed class ProtectionController : IActiveAssetDynamics
         bool Has(string k) => cls.Params.ContainsKey(k);
         double P(string k, double d = 0.0) => cls.Param(k, d);
 
-        // N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; the convention is B2's FrequencyBands:
+        // N297 (B4, October 2026; the convention is B2's FrequencyBands:
         // GB settings as hertz offsets about the system's nominal, the form PSS/E, PowerFactory, ENTSO-E SOGL and NERC
         // use). A frequency setting (UF, OF, LFDD stage) is written for the class's settings nominal (absent: the GB
         // 50 Hz); on a system at another nominal it moves by the difference. Before, the absolute GB values were applied
@@ -252,7 +252,7 @@ public sealed class ProtectionController : IActiveAssetDynamics
                 FormattableString.Invariant($"Protection class '{cls.Name}': {AssetParams.SettingsNominalHz} = {settingsNominalHz} must be a finite number of Hz above 0."));
         double Hz(string k) => settingsNominalHz == systemNominalHz ? P(k) : systemNominalHz + (P(k) - settingsNominalHz);
 
-        // N304 (LF3, October 2026; Ruling R1: fix) and N318 (LF6, October 2026; Ruling R1: direction-aware): a frequency
+        // N304 (LF3, October 2026: fix) and N318 (LF6, October 2026: direction-aware): a frequency
         // setting on the wrong side of the nominal it is written for (UF / LFDD at or above it, OF at or below it), or more
         // than 10 Hz from it on its own side, is refused by name (AssetClassSupport.MaxFrequencySettingDistanceHz). The library already refuses it at load (AssetClassSupport.Problems); this repeats the same
         // check for a class built directly in code, so no path moves an implausible setting by the nominal difference
@@ -261,7 +261,7 @@ public sealed class ProtectionController : IActiveAssetDynamics
         if (implausible.Count > 0)
             throw new InvalidDataException(string.Join("; ", implausible));
 
-        // R137 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04). Every stage's dwell used to fall back
+        // R137 (B4, October 2026). Every stage's dwell used to fall back
         // to 0 s through P's default when the class did not set it, so a class that set rocofTripHzPerS without
         // rocofTripConfirmS became an INSTANTANEOUS RoCoF trip, while the same omission on an inverter class gave a
         // 0.5 s confirmation. A relay's time setting is part of the setting (EREC G99 Issue 2 s.10.6.7.1 Table 10.1

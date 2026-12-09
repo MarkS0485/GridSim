@@ -25,7 +25,7 @@ public readonly record struct GateResult(bool Allowed, string Message)
 /// (<c>AppSettings</c>). All reads are best-effort: a missing or unreadable key never stops the software
 /// starting - it runs at the free tier.
 ///
-/// F27 (Ruling R1, 2026-10-04): a key is bound to the GridSim major version it was issued for (LICENSE.md section 1
+/// F27 (2026-10-04): a key is bound to the GridSim major version it was issued for (LICENSE.md section 1
 /// sells a licence per major version; <see cref="Entitlement.MajorVersion"/>). A key for 1.x is accepted by every 1.x
 /// build and refused by any other major version (2.x, and an older line too), exactly like any other rejected key:
 /// resolution falls back to the free tier and <see cref="SourceNote"/> says why, naming both versions; installing such
@@ -231,7 +231,7 @@ public sealed class LicenceGate
     /// May a model of <paramref name="busCount"/> buses be used? Bundled networks (the shipped IEEE/CIGRE
     /// test cases and the synthetic GB network, LICENSE.md §1) are always allowed and never count. For a
     /// user model: a model above the tier's bus cap is denied. An EXPIRED paid licence falls back to the free
-    /// Personal tier (R274 / Q7, Mark 2026-10-02: "always default back to a free tier"): a lapsed customer is never
+    /// Personal tier (R274 / Q7, 2026-10-02: "always default back to a free tier"): a lapsed customer is never
     /// worse off than an unlicensed user, so a model within the free cap is allowed, and one above it is denied with
     /// a message naming the expiry and the free cap.
     /// </summary>

@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R063 (October 2026 review): the impedance "frequency scan" sampled only the analysed integer orders, so a
+/// R063 (October 2026): the impedance "frequency scan" sampled only the analysed integer orders, so a
 /// sharp parallel resonance between orders was missed and reported at the nearest order with a much smaller
 /// peak. <see cref="HarmonicFrequencySweep"/> sweeps a fine grid and refines the peak. Pinned here against an
 /// exact analytic resonance.

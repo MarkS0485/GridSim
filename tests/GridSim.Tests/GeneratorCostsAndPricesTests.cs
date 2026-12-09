@@ -501,10 +501,10 @@ public class GeneratorCostsAndPricesTests
         Assert.Contains("\"--costs\",", src, StringComparison.Ordinal);
         Assert.Contains("\"--prices\",", src, StringComparison.Ordinal);
         Assert.Contains("error: --costs applies to dcopf and acopf only", src, StringComparison.Ordinal);
-        // Moved 2026-10 (N121, authorised by Mark's 2026-10-02 best-judgement ruling): this pinned the gap N121 closes
+        // Moved 2026-10 (N121 2026-10-02 best-judgement decision): this pinned the gap N121 closes
         // (acopf could not report prices). Before: "error: --prices applies to dcopf only". After: the gate also lets
         // acopf through, so the message names both verbs; --prices is still refused on every other verb.
-        // Moved 2026-10 (D-DOC-049, docs-session finding, Ruling R1: Mark delegated 2026-10-04; main ruled that the --prices
+        // Moved 2026-10 (D-DOC-049, docs-session finding:; main ruled that the --prices
         // gate no longer blocks chain's price policies). Before: "error: --prices applies to dcopf and acopf only". After:
         // "error: --prices applies to dcopf, acopf and chain (with --bess) only"; every other verb still refuses it.
         Assert.Contains("error: --prices applies to dcopf, acopf and chain (with --bess) only", src, StringComparison.Ordinal);

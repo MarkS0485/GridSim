@@ -161,7 +161,7 @@ internal static class ObservabilityAnalysis
     /// state directions.
     /// </summary>
     /// <remarks>
-    /// October 2026 review (R118): the trailing update used to be a scalar double[,] loop with bounds checks
+    /// October 2026 (R118): the trailing update used to be a scalar double[,] loop with bounds checks
     /// over the full row width, on every sparse-backend gate from 201 buses up to the 2,500-state cap. It now
     /// runs the bit-exact <see cref="Numerics.SimdKernels.SubtractScaledRow(ref double,int,ref double,int,int,double)"/>
     /// (a separate multiply and subtract per lane, never fused, so every element rounds exactly as the scalar

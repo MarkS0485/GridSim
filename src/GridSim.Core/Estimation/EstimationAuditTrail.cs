@@ -33,10 +33,10 @@ public static class EstimationAuditTrail
     public static string Outcome(string method, EstimationResult estimate, int measurementCount, string extra = "")
     {
         ArgumentNullException.ThrowIfNull(estimate);
-        // N208 (Ruling R1 follow-up, 2026-10-04): a test that did not run is recorded as chi2=not-run (was chi2=n/a),
+        // N208 (2026-10-04): a test that did not run is recorded as chi2=not-run (was chi2=n/a),
         // never as a verdict. One token, because the line is space-separated key=value fields.
         string chi2 = estimate.Converged && !double.IsNaN(estimate.ChiSquareThreshold) ? ChiText(estimate.ChiSquareTest) : NotRunText;
-        // CF6 (main's ruling on CF6-F1, Ruling R1): a LAV estimate gives no chi-square verdict anywhere, so its chi2 field
+        // CF6 (the decision on CF6-F1): a LAV estimate gives no chi-square verdict anywhere, so its chi2 field
         // is "no-verdict" (never PASS or FAIL) and the LAV objective follows it as lav_objective=<round-trip> (written only
         // when the estimate converged). GR-521: a Huber or Schweppe-GM estimate is "no-verdict" too, with no objective.
         string lav = "";

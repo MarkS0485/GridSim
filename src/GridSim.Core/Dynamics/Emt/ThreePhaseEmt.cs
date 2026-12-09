@@ -6,7 +6,7 @@ namespace GridSim.Core.Dynamics.Emt;
 
 /// <summary>An ideal balanced three-phase voltage source at a bus: phase p (a,b,c = 0,1,2) imposes
 /// <c>Amplitude·cos(2π·FreqHz·t − p·120°)</c>. Its three phase nodes are Dirichlet (the network reference).</summary>
-/// <remarks>R138 nominal-frequency part (D2, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the source
+/// <remarks>R138 nominal-frequency part (D2, October 2026): the source
 /// frequency used to default to the GB 50 Hz independently of the engine, so a source in an engine built at 60 Hz
 /// still ran at 50 Hz unless FreqHz was given. <see cref="FreqHz"/> is now nullable: null (the default) means "the
 /// engine's own frequency" (<see cref="ThreePhaseEmtEngine"/>'s <c>frequencyHz</c>, itself the GB nominal by default),
@@ -160,7 +160,7 @@ public sealed class ThreePhaseEmtEngine
         _convs.Select(c => new EmtConverterTrace(c.Bus, c.T, c.V, c.P, c.Q, c.Ip, c.Iq, c.Dip)).ToList();
 
     /// <summary>
-    /// Bug hunt 2026-10-29, finding 17: the network record is checked before anything is stamped, as the single-phase
+    /// Defect sweep 2026-10-29, finding 17: the network record is checked before anything is stamped, as the single-phase
     /// engine's ValidateNetwork does. A node is <c>3 * bus + phase</c>, so a bus outside 0..BusCount-1 or a fault phase
     /// outside 0..2 used to land silently on ANOTHER bus's node (the fault on the wrong phase or bus), and a fault
     /// resistance of 0 or below gave an infinite or negative conductance that reached the factorisation unnamed. Each
@@ -541,7 +541,7 @@ public sealed class ThreePhaseEmtEngine
                 }
                 if (changed) Refactor();
                 Step(t);
-                // Bug hunt 2026-10-29, finding 16: fail loud at the first non-finite node voltage, as the single-phase
+                // Defect sweep 2026-10-29, finding 16: fail loud at the first non-finite node voltage, as the single-phase
                 // engine does at its first non-finite probe (EmtEngine.RequireFiniteProbe). Without this a numerically
                 // unstable converter loop or a near-singular fault stamp returned a NaN-filled Vabc and converter traces
                 // as a normal result. Every node is checked (not only the probe), so a divergence elsewhere in the

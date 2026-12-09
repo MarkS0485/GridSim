@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N246 (CF1, October 2026; Ruling R1): law 9 (synchronism) is scored in the classical <c>stability --clear</c> from the
+/// N246 (CF1, October 2026): law 9 (synchronism) is scored in the classical <c>stability --clear</c> from the
 /// run's own rotor-angle trajectory, with the out-of-step criterion of PSS/E and PowerFactory (any machine more than 180
 /// degrees from the centre of inertia at any sample; no frequency band in a fault study). The steady-state law 9 text
 /// and the default (non angle-only) scoring are unchanged.

@@ -348,7 +348,7 @@ public sealed class CimBridgeResult
 public static partial class CimGridModelBridge
 {
     /// <summary>
-    /// Bug hunt 2026-10-29, finding 53 (decided, documented): a machine with REMOTE voltage control has VoltageControl
+    /// Defect sweep 2026-10-29, finding 53 (decided, documented): a machine with REMOTE voltage control has VoltageControl
     /// false (the importer reads the control as remote), so an island whose only sources regulate remote buses is left
     /// out here as de-energised, although CimControlledPowerFlow would make them PV. This is consistent with the plain
     /// solve, which could not hold such an island either; the dropped island and its machines are listed in the log.
@@ -427,7 +427,7 @@ public static partial class CimGridModelBridge
             members.Add(i);
         }
         int slackRoot = Find(index[net.Generators[best].Node]);
-        // N296 (CIM3, 2026-10, Ruling R1): an energised island that is not the main slack's gets its OWN slack, elected by
+        // N296 (CIM3, 2026-10): an energised island that is not the main slack's gets its OWN slack, elected by
         // the main island's rule within the island (the voltage-controlling machines there; key: referencePriority, then
         // the largest unit, then the lowest bus number, which is the mRID order in the node-breaker view and the
         // TopologicalNode order in the bus-branch view; deterministic either way). PSS/E gives each energised island its

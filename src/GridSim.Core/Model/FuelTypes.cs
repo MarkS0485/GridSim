@@ -102,7 +102,7 @@ public sealed record FuelKeyword(string Phrase, FuelKind Kind, IReadOnlyList<Fue
 /// docs/reference (recorded for S3 / N136).</para>
 ///
 /// <para><b>Deferred keywords.</b> Where the old lists disagreed in a way that changes whether a plant is synchronous
-/// (or its inertia constant), the reader keeps its old reading until the frequency / inertia pass with Mark: the
+/// (or its inertia constant), the reader keeps its old reading until the frequency / inertia pass: the
 /// keyword lists only the readers that already read it that way (<see cref="FuelKeyword.Deferred"/> says why). For
 /// example the shells never knew "oil" (they showed oil plant as non-synchronous Other while the importer gave it
 /// H = 1 s as a reciprocating engine), so "oil" is skipped by the presentation reader for now.</para>
@@ -140,7 +140,7 @@ public static class FuelTypes
         new("lignite", FuelKind.Coal, [FuelReader.Economics],
             DeferredInertia + "the importer and the shells read \"lignite\" as Other (non-synchronous, H = 0)."),
         new("biomass", FuelKind.Biomass, All),
-        // N157 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the NESO "Fuel Type" column writes
+        // N157 (B4, October 2026): the NESO "Fuel Type" column writes
         // biomass plant as "Bioenergy" (1,149 rows in the GDA lake), which no keyword read, so it fell to Other (H 0,
         // non-synchronous). Bioenergy plant is steam-turbine or engine plant on a synchronous machine, the same as the
         // Elexon BIOMASS fuel type (FuelTypes.ElexonFuelType), so it reads as biomass in every reader (H 4 s in GDA).
@@ -228,7 +228,7 @@ public static class FuelTypes
     }
 
     /// <summary>
-    /// N157 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): words that NEGATE the keyword right after
+    /// N157 (B4, October 2026): words that NEGATE the keyword right after
     /// them. The NGED LTDS "Fuel Type" column writes "Biomass &amp; energy crops (not CHP)" (126 rows) and "Waste
     /// incineration (not CHP)" (23 rows): the "chp" keyword matched the word after "not", so both read as CHP (H 2.5 s in
     /// GDA) although the string says they are not. A keyword whose first word directly follows one of these words no

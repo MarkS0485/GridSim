@@ -34,7 +34,7 @@ internal static class KindFileSet
         "synchronousMachine", "exciter", "pss", "governor", "gridFollowingInverter", "gridFormingInverter",
         "lineType", "transformerType", "oltc", "protection", "storage", "harmonicSpectrum", "load",
         "gridCodeProfile", "solverProfile",
-        // Added 2026-11-20 (RC5 per-unit protection, Mark's design steer: unit relay settings are a v2 template kind):
+        // Added 2026-11-20 (RC5 per-unit protection, design decision: unit relay settings are a v2 template kind):
         // the sixteenth parameter kind. Appended, so the fifteen above keep their order.
         "unitProtection",
     };

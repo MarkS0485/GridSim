@@ -476,7 +476,7 @@ public static class PhysicsLaws
     }
 
     /// <summary>
-    /// N246 (October 2026; Ruling R1, Mark delegated EE calls 2026-10-04): score law 9 on a dynamics run's own
+    /// N246 (October 2026): score law 9 on a dynamics run's own
     /// <see cref="SynchronismSample"/> (for example <see cref="SynchronismFromTrajectory.Classical"/> on a
     /// <c>stability --clear</c> run). No power-flow state is involved; <paramref name="tolerance"/> is carried into the
     /// result's Tolerance field (the margin threshold is always 1: Holds when the residual is 1 or less).

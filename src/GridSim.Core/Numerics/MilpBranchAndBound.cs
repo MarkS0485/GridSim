@@ -342,7 +342,7 @@ public static class MilpBranchAndBound
                 result[j] = v;
             }
         }
-        // CBH-010 (bug hunt 2026-11-28): the snap moves a column by up to the tolerance, and a row with a large coefficient
+        // CBH-010 (defect sweep 2026-11-28): the snap moves a column by up to the tolerance, and a row with a large coefficient
         // turns that into a large residual (1e6 x 5e-10 broke an equality by 5e-4 and the broken point was reported Optimal
         // with a better objective). The snapped point is kept only if no row's residual grows by more than the tolerance
         // over the integers-fixed LP's own (the NUM-22 rule of the all-integer branch); otherwise the continuous columns

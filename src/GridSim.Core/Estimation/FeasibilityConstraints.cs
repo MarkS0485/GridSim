@@ -9,7 +9,7 @@ namespace GridSim.Core.Estimation;
 /// state only when <see cref="RejectOnLimitViolation"/> is set. The acceptance gate re-audits the converged
 /// state against the hard physical laws. Nonlinear inequalities (generator Q-capability, branch thermal ratings,
 /// angle-difference limits) are enforced by the active-set backend as it lands - the flags here toggle them
-/// without changing this spec. (R087, October 2026 review: this doc used to say the band was enforced during
+/// without changing this spec. (R087, October 2026: this doc used to say the band was enforced during
 /// iteration and that VmMin &lt; VmMax was validated at use; neither was true. <see cref="Validate"/> now does the
 /// latter, and the Feasible estimator calls it before solving.)
 /// </summary>

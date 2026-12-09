@@ -91,14 +91,14 @@ public class ConverterFaultContributionTests
         Assert.Equal(Xg + Xl, duty.TheveninXPu, 12);           // the converter is not a shunt in Zk
         // No DC offset or AC decay on the converter share.
         Assert.Equal(duty.Kappa * Math.Sqrt(2) * sync * IBaseKa + Math.Sqrt(2) * 1.2 * IBaseKa, duty.PeakIpKa, 9);
-        // Moved 2026-10 (R095, authorised by Mark's best-judgement ruling): this asserted Ib == Ik'' (10 dp), the mu = 1
+        // Moved 2026-10 (R095 best-judgement decision): this asserted Ib == Ik'' (10 dp), the mu = 1
         // reduction ThreePhase used to apply to every fault. The grid machine here feeds Ik''_G / I_rG = 1.1 / 0.3 =
         // 3.67 times its rating, which IEC 60909-0 counts as near to the generator (> 2), so its share now decays by
         // mu, weighted by its terminal voltage dip |dU''_G| / c = Xg / (Xg + Xl) = 2/3 (the multiple-fed formula,
         // IEC 60909-0:2016 9.1.7). The converter share still has no AC decay (mu = 1). Before:
         // Assert.Equal(duty.IkppKa, duty.BreakingIbKa, 10). After: the hand formula below.
-        // Moved 2026-10 (END-PASS VERIFY row 4, end pass; IEC 60909-0:2016 contents, read in endpass-v, Ruling R1 and
-        // Mark's go on the end-pass moves 2026-10-11): comment-only citation correction, no number moves. Before -> after:
+        // Moved 2026-10 (END-PASS VERIFY row 4, end pass; IEC 60909-0:2016 contents, read in endpass-v and
+        //): comment-only citation correction, no number moves. Before -> after:
         // "IEC 60909-0:2016 10.1.6" -> "IEC 60909-0:2016 9.1.7" (meshed breaking current).
         double mu = Iec60909.BreakingFactorMu(sync / 1.0, 0.10);   // the grid machine is rated 100 MVA = 1 pu
         double expectedIb = (sync + 1.2) * IBaseKa - (Xg / (Xg + Xl)) * (1.0 - mu) * sync * IBaseKa;

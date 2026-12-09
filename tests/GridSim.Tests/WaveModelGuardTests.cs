@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R018 / R020 (October 2026 review): the EXPERIMENTAL projection called ContinuumWaveModel.FromSolvedCase on every
+/// R018 / R020 (October 2026): the EXPERIMENTAL projection called ContinuumWaveModel.FromSolvedCase on every
 /// frame with no guard; on a case without per-machine inertia it built a dense YBus and a dense (n + g)^2 augmented
 /// admittance (about 1.45 GB on gb-full) only to throw on H = 0. <see cref="FrameProjector.WaveModelCanForm"/> now
 /// screens the same conditions first. These tests prove the guard never changes an answer: whenever it says false the
@@ -110,7 +110,7 @@ public class WaveModelGuardTests
 
         Assert.False(can);
         Assert.True(threw, "the Core call must still fail on a no-inertia case");
-        // Moved 2026-10 (N153, Ruling R1, Mark delegated 2026-10-04): this pinned the defect, a call bound to fail that
+        // Moved 2026-10 (N153): this pinned the defect, a call bound to fail that
         // first built the dense YBus and augmented admittance (n = 300: the dense YBus alone is 300^2 x 16 B = 1.44 MB).
         // ClassicalInit.FromSolvedCase now fails before the dense build, with the same exception and message, so the
         // call allocates no dense build at all. Before: Assert.True(denseBytes > 1_000_000) (measured over 1.44 MB);

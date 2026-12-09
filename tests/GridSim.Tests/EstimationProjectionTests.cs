@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R108 (October 2026 review): <see cref="EstimationResult.ToPowerFlowResult"/> built a dense n x n Y plus dense G and B
+/// R108 (October 2026): <see cref="EstimationResult.ToPowerFlowResult"/> built a dense n x n Y plus dense G and B
 /// and summed injections over all n^2 pairs (about 600 MB at gb-full, once per real-time window). It now uses the
 /// sparse Y and the sparse solver's injection routine. These tests prove the projection is BIT-IDENTICAL to the old
 /// dense form, which is reproduced here verbatim as the reference.

@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "gridFollowingInverter",
   "title": "Grid-following inverter",
-  "description": "PLL-behind current source (wind, solar, HVDC, distributed generation): fast frequency response, loss-of-mains trips, impedance-scan and RMS-model parameters. Parameter names are the v1 AssetParams names where one exists. Omitted for want of a unit: the RMS active-current recovery rate RampUpPuPerSecond (pu/s; record default 10.0): NOT DECLARED (finding for Mark): the closed unit vocabulary has no unit for pu/s, so the parameter cannot be declared without inventing or misstating a unit. rocofGainMwsPerHz, fastSlewUpMwPerSPerMw / fastSlewDownMwPerSPerMw and dcVoltageV were unit gaps until Q24 (2026-10) added MW.s/Hz, MW/s/MW and V to the vocabulary; they are declared below.",
+  "description": "PLL-behind current source (wind, solar, HVDC, distributed generation): fast frequency response, loss-of-mains trips, impedance-scan and RMS-model parameters. Parameter names are the v1 AssetParams names where one exists. Omitted for want of a unit: the RMS active-current recovery rate RampUpPuPerSecond (pu/s; record default 10.0): NOT DECLARED: the closed unit vocabulary has no unit for pu/s, so the parameter cannot be declared without inventing or misstating a unit. rocofGainMwsPerHz, fastSlewUpMwPerSPerMw / fastSlewDownMwPerSPerMw and dcVoltageV were unit gaps until Q24 (2026-10) added MW.s/Hz, MW/s/MW and V to the vocabulary; they are declared below.",
   "params": {
     "deadbandHz": {
       "type": "number",

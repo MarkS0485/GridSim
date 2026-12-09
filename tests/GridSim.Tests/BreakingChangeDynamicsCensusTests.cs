@@ -28,7 +28,7 @@ public sealed class BreakingChangeDynamicsCensusTests : IDisposable
         ("stability", Case14StabilityJob("ev-dyr"), [0]),
         ("dynamics-study", ["dynamics-study", Path.Combine("study", "study.json"), "--out", "study-result.json"], [0, 3]),
         // SEC-27 (2.1.156): a plug-in job (--model-plugins) is never re-run (a re-run never loads code), so it left the census;
-        // Sec27 in BugHunt1125SecurityTests and the plug-in replay tests pin that it is CANNOT-REPLAY.
+        // Sec27 in Regression1125SecurityTests and the plug-in replay tests pin that it is CANNOT-REPLAY.
         ("long-term", ["long-term", "case9", "lt.json", "--out", "lt.csv"], [0, 3]),
         ("trip", ["trip", "case9", "--export", "trip.csv"], [0, 3]),
         ("modal", ["modal", "case9", "--export", "modal.json"], [0, 1]),

@@ -81,7 +81,7 @@ public sealed record HarmonicMeasurementSet(DateTime TakenUtc, double BaseMva, I
             if (!o.TryGetProperty("candidates", out JsonElement cands) || cands.ValueKind != JsonValueKind.Array || cands.GetArrayLength() == 0)
                 throw new InvalidDataException($"{ow}: \"candidates\" must be a non-empty array of bus numbers.");
             var candidates = new List<int>();
-            var seenCandidates = new HashSet<int>();   // GPT #743: a linear duplicate check (List.Contains was quadratic)
+            var seenCandidates = new HashSet<int>();   // #743: a linear duplicate check (List.Contains was quadratic)
             foreach (JsonElement c in cands.EnumerateArray())
             {
                 if (c.ValueKind != JsonValueKind.Number || !c.TryGetInt32(out int bus)) throw new InvalidDataException($"{ow}: every candidate must be a bus number.");

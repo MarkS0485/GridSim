@@ -41,7 +41,7 @@ public sealed partial class B1SwingKernelTests
             Forming = FormingMode.Vsm, VirtualInertiaMwS = 20_000, FormingDampingMwPerHz = 500, FormingSetpointMw = 3,
             FastResponseMw = 600, SystemResponseServices = Services(),
         });
-        // Moved 2026-10 (LF4 N311, Ruling R1: Mark delegated EE calls 2026-10-04, ruled by main): a droop former is a pure
+        // Moved 2026-10 (LF4 N311, ruled by main): a droop former is a pure
         // P-f droop with no virtual inertia, and a droop config with VirtualInertiaMwS other than 0 is now refused by name.
         // Before: VirtualInertiaMwS = 5_000 (a VSM under the droop label). After: 0, the droop former by definition. The
         // old loop and the kernel are still compared bit for bit on it; only the config they both run moved.
@@ -219,7 +219,7 @@ public sealed partial class B1SwingKernelTests
         }
     }
 
-    // ---- What R080 adds (behaviour fixes, Ruling R1) ----
+    // ---- What R080 adds (behaviour fixes) ----
 
     [Fact]
     public void R080_the_live_integrator_now_reproduces_the_batch_trace_bit_for_bit_with_services_and_a_pre_event_frequency()
@@ -293,12 +293,12 @@ public sealed partial class B1SwingKernelTests
     [InlineData(FormingMode.Droop)]
     public void R080_the_multi_device_integrator_runs_a_forming_config_like_its_single_mass_twin(FormingMode mode)
     {
-        // Moved 2026-10 (B5 N291, Ruling R1: Mark delegated EE calls 2026-10-04; source: the grid-forming step of
+        // Moved 2026-10 (B5 N291; source: the grid-forming step of
         // FrequencyIntegrator, FormingKernel): the refusal was the interim answer to "the integrator ignores the forming
         // fields"; N291 routes the fleet through the forming step. Before: ArgumentException (param "config", naming the
         // mode). After: an empty-device fleet (one unit, no inertia, no FFR) under a forming config is FrequencyIntegrator
         // under the same config, bit for bit (the unit adds +0.0 inertia and +0.0 response, exactly as the absent device).
-        // Moved 2026-10 (LF4 N311, Ruling R1, ruled by main): droop carries no virtual inertia, so the droop case runs
+        // Moved 2026-10 (LF4 N311, ruled by main): droop carries no virtual inertia, so the droop case runs
         // with VirtualInertiaMwS = 0 (before: 20_000, now refused for droop); the Vsm case is unchanged.
         var cfg = new DynamicsConfig { Forming = mode, VirtualInertiaMwS = mode == FormingMode.Vsm ? 20_000 : 0.0, FormingDampingMwPerHz = 500 };
         var fleetI = new MultiDeviceFrequencyIntegrator(50_000, 30_000, FleetSpec.Uniform(1, 0, 0), cfg);

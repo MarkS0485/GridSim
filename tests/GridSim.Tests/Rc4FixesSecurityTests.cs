@@ -200,7 +200,7 @@ public sealed class Rc4FixesSecurityTests : IDisposable
         Assert.DoesNotContain("expand to more than", other?.Message ?? "", StringComparison.Ordinal);
         // IO-06 (2.1.157): the total is 1 GiB and one document at most the input-file limit (the total was 2 GiB and an entry
         // 512 MiB, a bundle that needed well over 10 GB of memory to read).
-        // Re-pinned (ruling 17, R2-12): the total is 512 MiB (an accepted document is held about 8 to 12 times over, so the
+        // Re-pinned (decision 17, R2-12): the total is 512 MiB (an accepted document is held about 8 to 12 times over, so the
         // 1 GiB total could need 8 to 12 GiB, more than the target laptop has).
         Assert.Equal(512L * 1024 * 1024, CgmesArchiveReader.MaxTotalBytes);
         Assert.Equal(GridSim.Core.IO.InputFileLimits.DefaultMaxBytes, CgmesArchiveReader.MaxEntryBytes);

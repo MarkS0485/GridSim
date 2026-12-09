@@ -12,7 +12,7 @@ namespace GridSim.Tests;
 /// presenters rather than a private copy of the numbers: each test recomputes a projected quantity DIRECTLY from
 /// the Core presenter over the same fleet and asserts the projection matches. If a future edit reintroduced a
 /// hardcoded carbon table or design-basis figure in the web layer, the recomputed expectation would diverge and
-/// the test would fail. (The WPF twin consumes the same presenters by construction - verified in code review;
+/// the test would fail. (The WPF twin consumes the same presenters by construction - verified by reading the code;
 /// a Windows-only WPF comparison is left as a manual/CI follow-up per the task's no-WPF-reference rule.)
 /// </summary>
 public sealed class WebProjectionAntiDriftTests
@@ -89,7 +89,7 @@ public sealed class WebProjectionAntiDriftTests
         // lake's 1,800 MW convention) - it must read fb directly, not re-derive its own largest.
         Assert.Equal(fb.LargestUnitMw, op.LargestLossMw, 9);
         Assert.Equal(fb.LargestUnitName, op.LargestLossName);
-        // Moved 2026-10 (B4 N039, Ruling R1: Mark delegated EE calls 2026-10-04; source NETS SQSS v2.10 para 5.1.2 "a
+        // Moved 2026-10 (B4 N039; source NETS SQSS v2.10 para 5.1.2 "a
         // single power park module", NESO FRCR Methodology v3 s.4.1.1 Table 2 "an event that disconnects one BMU", any
         // technology): the 2,000 MW wind farm is a single secured infeed and the biggest one, so it is the credible
         // loss. Before: "Big CCGT", 1500.0 MW (converters excluded). After: "Wind farm", 2000.0 MW (the fixture has no

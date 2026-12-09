@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N282 (ruled by main under Ruling R1): the wave model counts its zero (rigid-body) modes as the number of connected
+/// N282 (ruled by main under): the wave model counts its zero (rigid-body) modes as the number of connected
 /// components of the synchronising graph, skips exactly that many and takes the first mode after them as the dominant
 /// inter-area mode. Before, the first mode above 1e-6 Hz was taken, which picks the centre-of-inertia mode when its
 /// round-off lifts it above the threshold and an island's rigid-body mode on an islanded network.

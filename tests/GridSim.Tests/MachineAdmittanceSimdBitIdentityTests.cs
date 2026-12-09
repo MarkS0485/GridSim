@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R116 (October 2026 review, S5): the dense RMS network product <c>I_m = Y E</c> now runs on the vector units
+/// R116 (October 2026, S5): the dense RMS network product <c>I_m = Y E</c> now runs on the vector units
 /// (<c>MachineAdmittanceColumns</c>: one lane per row, each row summed over the columns in the historical order). These
 /// tests compare every tier's arm (AVX-512, AVX2, SSE, scalar - all run on any CPU through the explicit-tier seam) with
 /// the historical scalar loop, kept verbatim below, bit for bit; and pin whole dense RMS runs on IEEE 118 and IEEE 300
@@ -157,7 +157,7 @@ public class MachineAdmittanceSimdBitIdentityTests
     }
 
     [Theory]
-    // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the three
+    // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the three
     // recorded digests moved because the RMS run's power flow, machine initialisation and network interface now use GridSim's
     // deterministic fdlibm sin / cos / atan2 instead of the Windows C runtime. Before -> after: 118/no battery 256B6130... ->
     // AB8F39EF..., 118/battery 3BA9F372... -> E846BB1C..., 300/no battery BB764EAA... -> 21EBA8DC...

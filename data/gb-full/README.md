@@ -36,7 +36,7 @@ model (see docs/assurance/gb-full-licence-and-provenance-audit.md).
 
 The upstream export wrote 58 branch names twice or more (133 rows), all of them supergrid transformers. Names are how OLTCs,
 boundaries and protections address branches, and the SchemaEditor's v2 save rule requires them to be unique, so the
-bundled data now carries unique names (Ruling R1, N190). **Names only:** the same 2,620 transformer rows in the same
+bundled data now carries unique names (N190). **Names only:** the same 2,620 transformer rows in the same
 order, every other field identical (compared as literal JSON text, so every number is bit-identical); no OLTC or
 boundary referred to any renamed row. 86 rows were renamed:
 

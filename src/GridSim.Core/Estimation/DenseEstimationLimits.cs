@@ -1,7 +1,7 @@
 namespace GridSim.Core.Estimation;
 
 /// <summary>
-/// The one place that states how large a system each DENSE estimation method accepts (October 2026 review,
+/// The one place that states how large a system each DENSE estimation method accepts (October 2026,
 /// WS11 R119/R107). Before this, the concept "the largest system we run a dense O(s^3) solve for" had a
 /// different value in every file and two methods had no cap at all: the QR step allocated two dense m x s
 /// matrices on any case (about 3.9 GB on gb-full), and the Kalman filter, reachable from

@@ -81,7 +81,7 @@ public sealed class AssetsViewParityTests
     [Fact]
     public void Under_S7_the_protection_tag_shows_only_while_the_panel_is_the_demo()
     {
-        // Test added 2026-10-20 (ASSETS fix S7, Mark approved): the PROTECTION panel's STATIC DEMO tag is shown by the
+        // Test added 2026-10-20 (ASSETS fix S7): the PROTECTION panel's STATIC DEMO tag is shown by the
         // page's ProtectionIsDemo flag (true over the demo rows, false over the case's own settings: both directions are
         // asserted by behaviour in GridSim.Tests UiAssetFixesTests and the parity test's FixedS7ProtectionTag), exactly as
         // the WPF template binds it; every other STATIC DEMO tag in the AXAML stays unconditional.

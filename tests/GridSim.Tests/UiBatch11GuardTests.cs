@@ -13,7 +13,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, batch 11 (2026-12-05): GridSim.Ui (tabs, assets, hosting, diagrams, models). Each test names its tracker
+/// defect sweep, batch 11 (2026-12-05): GridSim.Ui (tabs, assets, hosting, diagrams, models). Each test names its tracker
 /// id. Valid inputs give what they gave; these are the stale values, the castable views, the undefined enums and the
 /// unguarded host settings that used to get through.
 /// </summary>

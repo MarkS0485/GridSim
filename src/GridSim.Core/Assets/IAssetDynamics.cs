@@ -73,7 +73,7 @@ public interface IActiveAssetDynamics : IAssetDynamics
     bool UsesNetworkState => false;
 
     /// <summary>
-    /// R043 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): tell the asset the output
+    /// R043 (October 2026, stream B2): tell the asset the output
     /// (MW) its generator is dispatched to NOW, so a trip books the infeed actually lost. The fleet is built once from the
     /// base model, while the live loop rescales every non-slack dispatch to the day's load factor each tick
     /// (<c>GridScenario.AtLoad</c>): a Loss-of-Mains trip at 04:00 (factor 0.6) used to remove the base-case output, 1 / 0.6

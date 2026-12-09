@@ -112,7 +112,7 @@ public sealed class FrequencyRocofFilter
 
         // P = (I - K H) P^-. 1 - k0 equals r / s; when r is below 2^-30 of p00, 1 - k0 has cancelled away most of its bits
         // (to exactly 0 once s rounds to p00: a 1e-8 Hz sigma on a unit prior gave a posterior sigma of 0, and every later
-        // measurement then got no weight). CBH-007 (bug hunt 2026-11-28): there the equal r / s is used; every other update
+        // measurement then got no weight). CBH-007 (defect sweep 2026-11-28): there the equal r / s is used; every other update
         // keeps the form above bit for bit. (p10 - k1 p00 = p10 r / s cancels the same way.)
         bool cancelled = r < RatioFloor * p00;
         double oneMinusK0 = cancelled ? r / s : 1 - k0;

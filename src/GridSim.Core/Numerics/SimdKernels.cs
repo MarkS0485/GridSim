@@ -18,7 +18,7 @@ namespace GridSim.Core.Numerics;
 /// <c>unsafe</c> block, so the pedantic build stays clean. <c>double[]</c> convenience overloads
 /// resolve the array's data reference for callers that hold a vector.
 ///
-/// Rounding contracts (D1, October 2026, Mark's determinism rule 2026-10-04: identical bits on every CPU tier
+/// Rounding contracts (D1, October 2026, the determinism rule: identical bits on every CPU tier
 /// and operating system):
 /// <list type="bullet">
 /// <item><b>Bit-exact at every width</b>: <see cref="SubtractScaledRow(double[],int,int,int,double)"/>,
@@ -426,7 +426,7 @@ internal static class SimdKernels
     /// <see cref="Dot(ref double,int,ref double,int,int)"/> at an explicit vector <paramref name="tier"/> (the R102
     /// test seam; production passes <see cref="SimdCapabilities.Tier"/>).
     ///
-    /// D1 (October 2026, Mark's determinism rule 2026-10-04; fixes R279 / R113's Dot half): the old kernel summed
+    /// D1 (October 2026, the determinism rule; fixes R279 / R113's Dot half): the old kernel summed
     /// into as many partial sums as the vector had lanes (8, 4 or 2), used a fused multiply-add where the CPU had
     /// one, reduced the lanes in a width-specific order and left the tail to a scalar loop, so an AVX-512, an AVX2
     /// and a no-SIMD machine gave different last bits. Now the order is DEFINED, independent of the hardware:
@@ -511,7 +511,7 @@ internal static class SimdKernels
 
     // ---- batch sin/cos ------------------------------------------------------------------------------
     //
-    // D1 (October 2026, Mark's determinism rule 2026-10-04; fixes R125 and the SinCos half of R279 / R113): the old
+    // D1 (October 2026, the determinism rule; fixes R125 and the SinCos half of R279 / R113): the old
     // batch kernel ran a Cephes minimax polynomial on the first floor(n/w)*w angles (w = Vector<double>.Count, a
     // property of the machine) and handed the rest to Math.SinCos, the operating system's libm, so which formula an
     // angle got depended on the vector width and its bits on the OS. Every angle now goes through the same

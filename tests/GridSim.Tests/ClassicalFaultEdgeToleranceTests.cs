@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N047 (October 2026, best-judgement ruling): the classical transient-stability kernel reads its fault edges with
+/// N047 (October 2026, best-judgement decision): the classical transient-stability kernel reads its fault edges with
 /// the RMS integrator's R249 tolerance (a millionth of a step, <see cref="MultiMachineSubtransient.StageTimeToleranceSteps"/>).
 /// An edge formed in floating point as onset + clearing can land one ulp past the RK4 sample time it means
 /// (0.1 + 167 * 0.002 = 0.43400000000000005 against the sample 0.434), and before N047 that rounding decided whether
@@ -21,7 +21,7 @@ public class ClassicalFaultEdgeToleranceTests
 
     private static ClassicalInit.Prepared Case9Prepared(int bus)
     {
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model
@@ -91,8 +91,8 @@ public class ClassicalFaultEdgeToleranceTests
     {
         // Before N047: 166 steps (0.332 s), because at 167 steps the sample at the clearing instant rounded to "still
         // faulted"; after N047, 167 steps (0.334 s). #449: renamed from Case9_bus6_classical_cct_is_334_ms_...; since the
-        // #350 re-base (Mark's ruling: MBase = rating) 136 steps (0.272 s) hold and 137 (0.274 s) lose synchronism.
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // #350 re-base (the decision: MBase = rating) 136 steps (0.272 s) hold and 137 (0.274 s) lose synchronism.
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model
@@ -124,7 +124,7 @@ public class ClassicalFaultEdgeToleranceTests
     [InlineData(9, 218, 0)]
     public void Case9_classical_brackets_after_N047_are_pinned(int bus, int steps, int pocket)
     {
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model
@@ -142,11 +142,11 @@ public class ClassicalFaultEdgeToleranceTests
     [Fact]
     public void Bus_2_has_no_pocket_so_the_bisection_alone_gives_its_cct()
     {
-        // #449: renamed from Without_the_N048_checks_bus_2_would_land_on_its_pocket. Before the #350 re-base (Mark's ruling:
+        // #449: renamed from Without_the_N048_checks_bus_2_would_land_on_its_pocket. Before the #350 re-base (the decision:
         // MBase = rating) bus 2 had a pocket at 175 steps on the bisection's path, so the bisection alone reported 350 ms
         // above the first loss at 344 ms. On the re-based data bus 2 has no pocket (Case9_classical_brackets_after_N047_are_pinned:
         // pocket 0), so the bisection alone and the N048 search agree at 124 steps (0.248 s).
-        // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+        // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
         // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
         // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
         // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model

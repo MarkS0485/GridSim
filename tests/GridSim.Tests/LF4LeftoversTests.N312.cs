@@ -10,7 +10,7 @@ namespace GridSim.Tests;
 /// owner's sign-off. The synchronousMachine / exciter / pss / governor keys that a <c>gridsim-dynamics/2</c> file feeds
 /// into the RMS study (F23, wired and merged) still said <c>true</c> while the keys B3 added for the same route said
 /// <c>false</c>. They now agree: false on every key the dynamics file reads, except the three that also set the
-/// Mark-gated frequency / inertia model (synchronousMachine inertiaH, governor model and droopPu). The governor kind's
+/// gated frequency / inertia model (synchronousMachine inertiaH, governor model and droopPu). The governor kind's
 /// model description now says that HYGOV is GridSim's simplified hydro governor, not the full PSS/E HYGOV (the literal is
 /// kept, N284).
 /// </summary>

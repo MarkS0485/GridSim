@@ -242,7 +242,7 @@ else
     private const double SparkFreqMinHz = 49.7;
     private const double SparkFreqMaxHz = 50.3;
 
-    // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the sparkline scale and the lamp follow
+    // N273 (October 2026, stream B2): the sparkline scale and the lamp follow
     // the case's own nominal (the same +/-0.3 Hz about it); at 50 Hz these are the two constants above, bit for bit.
     private double NominalHz => _session?.NominalHz ?? GridSim.Core.Dynamics.FrequencyLimits.NominalHz;
     private double SparkMinHz => GridSim.Core.Dynamics.FrequencyBands.GbEdgeAbout(SparkFreqMinHz, NominalHz);

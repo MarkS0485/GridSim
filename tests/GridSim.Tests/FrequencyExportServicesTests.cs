@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R056 (October 2026 review): replay-event and scenario simulate with an event's recorded response services and an
+/// R056 (October 2026): replay-event and scenario simulate with an event's recorded response services and an
 /// offset pre-event start, but the frequency export carried neither, so crossval_freq.py re-integrated different
 /// physics (no service tranches, nominal start) and reported a mismatch or a coincidental pass. The export now carries
 /// both when present, and only then, so a service-free nominal-start export is unchanged; crossval_freq.py refuses to

@@ -34,7 +34,7 @@ public static class GovernedMultiMachine
     /// undisturbed stationary run; one that differs is a step in mechanical set-point at t = 0, the sustained
     /// imbalance whose steady speed deviation is the analytic droop.
     ///
-    /// <para>R246 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): the step now
+    /// <para>R246 (October 2026, stream B3): the step now
     /// travels through the governor's own dynamics. The governor used to be INITIALISED at the reference, which preset
     /// the valve and reheat states there, so the mechanical power jumped to the new set-point on the first step with
     /// no valve (T1) or reheat (T2 / T3) lag: only the steady droop was right, the transient was not. It is now

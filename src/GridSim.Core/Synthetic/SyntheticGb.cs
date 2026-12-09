@@ -26,7 +26,7 @@ public static class SyntheticGb
         public int Seed { get; init; } = 20260605;
         /// <summary>Multiplies the number of 11 kV secondaries under each 33 kV primary (at least 2 per primary)  -  1.0
         /// ~= 2,000+ buses. Must be finite and above zero.
-        /// <para>Below 1.0 the network is a smaller GB (N108, Ruling R1, October 2026): each zone's demand, embedded
+        /// <para>Below 1.0 the network is a smaller GB (N108, October 2026): each zone's demand, embedded
         /// plant and transmission fleet are multiplied by <see cref="ZoneScaleFactor"/>, the zone's secondaries built
         /// over those it gets at 1.0, so the average load per 30 MVA 33/11 kV transformer stays at its scale-1.0 level.
         /// Before N108 every zone kept its GB demand at every scale (N051): every scale up to 0.36 built the same
@@ -75,7 +75,7 @@ public static class SyntheticGb
         new("North Scotland Onshore Wind", 0, "onshore",        3000, 0.50, 0.0),
         new("Torness Nuclear",             1, "nuclear",        1250, 0.90, 4.0),
         new("South Scotland Onshore Wind", 1, "onshore",        4000, 0.50, 0.0),
-        // N203 (October 2026, Ruling R1 follow-up): Moyle, IFA and BritNed are line-commutated (LCC) HVDC links, as
+        // N203 (October 2026): Moyle, IFA and BritNed are line-commutated (LCC) HVDC links, as
         // data/gb-synthetic always marked them; every other interconnector here is a voltage-source (VSC) link.
         new("Moyle",                       1, "interconnector",  500, -0.30, 0.0, LineCommutated: true),
         new("Heysham Nuclear",             2, "nuclear",        2400, 0.90, 4.0),
@@ -417,7 +417,7 @@ public static class SyntheticGb
             Spread(z11, zone.DemandMw * f11);
             Spread(z66, zone.DemandMw * (z66.Count > 0 ? f66 : 0));
 
-            // N108 (Ruling R1, Mark delegated 2026-10-04): below scale 1.0 the zone's demand shrinks with its network.
+            // N108 (): below scale 1.0 the zone's demand shrinks with its network.
             // The factor is the zone's 11 kV secondaries built at this scale over those it would get at 1.0, so the
             // average demand per secondary (and per 30 MVA 33/11 kV transformer) stays at its scale-1.0 level and a
             // small scale is a smaller GB rather than GB's whole load on fewer transformers (N051). Every demand bus of
@@ -433,7 +433,7 @@ public static class SyntheticGb
                         buses[i] = buses[i] with { Pd = buses[i].Pd * zoneFactor, Qd = buses[i].Qd * zoneFactor };
             }
 
-            // N204 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): size the radial ladder to its load.
+            // N204 (October 2026): size the radial ladder to its load.
             // Every branch this zone added (GSP SGTs, 132 kV industrial spurs, 132/33, 33/11 and 11/6.6 kV transformers)
             // feeds a radial subtree, and it used to get a fixed rating whatever that subtree drew. At the default options
             // 84 of them fed more peak demand (MVA) than their rating, 51 of those even in MW, which no dispatch could
@@ -523,7 +523,7 @@ public static class SyntheticGb
     }
 
     /// <summary>
-    /// N204 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): give every radial branch from
+    /// N204 (October 2026): give every radial branch from
     /// <paramref name="firstBranch"/> to the end of <paramref name="branches"/> enough parallel units of its standard size
     /// to carry the peak demand of the subtree it feeds.
     ///

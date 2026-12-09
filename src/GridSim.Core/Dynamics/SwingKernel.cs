@@ -13,7 +13,7 @@ namespace GridSim.Core.Dynamics;
 /// </summary>
 public static class SwingKernel
 {
-    // ---- Shared constants of the swing family (October 2026 review, R159 / R163, H hygiene stream). ----
+    // ---- Shared constants of the swing family (October 2026, R159 / R163, H hygiene stream). ----
     // Each of these used to be written out as a bare literal in every integrator of the family (the lumped
     // FrequencyDynamics, the stateful FrequencyIntegrator, the asset-aware and multi-device integrators, the fleet
     // kernel, the distributed MultiDomainSwing, RoCoF screening and the inertia estimator). The COI-equals-lumped
@@ -41,7 +41,7 @@ public static class SwingKernel
     public const double MinDemandMw = 1.0;
 
     /// <summary>
-    /// R242 (October 2026 review, H hygiene stream): the explicit-Euler increment of the first-order governor lag,
+    /// R242 (October 2026, H hygiene stream): the explicit-Euler increment of the first-order governor lag,
     /// <c>(target - pGov) / max(step, T) * step</c>. Every other responder lag in the swing family (the TSGB fast
     /// response, the recorded services) already divided by <c>max(step, T)</c>; the governor alone divided by T, so
     /// T = 0 gave Infinity / NaN, T below step / 2 overshot and T below the step diverged. With the guard a lag shorter
@@ -97,7 +97,7 @@ public static class SwingKernel
     }
 
     /// <summary>
-    /// N311 (October 2026, stream LF4; Ruling R1: Mark delegated EE calls 2026-10-04, ruled by main): a
+    /// N311 (October 2026, stream LF4, ruled by main): a
     /// <see cref="FormingMode.Droop"/> former is a pure first-order P-f droop (the power-frequency loop of the droop-based
     /// REGFM_A1 model without its measurement filter) and carries NO virtual inertia, by definition. Before N311 the
     /// swing used <see cref="DynamicsConfig.VirtualInertiaMwS"/> for Droop exactly as for Vsm, so a droop run with a
@@ -118,7 +118,7 @@ public static class SwingKernel
     }
 
     /// <summary>
-    /// N275 (October 2026, stream B1; D2 open item O4; Ruling R1: Mark delegated EE calls 2026-10-04): the config a
+    /// N275 (October 2026, stream B1; D2 open item O4): the config a
     /// MODEL-BASED frequency entry point runs with. Every engine that takes a <see cref="GridSim.Core.Model.GridModel"/>
     /// (the inertia-model seam, the distributed model, the asset-aware lumped solve, the model-level RoCoF screen) studies
     /// THAT model, so it runs at the model's nominal frequency: RoCoF = f0 * deltaP / (2E) is 1.2 times larger at 60 Hz
@@ -221,7 +221,7 @@ public static class SwingKernel
             : Math.Clamp((int)Math.Ceiling(dtSeconds / Math.Min(dtSeconds, FormingKernel.MaxInternalDt)), 1, FormingKernel.MaxSubSteps);
 
     /// <summary>
-    /// N291 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the step guard every live
+    /// N291 (October 2026, stream B2): the step guard every live
     /// integrator (<see cref="FrequencyIntegrator"/>, <see cref="AssetAwareFrequencyIntegrator"/>,
     /// <see cref="MultiDeviceFrequencyIntegrator"/>) runs at the top of its <c>Step</c>.
     /// <para>Before, each one began with <c>if (dtSeconds &lt;= 0) return;</c>. A NaN step passes that test (every
@@ -250,7 +250,7 @@ public static class SwingKernel
     }
 
     /// <summary>
-    /// Bug hunt 2026-10-29, finding 18: the explicit-Euler damping bound of the non-forming swing, checked by every live
+    /// Defect sweep 2026-10-29, finding 18: the explicit-Euler damping bound of the non-forming swing, checked by every live
     /// integrator before it integrates a call's sub-steps. The batch twin (<see cref="FrequencyDynamics.Simulate"/>)
     /// refuses a run with <c>h*f0*D/(2E) &gt;= 2</c>, because each step then multiplies a frequency error by more than one
     /// in magnitude and the trajectory runs off to Infinity and NaN; the live integrators had no such check and simply
@@ -269,7 +269,7 @@ public static class SwingKernel
     }
 
     /// <summary>
-    /// Bug hunt 2026-10-29, finding 18: the non-finite guard of the live integrators, run at the end of a call before the
+    /// Defect sweep 2026-10-29, finding 18: the non-finite guard of the live integrators, run at the end of a call before the
     /// new frequency is published. The batch twin throws the moment <c>f</c> or the RoCoF goes non-finite; the live
     /// integrators used to publish Infinity and then NaN as the system frequency with no error. The responder states of
     /// the failed call have advanced, so an integrator that has thrown here must not be stepped again.

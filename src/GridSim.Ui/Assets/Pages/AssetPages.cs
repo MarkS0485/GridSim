@@ -345,7 +345,7 @@ public class AssetHomeModel<TCard> : AssetPageModel where TCard : AssetClassCard
         _generators.BarWidth = genCap > 0 ? Math.Min(1.0, genPg / genCap) * AssetClassCardModel.BarTrack : 0;
 
         // ---- GENERATOR PHASORS: angle spread across the fleet ----
-        // ASSETS fix S5 (2026-10-20, Mark approved fixing the quirks as their own slices): the spread is taken over the
+        // ASSETS fix S5 (2026-10-20): the spread is taken over the
         // GENERATOR buses, by exactly the rule the GENERATOR PHASORS page uses for its own "deg spread" figure
         // (GeneratorPhasorFleetModel.Refresh in GeneratorPages.cs), so the card and the page it opens show the same
         // number. Before this fix the card took the spread over ALL buses (every entry of r.VaDeg), so on any case whose

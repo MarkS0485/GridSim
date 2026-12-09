@@ -27,7 +27,7 @@ namespace GridSim.Tests;
 /// <item>GR-738: the security.txt Expires is re-checked per request.</item>
 /// <item>GR-870: the replay topology cache waits on an asynchronous lock and reuses a file fingerprint for a short time.</item>
 /// </list>
-/// GR-737 (usage log rotation) needs no new test here: BugHunt1101UsageLogTests already pins the rotation and the bounded
+/// GR-737 (usage log rotation) needs no new test here: Regression1101UsageLogTests already pins the rotation and the bounded
 /// start-up read.
 /// </summary>
 public sealed class GA7E3Batch4WebTests : IDisposable

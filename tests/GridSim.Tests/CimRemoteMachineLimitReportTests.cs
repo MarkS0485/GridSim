@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GitHub issue #5 (regression test for bug hunt 2026-10-29, CimControlledPowerFlow MachinesAtUpperLimit, fixed then
+/// GitHub issue #5 (regression test for defect sweep 2026-10-29, CimControlledPowerFlow MachinesAtUpperLimit, fixed then
 /// but not pinned): the reactive-limit report of remote-controlling machines must read the machine bus's output from the
 /// SOLVED buses, whose demand has each regulating SVC's held reactive power taken off, not from the original model's
 /// demand. At a bus hosting both device kinds the original demand is off by the SVC's held MVAr, which made the report

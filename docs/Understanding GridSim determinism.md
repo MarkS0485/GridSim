@@ -84,7 +84,7 @@ the locked packages, and the build is the same. A rerun on the same .NET major v
 same inputs; a different .NET major version is re-proved before it is trusted.
 
 Evidence: [ch. 42](<technical/0042 Run journal and breaking-change validation.md>);
-`BugHunt1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward`; [ch. 35](<technical/0035 Deployment and security.md>).
+`Regression1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward`; [ch. 35](<technical/0035 Deployment and security.md>).
 
 ## Guaranteed and pinned by tests
 
@@ -98,10 +98,10 @@ Evidence: [ch. 42](<technical/0042 Run journal and breaking-change validation.md
   on Linux, Windows and macOS (Apple silicon), with Linux and Windows on 64-bit Arm in the normal and
   hardware-intrinsics-off modes.
 - Number formatting and parsing do not depend on the machine's culture in the CLI and the web host: the CLI pins the invariant culture, and tests run
-  the formatting sites under a comma-decimal culture (`BugHunt1101WebTests.B193_*`).
+  the formatting sites under a comma-decimal culture (`Regression1101WebTests.B193_*`).
 - A GPU solve that gives up falls back to the exact CPU LU and equals the CPU path to the bit
   (`GpuFallbackTests.A_backend_that_always_gives_up_falls_back_to_the_exact_cpu_lu_bit_for_bit`).
-- The SDK is pinned exactly (`BugHunt1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward`).
+- The SDK is pinned exactly (`Regression1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward`).
 
 ## Observed on the author's own hardware
 

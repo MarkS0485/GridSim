@@ -166,7 +166,7 @@ public sealed class BatteryDcSource : IDcSource
 
     /// <summary>
     /// Back to the state the pack had when this source was built.
-    /// <para>R231 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): this used to be
+    /// <para>R231 (October 2026, stream B2): this used to be
     /// <c>Pack = _initial.Clone()</c>. <see cref="PackModel.Clone()"/> is the look-ahead copy and builds its pack with
     /// ageing tracking OFF, and both the batch asset solve and the live asset-aware integrator reset the fleet before the
     /// first step, so every chemistry pack behind an inverter lost its ageing model before it ever ran: over the live

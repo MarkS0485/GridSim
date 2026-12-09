@@ -47,7 +47,7 @@ public class SparseJacobianRefillPinTests
         var Vm = new double[n]; var Va = new double[n];
         for (int i = 0; i < n; i++)
         {
-            // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the test's
+            // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the test's
             // verbatim copy of the old builder and its inputs use DetMath like the production refill does (it called Math.SinCos,
             // the Windows C runtime, so it no longer matched the deterministic production trig in 4 of the 118-bus cells).
             Vm[i] = flat ? 1.0 : 1.0 + 0.02 * DetMath.Sin(i + 1);

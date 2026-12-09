@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Round-two fixes on the dynamics path (October 2026 review): GR-540 (an event time meant to be on the step grid fires
+/// Round-two fixes on the dynamics path (October 2026): GR-540 (an event time meant to be on the step grid fires
 /// on its step, not one late), GR-567 (a grid-following small-signal block refuses a rating that would silently give no
 /// droop) and GR-572 (a measured frequency trace stamped out of time order is refused, not stepped over).
 /// </summary>

@@ -5,14 +5,14 @@ namespace GridSim.Core.IO.Json;
 // never silently fall back to a default.
 
 /// <summary>
-/// The physical defaults a JSON grid file falls back to when an optional field is absent (October 2026 review,
+/// The physical defaults a JSON grid file falls back to when an optional field is absent (October 2026,
 /// WS13 R179). Named here so they are visible and pinned; values unchanged.
 ///
 /// <para>A bus's baseKv is NOT here any more (R179 / Q13, October 2026): it is REQUIRED. A bus with no baseKv used
 /// to become 400 kV silently, which scales every kA figure of a fault study; the loader now refuses it by name.
 /// Every bundled buses.json carries baseKv on every bus (gb-full 3539, gb-synthetic 2227, continental-europe 5824,
 /// france 1976, iberia 1497, ireland-all-island 60, uk 20), so the change is number-neutral on them. The untyped
-/// generator still becomes <see cref="GeneratorType"/> (not part of this ruling).</para>
+/// generator still becomes <see cref="GeneratorType"/> (not part of this decision).</para>
 /// </summary>
 internal static class JsonDefaults
 {

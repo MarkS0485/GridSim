@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, power-flow batch (2026-12-05): the guards and corrections in GridSim.Core/PowerFlow. Each test names its
+/// defect sweep, power-flow batch (2026-12-05): the guards and corrections in GridSim.Core/PowerFlow. Each test names its
 /// tracker id. None of them touches the default path of a valid case: they drive the bad input or the corner the fix
 /// covers, and where a valid input runs through the changed code they check it is unchanged.
 /// </summary>

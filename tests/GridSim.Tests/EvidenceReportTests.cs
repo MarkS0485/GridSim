@@ -56,9 +56,8 @@ public class EvidenceReportTests
         var device = new DeviceConfig("tsgb", 40_000, 2000);
         EvidenceReport r = EvidenceReport.Build(EvidenceSpec.Default(SelfConsistentNoLfdd(), device));
 
-        // Moved 2026-10 (END-PASS CF6 row 9, end pass; N359 and main's ruling on CF6-F3 / F4, technical ch. 8 "trust only
-        // moves down": the simulated column is Weakest(DerivedFromRecorded, the event's effective tag), Ruling R1 and Mark's
-        // go on the end-pass moves 2026-10-11): the event this test builds is Synthetic (self-consistent), so its simulated
+        // Moved 2026-10 (END-PASS CF6 row 9, end pass; N359 and the decision on CF6-F3 / F4, technical ch. 8 "trust only
+        // moves down": the simulated column is Weakest(DerivedFromRecorded, the event's effective tag)): the event this test builds is Synthetic (self-consistent), so its simulated
         // column can claim no more than Synthetic; DerivedFromRecorded said it came from a record. Built-in recorded events
         // keep DerivedFromRecorded. Before -> after: DerivedFromRecorded -> Synthetic (observed: Expected DerivedFromRecorded,
         // Actual Synthetic, 1.95.273-275 runs).

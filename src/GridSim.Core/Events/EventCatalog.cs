@@ -249,7 +249,7 @@ public static class EventCatalog
                     new(0.1, -150, "distributed generation vector-shift trip (Ofgem 2.4.2)", ProvenanceTag.Recorded),
                     new(0.5, -737, "Hornsea 1 deload 799->62 MW (Ofgem 2.4.3)", ProvenanceTag.Recorded),
                     new(1.0, -244, "Little Barford steam turbine trip (Ofgem 2.4.4)", ProvenanceTag.Recorded),
-                    // Moved 2026-10 (LF6 N317, Ruling R1 (Mark delegated EE calls 2026-10-04); source National Grid ESO
+                    // Moved 2026-10 (LF6 N317 (); source National Grid ESO
                     // interim LFDD report of 16 August 2019, docs/reference S192, Table 1 "Timeline of Events", PDF p.11;
                     // ESO technical report appendices S191 Appendix I Table 1, PDF p.62): at 3.0 s -> 1.0 s. Both ESO tables
                     // put this loss at 16:52:34, the SAME second as the Little Barford steam-turbine trip above (the "~500MW
@@ -291,7 +291,7 @@ public static class EventCatalog
                 Provenance: ProvenanceTag.Recorded,
                 Notes: "Credibility-gate target event, sourced from the Ofgem investigation report. The curated " +
                        "operating point (215 GVA*s / 21.1 GW) mirrors the measured catalog data/events/gb-2019-08-09-estimated.json.",
-                // ---- N317 (October 2026, stream LF6; Ruling R1, Mark delegated EE calls 2026-10-04): the response the
+                // ---- N317 (October 2026, stream LF6): the response the
                 // system HAD, from the record, instead of the generic governor (20 % of demand responsive, 5 % droop,
                 // 8 s lag) and 1 %/Hz load damping. Before, the replay arrested the fall at 48.82 Hz at 14.06 s, deeper and
                 // earlier than the real first arrest (49.1 Hz at about 15-25 s), and "matched" the recorded 48.8 Hz nadir
@@ -449,14 +449,14 @@ public static class EventCatalog
                 PreEventFrequencyHz: 49.879),
 
             // ---- Generic secured-loss screening event (a single 1320 MW infeed trip) ----
-            // N135 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; source NETS SQSS v2.10, 08 April 2025,
+            // N135 (B4, October 2026; source NETS SQSS v2.10, 08 April 2025,
             // docs/reference S036, chapter 11 definitions "Normal Infeed Loss Risk" and "Infrequent Infeed Loss Risk").
             // 1320 MW is the NORMAL infeed loss risk; the largest secured infeed loss is the INFREQUENT infeed loss risk,
             // 1800 MW (the figure NESO's FRCR 2025, S052 s.4.1, calls the future largest loss). The title used to say
             // "largest-credible-loss", which 1320 MW is not, so it now names what it is. The step size, the id (quoted by
             // the manual, the tests and users' scripts) and every number are unchanged; only the title text moves (here
             // and in data/events/gb-events.json, which D-DOC-179 keeps field-for-field equal to this list).
-            // Decision (Ruling R1): the event stays at 1320 MW rather than moving to 1800 MW. A normal infeed loss is the
+            // Decision (): the event stays at 1320 MW rather than moving to 1800 MW. A normal infeed loss is the
             // more frequent secured event and the one this placeholder outcome was written against; the infrequent
             // 1800 MW case can be authored in a catalog (--catalog) without changing a built-in every capture quotes.
             new(

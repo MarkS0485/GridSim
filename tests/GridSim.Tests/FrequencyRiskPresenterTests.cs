@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Q1 and Q10 (rulings of 2026-10-02 evening). Pins the ONE Core presenter for the NESO RP1 / OPERATOR credible loss
+/// Q1 and Q10 (decisions of 2026-10-02 evening). Pins the ONE Core presenter for the NESO RP1 / OPERATOR credible loss
 /// and grade ladder (<see cref="FrequencyRiskPresenter"/>), the shared status-lamp / idle-link rules
 /// (<see cref="StatusLampRules"/>), that both shells call them, and R200's per-island GDA infeed sizing.
 /// <para>Q1 grounding: NESO, Frequency Risk and Control Report 2025 (March 2025): secure all BMU-only events and do
@@ -143,7 +143,7 @@ public sealed class FrequencyRiskPresenterTests
     [Fact]
     public void Largest_secured_unit_is_the_largest_single_infeed_first_wins_a_tie_name_falls_back_to_fuel()
     {
-        // Moved 2026-10 (B4 N039, Ruling R1: Mark delegated EE calls 2026-10-04; source NETS SQSS v2.10 para 5.1.2 "a
+        // Moved 2026-10 (B4 N039; source NETS SQSS v2.10 para 5.1.2 "a
         // single generating unit ..., a single power park module, or a single DC converter", and NESO FRCR Methodology v3
         // s.4.1.1 Table 2 "an event that disconnects one BMU", any technology): converter plant and interconnector imports
         // are secured single infeeds too. Before (test named "..._is_the_largest_synchronous_output_..."): the wind farm
@@ -184,7 +184,7 @@ public sealed class FrequencyRiskPresenterTests
         SimFrame f = WebProjectionFixtures.Solve(WebProjectionFixtures.MixedFleet());
         var fb = new FuelBreakdown(f.Model);
         // A 2,500 MW Sellindge import, bigger than any single unit in the fleet.
-        // Moved 2026-10 (B4 N039, Ruling R1: Mark delegated EE calls 2026-10-04; source NETS SQSS v2.10 para 5.1.2, NESO
+        // Moved 2026-10 (B4 N039; source NETS SQSS v2.10 para 5.1.2, NESO
         // FRCR Methodology v3 Table 2): the 2,000 MW wind farm now counts as a single infeed, so the credible loss is
         // 2,000 MW and the old 1,000 + 1,000 = 2,000 MW group would no longer be bigger. Before: IFA 1000 + ElecLink
         // 1000 (group 2000.0 MW against the 1,500 MW CCGT). After: 1250 + 1250 (group 2500.0 MW against the 2,000 MW
@@ -225,7 +225,7 @@ public sealed class FrequencyRiskPresenterTests
 
     [Theory]
     [InlineData(50.0, false)]
-    [InlineData(49.8, false)]     // on the edge: inside the operational limit (the ruling's reason)
+    [InlineData(49.8, false)]     // on the edge: inside the operational limit (the decision's reason)
     [InlineData(50.2, false)]
     [InlineData(49.79, true)]
     [InlineData(50.21, true)]
@@ -258,7 +258,7 @@ public sealed class FrequencyRiskPresenterTests
     [Fact]
     public void Web_lamp_flags_one_bus_out_of_band_even_when_the_average_is_fine()
     {
-        // The case the ruling is about: average 1.00 pu (in band) but one bus at 0.90 pu.
+        // The case the decision is about: average 1.00 pu (in band) but one bus at 0.90 pu.
         var h = new HeadlineDto(FrequencyHz: 50.0, RocofHzPerS: 0, GenerationMw: 1000, DemandMw: 990, LossMw: 10,
             InertiaGvaS: 100, AvgVoltagePu: 1.00, Converged: true, MinVoltagePu: 0.90, MaxVoltagePu: 1.04);
         Assert.Equal("VOLTAGE ALERT", StatusLamp.Evaluate(h, anyBoundaryOverloaded: false).Text);
@@ -341,7 +341,7 @@ public sealed class FrequencyRiskPresenterTests
     public void Desktop_dashboard_calls_the_shared_lamp_and_idle_rules()
     {
         string dash = UiDashboard();
-        // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: NEW-FINDINGS N273, the live loop,
+        // Moved 2026-10 (B2 N273; source: NEW-FINDINGS N273, the live loop,
         // web and desktop take the nominal frequency and bands from the model): the WPF lamp still calls the shared rule, now
         // with the band set of the frame's own model. Before: "StatusLampRules.IsFrequencyDeviationEvent(f.FrequencyHz)";
         // after: the same call with the bands argument. The guard's purpose (the WPF lamp uses the one Core rule) is unchanged.

@@ -99,7 +99,7 @@ public class MachineModel : ObservableModel
     private string _freq = "50.00"; public string Freq { get => _freq; set => Set(ref _freq, value); }
     private string _rpm = "3000"; public string Rpm { get => _rpm; set => Set(ref _rpm, value); }
     private double _rpmValue = 3000; public double RpmValue { get => _rpmValue; set => Set(ref _rpmValue, value); }
-    // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the GRID SPEED gauge spans the
+    // N273 (October 2026, stream B2): the GRID SPEED gauge spans the
     // statutory band about the case's own nominal as a two-pole speed: 2970 - 3030 rpm at 50 Hz (as the XAML had).
     private double _rpmGaugeMin = 2970; public double RpmGaugeMin { get => _rpmGaugeMin; set => Set(ref _rpmGaugeMin, value); }
     private double _rpmGaugeMax = 3030; public double RpmGaugeMax { get => _rpmGaugeMax; set => Set(ref _rpmGaugeMax, value); }
@@ -240,7 +240,7 @@ public class MachineModel : ObservableModel
         GridModel m = f.Model;
         double hz = f.FrequencyHz;
         var busById = m.Buses.ToDictionary(b => b.Id);
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the frame's own nominal (50.0, the
+        // N273 (October 2026, stream B2): the frame's own nominal (50.0, the
         // constant, for every GB case, so every number below is unchanged there); a fresh or reset history starts its
         // trend at it.
         double nominalHz = m.FrequencyHz;

@@ -1,4 +1,4 @@
-"""RC5 WP15 review fixes: the psspy deletes, complex arrays and inimac return PSS/E's own ierr codes, and
+"""RC5 WP15 fixes: the psspy deletes, complex arrays and inimac return PSS/E's own ierr codes, and
 two_winding_data_6 honours WN1BUS. Standard library unittest; the tests drive the real CLI and skip, saying so, when none
 is built.
 

@@ -17,7 +17,7 @@ namespace GridSim.Core.Physics;
 /// </summary>
 public static class PhysicsFeasibility
 {
-    // ---- Named tolerances (October 2026 review, WS13 R188). Values unchanged.
+    // ---- Named tolerances (October 2026, WS13 R188). Values unchanged.
 
     /// <summary>Slack (pu) on the voltage band: a bus is outside the band only when it is beyond the edge by more
     /// than this, so a value sitting on the edge to rounding is not a violation.</summary>

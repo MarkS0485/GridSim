@@ -36,7 +36,7 @@ public static class BoundaryAnalysis
         return EvaluateAfterOutage(model, result);
     }
 
-    /// <summary>GPT #577: the flows are joined to the boundary by branch name, so a result from another model that reuses
+    /// <summary>#577: the flows are joined to the boundary by branch name, so a result from another model that reuses
     /// a boundary branch's name with other end buses (a reversed branch reads as a sign flip) is refused: every boundary
     /// branch's flow must run between the model branch's own From and To buses.</summary>
     private static void RequireSameEndpoints(GridModel model, PowerFlowResult result)

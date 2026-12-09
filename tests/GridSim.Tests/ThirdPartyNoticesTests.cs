@@ -109,7 +109,7 @@ public class ThirdPartyNoticesTests
     }
 
     /// <summary>
-    /// N125 (Ruling R1, 2026-10-04: kept bundled with attribution): the Edinburgh-archive GB files keep a clear
+    /// N125 (2026-10-04: kept bundled with attribution): the Edinburgh-archive GB files keep a clear
     /// attribution notice in THIRD-PARTY-NOTICES (which ships beside every binary) and in data/matpower/gb/README.md,
     /// with the citation the archive asks for; and every file the notice names really is bundled.
     /// </summary>
@@ -134,7 +134,7 @@ public class ThirdPartyNoticesTests
             Assert.Contains($"data/matpower/gb/{f}", notices, StringComparison.Ordinal);
             Assert.True(File.Exists(Path.Combine(root, "data", "matpower", "gb", f)), $"{f} is named in the notices but not bundled");
         }
-        Assert.Contains("Decided (N125, Ruling R1, 2026-10-04): kept bundled, with attribution.", readme, StringComparison.Ordinal);
+        Assert.Contains("Decided (N125, 2026-10-04): kept bundled, with attribution.", readme, StringComparison.Ordinal);
         Assert.Contains("THIRD-PARTY-NOTICES.md", readme, StringComparison.Ordinal);
     }
 

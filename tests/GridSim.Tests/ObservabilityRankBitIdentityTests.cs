@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS11 R118: the observability gain-rank elimination now runs the bit-exact SIMD
+/// October 2026, WS11 R118: the observability gain-rank elimination now runs the bit-exact SIMD
 /// scaled-row kernel over contiguous storage and stops each row update at the pivot row's nonzero extent.
 /// These tests pin that its rank AND its dead (free) columns are exactly those of the original scalar
 /// full-width loop, kept here verbatim, on estimator gains (observable, thin and unobservable sets) and on

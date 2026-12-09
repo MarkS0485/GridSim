@@ -103,7 +103,7 @@ public sealed class CliProcessSmokeTests
     [InlineData("PTDF - IEEE 9-bus (WSCC)", "ptdf", "case9", "--bus", "1")]
     [InlineData("LODF - IEEE 9-bus (WSCC)", "lodf", "case9", "--branch", "0")]
     [InlineData("DC-OPF - IEEE 9-bus (WSCC)", "dcopf", "case9")]
-    // Moved 2026-10 (F15, authorised by Mark's 2026-10-02 best-judgement ruling): this row was written by S8 against the
+    // Moved 2026-10 (F15 2026-10-02 best-judgement decision): this row was written by S8 against the
     // old acopf header "AC-OPF - IEEE 9-bus (WSCC)"; F15 (1.95.114) relabels it honestly as
     // "ACOPF (DC dispatch + AC loss loop) - IEEE 9-bus (WSCC) ..." (the verb is a DC dispatch with a loss loop, not an AC-OPF).
     [InlineData("ACOPF (DC dispatch + AC loss loop) - IEEE 9-bus (WSCC)", "acopf", "case9")]

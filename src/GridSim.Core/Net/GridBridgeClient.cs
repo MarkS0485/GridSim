@@ -280,7 +280,7 @@ public sealed class GridBridgeClient : IAsyncDisposable
             try { await SendAsync(request(id), linked.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !ct.IsCancellationRequested)
             {
-                // Bug hunt 2026-10-29, finding 58: the timeout can fire while the send itself is still blocked (socket
+                // Defect sweep 2026-10-29, finding 58: the timeout can fire while the send itself is still blocked (socket
                 // back-pressure). The timeout-to-TimeoutException translation below is registered only after the send,
                 // so that case used to surface as a bare OperationCanceledException although the caller cancelled
                 // nothing. It is the documented TimeoutException here too.
@@ -355,7 +355,7 @@ public sealed class GridBridgeClient : IAsyncDisposable
             // GR-233: only a cancellation of the loop's own token is a graceful stop. Any other cancellation (an aborted
             // socket, for example after an unanswered keep-alive ping) is a transport failure and goes to the handler
             // below, which fails the pending queries and raises Faulted.
-            // Graceful shutdown: DisposeAsync, or the token the host passed to ConnectAsync. Bug hunt 2026-10-29,
+            // Graceful shutdown: DisposeAsync, or the token the host passed to ConnectAsync. Defect sweep 2026-10-29,
             // finding 57: on the second path nothing failed the pending table, so every Query awaiter waited out its
             // full QueryTimeout for an answer the stopped loop could never deliver. The pending queries are failed
             // with a cancellation now (Faulted is not raised: the host cancelled the stream itself). Failing an
@@ -442,7 +442,7 @@ public sealed class GridBridgeClient : IAsyncDisposable
     /// stream exception, ...). Surfaces it as <see cref="Faulted"/> so a dead stream is visible rather than silently
     /// dropped (query errors keep coming back as <c>result</c>+<c>verdict:"ERROR"</c>). Internal for testability. (GS-H2)
     /// </summary>
-    /// <remarks>Bug hunt 2026-10-29, finding 59 (decided, documented): an <c>error</c> message raises <see cref="Faulted"/> but
+    /// <remarks>Defect sweep 2026-10-29, finding 59 (decided, documented): an <c>error</c> message raises <see cref="Faulted"/> but
     /// does NOT stop the receive loop or fail the pending queries. An <c>error</c> can report a problem that need
     /// not end the stream (a bad request, a source that failed one tick), and frames and query replies can keep arriving
     /// after it; a transport failure or a remote close is what ends the stream, and those fail every pending query. A

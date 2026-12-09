@@ -87,13 +87,13 @@ public static class ContinuationPowerFlow
         return new PvCurve(max, busIds ?? model.Buses.Select(b => b.Id).ToArray(), points);
     }
 
-    // ---- The study variant (N161, Ruling R1, Mark delegated 2026-10-04) ---------------------------------------------
+    // ---- The study variant (N161) ---------------------------------------------
     //
     // The cpf verb used to solve each point with the engine's DEFAULT options (30 iterations, reactive limits on, 1e-8 pu,
     // no tap-changer loop), while stress, nminus1, nminus2, n-1-1, nminus1-sweep and chain all solve with the
     // contingency study option set (ContingencyAnalysis.StudyOptions: 100 iterations, reactive limits ON, 1e-8 pu)
     // through an engine wrapped in the on-load tap changer loop. So "converged" meant two different things depending on
-    // the verb. The ruling: one definition of a converged point. The overloads below take the solver and the options
+    // the verb. The decision: one definition of a converged point. The overloads below take the solver and the options
     // explicitly; the cpf verb passes ContingencyAnalysis.WithOltcLoop(<Newton engine>) and StudyOptions, exactly as
     // stress does. The parameterless overloads above keep their old behaviour (engine defaults, no OLTC loop) for any
     // Core caller that relies on it, bit for bit.
@@ -159,7 +159,7 @@ public static class ContinuationPowerFlow
     private static double Run(GridModel model, double step, double minStep, int maxSteps, Action<double, PowerFlowResult>? onConverged,
         out LoadabilityWalkEnd end, IPowerFlowSolver? solver = null, PowerFlowOptions? options = null)
     {
-        // GPT #578 / #959: a step the walk cannot take (0, negative, NaN, infinite, a minimum above it, no solve allowed)
+        // #578 / #959: a step the walk cannot take (0, negative, NaN, infinite, a minimum above it, no solve allowed)
         // used to end the walk before any solve and return 0 and an empty curve as if computed. The same rule as the cpf
         // verb's flags and PvPerContingency: 0 < minStep <= step, both finite, maxSteps >= 1.
         if (!(step > 0) || !double.IsFinite(step) || !(minStep > 0) || minStep > step || maxSteps < 1)

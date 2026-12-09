@@ -71,7 +71,7 @@ public class GbNetwork2224Tests
 
         Assert.True(s.Converged);
         Assert.Equal(13, s.Iterations);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the Newton
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the Newton
         // solve's sin / cos now come from GridSim's deterministic fdlibm, not the Windows C runtime. Before -> after: mismatch
         // 7.876687202799512E-11 -> 3.862107975815043E-11; loss MW 1224.9099110491472 -> 1224.9099110490408; loss MVAr
         // 3064.1303243000534 -> 3064.1303242937724; slack 315.23501104902647 -> 315.2350110493831; Vmin 0.9384735001948986 ->
@@ -97,7 +97,7 @@ public class GbNetwork2224Tests
         PowerFlowResult s = new SparseNewtonRaphsonPowerFlow().Solve(m, QOff);
         Assert.True(s.Converged);
         Assert.Equal(3, s.Iterations);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the Newton solve. Before -> after: mismatch 5.774696916003845E-11 -> 3.044619654633547E-11; loss MW
         // 1220.2908318175455 -> 1220.2908318177113; Vmin 0.9435103547570256 -> 0.9435103547570594.
         Assert.Equal(5.8729181149631932E-11, s.MaxMismatch);
@@ -136,7 +136,7 @@ public class GbNetwork2224Tests
         CliProcess.Result r = CliProcess.RunBuilt("pf", "gb-network-2224", "--top", "1");
         Assert.True(r.ExitCode == 0, r.ToString());
         Assert.Contains("Power flow - GBnetwork (2224 buses)", r.StdOut, StringComparison.Ordinal);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the printed
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the printed
         // mismatch follows the pinned solve above. Before -> after: 7.88E-011 -> 3.86E-011 (losses print unchanged).
         Assert.Contains("converged in 13 iteration(s), mismatch 5.52E-011 pu   losses 1224.910 MW / 3064.130 MVAr", r.StdOut, StringComparison.Ordinal);
     }

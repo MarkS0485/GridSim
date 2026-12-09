@@ -110,7 +110,7 @@ public static class ProtectionCascade
     /// <item>Shortest operating time first (instantaneous = 0). An element without a time is treated as
     /// instantaneous, exactly as before this change (none of the four branch-tripping devices reports an
     /// operating element without a time in practice; the rule is kept so no existing case moves).</item>
-    /// <item>N277 (October 2026, LF2; the N270 determinism rule, Ruling R1): elements with EQUAL operating times are
+    /// <item>N277 (October 2026, LF2; the N270 determinism rule): elements with EQUAL operating times are
     /// taken in ROW INDEX order, their position in <see cref="ProtectionReport.Verdicts"/> (relay registry order,
     /// then each relay's own branch order). This is the same tie-break <see cref="ProtectionReport.Operating"/> uses
     /// since N270.</item>

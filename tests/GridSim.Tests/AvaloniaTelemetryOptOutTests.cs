@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Build telemetry is off everywhere (Mark, 2026-10-20). The Avalonia packages bring in Avalonia.BuildServices, whose
+/// Build telemetry is off everywhere (2026-10-20). The Avalonia packages bring in Avalonia.BuildServices, whose
 /// AvaloniaStats target sends anonymous build statistics before CoreCompile. Two switches keep it off and both are
 /// pinned here, so an edit cannot quietly turn it back on:
 /// <list type="bullet">

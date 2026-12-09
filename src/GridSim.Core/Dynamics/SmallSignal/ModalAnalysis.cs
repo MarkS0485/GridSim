@@ -55,7 +55,7 @@ public static class ModalAnalysis
     /// Default right-half-plane threshold (1/s): a mode whose real part exceeds this counts as unstable. It is
     /// ABSOLUTE, not scaled by the size of A. The review (R172) notes that at gb-full scale Francis-QR rounding
     /// on the damped path's simple zero eigenvalue could exceed it; scaling it by a matrix norm would change
-    /// which modes are counted, so the value is kept and the question is left for Mark (NOTES-FOR-MAIN.md).
+    /// which modes are counted, so the value is kept and the question is left for the maintainer (NOTES-FOR-MAIN.md).
     /// </summary>
     public const double DefaultRhpTolerance = 1e-9;
 

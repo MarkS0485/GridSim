@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N205 (CF2, October 2026; Ruling R1): the NGED canonical key names a SITE; where a site's demand sits on several buses
+/// N205 (CF2, October 2026): the NGED canonical key names a SITE; where a site's demand sits on several buses
 /// (its primaries of different voltages), generation joins by site AND voltage, never the last-listed bus; a voltage
 /// that picks no bus or several leaves the row unplaced with a warning. "S.Stn" no longer leaves a stray "s" in the key.
 /// N211: NPg's two spellings of the Harrogate group word (KNAREBOROUGH / KNARESBOROUGH) are read as one canonical

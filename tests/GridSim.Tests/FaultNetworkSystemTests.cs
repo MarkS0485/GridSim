@@ -13,7 +13,7 @@ namespace GridSim.Tests;
 /// densely up to 1,500 buses and sparse above). The dense LU survives as a test oracle
 /// (<see cref="FaultNetworkSystem.DenseReferenceScope"/>), an independent algorithm: these cross-check the Zbus columns,
 /// the transposed (row) solve and a triplet-assembled network, dense oracle vs the sparse engine, on IEEE cases.
-/// Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the dense side used to be the default path and the sparse
+/// Moved 2026-10 (N233, the determinism rule): the dense side used to be the default path and the sparse
 /// side was forced with forceSparse: true; now the sparse side is the default and the dense side is taken under
 /// DenseReferenceScope. The comparison, its tolerance (1e-9 of the column scale) and the cases are unchanged.
 /// </summary>

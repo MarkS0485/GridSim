@@ -29,7 +29,7 @@ public static class NpgSource
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// N211 (October 2026, Ruling R1): S/S Group words NPg spells two ways, alias -> canonical (upper case, whole
+    /// N211 (October 2026): S/S Group words NPg spells two ways, alias -> canonical (upper case, whole
     /// words). The Harrogate group is "KNAREBOROUGH" in the transformer table and "KNARESBOROUGH" in the circuit table;
     /// the canonical spelling is the town's, Knaresborough. Every group cell is read through
     /// <see cref="GdaModelBuilder.ApplyGroupWordAliases"/>, so the model carries one name per group; the alias is kept
@@ -91,7 +91,7 @@ public static class NpgSource
             }
 
         // ---- transformers (Appendix 4) ----
-        // N202 (October 2026, Ruling R1 follow-up): the circuit busbars indexed by site name, so a transformer winding
+        // N202 (October 2026): the circuit busbars indexed by site name, so a transformer winding
         // whose own (name, voltage) key names no busbar can join its site's busbar (see WindingNode). Built once, from
         // the circuit nodes only, before any transformer node is added.
         Dictionary<string, List<(string Code, double Kv)>> busbarSites = SiteIndex(nodes.Values);
@@ -182,7 +182,7 @@ public static class NpgSource
                         Dbl(r, "Connection Voltage (kV)"), cap, r["Fuel Type"], r["Connected/Accepted"]));
                 }
 
-        // N202 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): NPg takes UKPN's infeed rule (N194),
+        // N202 (October 2026): NPg takes UKPN's infeed rule (N194),
         // one GSP infeed per GSP group per island, at every bus of the GSP site at its highest voltage there. With the
         // old rule (one infeed per group, at its busiest highest-voltage node) and the 86 demand rows the N184 join
         // places, the full-lake NPg build stopped converging: a 26-bus, 33 kV-only island (no transformer from 132 kV
@@ -293,7 +293,7 @@ public static class NpgSource
         @"\s+T\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// N184 (Ruling R1, Mark delegated 2026-10-04): the largest relative gap between a demand row's voltage and the node
+    /// N184 (): the largest relative gap between a demand row's voltage and the node
     /// voltage it may join by site name. 5 %: NPg publishes transformer secondaries at 11.5 kV where the load table says
     /// 11.0 (a 4.3 % gap) for the same busbar. The nearest node voltage wins, so a site with nodes at two close voltages
     /// joins the nearer one. Measured on the full lake (October 2026, site name with the trailing " T&lt;n&gt;" dropped):
@@ -325,7 +325,7 @@ public static class NpgSource
     }
 
     /// <summary>
-    /// N184 (Ruling R1, Mark delegated 2026-10-04): the node a load row joins. Exactly as before when its own
+    /// N184 (): the node a load row joins. Exactly as before when its own
     /// (name, voltage) key names a circuit or transformer node (34 of the 657 positive-load rows on the full lake, so
     /// those rows are unchanged). Otherwise the load's site name (<see cref="SiteName"/>, with a trailing " T&lt;n&gt;"
     /// also dropped) is looked up among the nodes' site names, and the node whose voltage is closest to the load's,
@@ -352,7 +352,7 @@ public static class NpgSource
     }
 
     /// <summary>
-    /// N202 (October 2026, Ruling R1 follow-up, Mark delegated 2026-10-04): the node a transformer winding joins.
+    /// N202 (October 2026): the node a transformer winding joins.
     ///
     /// <para>NPg's transformer table (Appendix 4) and circuit table (Appendix 3) spell one busbar differently: the
     /// transformer row says "Harrogate GT2B" (132 / 33 kV) or "Brighouse 33/11kV T1", while the circuits that connect it

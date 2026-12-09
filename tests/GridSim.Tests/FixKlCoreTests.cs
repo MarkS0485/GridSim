@@ -64,7 +64,7 @@ public class FixKlSolveImportTests
 
     [Fact]
     // IO-03 empty-list half: the ruled refusal of a converged document with no bus rows was withdrawn because existing
-    // tests (Doc8 D067, BugHunt1029 BH40, SolveImportTests GR180) pin an empty list as readable, converged or not, and
+    // tests (Doc8 D067, Regression1029 BH40, SolveImportTests GR180) pin an empty list as readable, converged or not, and
     // there is no proof that reading it is wrong. This pins the behaviour kept.
     public void Io03_an_empty_result_bus_list_is_read_whether_or_not_the_document_is_converged()
     {

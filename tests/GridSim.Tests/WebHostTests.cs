@@ -125,7 +125,7 @@ public sealed class WebHostTests
     [Fact]
     public async Task Security_txt_is_served_before_anything_else()
     {
-        // Moved 2026-10 (N086, authorised by Mark's 2026-10-02 best-judgement ruling): the default deployment no longer
+        // Moved 2026-10 (N086 2026-10-02 best-judgement decision): the default deployment no longer
         // serves a security.txt (it named one person's estate contact in every deployment); the file is now served
         // only when a deployment configures Site:SecurityTxt:*, so this test configures it. Before: Factory() with no
         // settings, expecting 200 and "Contact: mailto:". After: Factory(SecurityTxtSettings), same expectations; the
@@ -207,7 +207,7 @@ public sealed class WebHostTests
         Assert.Equal("GridSim", dp.Value.ApplicationDiscriminator);
 
         // Changed 2026-12 (D8): this asserted that Auth:ApplicationName = "SomeEstate" was honoured. That setting existed
-        // only to decrypt the shared estate sign-in cookie, which Mark retired on 2026-12-06 (proof: retired by Mark,
+        // only to decrypt the shared estate sign-in cookie, which was retired on 2026-12-06 (proof:
         // deferred-decisions D8). The setting is no longer read, so the name stays the product name.
         using var g = Factory(("Auth:ApplicationName", "SomeEstate"));
         var dpg = g.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.DataProtection.DataProtectionOptions>>();

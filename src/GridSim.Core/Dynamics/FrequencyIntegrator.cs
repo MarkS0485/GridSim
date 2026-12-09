@@ -10,7 +10,7 @@ namespace GridSim.Core.Dynamics;
 /// real RoCoF/nadir/recovery play out instead of a canned animation.
 ///
 /// <para>The per-step physics are identical to <c>Simulate</c>, because both take them from the one swing kernel,
-/// <see cref="SwingResponders"/> (October 2026 review, R080, stream B1): <c>df/dt = f0/(2E)*deltaP</c> with governor
+/// <see cref="SwingResponders"/> (October 2026, R080, stream B1): <c>df/dt = f0/(2E)*deltaP</c> with governor
 /// droop (lagged), load damping, the optional TSGB fast response, the recorded system response services
 /// (<see cref="DynamicsConfig.SystemResponseServices"/>) and an equilibrium start at the recorded pre-event frequency
 /// (<see cref="DynamicsConfig.InitialFrequencyHz"/>). Before R080 this integrator silently ignored the services and the
@@ -61,7 +61,7 @@ public sealed class FrequencyIntegrator : IFrequencyIntegrator
         SwingKernel.RequireLiveStep(dtSeconds, eventMw, nameof(FrequencyIntegrator));
         int nSub = SwingKernel.LiveSubStepCount(dtSeconds, _resp.Forming, _f0, _eForming);
         double h = dtSeconds / nSub;
-        // Bug hunt 2026-10-29, finding 18: the batch twin's explicit-Euler damping bound, at this call's sub-step.
+        // Defect sweep 2026-10-29, finding 18: the batch twin's explicit-Euler damping bound, at this call's sub-step.
         SwingKernel.RequireLiveDampingStable(h, _f0, _resp.DampingMwPerHz, _e, _resp.Forming, nameof(FrequencyIntegrator));
         double f = FrequencyHz;
 

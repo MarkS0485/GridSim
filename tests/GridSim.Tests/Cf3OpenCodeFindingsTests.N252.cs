@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N252 (CF3, October 2026; Ruling R1): NGED's LTDS transformer impedances (Table 2a R1 / X1, Table 2b R1 / X1 HV-LV /
+/// N252 (CF3, October 2026): NGED's LTDS transformer impedances (Table 2a R1 / X1, Table 2b R1 / X1 HV-LV /
 /// LV-Tertiary / HV-Tertiary) are percent on 100 MVA, not ohms referred to the GSP voltage as the reader assumed (the
 /// proof, NGED's own Table 4 Thevenin impedance at Banbury Road, is on <see cref="LtdsDataset.TransformerPercentOn100Mva"/>).
 /// The circuits keep their ohmic reading (a separate question, recorded in the notes); UKPN and NPg are unchanged.
@@ -55,7 +55,7 @@ public sealed partial class Cf3OpenCodeFindingsTests
         Assert.True(ds.TransformerPercentOn100Mva);
         // Moved 2026-10 (END-PASS CF4 row 6, end pass; N347, NGED circuits proven percent on 100 MVA from NGED's own LTDS
         // Table 4 Thevenin impedances (five radial pairs at 33, 66 and 132 kV, agreeing in R and X to 4 decimals; the
-        // proof is on GdaModelBuilder.NgedCircuitConvention), Ruling R1 and Mark's go on the end-pass moves 2026-10-11):
+        // proof is on GdaModelBuilder.NgedCircuitConvention)):
         // the circuits' ohmic reading was N252's scope, not a finding; N347 corrected it. The old ohmic reading still
         // exists for a caller-built dataset and is pinned by N252_a_caller_built_dataset_keeps_the_old_reading_unless_it_says_otherwise.
         // Before -> after: ds.Convention OhmicReferredToGsp -> PercentOn100Mva (observed: Expected OhmicReferredToGsp,
@@ -99,7 +99,7 @@ public sealed partial class Cf3OpenCodeFindingsTests
         // The flag defaults to false: UKPN, NPg and any dataset a caller builds itself are read exactly as before.
         LtdsDataset nged = GdaModelBuilder.LoadNged(new GdaPaths(N252Lake()));
         // Moved 2026-10 (END-PASS CF4 row 7, end pass; N347, NGED circuits percent on 100 MVA (Table 4 Thevenin proof on
-        // GdaModelBuilder.NgedCircuitConvention), Ruling R1 and Mark's go on the end-pass moves 2026-10-11): LoadNged now
+        // GdaModelBuilder.NgedCircuitConvention)): LoadNged now
         // returns the percent convention, so clearing only the transformer flag read the transformer as percent on its
         // 90 MVA rating (observed: Expected 0.28696051423324148, Actual 0.55555555555555558, 1.95.273-275 runs). The old
         // reading this test pins (a caller-built ohmic dataset) still exists, so the dataset copy now says so explicitly

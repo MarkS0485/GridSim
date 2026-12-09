@@ -73,7 +73,7 @@ public sealed record EmbeddedEntry(
 {
     /// <summary>
     /// Best available capacity figure, with the same rule as <see cref="TecEntry.CapacityMw"/>
-    /// (R016, October 2026 review). Prefer <see cref="MwConnected"/> (what is physically
+    /// (R016, October 2026). Prefer <see cref="MwConnected"/> (what is physically
     /// connected today) over <see cref="CumulativeMw"/>, which folds in future-dated increases
     /// and so overstates the connected fleet. Falls back to the cumulative planned figure only
     /// for projects with nothing connected yet. This used to prefer the cumulative figure.

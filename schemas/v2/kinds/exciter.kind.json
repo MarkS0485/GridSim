@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "exciter",
   "title": "Exciter (AVR)",
-  "description": "Excitation system of a synchronous machine: SEXS, IEEE Type 1, the alternator-rectifier EXAC1 / ESAC1A, the static ESST4B, the potential-source static EXST1 / ESST1A, the static SCRX, the dc commutator ESDC1A, EXDC2 or IEEEX1, the PID alternator ESAC8B, or the compound-source static ESST3A. The CLI RMS study's typical, clearly indicative settings are the code defaults. Dynamics wiring: Mark-gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired).",
+  "description": "Excitation system of a synchronous machine: SEXS, IEEE Type 1, the alternator-rectifier EXAC1 / ESAC1A, the static ESST4B, the potential-source static EXST1 / ESST1A, the static SCRX, the dc commutator ESDC1A, EXDC2 or IEEEX1, the PID alternator ESAC8B, or the compound-source static ESST3A. The CLI RMS study's typical, clearly indicative settings are the code defaults. Dynamics wiring: gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired).",
   "params": {
     "model": {
       "type": "enum",

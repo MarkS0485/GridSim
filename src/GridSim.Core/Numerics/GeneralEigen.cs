@@ -29,7 +29,7 @@ namespace GridSim.Core.Numerics;
 /// </summary>
 public static class GeneralEigen
 {
-    // ---- Named constants (October 2026 review, WS13 R182). Values unchanged: each replaced the literal of the
+    // ---- Named constants (October 2026, WS13 R182). Values unchanged: each replaced the literal of the
     // ---- same value, so every eigenvalue and eigenvector is bit-identical. (The exceptional-shift constants of
     // ---- the Francis QR, its 10/20/30/40 iteration triggers and the 0.75 and -0.4375 multipliers, are the
     // ---- standard EISPACK hqr values and are commented in place.)
@@ -604,7 +604,7 @@ public static class GeneralEigen
                     double w = a[nn, nn - 1] * a[nn - 1, nn];
                     if (l == nn - 1)
                     {
-                        // CBH-021 (bug hunt 2026-11-28): w = a10 a01 and p0^2 under- or overflow when the block's entries are
+                        // CBH-021 (defect sweep 2026-11-28): w = a10 a01 and p0^2 under- or overflow when the block's entries are
                         // outside [2^-500, 2^500] although its eigenvalues are representable ([[0, -s], [s, 0]] gave 0, 0 at
                         // s = 1e-170 and +-inf i at 1e160). Such a block is solved at the power-of-two scale that brings its
                         // largest entry to [1, 2) (exact) and scaled back; every block inside the band is computed as before.

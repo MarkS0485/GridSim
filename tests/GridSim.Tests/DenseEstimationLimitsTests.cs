@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS11 R119: every dense estimation method checks one named limit from
+/// October 2026, WS11 R119: every dense estimation method checks one named limit from
 /// <see cref="DenseEstimationLimits"/>. The existing values are pinned unchanged (no case that ran before is
 /// refused, none that was refused now runs), and the method that had no cap (QR) now fails loud above the
 /// shared dense-method limit instead of allocating two multi-gigabyte m x s matrices.

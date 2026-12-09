@@ -176,7 +176,7 @@ public sealed class VscStationMeasurement : NodalElement
 
     /// <summary>The station's outer loop. It is not a network element, so the measurement (which is) restarts it with the
     /// run: without this its integral kept the previous run's value and a second run on the same network differed from the
-    /// first (bug hunt 2026-11-28, CBH-019).</summary>
+    /// first (defect sweep 2026-11-28, CBH-019).</summary>
     internal VscOuterLoop? Outer { get; set; }
 
     // #842: the measurement has no current or state of its own to record (both read NaN).

@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R078 (October 2026 review) bit-identity guard. The tap companion and the series-capacitor element change the
+/// R078 (October 2026) bit-identity guard. The tap companion and the series-capacitor element change the
 /// EMT build only for branches with an off-nominal tap or a negative series reactance. Every bundled case with
 /// neither (gb-full, uk, IEEE 9 and 30, case33bw) must produce EXACTLY the same EMT trajectory as before the fix.
 /// The expected SHA-256 digests below were computed with the pre-R078 engine (commit 285eb1b, version 1.95.059)
@@ -28,7 +28,7 @@ public class EmtUntappedBitIdentityTests
 
     private static GridModel Load(string name) => name switch
     {
-        // D2 N017 (Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003, Example 2.6): the built-in
+        // D2 N017 (source: Anderson and Fouad 2003, Example 2.6): the built-in
         // case9 is now the WSCC system's 60 Hz, and EMT branch L and C scale with 1 / (2 pi f0), so its trajectory moves.
         // This test pins the ENGINE against the pre-R078 engine on an untapped case (frequency is only an input), so the
         // case9 rows keep the 50 Hz network their digests were captured on: the same model at its old nominal frequency.
@@ -36,7 +36,7 @@ public class EmtUntappedBitIdentityTests
         // The 60 Hz case9 EMT run is covered by the D2 notes' batch list (new digests to add there once captured).
         "case9" => IeeeCases.Case9().CopyWith(frequencyHz: 50.0),
         "case30" => IeeeCases.Case30(),
-        // Moved 2026-10 (N165, authorised by Mark's 2026-10-02 best-judgement ruling): ParseFile now normalises a raw
+        // Moved 2026-10 (N165 2026-10-02 best-judgement decision): ParseFile now normalises a raw
         // feeder by default; the pinned digest is of the model as written (the pre-fix trajectory this test proves
         // unchanged), so the as-written parse is asked for explicitly. Before: ParseFile(path). After: ParseFile(path,
         // MatpowerUnitHandling.AsWritten). The digest is unchanged.
@@ -87,7 +87,7 @@ public class EmtUntappedBitIdentityTests
     }
 
     [Theory]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // AD13FBE9D232CAD9..., after 429D50FDF0B03D0F...; 340008 of 350175 recorded values differ, max |diff| 9.650646948244912E-11, max relative 1.4148059495374372E-06.
@@ -97,7 +97,7 @@ public class EmtUntappedBitIdentityTests
     // changed, so its solved numbers do. The untapped-engine identity this test guards is unchanged (the same network
     // through both engines); only the network moved. Before 429D50FDF0B03D0F..., after 39376F24789CCCC4....
     [InlineData("gb-full", "lumped", "232AA652DCDF9DECF45F6920D6E8B605F75DB98E2ECE4A6F08B1F99165C8FB06")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // 20E1B8BB9840BB3C..., after F963983E884043B4...; 323026 of 350175 differ, max |diff| 4.222655558550059E-11, max relative 5.758866834941773E-10.
@@ -111,15 +111,15 @@ public class EmtUntappedBitIdentityTests
     // stretch every line shorter than the 20 us step to one whole step (the shortest about 3,800 times its electrical
     // length, inductance and charging alike; 25->91, at 12.7 us and 1.58 times, is only the first one refused in element
     // order), so the pinned 03334BF1... trajectory was of a different network. Such a line is now refused, as the partitioned engine refuses it: see the test below.
-    // R7-02 (review B7): ruling 14 makes every line shorter than the step its pi branch, so gb-full [lines] runs at the
+    // R7-02 (review B7): decision 14 makes every line shorter than the step its pi branch, so gb-full [lines] runs at the
     // default 20 us again (about 1,744 lines converted: the stub lines of data/gb-full/README.md) and is pinned here,
-    // through the pi fallback, as ruling 14 says the bit-identity pins stay. It replaces the R5-03 "lines-fine" pin
+    // through the pi fallback, as decision 14 says the bit-identity pins stay. It replaces the R5-03 "lines-fine" pin
     // (4D38821075C6BE69...), which ran 2,000 steps at the artefact 5.2 ns travel time: 10.5 us of simulated time, in which
     // the waves on most lines never reached the far end (the longest travel time is 490 us), at about 360 MB of history
     // buffers. Recorded at 2.1.173 (the first build that runs it); a regression pin of the current engine, not a pre-R078
-    // recording. The pi branch itself is proved bit for bit against an explicit pi network (BugHunt1125CorrectnessTests).
+    // recording. The pi branch itself is proved bit for bit against an explicit pi network (Regression1125CorrectnessTests).
     [InlineData("gb-full", "lines", "7E518B188BE4898B60123A854810A0B53E5805A730A03A286C44C43280818103")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // 7C90AEDD42652249..., after 5735D48C27A4BFEF...; 339540 of 350175 differ, max |diff| 6.635980653868501E-11, max relative 2.190349190378535E-06.
@@ -129,13 +129,13 @@ public class EmtUntappedBitIdentityTests
     // changed, so its solved numbers do. The untapped-engine identity this test guards is unchanged (the same network
     // through both engines); only the network moved. Before 5735D48C27A4BFEF..., after 36C2A9D05C1F60BF....
     [InlineData("gb-full", "fault", "1C6C93CBEF54215423360AF2975389502035FAF36357315756DD85F7A04C4809")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // 7909948DF1462332..., after 106FCEDC89DA5A43...; 69317 of 82041 differ, max |diff| 1.2656542480726785E-14, max relative 2.4438490876708074E-12.
     [InlineData("uk", "lumped", "FBEB359BFF6794B76B54864CD3F2AC088D453E32BD4FC13E8CDBA27741A5829F")]
     [InlineData("uk", "lines", "5457D946469D15A8270667820F7C5214526CB546227E2550069B5FAEC514ECE8")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // 13CDA28E8C45C6CC..., after 772541A290AD5184...; 69626 of 82041 differ, max |diff| 1.4210854715202004E-14, max relative 2.105197329703632E-12.
@@ -143,13 +143,13 @@ public class EmtUntappedBitIdentityTests
     [InlineData("case9", "lumped", "9BC6117306D21537061BE2F17A1E34B51FDC3272CD165E0FDD6038BEF4DB3204")]
     [InlineData("case9", "lines", "F32E4DA9B163A33AC51702DAE9C5B6A245B6F143A4F83070CD5F05060693BD32")]
     [InlineData("case9", "fault", "1A3944618F2367CCD4B53181C77EEF087D3E5E6DEEFE1BEF3B2D5D97D3BE84A4")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // A0AE80CACE01B3CD..., after 25ABA1F1E4153FD5...; 92851 of 102051 differ, max |diff| 3.2799318816501E-12 (a relative difference up to 2 only on values at rounding noise around 0).
     [InlineData("case30", "lumped", "EA777A4FAFC6E837794FD1175C576E5FF4414D4D177A421700F80C0B29087CA1")]
     [InlineData("case30", "lines", "A9BDB0132C7CF25D181540AFBECE4F1B68D1048EA14417207B25CBB9B9A7B296")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a
     // duplicated cell in insertion order; this digest recorded the introsort's arbitrary order in the node rows over
     // 16 entries. Same network and elements; only the rounding of the nodal-matrix diagonals moves. Before
     // 51537BEDE1C8D0F4..., after D264882A7724ABC3...; 92099 of 102051 differ, max |diff| 2.5867086250741522E-12 (a relative difference up to 2 only on values at rounding noise around 0).
@@ -161,7 +161,7 @@ public class EmtUntappedBitIdentityTests
         Assert.True(expected == actual, $"{caseName} [{mode}]: EMT trajectory digest {actual} differs from the pinned pre-R078 digest {expected}.");
     }
 
-    // Re-pinned (ruling 14): the 2.1.161 refusal is replaced by the pi branch of the same line. The facts of the proof are
+    // Re-pinned (decision 14): the 2.1.161 refusal is replaced by the pi branch of the same line. The facts of the proof are
     // still asserted; the run now builds, with every line shorter than 20 us converted and none longer.
     [Fact]
     public void Gb_full_travelling_wave_lines_shorter_than_the_step_are_pi_branches()

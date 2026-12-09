@@ -42,8 +42,8 @@ namespace GridSim.Core.IO.Cim;
 /// n1 / n2 (n = ratedU / bus base) with its impedance referred to the to-bus base (x n2^2); a three-winding winding k gets
 /// tap x n_k (the star point's base is winding 1's rating) and the star point starts at 1 / tap of winding 1. The
 /// magnetising susceptance <c>PowerTransformerEnd.b</c> is the branch's shunt susceptance (b x ratedU^2 / baseMVA, half
-/// at each end); N307 (LF3 2026-10, Ruling R1): the magnetising conductance g is represented the same way, as end-bus
-/// shunt conductance placed where the branch puts each half of b (it used to be listed as not represented). Call (Ruling R1), from the ENTSO-E
+/// at each end); N307 (LF3 2026-10): the magnetising conductance g is represented the same way, as end-bus
+/// shunt conductance placed where the branch puts each half of b (it used to be listed as not represented). Call (), from the ENTSO-E
 /// conformity models' published SV: without the rated ratio the MiniGrid solves 4 to 5 % off its SV voltages and with
 /// it to 1e-5 pu; the SmallGrid's one transformer with b reproduces its SV only with b split half to each end (the
 /// IEEE-118 origin of that model is a pi branch). A transformer whose ratings equal its bus bases and whose b is zero
@@ -354,7 +354,7 @@ public static partial class CimGridModelBridge
                 throw new InvalidDataException(
                     $"CIM generator {g.Name}: an inertia H = {F(g.H.GetValueOrDefault())} s is given with no ratedS, the base it is on.");
         }
-        // Bug hunt 2026-10-29, finding 51 (decided, documented): a machine whose document gives neither
+        // Defect sweep 2026-10-29, finding 51 (decided, documented): a machine whose document gives neither
         // RegulatingCondEq.controlEnabled nor a RegulatingControl keeps the D-DOC-104 reading, regulating (powsybl would
         // read it as not regulating). The reading is kept, because it is a recorded decision and every existing import
         // depends on it, but it is now listed by name, so a motor or condenser exported without its control is visible
@@ -499,7 +499,7 @@ public static partial class CimGridModelBridge
             // line's own ConductingEquipment.BaseVoltage. With no base anywhere, a non-zero impedance is refused
             // unless the caller declared per-unit data; it used to be taken as per-unit without a word.
             //
-            // N294 (CIM3, 2026-10, Ruling R1): two DIFFERENT end bases. A line does not change voltage, so two end
+            // N294 (CIM3, 2026-10): two DIFFERENT end bases. A line does not change voltage, so two end
             // bases are two names for one physical voltage: CGMES boundary nodes are 400 kV nominal on 380 kV networks
             // and 220 kV nominal on 225 kV ones (the ENTSO-E MicroGrid BE), and powsybl and PowerFactory accept such a
             // line. It used to be refused (D-DOC-101). Now each end is per-unitised on its OWN bus base and the ratio
@@ -570,7 +570,7 @@ public static partial class CimGridModelBridge
                 "the values are already per-unit.");
         }
 
-        // N307 (LF3, October 2026; ruled by main under Ruling R1, Mark delegated the EE calls 2026-10-04): a transformer's
+        // N307 (LF3, October 2026; ruled by main under): a transformer's
         // magnetising CONDUCTANCE (PowerTransformerEnd.g, the iron loss) is now REPRESENTED, half at each end exactly like
         // its magnetising susceptance b. A GridSim branch carries a shunt susceptance only, so the conductance goes on the
         // end buses as bus shunt conductance Gs, placed where the branch's pi model puts each half of b: the to-end half as
@@ -647,7 +647,7 @@ public static partial class CimGridModelBridge
                 }
                 else if (kv1 > 0 && kv2 > 0 && (!(vb1 > 0) || !(vb2 > 0)) && (kv1 != vb1 || kv2 != vb2))
                 {
-                    // Bug hunt 2026-10-29, finding 50: the correction above needs both bus bases. When a rating differs
+                    // Defect sweep 2026-10-29, finding 50: the correction above needs both bus bases. When a rating differs
                     // from its bus base but one bus has no base voltage, the unit is solved at its uncorrected ratio; that
                     // used to happen with nothing in the log, unlike every other fallback here. It is listed now (the
                     // numbers are unchanged).

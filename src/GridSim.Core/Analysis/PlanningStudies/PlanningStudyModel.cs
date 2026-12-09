@@ -143,7 +143,7 @@ public sealed record TransferPlanningStudy(string Id, TransferStudyRequest Reque
 {
     public const string ModeName = "transfer";
     public override string Mode => ModeName;
-    /// <summary>GPT #1266: the characters the canonical text uses as delimiters; an interface name holding one could make
+    /// <summary>#1266: the characters the canonical text uses as delimiters; an interface name holding one could make
     /// two different interface sets serialise (and so fingerprint) alike, so such a name is refused.</summary>
     public static readonly char[] InterfaceNameDelimiters = ['=', '<', ',', ';', '\t', '\n', '\r'];
 

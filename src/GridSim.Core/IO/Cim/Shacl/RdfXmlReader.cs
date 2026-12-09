@@ -67,7 +67,7 @@ public static class RdfXmlReader
         return new InvalidDataException($"{source} line {li.LineNumber}, column {li.LinePosition}: {what}");
     }
 
-    // GPT #679: an xml:base on a nested element sets the base of that element and its subtree (resolved against the base
+    // #679: an xml:base on a nested element sets the base of that element and its subtree (resolved against the base
     // it inherits); only the root's was read. The root's own xml:base is the document base read above.
     private static string Scoped(XElement e, string baseIri) =>
         e.Parent is not null && (string?)e.Attribute(XNamespace.Xml + "base") is string xb ? RdfGraph.Resolve(baseIri, xb.Trim()) : baseIri;

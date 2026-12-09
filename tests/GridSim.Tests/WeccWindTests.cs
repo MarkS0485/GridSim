@@ -196,7 +196,7 @@ public class WeccWindTests
     public void Wind_units_ride_through_a_fault_in_wscc9_and_return_to_their_power(bool type3)
     {
         // #444 (#350; option (a) of 350-tail-decisions B3): the fixture's two synchronous machines now carry damping D = 2H
-        // (machine base). Proof the old assertion was not physics: on the re-based case9 data (Mark's #350 ruling, MBase =
+        // (machine base). Proof the old assertion was not physics: on the re-based case9 data (the #350 decision, MBase =
         // rating) this data has no damping and no governors, and after the fault the machine swing GROWS (max speed
         // peak-to-peak per 10 s window 1.6e-2, 4.2e-2, 9.4e-2, 1.3e-1, 5.7e-1; synchronism lost by 60 s, measured on main
         // 823b684d, the same with the shaft-only unit), so P(8 s) = 0.8417 was one point on a growing swing and moved 1.4e-3

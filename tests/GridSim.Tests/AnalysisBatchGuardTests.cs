@@ -16,7 +16,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, analysis batch 5a (2026-12-05): the guards and defensive copies of GridSim.Core.Analysis (probabilistic,
+/// defect sweep, analysis batch 5a (2026-12-05): the guards and defensive copies of GridSim.Core.Analysis (probabilistic,
 /// reliability, dynamics study, distribution optimisation, study cases, contingency inputs, voltage stability). Each test
 /// names its tracker id. Every valid input is computed exactly as before; these cases are malformed or extreme inputs that
 /// used to be accepted (or caller lists that could be changed after validation).

@@ -65,7 +65,7 @@ public static class SolvedGeneration
 
     /// <summary>
     /// The SOLVED output of one generator, <paramref name="generatorIndex"/> in <c>model.Generators</c>, as
-    /// (P in MW, Q in MVAr) (D-DOC-054, docs-session finding, Ruling R1: Mark delegated 2026-10-04).
+    /// (P in MW, Q in MVAr) (D-DOC-054, docs-session finding:).
     ///
     /// <para>Why: a generator's <see cref="Generator.Pg"/> / <see cref="Generator.Qg"/> are its SCHEDULE. The power flow
     /// sets the slack unit's P (it picks up the losses) and every PV unit's Q (whatever holds its voltage set point), so

@@ -398,7 +398,7 @@
       "gridsimsample": {
         "type": "Project",
         "dependencies": {
-          "GridSim.Core": "[2.1.174, )"
+          "GridSim.Core": "[2.1.186, )"
         }
       }
     }

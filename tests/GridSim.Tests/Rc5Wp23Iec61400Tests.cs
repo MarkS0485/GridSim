@@ -472,7 +472,7 @@ public sealed class Rc5Wp23Iec61400Tests
 
         DynamicsStudyResult res = DynamicsStudyRunner.Run(BitIdentityRequest());
         string json = JsonSerializer.Serialize(res, NamedFloats);
-        // DYN-05 (re-pinned, 2.1.161, ruling 12): the coverage's reader notes gain the HYGOV "approximated" note for the
+        // DYN-05 (re-pinned, 2.1.161, decision 12): the coverage's reader notes gain the HYGOV "approximated" note for the
         // study's one HYGOV record (+413 characters); nothing else in the result changes.
         Assert.Contains("HYGOV for machine", json, StringComparison.Ordinal);
         Assert.Equal(24598, json.Length);

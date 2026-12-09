@@ -7,7 +7,7 @@ namespace GridSim.Tests.Editor;
 /// <summary>
 /// N327 (1.95.238): the v2 save gate runs the v2 loader over a staged copy of a case manifest that imports nothing and
 /// reports its verdict as a note. The verdict never changes the save outcome (a refusal is a WARNING note, not an error;
-/// whether it should refuse the save is Mark's ruling), and a case that imports or a lone network file keeps the
+/// whether it should refuse the save is the decision), and a case that imports or a lone network file keeps the
 /// "not run on save" note.
 /// </summary>
 public class V2SaveLoaderTests
@@ -78,7 +78,7 @@ public class V2SaveLoaderTests
         CaseSession s = CaseSession.OpenV2(Islanded(t), Unlimited());
         SaveReport check = SaveGate.Run(s, new SaveOptions(CheckOnly: true));
         // Moved 2026-10 (END-PASS CF5 row 2, end pass; N327 part 2 / Q32, accepted by main: a case the v2 loader refuses
-        // is refused by the save gate, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): part 1's "warn but let it
+        // is refused by the save gate): part 1's "warn but let it
         // pass" no longer exists. The name and summary describe part 1 and are kept so existing references resolve.
         // Before -> after: CheckPassed -> CheckFailed (observed: Expected CheckPassed, Actual CheckFailed, 1.95.273-275
         // runs). The WARNING note assertions below are unchanged (derived, not observed: the run stopped here; CF5's

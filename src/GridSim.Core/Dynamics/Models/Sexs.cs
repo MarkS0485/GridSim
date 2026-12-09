@@ -26,7 +26,7 @@ public sealed class Sexs
     /// <param name="lagSeconds">Lead-lag denominator Tb (s), &gt; 0.</param>
     /// <param name="gain">Exciter gain K; must be &gt; 0 for a well-posed equilibrium initialisation.</param>
     /// <param name="exciterTimeSeconds">Exciter lag Te (s), 0 or above; 0 makes the exciter gain instantaneous. A negative
-    /// value is refused (bug hunt 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
+    /// value is refused (defect sweep 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
     /// <param name="fieldMinPu">Field-voltage floor Emin (pu).</param>
     /// <param name="fieldMaxPu">Field-voltage ceiling Emax (pu).</param>
     public Sexs(double leadSeconds, double lagSeconds, double gain, double exciterTimeSeconds,

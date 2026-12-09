@@ -74,7 +74,7 @@ public sealed record HtiEstimationResult(
 
 /// <summary>
 /// Runs the state estimator with <see cref="HypothesisTestingBadData"/> as the bad-data method in place of the
-/// sequential largest-normalised-residual (LNR) removal loop (R062, October 2026 review: HTI was designed to
+/// sequential largest-normalised-residual (LNR) removal loop (R062, October 2026: HTI was designed to
 /// replace LNR but nothing called it).
 ///
 /// <para>The loop, in plain terms:</para>

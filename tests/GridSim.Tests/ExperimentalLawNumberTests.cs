@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R091 (October 2026 review): the harmonic KCL check and the small-signal COI null mode both reported law 12,
+/// R091 (October 2026): the harmonic KCL check and the small-signal COI null mode both reported law 12,
 /// so any report keyed by law number collided; and the grid passivity audit reported a network "passive" when
 /// every swept frequency was singular (nothing audited). Law numbers now come from one registry; the COI null
 /// mode is law 16; the passivity audit refuses a verdict on an empty audit and discloses skipped points.

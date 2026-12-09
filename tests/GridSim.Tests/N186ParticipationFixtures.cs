@@ -81,7 +81,7 @@ internal static class N186ParticipationFixtures
         bool damped = name.EndsWith("-damped", StringComparison.Ordinal);
         GridModel model = caseName switch
         {
-            // Moved 2026-10 (D2 N017 / R238, Ruling R1: Mark delegated EE calls 2026-10-04; source: Anderson and Fouad 2003,
+            // Moved 2026-10 (D2 N017 / R238; source: Anderson and Fouad 2003,
             // Example 2.6, see IeeeCases.Wscc9NominalFrequencyHz): case9 is now the WSCC system's 60 Hz and the CCT / modal paths
             // take the model's frequency. These tests pin the SEARCH / ASSEMBLY ALGORITHM on the network their numbers were captured
             // on, so they keep that network at its old 50 Hz nominal. Before: IeeeCases.Case9() (then 50 Hz). After: the same model

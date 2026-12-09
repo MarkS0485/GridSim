@@ -9,7 +9,7 @@ using GridSim.Core.PowerFlow;
 namespace GridSim.Core.Dynamics.Models;
 
 /// <summary>
-/// R061 rest (CF4, October 2026; Ruling R1): one scheduled disturbance of an RMS event study
+/// R061 rest (CF4, October 2026): one scheduled disturbance of an RMS event study
 /// (<see cref="RmsTransientStability.StudyEvents"/>). Every event takes effect at the first integration step whose time
 /// has reached <see cref="AtSeconds"/> (the network-stage rule of the kernel, with its millionth-of-a-step tolerance) and
 /// stays in effect for the rest of the run unless a later event undoes it (only a bus fault can be undone, by a
@@ -89,7 +89,7 @@ public sealed record RmsGeneratorTrip(double AtSeconds, int GeneratorIndex) : Rm
 public static partial class RmsTransientStability
 {
     /// <summary>
-    /// R061 rest (CF4, October 2026; Ruling R1): an RMS study driven by a list of scheduled events (bolted bus faults and
+    /// R061 rest (CF4, October 2026): an RMS study driven by a list of scheduled events (bolted bus faults and
     /// their clearances, branch trips, load steps, generator trips), on the same machines, standard control library and
     /// sparse network as <see cref="Study"/>: optional per-machine exciters (<paramref name="exciters"/>, SEXS, IEEET1, EXAC1, ESAC1A or ESST4B
     /// with an optional PSS1A, rules as in <see cref="Study"/>) and the governors in the machine data

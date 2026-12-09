@@ -90,7 +90,7 @@ public class V2EditorTests
         CaseSession s = CaseSession.OpenV2(manifest, Unlimited());
         SaveReport check = SaveGate.Run(s, new SaveOptions(CheckOnly: true));
         Assert.True(check.Outcome == SaveOutcome.CheckPassed, string.Join(Environment.NewLine, check.Lines()));
-        // Moved 2026-10 (DOC-17 D-DOC-162, Ruling R1, Mark delegated 2026-10-04): the note was stale; V2CaseLoader has
+        // Moved 2026-10 (DOC-17 D-DOC-162): the note was stale; V2CaseLoader has
         // existed since N065, and what is true is that the save gate does not run it. Before: the note contained "no
         // production v2 loader yet (roadmap P2)". After: it contains "the v2 loader is not run on save". The check is
         // as strict as before (the note must be there, saying what a v2 save does and does not prove).
@@ -160,7 +160,7 @@ public class V2EditorTests
         Assert.Equal(new[] { "a.network.json", "b.network.json" }, s.DirtyDocuments.Select(d => d.FileName));
         Assert.Equal(1, s.UndoDepth);
         // Moved 2026-10 (END-PASS CF5 row 1, end pass; N327 / Q32 and D-DOC-082, the save gate runs the v2 loader, which
-        // refuses an island with no slack, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): TwoFileCase's bus 2
+        // refuses an island with no slack): TwoFileCase's bus 2
         // had no branch to the slack, so the loader now refuses the save (observed: Assert.True failed, Saved false,
         // 1.95.273-275 runs). This test is about references across files; saving a valid two-file case still exists, so
         // the fixture is made valid instead of re-pinning the refusal. Before -> after: b.network.json gains

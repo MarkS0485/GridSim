@@ -129,7 +129,7 @@ public sealed class QstsCoupledInverterSettleTests
     //         sweep  026dda68bb76cd6d28745d189325f1ba5276b9076ff469c0fd7d330d108919f4.
     // Re-pinned 2026-12-06 (box run 1, D4 #818): Digest() is now version 2 ("qsts-v2:" + SHA-256 over the result's
     // identity and its numbers, each array with its length). Proof the v1 digest was wrong as an identity:
-    // GptDeferredD4Tests.D818 runs two studies that differ only in a storage unit's name; their v1 digests are equal.
+    // RegressionDeferredD4Tests.D818 runs two studies that differ only in a storage unit's name; their v1 digests are equal.
     // The numbers themselves are not meant to move: Digest(1) must still give the v1 pin below (the bits of every
     // number, unchanged), so only the format moved. Box run 1 (default SIMD tier, run and rerun): dense and sparse gave
     // the same v2 digest.

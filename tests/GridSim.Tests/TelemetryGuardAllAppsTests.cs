@@ -157,8 +157,8 @@ public sealed class TelemetryGuardAllAppsTests
         Assert.True(r.StdOut.Length == 0, r.ToString());
     }
 
-    /// <summary>SEC-08 (Mark's ruling, 2.1.159): a profiler path with profiling off loads no profiler, so GridSim starts. This
-    /// case was one of the exit-78 rows above (CORECLR_PROFILER_PATH with the switch unset); the ruling makes it a start.</summary>
+    /// <summary>SEC-08 (the decision, 2.1.159): a profiler path with profiling off loads no profiler, so GridSim starts. This
+    /// case was one of the exit-78 rows above (CORECLR_PROFILER_PATH with the switch unset); the decision makes it a start.</summary>
     [Fact]
     public void The_cli_starts_with_a_profiler_path_set_and_profiling_off()
     {
@@ -210,7 +210,7 @@ public sealed class TelemetryGuardAllAppsTests
     [InlineData("CORECLR_NOTIFICATION_PROFILERS", "/a.so={00000000-0000-0000-0000-000000000000}")]
     public void A_profiler_selection_variable_exits_only_while_profiling_is_on(string name, string value)
     {
-        // SEC-08 (Mark's ruling, 2.1.159): with no profiler switch on the runtime loads no profiler, so the variable alone
+        // SEC-08 (the decision, 2.1.159): with no profiler switch on the runtime loads no profiler, so the variable alone
         // no longer stops GridSim (this pin expected exit 78 for it); with a switch on, the run still stops.
         Assert.Null(TelemetryGuard.Decide(Clean(env: Env(name, value))));
         Assert.NotNull(TelemetryGuard.CheckEnvironment(new Dictionary<string, string?>(StringComparer.Ordinal) { [name] = value, ["CORECLR_ENABLE_PROFILING"] = "1" }));

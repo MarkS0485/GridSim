@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N034 (October 2026, best-judgement ruling): the DC distribution factors and the security DC-OPF handle a network
+/// N034 (October 2026, best-judgement decision): the DC distribution factors and the security DC-OPF handle a network
 /// made of several DC islands with one reference bus per island, chosen as the AC power flow's island pre-pass chooses
 /// one (the island's slack, else its largest generator by |Pg|), instead of throwing "DC susceptance is singular".
 /// An island with no generator is reported, never dropped. A connected network is unchanged bit for bit (pinned by

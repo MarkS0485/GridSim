@@ -49,7 +49,7 @@ workflow's GitHub OIDC identity and stored with the repository; a downloaded fil
 the NuGet package, over the signed bytes it pushes, after signing and before the push (`SlsaSupplyChainPinTests`). Since
 2.1.008 the workflow also accepts a release-candidate tag (`vMAJOR.MINOR.PATCH-<label>`): the numeric part must equal
 the source `<Version>`, the Release is marked a pre-release, its files pass the same gates and are attested, and no
-NuGet package or container image is pushed for a candidate (`BugHunt1101WebTests`, `B195_*`).
+NuGet package or container image is pushed for a candidate (`Regression1101WebTests`, `B195_*`).
 
 **What exists for RC-3 and RC-4.** Both were published by pushing the tag, so the workflow built, attested and
 published them as pre-releases. The RC-3 release run (run 44012398517) had 30 jobs green, with "NuGet packages" and "Push web image (GHCR)" skipped; the green jobs include the whole CI matrix and the
@@ -79,7 +79,7 @@ they cover, so for the Linux files, which are not signed, they show only that a 
   `GridSimSourceTree` metadata only when an SBOM hash is given, otherwise `unknown`; not part of the build hash),
 - `BuildHash` (a deterministic SHA-256 over `version|commit|toolchain|sbom`),
 - `IsReleaseBuild` (since 2.1.008 true only when the SBOM hash is exactly 64 hexadecimal digits, the commit is known
-  and the source tree was clean; `NotReleaseReason` names the first condition that failed; `BugHunt1101WebTests`,
+  and the source tree was clean; `NotReleaseReason` names the first condition that failed; `Regression1101WebTests`,
   `B176_*`).
 
 In the workflow, the five SBOMs are generated first and the CLI, the two desktop apps, the web image (build argument
@@ -166,7 +166,7 @@ asserted.
 |---|---|---|---|
 | L1 provenance exists | `BuildProvenance` (version, commit, build SDK, SBOM hash, build hash) in the binary; CLI SBOM; `SHA256SUMS.txt`; in the workflow, five SBOMs each stamped into its artefact and a signed attestation of every Release file | `SupplyChainManifestTests`, `WorkflowReleaseGateTests`; `RC1.md` | Partially achieved (no SLSA-format provenance for RC-1; published SBOM for the CLI only) |
 | L1 provenance distributed | SBOM and SHA256SUMS on the Release; `gridsim compliance verify`; in the workflow, attestations stored with the repository | `WorkflowContractTests`, `ComplianceAttestationTests`; `RC1.md` | Partially achieved |
-| L2 hosted build platform | GitHub Actions release build, gated on the full CI matrix (every Action pinned to a commit SHA since 2026-11-01); SDK pinned by `global.json`, locked-mode restore | `release.yml`, `WorkflowReleaseGateTests`, `BugHunt1101WebTests` (`B161_*`, `B195_*`) | Not achieved for RC-1 (the workflow refused the RC tag form then; RC-1 was built on the owner's machine; the tag form is accepted since 2.1.008, but no release has been made through it) |
+| L2 hosted build platform | GitHub Actions release build, gated on the full CI matrix (every Action pinned to a commit SHA since 2026-11-01); SDK pinned by `global.json`, locked-mode restore | `release.yml`, `WorkflowReleaseGateTests`, `Regression1101WebTests` (`B161_*`, `B195_*`) | Not achieved for RC-1 (the workflow refused the RC tag form then; RC-1 was built on the owner's machine; the tag form is accepted since 2.1.008, but no release has been made through it) |
 | L2 build-platform-signed provenance | `actions/attest-build-provenance` (Sigstore, OIDC identity) over the Release files and the image | `WorkflowReleaseGateTests` | Not achieved for RC-1 (no attestation exists) |
 | L2 signed artefacts | Authenticode on the three Windows executables and the NuGet author signature, RFC 3161 timestamp, self-signed certificate checked by thumbprint (the workflow signs the same three executables and the package) | `RC1.md`; `WorkflowContractTests`, `WorkflowReleaseGateTests` | Partially achieved (Windows executables and package signed; Linux files, checksums and SBOM unsigned; self-signed certificate, an accepted residual) |
 | L3 hardened, isolated, unforgeable | none claimed | none | Not achieved (residual) |

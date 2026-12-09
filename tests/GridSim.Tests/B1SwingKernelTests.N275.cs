@@ -77,7 +77,7 @@ public sealed partial class B1SwingKernelTests
         IReadOnlyList<RocofScreeningResult> at60 = RocofScreening.Screen(total, demand, conts, new DynamicsConfig { NominalHz = 60.0 });
         Assert.Equal(at60.Count, now.Count);
         for (int i = 0; i < now.Count; i++) Assert.Equal(at60[i], now[i]);
-        // Moved 2026-10 (B4 N297, Ruling R1: Mark delegated EE calls 2026-10-04; source: B2's band convention, the GB bands
+        // Moved 2026-10 (B4 N297; source: B2's band convention, the GB bands
         // as hertz offsets about the system's nominal, FrequencyBands): the screen now grades a 60 Hz case against 59.5 /
         // 58.8 Hz (both the model entry point and the explicit-config overload above, so the record equality still holds).
         // Before: Assert.All(now, r => Assert.False(r.StatutoryBreach)), "a 60 Hz nadir cannot reach the GB 49.5 Hz band",

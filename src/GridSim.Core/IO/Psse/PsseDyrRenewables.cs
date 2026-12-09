@@ -31,7 +31,7 @@ public static class PsseDyrRenewables
         GfmRole = "grid forming";
 
     /// <summary>Every renewable role, for the reader's bookkeeping.</summary>
-    public static readonly IReadOnlyList<string> AllRoles = Array.AsReadOnly(new[] { ConverterRole, ElectricalRole, PlantRole, DriveTrainRole, AeroRole, PitchRole, TorqueRole, DerRole, GfmRole });   // GPT #662
+    public static readonly IReadOnlyList<string> AllRoles = Array.AsReadOnly(new[] { ConverterRole, ElectricalRole, PlantRole, DriveTrainRole, AeroRole, PitchRole, TorqueRole, DerRole, GfmRole });   // #662
 
     /// <summary>
     /// Renewable models whose PSS/E record order no public source gives, refused by name with the reason (never read with a

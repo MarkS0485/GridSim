@@ -20,7 +20,7 @@ public sealed class N186ParticipationBitIdentityTests
     {
         { "case9-undamped", "105C8134F290447EC51A689DE3A01D5B9B931C8CB13C47253B35FE8498CA41E1" },
         { "case9-damped", "7F0DDBD87C7E8A589EBABF7ACF30F42657ED9DC019AEB2A3E1A96E20689E4A4D" },
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the six case
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the six case
         // digests below moved because the case state matrices are built from a power flow and machine angles that now use
         // GridSim's deterministic fdlibm sin / cos / atan2 instead of the Windows C runtime (the eigen-solver is unchanged: the
         // case9, random and repeated-block digests did not move). Before -> after: case14-undamped 2248411F... -> B9B0A716...,

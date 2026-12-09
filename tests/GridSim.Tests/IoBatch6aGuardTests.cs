@@ -21,7 +21,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, IO batch 6a (2026-12-05): the guards and defensive copies of GridSim.Core.IO, first half (PSS/E, CGMES,
+/// defect sweep, IO batch 6a (2026-12-05): the guards and defensive copies of GridSim.Core.IO, first half (PSS/E, CGMES,
 /// SHACL / RDF, DGS, MATPOWER, UCTE, SCL, JSON, solve import, COMTRADE, PyPSA, harmonic measurements). Each test names its
 /// tracker id. Every valid input is read exactly as before; these cases are malformed inputs that used to be accepted, or
 /// registries a caller could change by casting them back to their mutable collections.

@@ -97,7 +97,7 @@ public class CimIslandTests
         Assert.Empty(bridged.DroppedNodes);
         Assert.Equal(3, bridged.Model.BusCount);
         Assert.Contains(notes, n => n.StartsWith("An island with its own voltage-controlling machine(s) (bus 'N3'"));
-        // Moved 2026-10 (CIM3 N296, Ruling R1: Mark delegated the EE calls 2026-10-04): an energised second island now
+        // Moved 2026-10 (CIM3 N296): an energised second island now
         // gets its own slack, elected by the main island's rule within the island (PSS/E gives each energised island its
         // own swing bus; powsybl solves each synchronous component with its own reference), so the model is no longer
         // refused. Before: "GridModel.Validate still refuses it (one synchronous island per solve): fail loud, not

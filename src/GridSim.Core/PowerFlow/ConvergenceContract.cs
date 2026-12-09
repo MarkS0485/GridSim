@@ -24,7 +24,7 @@ public sealed class NonConvergedStateException : InvalidOperationException
 }
 
 /// <summary>
-/// The one convergence contract (October 2026 review, workstream 4): a study that starts from a solved state
+/// The one convergence contract (October 2026, workstream 4): a study that starts from a solved state
 /// calls <see cref="RequireConverged"/> first, so a non-converged state can never flow into a result reported
 /// as success. Before this, several studies (fault analysis, the protection cascade) read the voltages of
 /// whatever state they were handed and reported their own result as converged.

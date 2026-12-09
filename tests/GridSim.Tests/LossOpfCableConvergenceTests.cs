@@ -79,7 +79,7 @@ public sealed class LossOpfCableConvergenceTests(ITestOutputHelper output)
 
         // Before the fix: NotConverged, round 2 a numerical failure at iteration 18 (barrier 4.3e-17, feasibility 7.0e-9).
         // Now round 2 converges, and the re-screen of the secured outage fails exactly as with the cost objective
-        // (CoreReviewFix2Tests): V1 held at the base value leaves V2 = 0.912 pu after the outage.
+        // (CoreFix2Tests): V1 held at the base value leaves V2 = 0.912 pu after the outage.
         Assert.Equal(AcScopfStatus.SecuredOutageFailsScreen, r.Status);
         Assert.Equal(new[] { 1 }, r.Secured);
         Assert.Equal(2, r.Rounds.Count);

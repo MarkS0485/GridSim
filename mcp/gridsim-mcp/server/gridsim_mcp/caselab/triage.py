@@ -59,11 +59,11 @@ PROPOSALS = {
         "No GridSim change proposed: {tool}'s answer fails its own physics gate on this case and GridSim's passes. "
         "Record it against {tool}; if it matters, confirm on the reproducer with {tool}'s own settings."),
     "GridSim gate fail": (
-        "Question for Mark (no code change proposed): GridSim's answer fails its own gate on the reproducer. Next "
+        "Question for the maintainer (no code change proposed): GridSim's answer fails its own gate on the reproducer. Next "
         "steps: reproduce_check on the reproducer, physics_check, explain_solve; any core or determinism change only "
-        "on Mark's ruling."),
+        "on the maintainer's decision."),
     "genuine disagreement": (
-        "Question for Mark (no code change proposed): both answers pass their gates but differ beyond the triage "
+        "Question for the maintainer (no code change proposed): both answers pass their gates but differ beyond the triage "
         "thresholds. This is evidence, not proof of which side is wrong. Next steps: residual and physics evidence of "
         "both sides on the reproducer; a test change would need a mathematical proof that the old expectation was "
         "wrong."),
@@ -73,7 +73,7 @@ PROPOSALS = {
 #: A gate reason that says the harness could not read a tool's answer: not a verdict on the tool's solver.
 UNREADABLE = ("No GridSim change proposed: the harness could not read {tool}'s answer ({reason}), so this is a "
               "question about the harness's adapter for {tool} (its payload format on this case), not a verdict on "
-              "{tool}'s solver. Proposal for Mark: check the worker's output for the reproducer; any harness change "
+              "{tool}'s solver. Proposal for the maintainer: check the worker's output for the reproducer; any harness change "
               "is a proposal until ruled on.")
 
 

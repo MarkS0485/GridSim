@@ -78,7 +78,7 @@ namespace GridSim.Core.IO.Psse;
 public static class PsseRawParser
 {
     /// <summary>The revisions this reader supports.</summary>
-    public static readonly IReadOnlyList<int> SupportedRevisions = Array.AsReadOnly(new[] { 30, 33, 34, 35 });   // GPT #644: not castable back to the array
+    public static readonly IReadOnlyList<int> SupportedRevisions = Array.AsReadOnly(new[] { 30, 33, 34, 35 });   // #644: not castable back to the array
 
     /// <summary>Why a revision is not read, for the refusal message: revisions 31 and 32 get the reason (no layout
     /// reference to check them against), any other the supported list alone.</summary>
@@ -575,7 +575,7 @@ public static class PsseRawParser
                 if (!live(bus)) { deadBus++; continue; }
                 if (t.Cont < 0 && bus != ownBus)
                     throw t.Record.Error(FormattableString.Invariant($"CONT{t.Winding} is {t.Cont}, a remote controlled bus taken as on the winding 1 side; GridSim's tap loop steps a remote bus as one on the far side of the winding, so it cannot regulate this one. Read the case without tap control to keep the file's ratios"));
-                // Bug hunt 2026-10-29, finding 46: the mirror case. A POSITIVE CONT is regulated by PSS/E as if on the
+                // Defect sweep 2026-10-29, finding 46: the mirror case. A POSITIVE CONT is regulated by PSS/E as if on the
                 // winding 2 (far) side; naming the winding's own bus that way asks PSS/E to step the tap in the far-side
                 // sense, but GridSim's loop steps its own bus in the near-side sense, i.e. the opposite way. It used to
                 // be passed through unchecked; it is refused like the negative remote case above.
@@ -1319,7 +1319,7 @@ public static class PsseRawParser
                     if (tab != 0)
                     {
                         if (!_impedanceTables.TryGetValue(tab, out var table)) throw wr.Error(FormattableString.Invariant($"TAB{n + 1} {tab} names an impedance correction table the file does not define"));
-                        // The abscissa, confirmed 2026-10-31 (GitHub issue #5; bug hunt 2026-10-29 finding 45) against the
+                        // The abscissa, confirmed 2026-10-31 (GitHub issue #5; defect sweep 2026-10-29 finding 45) against the
                         // PSS/E-30.1 Program Operation Manual, Vol. I, s.4.1.1.11 "Transformer Impedance Correction Tables":
                         // "The Ti values for tables that are a function of tap ratio (rather than phase shift angle) are in
                         // units of the controlling winding's off-nominal turns ratio in pu of the controlling winding's bus

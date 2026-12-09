@@ -10,7 +10,7 @@ namespace GridSim.Core.Assets;
 public sealed record AssetDynamicsModel(AssetClassLibrary Library, AssetBindingSet Bindings);
 
 /// <summary>The aggregate result of stepping the active-asset fleet once.</summary>
-/// <remarks>R074 (October 2026 review, H hygiene stream): the per-domain power split (PowerByDomain) is gone with the dead
+/// <remarks>R074 (October 2026, H hygiene stream): the per-domain power split (PowerByDomain) is gone with the dead
 /// per-domain sampling path; it was null on every reachable step.</remarks>
 /// <param name="ProtectionInjectionMw">R044 (October 2026, stream B2): the part of <paramref name="NetActivePowerMw"/> that
 /// placed protection devices hold (an LFDD block shed, an injection step), summed separately, left to right from +0.0. It
@@ -23,7 +23,7 @@ public readonly record struct AssetFleetStep(
     double ProtectionInjectionMw = 0.0);
 
 /// <summary>Per-class rollup for the dashboard (raw numbers; formatting lives in the UI).
-/// <para>Bug hunt 2026-11-01 (#192): <see cref="Mode"/> names what the class's assets are ("grid-forming",
+/// <para>Defect sweep 2026-11-01 (#192): <see cref="Mode"/> names what the class's assets are ("grid-forming",
 /// "grid-following", "protection" or "synchronous"); every non-grid-forming asset, protection controllers included
 /// (the gb-synthetic LFDD classes), used to read "grid-following". <see cref="SocApplicable"/> is false for a class with
 /// no state-of-charge-bearing asset, whose <see cref="SocPercent"/> is then 0.0 as a placeholder, not a measured empty
@@ -155,7 +155,7 @@ public sealed class AssetDynamicsFleet
     public IReadOnlyList<double> DispatchMw => _dispatchView;
 
     /// <summary>
-    /// R043 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): hand every generator-bound
+    /// R043 (October 2026, stream B2): hand every generator-bound
     /// asset the output its generator is dispatched to in <paramref name="dispatched"/>, the operating point now running,
     /// so a trip books the infeed actually lost (see <see cref="IActiveAssetDynamics.SetDispatch"/>). The live loop calls
     /// this every tick with the load-scaled, re-balanced model (<c>GridScenario.AtLoad</c>). Placed protection devices are
@@ -200,7 +200,7 @@ public sealed class AssetDynamicsFleet
             _pgMw[i] = g.Pg;
         }
 
-        // N297 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; source Grid Code OC6.6.2(a)-(b), LFDD
+        // N297 (B4, October 2026; source Grid Code OC6.6.2(a)-(b), LFDD
         // blocks sized in % of demand): the placed demand-shed devices disconnect their block's SHARE of the demand now
         // running, so they take the operating point's demand over the base demand. Bit-identity: an operating point with
         // the base demand (the hold-steady path; the same buses summed in the same order) gives x / x = 1.0 exactly, and a
@@ -261,7 +261,7 @@ public sealed class AssetDynamicsFleet
         _inverterTrippedMw = 0; _protectionTrippedMw = 0;
     }
 
-    // R074 (October 2026 review, H hygiene stream): the distributed per-domain sampling path (Step(IGridFrequencySampler,
+    // R074 (October 2026, H hygiene stream): the distributed per-domain sampling path (Step(IGridFrequencySampler,
     // ...), AssignDomains, DomainOf, the PowerByDomain split, and the CoiFrequencySampler / DomainFrequencySampler types)
     // had no production caller: only StepCoi below is used. Wired as it stood it would also have handed every asset
     // "no network" voltage and loading, leaving every voltage, LVRT and overload stage inert. It is deleted until the

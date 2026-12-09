@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Ruling (2026-10-15): every plain WLS and robust estimate on the CPU goes through one canonical sparse step, so the
+/// Decision (2026-10-15): every plain WLS and robust estimate on the CPU goes through one canonical sparse step, so the
 /// estimate is bit-identical whatever the dense / sparse threshold says. Before, a case at or below 200 buses used a
 /// dense LU and a larger one the sparse LU, and the two differed in the last bits. Checked exactly (Assert.Equal on the
 /// doubles), at the extreme thresholds, on a noisy set (so bad-data detection and the chi-square path run).

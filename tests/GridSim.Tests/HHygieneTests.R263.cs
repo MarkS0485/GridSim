@@ -16,7 +16,7 @@ public sealed partial class HHygieneTests
     [InlineData(FormingMode.Droop)]
     public void R263_a_forming_config_runs_the_forming_swing_instead_of_the_floored_one(FormingMode mode)
     {
-        // Moved 2026-10 (B5 N291, Ruling R1: Mark delegated EE calls 2026-10-04; source: the grid-forming step every lumped
+        // Moved 2026-10 (B5 N291; source: the grid-forming step every lumped
         // engine already runs, FormingKernel, and the VSM / droop former models documented on FleetDynamics.Simulate): the
         // refusal was the interim fix for "the fleet ignores the forming fields" until the fleet was routed through the
         // forming step; N291 does that. Before: ArgumentException (param "config", naming the mode). After: the run
@@ -26,7 +26,7 @@ public sealed partial class HHygieneTests
         // At that step the frequency is still nominal to round-off and no responder has moved, so the relative tolerance
         // only covers that round-off.
         //
-        // Moved 2026-10 (LF4 N311, Ruling R1: Mark delegated EE calls 2026-10-04, ruled by main): a droop former is a pure
+        // Moved 2026-10 (LF4 N311, ruled by main): a droop former is a pure
         // P-f droop and carries no virtual inertia (VirtualInertiaMwS other than 0 under Droop is now refused by name).
         // The Droop case therefore runs with Ev = 0 and its first post-event RoCoF is f0 dP / (2 E_real):
         // before 50 * -1320 / (2 * 148,000) = -0.222972972... Hz/s, after 50 * -1320 / (2 * 128,000) = -0.2578125 Hz/s

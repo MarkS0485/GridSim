@@ -2,7 +2,7 @@
   "schema": "gridsim-kind/2",
   "kind": "synchronousMachine",
   "title": "Synchronous machine",
-  "description": "Rotating machine data: inertia, GENROU reactances and time constants, sequence and step-up data, and the per-fuel snapshot capacity factor. Inertia and dynamics wiring are Mark-gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired); inertiaH stays true because it also sets the Mark-gated frequency / inertia model, and the GENROU synthesis ratios stay true (no file reads them).",
+  "description": "Rotating machine data: inertia, GENROU reactances and time constants, sequence and step-up data, and the per-fuel snapshot capacity factor. Inertia and dynamics wiring are gated. markGated (N312, October 2026): false on every parameter a gridsim-dynamics/2 file feeds into the RMS study (F23, wired); inertiaH stays true because it also sets the gated frequency / inertia model, and the GENROU synthesis ratios stay true (no file reads them).",
   "params": {
     "inertiaH": {
       "type": "number",
@@ -11,7 +11,7 @@
       "max": 20,
       "required": false,
       "markGated": true,
-      "description": "Inertia constant H (s on the machine MVA base). Inertia: Mark-gated. FuelMap and SyntheticGb disagree for nuclear (5.0 vs 4.0).",
+      "description": "Inertia constant H (s on the machine MVA base). Inertia: gated. FuelMap and SyntheticGb disagree for nuclear (5.0 vs 4.0).",
       "codeDefaults": [
         {
           "consumer": "GDA FuelMap.Classify: nuclear",

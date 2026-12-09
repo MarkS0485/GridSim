@@ -97,11 +97,11 @@ public class S4SolverDataFollowUpsTests
     [Fact]
     public void N111_gb_synthetic_settles_on_an_infeasible_dc_dispatch()
     {
-        // Moved 2026-10 (N109, Ruling R1, Mark delegated 2026-10-04): the security DC-OPF of gb-synthetic was Infeasible
+        // Moved 2026-10 (N109): the security DC-OPF of gb-synthetic was Infeasible
         // only because of 53 rated lines no dispatch can relieve; they are now left out and named. Before: Converged
         // false, Failure DcDispatchInfeasible, no AC failure. After: Converged true, Failure None, no AC failure, and the
         // final (loss-inflated) pass's 86 left-out lines in UnrelievableLines (53 at the unscaled demand).
-        // Moved 2026-10 (N204, Ruling R1 follow-up, Mark delegated 2026-10-04): the builder now sizes the radial ladder
+        // Moved 2026-10 (N204): the builder now sizes the radial ladder
         // to its peak demand. Before -> after: final-pass left-out lines 86 -> 5 (2 at the unscaled demand, was 53);
         // Converged true, Failure None, no AC failure unchanged.
         AcOpfResult r = AcOptimalPowerFlow.Solve(GridSim.Core.Synthetic.SyntheticGb.Build(new()));
@@ -316,7 +316,7 @@ public class S4SolverDataFollowUpsTests
     {
         int n = m.Buses.Count;
         var v = new System.Numerics.Complex[n];
-        // Moved 2026-10 (C7, final batch; N128 / N175, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the
+        // Moved 2026-10 (C7, final batch; N128 / N175): the
         // helper turned polar voltages into rectangular ones with System.Numerics.Complex.FromPolarCoordinates, which calls
         // the platform's cos / sin (Windows CRT vs glibc), so its pin held on one OS only (N175 in test code). It now uses
         // GridSim's deterministic fdlibm (DetMath), the same bits on every OS. Before -> after: FromPolarCoordinates(vm, a)
@@ -346,16 +346,16 @@ public class S4SolverDataFollowUpsTests
     [Fact]
     public void N111_cli_dcopf_tells_line_limit_infeasibility_from_short_capability()
     {
-        // Moved 2026-10 (N109, Ruling R1, Mark delegated 2026-10-04): gb-synthetic is no longer line-limit infeasible (its
+        // Moved 2026-10 (N109): gb-synthetic is no longer line-limit infeasible (its
         // 53 unrelievable lines are left out and named). Before: exit 1 with the "security LP Infeasible" line. After:
         // exit 0, the 53 lines named and the "secure for every rated line except" summary. The "security LP Infeasible"
         // message stays pinned on a case that is jointly infeasible (N109UnrelievableLinesTests, case9 links at 50 MVA).
-        // Moved 2026-10 (N204, Ruling R1 follow-up, Mark delegated 2026-10-04): the builder now sizes the radial ladder to
+        // Moved 2026-10 (N204): the builder now sizes the radial ladder to
         // its peak demand, leaving only the two meshed supergrid transformers. Before -> after: "53 rated line(s) cannot be
         // brought within rating" -> "2 rated line(s) ..."; "except the 53 listed above" -> "except the 2 listed above";
         // exit 0 unchanged.
         CliProcess.Result r = CliProcess.RunBuilt("dcopf", "gb-synthetic");
-        // (N172, Ruling R1, also moved this line on main: the infeasible exit 1 -> 3. With N109 gb-synthetic is no longer
+        // (N172, also moved this line on main: the infeasible exit 1 -> 3. With N109 gb-synthetic is no longer
         // infeasible, so the exit is 0; the jointly infeasible case and its exit code are pinned in N109UnrelievableLinesTests.)
         Assert.Equal(0, r.ExitCode);
         Assert.Contains("2 rated line(s) cannot be brought within rating by any dispatch; left out of the security LP and still overloaded:", r.StdOut, StringComparison.Ordinal);

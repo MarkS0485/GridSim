@@ -314,7 +314,7 @@ public static class HostingCapacity
                     found.AddRange(Violations(s, r, baseRun.Results[i]));
                     // D4 (#519): Completed means every power flow converged, not that the controls settled. A size whose run
                     // has more unsettled steps than the base's is not certified: the state its limits would be judged on was
-                    // never established. It used to pass with no word (GPT's volt-var case certified 10 MW with a step
+                    // never established. It used to pass with no word ('s volt-var case certified 10 MW with a step
                     // unsettled). Judged whatever the criteria (a validity condition, not a limit).
                     if (r.UnsettledSteps > baseRun.Results[i].UnsettledSteps) found.Add(UnsettledViolation(r));
                 }

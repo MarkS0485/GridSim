@@ -113,7 +113,7 @@ public static class H0StudyEngine
         // the recovery is never netted off the loss. For an event whose only actions are LFDD the sum is bit-identical.
         double sumLossMw = spec.Event.LossEvents().Sum(l => l.DeltaPMw);     // signed (negative = deficit)
         double totalExogenousLossMw = Math.Abs(sumLossMw);
-        // R287 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04; source: the swing equation
+        // R287 (B4, October 2026; source: the swing equation
         // df/dt = f0 dP / (2 E) at the loss, and the Ofgem 9 August 2019 report paras 2.4.2-2.4.15 for the staged
         // sequence): the ANALYTIC initial RoCoF used the sum of EVERY staged loss, including steps tens of seconds later
         // that cannot shape the first slope (gb-2019-08-09: 2,768 MW over 90 s, giving 0.32 Hz/s at scale 1.0 against the

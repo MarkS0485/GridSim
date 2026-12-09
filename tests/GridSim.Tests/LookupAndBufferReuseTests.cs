@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R123 and R128 (October 2026 review): two orchestration-only performance fixes, each proven bit-identical to the
+/// R123 and R128 (October 2026): two orchestration-only performance fixes, each proven bit-identical to the
 /// code it replaced (reproduced verbatim here as the reference).
 /// </summary>
 public class LookupAndBufferReuseTests

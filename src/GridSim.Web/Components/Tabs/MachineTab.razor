@@ -188,7 +188,7 @@ else
 @code {
     [Parameter] public FrameEnvelope? Frame { get; set; }
 
-    // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the sparkline (+/-0.3 Hz) and the speed
+    // N273 (October 2026, stream B2): the sparkline (+/-0.3 Hz) and the speed
     // gauge (the statutory band as a two-pole speed) about the case's own nominal; 49.7 - 50.3 Hz and 2970 - 3030 rpm at
     // 50 Hz, exactly as before (60 x 49.5 is exactly 2970, 60 x 50.5 exactly 3030).
     [Parameter] public double NominalHz { get; set; } = GridSim.Core.Dynamics.FrequencyLimits.NominalHz;

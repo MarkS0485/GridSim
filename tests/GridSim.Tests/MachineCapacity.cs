@@ -9,7 +9,7 @@ namespace GridSim.Tests;
 /// </summary>
 public static class CaseSizes
 {
-    /// <summary>data/gb-full: the 8 GB anchor (Mark, 2026-10-12: about 1.5 GB free RAM to study it).</summary>
+    /// <summary>data/gb-full: the 8 GB anchor (2026-10-12: about 1.5 GB free RAM to study it).</summary>
     public const int GbFull = 3539;
 
     /// <summary>data/intl/continental-europe.</summary>
@@ -34,12 +34,12 @@ public enum Engine
 }
 
 /// <summary>
-/// The RAM gate (Mark, 2026-10-12): the installed memory decides, at test discovery, the largest case this machine runs.
+/// The RAM gate (2026-10-12): the installed memory decides, at test discovery, the largest case this machine runs.
 /// A test of a case above the cap is reported as SKIPPED with the reason, never as passed. The test itself, and every
 /// assertion in it, is unchanged: this decides WHEN a test applies (a machine that physically cannot hold the case does
 /// not run it), not what it checks, and the validation stands wherever the hardware can run it.
 ///
-/// The two anchors, both Mark's: an 8 GB machine runs every case up to gb-full (3,539 buses, about 1.5 GB free), and a
+/// The two anchors, both set by the project: an 8 GB machine runs every case up to gb-full (3,539 buses, about 1.5 GB free), and a
 /// 16 GB machine runs the whole suite (slowly, with some swapping, but everything passes). Between them the sparse cap
 /// rises linearly in RAM and the dense cap along n squared (dense storage is about 32 n^2 bytes a matrix); below 8 GB
 /// both fall the same way. The machine is classed by INSTALLED memory, rounded up to whole GB (an "8 GB" laptop reports

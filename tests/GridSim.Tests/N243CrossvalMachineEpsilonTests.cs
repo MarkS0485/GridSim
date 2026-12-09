@@ -12,7 +12,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N243 (October 2026, Mark's machine-epsilon rule: "Machine epsilon to known tools is a must ... it is hard proof the
+/// N243 (October 2026, the machine-epsilon rule: "Machine epsilon to known tools is a must ... it is hard proof the
 /// numerical core is executing the math correctly"), with N244 and the N245 remainder. The power-flow cross-validation
 /// against pandapower is made like-for-like and judged at 4096 machine epsilons; the harmonic export carries the THD
 /// denominator; three more sidecars report a missing package as a skip (77). These are source-level contracts (no
@@ -205,7 +205,7 @@ public sealed class N243CrossvalMachineEpsilonTests
         Assert.Contains("export.get(\"indices\", {}).get(\"fundamentalVm\")", py, StringComparison.Ordinal);
         Assert.Contains("mine = float(np.sqrt(sum_sq[bi]) / v1 * 100.0)", py, StringComparison.Ordinal);
         Assert.Contains("\"v1_source\": v1_source", py, StringComparison.Ordinal);
-        // Moved 2026-10 (D-DOC-072 meeting N244 at the 1.95.200 merge, Ruling R1: Mark delegated 2026-10-04): DOC-8 routed
+        // Moved 2026-10 (D-DOC-072 meeting N244 at the 1.95.200 merge): DOC-8 routed
         // every CLI output through CliFiles.Output, so the call's path argument is now wrapped. What this test proves is
         // unchanged: the verb passes the solved fundamental v1 as the last argument. Before:
         // "HarmonicExport.WriteJson(path, m, sources, pen, idx, meta, scan, compliance, opt, sweep, v1);"

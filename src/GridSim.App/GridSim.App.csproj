@@ -19,7 +19,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
-  <!-- Package admission (UI programme 0.4, approved by Mark 2026-10-20). Every version is pinned exactly; every package
+  <!-- Package admission (UI programme 0.4 2026-10-20). Every version is pinned exactly; every package
        and its transitive dependencies are listed in THIRD-PARTY-NOTICES.md (ThirdPartyNoticesTests reads this
        project's packages.lock.json and fails on a missing row).
        SkiaSharp and HarfBuzzSharp are the versions Avalonia.Skia 11.3.22 itself depends on (2.88.9 and 8.3.1.1),

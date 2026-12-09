@@ -24,7 +24,7 @@ public sealed record HarmonicSource(
     string? AssetId = null,
     string? Name = null)
 {
-    // Bug hunt 2026-11-01 (#168): each order at most once. InjectionAt (and with it the penetration solve and THD)
+    // Defect sweep 2026-11-01 (#168): each order at most once. InjectionAt (and with it the penetration solve and THD)
     // reads the FIRST component of an order, so an API-built spectrum with (5, 20 %) and (5, 10 %) silently lost the
     // second from the injection while other readers (K-factor) still counted it. The spectra file loader (GR-652) and
     // ThreePhaseHarmonicSource.Balanced (GR-577) already refuse a repeated order; the record now refuses it on
@@ -135,7 +135,7 @@ public static class HarmonicSourceLibrary
     // omitted. G5 uses these profiles for its Stage 1C / 2A assessments of each technology. They are still typical
     // profiles, not a measured converter, so Make() tags them CuratedPlaceholder like the rest of the library; what the
     // grounding adds is a citable source for the SHAPE. The idealised "6-pulse" / "12-pulse" spectra above are NOT
-    // replaced: a study names "6-pulse-g5", "12-pulse-g5" or "afe-g5". Since N131 (Ruling R1) "6-pulse-g5" is also the
+    // replaced: a study names "6-pulse-g5", "12-pulse-g5" or "afe-g5". Since N131 () "6-pulse-g5" is also the
     // default synthetic source (DefaultSyntheticSourceType below); "6-pulse" keeps its 1/h meaning.
 
     /// <summary>G5 Issue 5 Table B.3, six-pulse three-phase converter (THDI printed as 0.3441, which these rounded
@@ -175,12 +175,12 @@ public static class HarmonicSourceLibrary
         new HarmonicComponent(35, 0.1), new HarmonicComponent(37, 0.1),
     };
 
-    // ---- N131 (Ruling R1, Mark delegated 2026-10-04): the DEFAULT synthetic source ---------------------------------
+    // ---- N131 (): the DEFAULT synthetic source ---------------------------------
     // Every study that injects a synthetic source because the user named none (the CLI `harmonics` verb without
     // --spectra / --converter-sources, `experimental harmonic-kcl`, the cycle's harmonics job and the web HARMONICS tab's
     // default choice) used the idealised 1/h six-pulse spectrum. It understates the cited G5 Issue 5 Table B.3 six-pulse
     // profile (5th 20 % vs 31.4 %, 7th 14.3 % vs 10.9 %, THDI 29.0 % over orders 5-25 vs 34.4 %), and PowerFactory / ETAP
-    // ship typical measured spectra, not 1/h. The ruling: the cited G5 profile is the default; the idealised 1/h stays
+    // ship typical measured spectra, not 1/h. The decision: the cited G5 profile is the default; the idealised 1/h stays
     // available by name. The library NAMES keep their meaning ("6-pulse" is still the 1/h spectrum, so a spectra file
     // that names it is unchanged); only which name the defaults pick moves.
 

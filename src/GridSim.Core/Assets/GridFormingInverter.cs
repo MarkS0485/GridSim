@@ -54,7 +54,7 @@ public sealed class GridFormingInverter : IActiveAssetDynamics
         _capDown = headDown * _ratedMw;
         _dc = DcSources.FromClass(cls, _ratedMw);
         _rocofTrip = cls.Param(AssetParams.RocofTripHzPerS, DefaultRocofTripHzPerS);
-        // R137 (B4, 2026-10; Ruling R1, source EREC G99 Issue 2 s.10.6.7.1 Table 10.1, LoM (RoCoF) time delay 0.5 s):
+        // R137 (B4, 2026-10, source EREC G99 Issue 2 s.10.6.7.1 Table 10.1, LoM (RoCoF) time delay 0.5 s):
         // the one shared fall-back. Moved 1.0 s -> 0.5 s; only a grid-forming class that sets a reachable RoCoF
         // threshold and no confirmation time is affected (no bundled class: see AssetParamDefaults.RocofTripConfirmS).
         _rocofTripConfirmS = cls.Param(AssetParams.RocofTripConfirmS, AssetParamDefaults.RocofTripConfirmS);
@@ -76,7 +76,7 @@ public sealed class GridFormingInverter : IActiveAssetDynamics
     public double DispatchMw => _pgMw;
 
     /// <summary>
-    /// R043 (October 2026 review, stream B2): set the dispatched output (MW) this unit would lose on a trip to the
+    /// R043 (October 2026, stream B2): set the dispatched output (MW) this unit would lose on a trip to the
     /// operating point now running. See <see cref="IActiveAssetDynamics.SetDispatch"/>.
     /// </summary>
     public void SetDispatch(double pgMw)

@@ -151,7 +151,7 @@ public static class CorrectiveSequenceRunner
             firstState = TransmissionSecurityRunner.VerifyState(first!, request.MinPu, request.MaxPu,
                 request.FirstStageRating, sequence.First.Index);
             TemporaryLoading[] temporary = Temporary(first!, firstState, request);
-            // GPT #614: the rating wording only when a branch limit is among the violations; a voltage or generator
+            // #614: the rating wording only when a branch limit is among the violations; a voltage or generator
             // limit breach is named as such.
             steps.Add(Ac(FirstAcSolve, firstState, firstState.Disposition.StartsWith("VIOLATIONx", StringComparison.Ordinal)
                 ? (firstState.Limits.Any(l => l.Violated && l.Kind.StartsWith("Branch", StringComparison.Ordinal))

@@ -230,7 +230,7 @@ public static class TabProjections
         double hz = f.FrequencyHz;
         double dem = f.DemandMw;
         double gen = fb.TotalGenMw;
-        // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the frame model's nominal (50.0 for the
+        // N273 (October 2026, stream B2): the frame model's nominal (50.0 for the
         // GB raw replay, so every number is unchanged there).
         double nominalHz = f.Model.FrequencyHz;
         double rpm = hz / nominalHz * GridSim.Core.Presentation.PresentationConstants.TwoPoleSyncRpmAt(nominalHz);

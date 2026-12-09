@@ -14,14 +14,14 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N230 (October 2026, Mark's ruling: loopback test). PROCESS-LEVEL tests of the real <c>interpose</c> verb. Until now
+/// N230 (October 2026, the decision: loopback test). PROCESS-LEVEL tests of the real <c>interpose</c> verb. Until now
 /// the verb had no process test: its flush logic was unit-tested in-process and its CLI wiring by source checks, because
 /// a run needs a live IEC 60870-5-104 or Modbus TCP device on the other end of the socket.
 ///
 /// Each test starts the built CLI (<see cref="CliProcess.RunBuilt"/>, as every other CLI process test does) listening on
 /// 127.0.0.1 at an OS-chosen free port, and plays the field device with the test-only <see cref="LoopbackRtuClient"/>
 /// (the pattern of the CF5 / N340 live PMU tests, with the roles swapped: here GridSim listens and the test connects).
-/// For IEC 104 the client plays a REAL outstation (main's ruling on question 3): it sends nothing until the interposer,
+/// For IEC 104 the client plays a REAL outstation (the decision on question 3): it sends nothing until the interposer,
 /// the controlling station, sends STARTDT act, then confirms it, and it records every APDU the interposer sends.
 /// The assertions are on what the verb shows the operator: its stop summary counts, the window files it writes, the
 /// quarantine store, the audit log, its exit code, and the link-layer APDUs it sent.
@@ -363,7 +363,7 @@ public sealed class InterposeLoopbackProcessTests : IDisposable
             new[] { new LoopbackSession(MalformedThenGood(), Iec104Outstation: true) },
             InterposeArgs("iec104", port, crosswalk, "--measurements-dir", windows, "--ticks", "4"));
 
-        // Main's ruling (question 1): the first malformed frame is named on stderr when it arrives, every one is counted
+        // Main's decision (question 1): the first malformed frame is named on stderr when it arrives, every one is counted
         // on the stop line, and the run exits 1 at its end (the summary and the good window are still produced).
         Assert.True(r.ExitCode == 1, r.ToString());
         Assert.Contains(StopLine(accepted: 3, rejected: 1, decodeErrors: 1, points: 1, stepPositions: 0, bitstrings: 0,
@@ -633,7 +633,7 @@ public sealed class InterposeLoopbackProcessTests : IDisposable
             new[] { new LoopbackSession(frames) },
             InterposeArgs("modbus", port, crosswalk, "--ticks", "2"));
 
-        // As for IEC 104 (main's ruling, question 1): warned once, counted, exit 1.
+        // As for IEC 104 (the decision, question 1): warned once, counted, exit 1.
         Assert.True(r.ExitCode == 1, r.ToString());
         Assert.Contains(StopLine(accepted: 2, rejected: 0, decodeErrors: 1, points: 0, stepPositions: 0, bitstrings: 0,
             windowsWritten: 0, clientResets: 0, unsupported: "none", heldFresh: 0, quarantined: 0), r.StdOut, StringComparison.Ordinal);

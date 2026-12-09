@@ -25,7 +25,7 @@ namespace GridSim.Gpu;
 /// system is touched) and only the host, after the final copy, replaces its solution with NaN and clears its success
 /// flag. The returned flags and every non-singular solution are as the per-system design intends; only the wasted
 /// device work differs from the CPU reference (<see cref="CpuBatchedLuSolver"/> stops a singular system at its first
-/// small pivot). UNVERIFIED ON HARDWARE: no GPU is available to the October 2026 review, so neither this description
+/// small pivot). UNVERIFIED ON HARDWARE: no GPU is available to the October 2026, so neither this description
 /// nor an early-exit change could be run on a device; the kernels are left exactly as they were.
 /// When no accelerator of the target type is present the whole call defers to the CPU
 /// <see cref="CpuBatchedLuSolver"/>, so this is always safe to construct and call.

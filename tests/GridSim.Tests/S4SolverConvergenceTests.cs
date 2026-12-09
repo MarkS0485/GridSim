@@ -362,7 +362,7 @@ public class S4SolverConvergenceTests
         foreach ((string dir, int passes, int held, double vmin) in new[]
         {
             ("uk", 3, 0, 0.9980210494649094),
-            // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+            // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
             // fdlibm sin / cos in the Newton solve. Before -> after: gb-full Vmin 0.9601721125721315 -> 0.9601721125721316 (one ulp;
             // passes, held taps and uk unchanged).
             // Moved 2026-10-31 (GitHub issue #1, data correction): 25 Northern Powergrid 132 kV cable rows of gb-full
@@ -401,7 +401,7 @@ public class S4SolverConvergenceTests
         Assert.Equal(small.BusCount, tiny.BusCount);
         Assert.Equal(small.Branches.Count, tiny.Branches.Count);
         var opt = new PowerFlowOptions { MaxIterations = 60, EnforceQLimits = false };   // the synth verb's check solve
-        // Moved 2026-10 (N108, Ruling R1, Mark delegated 2026-10-04): below scale 1.0 each zone's demand, embedded plant
+        // Moved 2026-10 (N108): below scale 1.0 each zone's demand, embedded plant
         // and transmission fleet now shrink with its 11 kV layer, so a small scale is a smaller GB and it solves.
         // Before: Assert.False(... Converged) (GB's 39.5 GW on 554 secondaries, no solution). After: converged, with
         // 14.5 GW of demand (the `synth --scale 0.02` summary: 4 Newton iterations, mismatch 3.8E-012, V 0.951-1.040 pu).
@@ -476,7 +476,7 @@ public class S4SolverConvergenceTests
         SameBits(13742.899205249307, a.TotalCostPerHour, "case14 cost");
         AcOpfResult b = AcOptimalPowerFlow.Solve(IeeeCases.Case24Rts());
         Assert.Equal(5, b.Iterations);
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): the AC loss
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): the AC loss
         // loop's power flows use the deterministic fdlibm sin / cos. Before -> after: case24 loss 33.48224980228801 ->
         // 33.482249802288464 (case14 and both costs and iteration counts unchanged; the comment above records the pre-N070 values).
         SameBits(33.48224980228845, b.TotalLossMw, "case24 loss");
@@ -598,7 +598,7 @@ public class S4SolverConvergenceTests
         // (mismatch 60 to 124 pu, flat from the first iteration). Every user surface (CLI, web, desktop) loads .m files
         // through MatpowerUnitNormalizer (R021), and then both Newton engines converge in 3 or 4 iterations, bit-identical,
         // and agree with the backward/forward sweep.
-        // Moved 2026-10 (N165, authorised by Mark's 2026-10-02 best-judgement ruling): ParseFile now normalises a raw
+        // Moved 2026-10 (N165 2026-10-02 best-judgement decision): ParseFile now normalises a raw
         // feeder by default, so the raw model is asked for explicitly (AsWritten); every expectation is unchanged.
         // Before: ParseFile(path). After: ParseFile(path, MatpowerUnitHandling.AsWritten).
         GridModel raw = GridSim.Core.IO.Matpower.MatpowerParser.ParseFile(MatpowerData(Path.Combine("dist", file)),
@@ -694,7 +694,7 @@ public class S4SolverConvergenceTests
         double gs = 0;
         for (int i = 0; i < m.BusCount; i++) gs += m.Buses[i].Gs * r.Vm[i] * r.Vm[i];
         SameBits(gs, a.ShuntPMw, "shunt draw");
-        // Moved 2026-10 (D1, Mark's determinism rule 2026-10-04: identical bits on every CPU tier and OS): deterministic
+        // Moved 2026-10 (D1, the determinism rule: identical bits on every CPU tier and OS): deterministic
         // fdlibm sin / cos in the case300 Newton solve. Before -> after: 1.2108721600843708 -> 1.2108721600843737.
         SameBits(1.2108721600843875, a.ShuntPMw, "shunt draw value");
         Assert.InRange(Math.Abs(a.ReconciliationResidualMw), 0, 1e-9);

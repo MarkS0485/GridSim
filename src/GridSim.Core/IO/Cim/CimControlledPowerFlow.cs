@@ -66,7 +66,7 @@ public sealed record CimControlState(string Name, string Kind, double Value, dou
 /// <item><b>Remote voltage control</b> (<see cref="CimBridgeResult.RemoteVoltageControls"/>): the machines' buses are
 /// made PV and their set-points are chosen so the REMOTE bus is at its target. The machines' reactive limits are
 /// enforced by the engine as usual: when they bind (the engine ends their bus PQ), the remote bus cannot be held and the
-/// control is reported at its limit (PSS/E's behaviour). N307 (LF3, October 2026; Ruling R1): a SHARED control (machines
+/// control is reported at its limit (PSS/E's behaviour). N307 (LF3, October 2026): a SHARED control (machines
 /// at several buses) has one set-point per machine bus; the first free one carries the voltage law and each other free
 /// one the sharing law Q_k / key_k = Q_lead / key_lead (keys: the reactive ranges, <see cref="CimRemoteVoltageControl.ReactiveShareKeys"/>),
 /// so the reactive output is shared in proportion to the machines' reactive ranges (powsybl; the PSS/E RMPCT default). A
@@ -653,7 +653,7 @@ public sealed class CimControlledPowerFlow : IPowerFlowSolver
     /// <summary>Whether the machines at a pinned remote-control machine bus are at their upper (rather than lower) reactive
     /// limit: the bus's solved reactive generation (net injection + demand) against the sum of its machines' Qmax. N307:
     /// judged per machine bus (with one machine bus per control, the same sums in the same order as before).</summary>
-    /// Bug hunt 2026-10-29, finding 52: the demand added back is the SOLVED model's (<paramref name="solvedBuses"/>), the
+    /// Defect sweep 2026-10-29, finding 52: the demand added back is the SOLVED model's (<paramref name="solvedBuses"/>), the
     /// copy each SVC's held q was taken out of. The original model's Qd used to be added, so at a bus hosting both a
     /// regulating SVC and remote-controlling machines the machines' reactive output was off by that held q and the
     /// upper/lower verdict could be wrong. At every other bus the two Qd are the same number, so nothing else moves.

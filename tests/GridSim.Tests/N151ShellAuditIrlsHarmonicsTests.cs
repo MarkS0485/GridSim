@@ -20,7 +20,7 @@ namespace GridSim.Tests;
 /// <see cref="AuditLogDisplay"/> (tampered shows nothing but the TAMPERED verdict, as <c>gridsim audit show</c>);
 /// (2) the R175 IrlsCapReached warning on the estimate quality pill (<see cref="BridgeProtocol.EstimateBlock"/>); and
 /// (3) in the web HARMONICS tab, N075's ComponentsOutsideOrders and N036's per-converter sources as an opt-in source
-/// choice. The default harmonic study is unchanged bit for bit (N131 stays Mark's).
+/// choice. The default harmonic study is unchanged bit for bit (N131 stays as it is).
 /// </summary>
 public sealed class N151ShellAuditIrlsHarmonicsTests : IDisposable
 {
@@ -274,7 +274,7 @@ public sealed class N151ShellAuditIrlsHarmonicsTests : IDisposable
         Assert.Null(syn.ConverterSources);
 
         // The same numbers as the engine called directly with the default source and options (bit for bit).
-        // Moved 2026-10 (N131, Ruling R1, Mark delegated 2026-10-04): the default synthetic source is the G5 Issue 5
+        // Moved 2026-10 (N131): the default synthetic source is the G5 Issue 5
         // Table B.3 six-pulse profile, so the reference call names HarmonicSourceLibrary.DefaultSyntheticSourceType
         // ("6-pulse-g5") instead of "6-pulse" (1/h). Worst THD on case9 before -> after: 6.25287132456945 % (bits
         // 4618726125669219563) -> 6.311536972429553 % (bits 4618792177316680115). The 1/h study is still reachable bit
@@ -308,7 +308,7 @@ public sealed class N151ShellAuditIrlsHarmonicsTests : IDisposable
         HarmonicsDto dto = SimSession.StudyHarmonics(uk, r, choice);
         Assert.False(dto.Failed, dto.Error);
 
-        // Moved 2026-10 (N150, Ruling R1, Mark delegated 2026-10-04; the D-DOC-054 rule): the dispatched level now reads
+        // Moved 2026-10 (N150; the D-DOC-054 rule): the dispatched level now reads
         // each unit's SOLVED output from the operating point, so the reference call is given the same solve the web
         // study uses. The test's intent (the web study is the Core rule bit for bit) is unchanged. Before: FromModel(uk,
         // level, balanced: true) on the schedule, uk dispatched worst THD 2.429044746062342 %. After: with

@@ -28,7 +28,7 @@ public sealed class Tgov1 : IRmsGovernor
 
     /// <param name="droopPu">Permanent droop R (pu); must be &gt; 0.</param>
     /// <param name="valveTimeSeconds">Governor/valve lag T1 (s), 0 or above; 0 makes the valve instantaneous. A negative value
-    /// is refused (bug hunt 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
+    /// is refused (defect sweep 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
     /// <param name="reheatLeadSeconds">Turbine lead time constant T2 (s), &gt;= 0.</param>
     /// <param name="reheatLagSeconds">Turbine lag time constant T3 (s), &gt; 0.</param>
     /// <param name="turbineDampingPu">Turbine damping Dt (pu).</param>

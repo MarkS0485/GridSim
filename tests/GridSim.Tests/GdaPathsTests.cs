@@ -70,7 +70,7 @@ public class GdaPathsTests
         }
     }
 
-    // Ruling (2026-10-15, review gap closure; the R297 rule Tabular.PickCsv already follows): file modification times
+    // Decision (2026-10-15, review gap closure; the R297 rule Tabular.PickCsv already follows): file modification times
     // are never used to pick a GDA input, because they differ between machines. This test used to assert the mtime
     // fallback (the newer mtime won); two undated candidates are now refused, naming both.
     [Fact]

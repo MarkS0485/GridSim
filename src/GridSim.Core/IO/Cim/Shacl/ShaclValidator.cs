@@ -308,7 +308,7 @@ public static class ShaclValidator
                 if (local is "property" or "node" or "not") Survey(t.O, depth + 1);
                 if (local is "and" or "or" or "xone" && shapes.ListOf(t.O) is IReadOnlyList<RdfTerm> members) foreach (RdfTerm m in members) Survey(m, depth + 1);
             }
-            // GPT #582: a property shape has exactly one sh:path; with more, only the first was checked (a false pass).
+            // #582: a property shape has exactly one sh:path; with more, only the first was checked (a false pass).
             if (shapes.Objects(shape, PathP).Count > 1)
                 NotRunAdd(shape, "sh:path", "a property shape with more than one sh:path is not a well-formed shape; it is not run");
             foreach (RdfTerm path in shapes.Objects(shape, PathP))
@@ -399,7 +399,7 @@ public static class ShaclValidator
                 IReadOnlyList<RdfTerm> paths = shapes.Objects(shape, PathP);
                 bool property = paths.Count > 0;
                 if (property && !PathSupported(paths[0])) return false;
-                if (paths.Count > 1) return false;   // GPT #582: not run (see Survey), never a pass
+                if (paths.Count > 1) return false;   // #582: not run (see Survey), never a pass
                 bool complete = true;
                 RdfTerm? path = property ? paths[0] : null;
                 SortedSet<RdfTerm> values = path is RdfTerm pt ? Values(focus, pt) : new SortedSet<RdfTerm> { focus };

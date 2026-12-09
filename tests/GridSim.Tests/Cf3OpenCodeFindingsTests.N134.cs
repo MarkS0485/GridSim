@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N134 (CF3, October 2026; Ruling R1): ETYS Appendix D (docs/reference S242 p.4) says NESO computes its X/R for the
+/// N134 (CF3, October 2026): ETYS Appendix D (docs/reference S242 p.4) says NESO computes its X/R for the
 /// peak-make current "using the equivalent frequency method (IEC 60909-0 (2001-07) Method C)". GridSim had Method B only
 /// (kappa(R/X of Zk), times 1.15 when meshed, D-DOC-098). Method C is now an option of the three-phase duty
 /// (<see cref="PeakFactorMethod.MethodC"/>, CLI <c>iec60909 --peak-method c</c>): R/X from the driving-point impedance
@@ -55,7 +55,7 @@ public sealed partial class Cf3OpenCodeFindingsTests
         SameBits(b.ThermalIthKa, c.ThermalIthKa);
         SameBits(b.ThermalM, c.ThermalM);
         // Moved 2026-10 (END-PASS CF4 row 8, end pass; N134 rest, IEC 60909-0 Method C (equivalent frequency method) applied
-        // to the DC component as well as the peak, the method ETYS Appendix D (S242 p.4) names, Ruling R1 and Mark's go on
+        // to the DC component as well as the peak, the method ETYS Appendix D (S242 p.4) names and on
         // the end-pass moves 2026-10-11): Method C now gives idc from its own R/X at fc / f (MethodCDcRoverX, f x tb = 6
         // here, ratio 0.055 [VERIFY] against the paywalled standard) instead of Method B's R/X of Zk, so idc is no longer
         // Method B's. Before -> after: SameBits(b.DcComponentKa, c.DcComponentKa) -> c.DcComponentKa pinned to the bits
@@ -136,7 +136,7 @@ public sealed partial class Cf3OpenCodeFindingsTests
 
     // Moved 2026-10 (END-PASS CF5 rows 3 and 4, end pass; N353, the CLI reaches CF4's Method C for the unbalanced duties
     // (IEC 60909-0 Method C, N134 rest), and N116's rule that an earth-fault duty on a model with no earthing data exits 3,
-    // Ruling R1 and Mark's go on the end-pass moves 2026-10-11): `--peak-method c` with `--type ll` / `slg` is no longer a
+    //): `--peak-method c` with `--type ll` / `slg` is no longer a
     // usage refusal. Before -> after: row `c --type ll` exit 2 -> 0 (observed: exit 0, "Method C: kappa(R/X_C), R/X_C
     // 0.10444341205098893 at fc = 0.4 f", 1.95.273-275 runs); row `c --type slg` exit 2 -> 3 (observed: exit 3, "the model
     // carries no transformer winding connections at all ... Exit 3."); row `d` unchanged (exit 2, still a refusal). The

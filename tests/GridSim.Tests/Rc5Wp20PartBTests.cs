@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// RC5 WP20 part B and the WP20 part A review fixes (2.1.121):
+/// RC5 WP20 part B and the WP20 part A fixes (2.1.121):
 /// <list type="number">
 /// <item>Distributed generation in the composite load (<see cref="CompositeLoadGeneration"/>): a DER_A unit at the far-end
 /// node. Verified by a flat start (the t = 0 draw is the power-flow P and Q, and the load stays at rest) and by bit-equality

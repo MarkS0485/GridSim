@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N130 (CF2, October 2026; Ruling R1): gb-reduced-29 is NOT rebalanced. The file stays the unaltered source (N125), a
+/// N130 (CF2, October 2026): gb-reduced-29 is NOT rebalanced. The file stays the unaltered source (N125), a
 /// like-for-like cross-check with MATPOWER / pandapower, whose power flows also leave the imbalance on the slack; the
 /// source has no balanced dispatch to take (PyPSA-GB's version carries no demand or generation). The decision and its
 /// reasons are recorded in data/matpower/gb/README.md; a balanced study is a labelled run-time choice (acopf / dcopf, or
@@ -34,7 +34,7 @@ public sealed partial class Cf2OpenCodeFindingsTests
         // Before -> after: Path.Combine(S10TestSupport.DataDir, "matpower", "gb", "README.md") ->
         // Path.Combine(Doc17TextHygieneTests.RepoRoot(), "data", "matpower", "gb", "README.md").
         string readme = File.ReadAllText(Path.Combine(Doc17TextHygieneTests.RepoRoot(), "data", "matpower", "gb", "README.md"));
-        Assert.Contains("**Decided (N130, Ruling R1, October 2026): gb-reduced-29 is NOT rebalanced.**", readme, StringComparison.Ordinal);
+        Assert.Contains("**Decided (N130, October 2026): gb-reduced-29 is NOT rebalanced.**", readme, StringComparison.Ordinal);
         Assert.Contains("pf gb-reduced-29 --distributed-slack pmax", readme, StringComparison.Ordinal);
     }
 }

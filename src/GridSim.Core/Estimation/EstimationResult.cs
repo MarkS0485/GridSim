@@ -111,7 +111,7 @@ public sealed class EstimationResult
     public IReadOnlyList<int> VmFloorClampedBusIds { get; internal set; } = Array.Empty<int>();
 
     /// <summary>
-    /// N356 (CF6, Ruling R1): the least-absolute-values objective sum_i |z_i - h_i(x^)| / sigma_i at the estimate, over
+    /// N356 (CF6): the least-absolute-values objective sum_i |z_i - h_i(x^)| / sigma_i at the estimate, over
     /// every row the fit used, for a converged LAV estimate (<see cref="EstimationMethod.Lav"/>, its alias
     /// <see cref="EstimationMethod.LavLp"/>, or <see cref="EstimationMethod.LavIrls"/>); null for every other method and
     /// for a LAV run that did not converge. This is the number LAV minimises (J is not), so it is what a LAV run reports.
@@ -119,7 +119,7 @@ public sealed class EstimationResult
     public double? LavObjective { get; internal set; }
 
     /// <summary>
-    /// N356 (CF6, Ruling R1): whether <see cref="ChiSquarePassed"/> / <see cref="ChiSquareTest"/> are a consistency
+    /// N356 (CF6): whether <see cref="ChiSquarePassed"/> / <see cref="ChiSquareTest"/> are a consistency
     /// VERDICT. True for every method whose J at the estimate is (asymptotically) chi-square distributed under the
     /// declared sigmas (WLS, QR, Constrained, Feasible). False for the LAV methods: the LAV state minimises sum |r| / sigma,
     /// not J, and neither that objective nor J at the LAV state is chi-square distributed. False since GR-521 (November
@@ -141,7 +141,7 @@ public sealed class EstimationResult
 
     /// <summary>The weighted least-squares objective J(x^) = sum (r_i/sigma_i)^2 at the estimate, over the rows that
     /// count as chi-square redundancy: every row except the <c>prior-solved</c> rows of <c>--prior solve</c>, which add
-    /// no independent evidence (N078, Ruling R1; before, J summed every row).</summary>
+    /// no independent evidence (N078; before, J summed every row).</summary>
     public required double ObjectiveJ { get; init; }
 
     /// <summary>Measurement redundancy: the count of measurements that are independent evidence (every row except the
@@ -193,7 +193,7 @@ public sealed class EstimationResult
     /// losses and line flows recomputed at x^ through the same assembly path as the power-flow
     /// solvers), so replay, UI and export plumbing work on estimated states unchanged.
     ///
-    /// R108 (October 2026 review): this used to build the dense n x n Y plus two more dense n x n copies (G, B) and
+    /// R108 (October 2026): this used to build the dense n x n Y plus two more dense n x n copies (G, B) and
     /// sum injections over all n^2 pairs - about 600 MB at gb-full, once per real-time window, per Feasible gate run,
     /// per export and per FDIA screen. It now assembles the sparse Y exactly as the sparse Newton solver does and
     /// sums over the nonzero cells only (O(nnz)). The result is bit-identical to the dense form: the cells are the

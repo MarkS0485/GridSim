@@ -140,7 +140,7 @@ public class Iec60909Tests
     [Fact]
     public void Far_from_generator_the_breaking_and_steady_currents_equal_the_initial()
     {
-        // Moved 2026-10 (R095, authorised by Mark's best-judgement ruling): this used GeneratorBehindReactance(0.30),
+        // Moved 2026-10 (R095 best-judgement decision): this used GeneratorBehindReactance(0.30),
         // where the machine feeds Ik''_G / I_rG = 1.10 / 0.50 = 2.2 times its rating. IEC 60909-0 counts that as NEAR
         // to the generator (the far-from-generator test is Ik''_G / I_rG <= 2), so the exact equality only held because
         // ThreePhase applied mu = 1 to every fault, the defect R095 fixes. Before: GeneratorBehindReactance(0.30).
@@ -159,8 +159,8 @@ public class Iec60909Tests
         // Generator X''d 0.20 behind a 0.30 line, fault at the far end: Ik'' = 1.10 / 0.50 = 2.2 pu = 2.2 x rated, so
         // mu = 0.62 + 0.72 e^(-0.32 x 2.2) at tmin = 0.10 s. The machine's terminal voltage dip relative to the source
         // is X''d / (X''d + X) = 0.4, so Ib = Ik'' - 0.4 (1 - mu) Ik'' (IEC 60909-0:2016 9.1.7).
-        // Moved 2026-10 (END-PASS VERIFY row 4, end pass; IEC 60909-0:2016 contents, read in endpass-v, Ruling R1 and
-        // Mark's go on the end-pass moves 2026-10-11): comment-only citation corrections, no number moves. Before -> after:
+        // Moved 2026-10 (END-PASS VERIFY row 4, end pass; IEC 60909-0:2016 contents, read in endpass-v and
+        //): comment-only citation corrections, no number moves. Before -> after:
         // "10.1.6" -> "9.1.7" (meshed breaking current) here, and "(10.1.1)" -> "(9.1.1)" (single-fed) below.
         Iec60909.Duty duty = Iec60909.ThreePhase(GeneratorBehindReactance(0.30), faultBusId: 2);
         double mu = 0.62 + 0.72 * Math.Exp(-0.32 * 2.2);
@@ -188,7 +188,7 @@ public class Iec60909Tests
     }
 
     // ---- The WSCC-9 duties pinned exactly (R095 before -> after in NOTES-FOR-MAIN) ----
-    // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the fault network is now the sparse engine at every size
+    // Moved 2026-10 (N233, the determinism rule): the fault network is now the sparse engine at every size
     // (was the dense complex LU up to 1,500 buses), so case9's Zbus moved in its last bits. Before -> after: bus 4 Ik''
     // 2.155003982857191 -> 2.1550039828571914, Ib 2.0600168548926723 -> 2.0600168548926727; bus 5 Ik'' = Ib
     // 1.4683989584292976 -> 1.4683989584292985. Buses 1 and 7 unchanged.
@@ -369,7 +369,7 @@ public class Iec60909Tests
         // And the total against the driving-point duty (Z_33 = (0.20+0.10)||(0.20+0.10) = j0.15 => 7.333 pu).
         Assert.Equal(Iec60909.ThreePhase(m, 3).IkppPu, fc.TotalIkppPu, 12);
 
-        // Moved 2026-10 (N049, authorised by Mark's best-judgement ruling): this asserted that the fleet breaking current
+        // Moved 2026-10 (N049 best-judgement decision): this asserted that the fleet breaking current
         // is the sum of the per-machine mu_i * Ik''_i (the single-fed form), which disagreed with ThreePhase's
         // IEC 60909-0:2016 meshed-network (multiple-fed) breaking current; that disagreement is the defect N049 removes.
         // Each machine still reports its own mu_i * Ik''_i; the fleet total is now ThreePhase's, bit for bit, and is the
@@ -613,7 +613,7 @@ public class Iec60909Tests
             Branches = new[] { new Branch(1, 2, R: 0.0, X: 0.10, R0: 0.0, X0: 0.20) },
         };
         Assert.Equal(0.0, Iec60909.SingleLineToGround(m, 1).IkppPu, 12);
-        // Moved 2026-11-01 (bug hunt 2026-11-01 #163, delegated agreement for justified corrections): with no earth path a
+        // Moved 2026-11-01 (defect sweep 2026-11-01 #163, delegated agreement for justified corrections): with no earth path a
         // double-line-to-earth fault still shorts two phases together, so its current is the line-to-line current
         // (Z0 -> infinity takes I0 -> 0 and I2 -> -I1, the line-to-line connection; FaultAnalysis.Unbalanced already
         // solved it so). Before: DoubleLineToGround(m, 1).IkppKa == 0.0 (the all-zero duty that let CheckBreaker read

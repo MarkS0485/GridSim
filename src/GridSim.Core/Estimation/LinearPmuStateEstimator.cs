@@ -179,7 +179,7 @@ public static class LinearPmuStateEstimator
             obj += a * rRe * rRe + 2.0 * b * rRe * rIm + d * rIm * rIm; // r^T R^-1 r
         }
 
-        // CBH-013 (bug hunt 2026-11-28): finite inputs at the edge of the double range (a phasor near double.MaxValue, a
+        // CBH-013 (defect sweep 2026-11-28): finite inputs at the edge of the double range (a phasor near double.MaxValue, a
         // sigma of 1e155 whose square's inverse underflows) overflow or underflow the weighted sums, and the solve can come
         // back NaN without the inverse refusing it; the result used to say Converged with a NaN state. A non-finite state
         // or objective is not an estimate: it is reported as not converged, with the NaN arrays of the singular case.

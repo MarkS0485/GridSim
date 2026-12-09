@@ -1689,7 +1689,7 @@
       "version": "2.1.169",
       "kind": "behaviour",
       "changelog": "2.1.169",
-      "title": "Rulings 14-19: short EMT lines become pi branches; one-sided saturation curves accepted; CGMES total 512 MiB; DOTNET_DiagnosticPorts refused; COMTRADE missing-data codes from revision 1999",
+      "title": "Decisions 14-19: short EMT lines become pi branches; one-sided saturation curves accepted; CGMES total 512 MiB; DOTNET_DiagnosticPorts refused; COMTRADE missing-data codes from revision 1999",
       "scope": {
         "verbs": [
           "emt",
@@ -1750,7 +1750,7 @@
         ],
         "condition": "a non-empty COMPlus_DiagnosticPorts; emt --lines with a travelling-wave line shorter than the step; a harmonic-pf, harmonic-se, gic, cosim, emt-partition or qv-modal result holding a NaN or infinite number; a dynamics JSON machine with saturationS10 0 and saturationS12 above 0, or an exciter with exactly one saturation SE of 0; a COMTRADE BINARY32 file declaring revision 1991 holding 0x80000000"
       },
-      "magnitude": "a run with COMPlus_DiagnosticPorts set is refused (exit 78); emt's stderr notes for pi-converted lines change wording (a count line, the first 20 lines by end buses and branch name, then 'and N more'), and such a run's output folder gains pi-converted.csv and a summary.md line; a non-finite number in those JSON results is written as null where it was an internal error; the dynamics notes gain the ruling 15 note; a 1991 BINARY32 value of 0x80000000 is data, not missing; every number of every other run is unchanged bit for bit",
+      "magnitude": "a run with COMPlus_DiagnosticPorts set is refused (exit 78); emt's stderr notes for pi-converted lines change wording (a count line, the first 20 lines by end buses and branch name, then 'and N more'), and such a run's output folder gains pi-converted.csv and a summary.md line; a non-finite number in those JSON results is written as null where it was an internal error; the dynamics notes gain the decision 15 note; a 1991 BINARY32 value of 0x80000000 is data, not missing; every number of every other run is unchanged bit for bit",
       "claims": [
         {
           "field": "(exit code)",
@@ -1790,7 +1790,7 @@
       "version": "2.1.175",
       "kind": "bug-fix",
       "changelog": "2.1.175",
-      "title": "Bug hunt 2026-11-28 fixes: unscrambled QMC skips the Sobol origin; wrong answers at edge cases now refused or corrected",
+      "title": "Defect sweep 2026-11-28 fixes: unscrambled QMC skips the Sobol origin; wrong answers at edge cases now refused or corrected",
       "scope": {
         "verbs": [
           "probabilistic",
@@ -1838,7 +1838,7 @@
       "version": "2.1.176",
       "kind": "bug-fix",
       "changelog": "2.1.176",
-      "title": "Bug hunt follow-ups: edge cases that threw, failed or gave a wrong answer now give a correct result or a refusal",
+      "title": "Defect sweep follow-ups: edge cases that threw, failed or gave a wrong answer now give a correct result or a refusal",
       "scope": {
         "verbs": [
           "estimate",

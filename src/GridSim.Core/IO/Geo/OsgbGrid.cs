@@ -169,7 +169,7 @@ public static class OsgbGrid
     /// </summary>
     public static (double X, double Y) ToGbLayout(double latDeg, double lonDeg)
     {
-        // Bug hunt 2026-10-29, finding 56: the clamp moves a point outside the box onto its edge. Callers that load
+        // Defect sweep 2026-10-29, finding 56: the clamp moves a point outside the box onto its edge. Callers that load
         // geographic data say so through IsInsideGbLayout (a zone's LayoutClamped flag, an importer note), so a point
         // drawn on the edge is not taken for a point that is there.
         RequireFinite(latDeg, nameof(latDeg));

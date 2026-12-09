@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R005 (October 2026 review): the security-constrained DC-OPF no longer builds a dense LP. Its LP is solved by
+/// R005 (October 2026): the security-constrained DC-OPF no longer builds a dense LP. Its LP is solved by
 /// <see cref="DcOpfSecuritySimplex"/>, which performs the dense <see cref="BoundedSimplex"/>'s arithmetic without
 /// the dense matrices. These tests pin that the answer is unchanged BIT FOR BIT:
 ///   1. against the original dense implementation, kept callable as <c>DcOptimalPowerFlow.SolveDenseReference</c>,
@@ -111,7 +111,7 @@ public class DcOpfSecuritySimplexParityTests
     [Theory]
     [InlineData("matpower/lib/case9.m", "Optimal", true, false, "40CEC30000000000", "4073B00000000000", 3, 0,
         "8F3E18DD1AE4109E634012FC8B3359169E4006B24B2F3B0EF7EE561C29F1CC5C", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")]
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 1.2 eps), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 0 within tol 2.9e-4). 5 taps. Only the binding flow bits move: bindingHash D0109DE1... -> C638F828...
@@ -119,19 +119,19 @@ public class DcOpfSecuritySimplexParityTests
         "4584CA3159627BDCB67967405B4E19C5234C1FA9F21B30B344DBE10783ED4A09", "C638F828F59C15AEDD9DB1A158AB4260BE85A13B678217354A8DFE7B4C733CAB")]
     [InlineData("matpower/lib/case30.m", "Optimal", true, false, "40C279FFFFFFFFFF", "4067A66666666665", 6, 0,
         "4D52D51556E87A44C892D1BDEE9545241DC5570BEF422970EB512C75D18C9AE8", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a duplicated
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a duplicated
     // cell in insertion order (the PTDF matrix's diagonals were summed in the introsort's arbitrary order), so the PTDFs move in
     // their last bits and the LP result with them.
     // costBits and genBits unchanged; 3 of 50 units move, by at most 1.2483951650210656E-09 MW; same 3 binding lines, flows
     // within 5.491074261954054E-11 MW. dispatchHash 75F630A4... -> 89DE3748...; bindingHash 7550D2AF... -> 29BF1C9D...
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 53.5 eps), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 3.7e-9 within tol 3.5e-2). 52 taps, 85 Gs buses: demand now Pd + Gs. costBits 416AFE6DB0000000 -> 4170D93078000000 (17666823.5); genBits
     // 411146AC9999999A -> 411590E1E147AE14 (353336.47 = sum Pd + sum Gs); binding 3 -> 1; both hashes move.
     [InlineData("matpower/lib/case145.m", "Optimal", true, true, "4170D93078000000", "411590E1E147AE14", 50, 1,
         "6F7A7BDF1BBBC1F3AF7B9DF5B2029632DF06BC56D9A6796F5A77623EE51C7C69", "01ED5B5E7CF3ED25B94F6C946ADAEAC43D2FEB4235B2C9A4A8BB29A7F1D6742F")]
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 1.7 eps), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 5.8e-11 within tol 8.6e-4). 15 taps. costBits 411A17B000000000 (427500) -> 411A17AFFFFFFFFF (427499.99999999994, one ulp); genBits
@@ -144,20 +144,20 @@ public class DcOpfSecuritySimplexParityTests
         "8BEB6985283406BC367707D28B61EE909696A3F08A88A7EFF4054557762D8A7E", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")]
     [InlineData("matpower/nesta/pglib_opf_case30_as.m", "Optimal", true, true, "40CBACFFFFFFFFFF", "4071B66666666666", 6, 1,
         "2C9795F809D95501FC1567A26F33F3423612144B70B9FD4796A7A84C7CA19C10", "64142C39A1D3DF996DB4005CFEBFEBE3007C5C7ABB205B99DB11875C13BA0225")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a duplicated
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a duplicated
     // cell in insertion order (the PTDF matrix's diagonals were summed in the introsort's arbitrary order), so the PTDFs move in
     // their last bits and the LP result with them.
     // costBits "4116178400000001" (361953.00000000006) -> "4116178400000000" (361953); genBits "40BC470F5C28F5C3" (7239.06)
     // -> "40BC470F5C28F5C2" (7239.0599999999995); 8 of 12 units move, by at most 1.5575096767861396E-11 MW; same 7 binding
     // lines, flows within 3.865352482534945E-12 MW. dispatchHash AB7F2B72... -> 3D8F8F0F...; bindingHash A8974D24... -> C83E4DA6...
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 2.1 eps), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 1.5e-9 within tol 7.2e-4). 31 taps. costBits 4116178400000001 -> 4116178400000000 (361953); genBits unchanged; 7 binding lines;
     // both hashes move.
     [InlineData("matpower/nesta/pglib_opf_case162_ieee_dtc.m", "Optimal", true, true, "4116178400000000", "40BC470F5C28F5C3", 12, 7,
         "4AB556347203469F8A91472E0C56AD7B80DB0B93F3E450BB39015456A9350C03", "0E31B5E9D1C2860D5E7D473FD6F226EC97BE0794655B554002C3D99DE59CFBB3")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a duplicated
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a duplicated
     // cell in insertion order (the PTDF matrix's diagonals were summed in the introsort's arbitrary order), so the PTDFs move in
     // their last bits and the LP result with them.
     // costBits "415B80069A3D70A5" (7208986.410000001) -> "415B80069A3D70A4" (7208986.41); genBits unchanged; 11 of 143 units
@@ -165,7 +165,7 @@ public class DcOpfSecuritySimplexParityTests
     // E4E7D2FE... -> F44B3728...; bindingHash 1D8F5D43... -> 55F84CE7...
     [InlineData("matpower/nesta/pglib_opf_case240_pserc.m", "Optimal", true, true, "415B80069A3D70A2", "4101999DD35A8586", 143, 12,
         "DF268753BFF89F9FD2670C5CC7FA919E8695082AC66292D122C98B44D80E1DD9", "D593059CFBAC5A47558B38AEAD0027A9CD98A13F0F65BBF698692709798BE28F")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a duplicated
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a duplicated
     // cell in insertion order (the PTDF matrix's diagonals were summed in the introsort's arbitrary order), so the PTDFs move in
     // their last bits and the LP result with them.
     // genBits "40C4D28E147AE143" (10661.109999999991) -> "40C4D28E147AE144" (10661.109999999993); costBits unchanged
@@ -173,7 +173,7 @@ public class DcOpfSecuritySimplexParityTests
     // moves between two generators of equal cost (gen 64, bus 366: 175.33036416072667 -> 131.27; gen 70, bus 414: 287.44 ->
     // 331.5003641607268) at the same total cost bits; 7 other units move by less than 6.4e-12 MW. Same 7 binding lines, their
     // flows within 4.177991286269389E-12 MW. dispatchHash 7D2EAD03... -> F48099EF...; bindingHash D3728F5E... -> 26413F0C...
-    // Moved 2026-10 (N240, docs-session finding DOC-6 NF-1, Ruling R1: Mark delegated 2026-10-04; main ruled a fixed,
+    // Moved 2026-10 (N240, docs-session finding DOC-6 NF-1:; main ruled a fixed,
     // documented tie-break in the DC-OPF simplex): the row above records one vertex of a DEGENERATE LP (every unit costs
     // 50 GBP/MWh, so a whole face of dispatches is optimal) chosen by the last bits of PTDF sums; PTDF entries scaled by
     // random factors within 1e-13 moved it by up to 251.7 MW in 17 of 20 trials (N240DcOpfTieBreakTests). With the
@@ -186,7 +186,7 @@ public class DcOpfSecuritySimplexParityTests
     // 713.8564781392051, gen 18 (bus 75) 221.79 -> 78.08, gen 1 (bus 10) 221.79 -> 97.5, gen 70 (bus 414)
     // 331.5003641607268 -> 431.17, gen 64 (bus 366) 131.27 -> 196.9 (full list in the DOC-11 notes). dispatchHash
     // F48099EF... -> 6FD2F333...; bindingHash 26413F0C... -> FB9FE466...
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 53.8 eps), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 5.5e-8 within tol 1.2e-3). 86 taps; degenerate LP (tied costs), so the vertex differs from HiGHS's at the same
@@ -198,7 +198,7 @@ public class DcOpfSecuritySimplexParityTests
         "6BB190107FCD0FC61AC245BCE0A587A0CFD96DFEAC4F1B0D90F0ED671D7A2098", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")]
     [InlineData("matpower/benchmarks/cigre_mv.m", "Optimal", true, false, "40A17A370A3D70A8", "40465EFEC56D5D00", 1, 0,
         "9B5F55E6503940B0A25C2DF5F863040120C1C89E8901471CA97C694779EABECB", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")]
-    // Moved 2026-10 (N240, Ruling R1: Mark delegated 2026-10-04; main ruled a fixed, documented tie-break in the DC-OPF
+    // Moved 2026-10 (N240:; main ruled a fixed, documented tie-break in the DC-OPF
     // simplex): 3 entering columns of this LP's path were decided between reduced costs equal to within round-off; the
     // lowest-index tie-break takes a different path (Phase I / II 99+18 -> 114+28 iterations) to the same optimal vertex.
     // One unit moves in its last bit: gen 20 (bus 12) 898.4450018655533 -> 898.4450018655532 (-1.1368683772161603E-13 MW).
@@ -206,51 +206,51 @@ public class DcOpfSecuritySimplexParityTests
     // -> "40A27DE3D6F3165D" (2366.9449993099975); dispatchHash D8E7B20C... -> 95D5A84B...; no binding line either way.
     [InlineData("intl/ireland-all-island", "Optimal", true, false, "40E59017E9E94628", "40A27DE3D6F3165D", 51, 0,
         "95D5A84B6CC280ACBAEF317A1E056979B9EBC415BE483E9FA2FE58D9D27F7EF3", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")]
-    // Moved 2026-10 (D-DOC-026, docs-session finding, Ruling R1: Mark delegated 2026-10-04): CsrMatrix.Builder now sums a duplicated
+    // Moved 2026-10 (D-DOC-026, docs-session finding): CsrMatrix.Builder now sums a duplicated
     // cell in insertion order (the PTDF matrix's diagonals were summed in the introsort's arbitrary order), so the PTDFs move in
     // their last bits and the LP result with them.
     // costBits "414BDEBBC0000003" (3652983.5000000014) -> "414BDEBBC0000004" (3652983.500000002); genBits "40F1D63AB851EB88"
     // (73059.67000000004) -> "40F1D63AB851EB87" (73059.67000000003); 11 of 260 units move, by at most 2.4510882212780416E-10 MW;
     // same 10 binding lines, flows within 1.4210854715202004E-10 MW. dispatchHash 674C3B67... -> C50533FB...; bindingHash
     // C1DEB0D4... -> 54FEA9E8...
-    // Moved 2026-10 (N240, Ruling R1: Mark delegated 2026-10-04; main ruled a fixed, documented tie-break in the DC-OPF
+    // Moved 2026-10 (N240:; main ruled a fixed, documented tie-break in the DC-OPF
     // simplex): this LP's path met 12 near-ties in pricing, and under the strict rule PTDF entries scaled by random factors
     // within 1e-13 moved its dispatch by up to 1,333.33 MW in 20 of 20 trials (a degenerate optimum); with the tie-break the
     // same trials move it by at most 6.5e-10 MW. Here it ends at the same vertex as before to round-off: 9 of 260 units
     // move, by at most 3.410605131648481E-12 MW (gen 246, bus 8872). costBits unchanged "414BDEBBC0000004"; genBits
     // "40F1D63AB851EB87" (73059.67000000003) -> "40F1D63AB851EB88" (73059.67000000004); the same 10 binding lines (flows in
     // their last bits). dispatchHash C50533FB... -> 9DF1077E...; bindingHash 54FEA9E8... -> 7B475CA2...
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 40.8 eps), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 1.4e-8 within tol 8.2e-3). 234 taps, 6 shifts. costBits and genBits unchanged; 10 binding lines; both hashes move.
     [InlineData("matpower/pegase/case1354pegase.m", "Optimal", true, true, "414BDEBBC0000004", "40F1D63AB851EB87", 260, 10,
         "638BE34E60D70C5E3206F0CF3969C21A2159641539A8DEE61588E3EB818F140D", "637FAE8EB978CC42F43A0BC12AD824304FF83A9AFB726363E3D51A4F2EF221EC")]
-    // Moved 2026-10 (R305 / N020, authorised by Mark's 2026-10-02 best-judgement ruling): this row priced gb-synthetic's
+    // Moved 2026-10 (R305 / N020 2026-10-02 best-judgement decision): this row priced gb-synthetic's
     // onshore / offshore wind (types "onshore", "offshore") at the 50 GBP/MWh unknown-fuel default, because the old
     // substring cost table knew wind only as "wind". With the one fuel taxonomy they cost 1, like every other wind type.
     // Only the total cost moves; the status, dispatch, generation total and binding lines are the same bits.
     // Before: costBits "4135B1D22855720B" (1421778.1575537946). After: "4120085D7EB87C99" (525358.7475012719).
-    // Moved 2026-10 (N109, Ruling R1, Mark delegated 2026-10-04): gb-synthetic's LP was Infeasible only because 53 rated
+    // Moved 2026-10 (N109): gb-synthetic's LP was Infeasible only because 53 rated
     // lines cannot be relieved by any dispatch; they are now left out (UnrelievableLines) and the LP over the rest is
     // Optimal. Before: status Infeasible, feasible false, costBits "4120085D7EB87C99" (525358.7475012719, the merit-order
     // dispatch), dispatchHash D492AD03..., bindingHash 97CC7AC9... After: status Optimal, feasible true, costBits
     // "41226681E4468721" (602944.9458505848), dispatchHash 9370BCE0..., bindingHash E0CA0E9E... Unchanged: constrained
     // true, genBits "40E32F5E6241BEA7" (39290.94949424016 MW, the demand), 74 generators, 55 binding lines. Every other
     // row (each an Optimal LP before N109) is untouched and still passes bit for bit.
-    // Moved 2026-10 (N204, Ruling R1 follow-up, Mark delegated 2026-10-04): the gb-synthetic builder now sizes its radial
+    // Moved 2026-10 (N204): the gb-synthetic builder now sizes its radial
     // ladder to its peak demand (84 radial branches become two parallel units), so 51 of the 53 left-out lines and 51 of
     // the 55 binding lines go. Before -> after: costBits "41226681E4468721" (602944.9458505848) -> "41226681E4468722"
     // (602944.9458505849, one unit in the last place: the same merit-order dispatch summed over a dispatch whose binding
     // set changed); binding 55 -> 4; dispatchHash 9370BCE0... -> 89A6C8DD...; bindingHash E0CA0E9E... -> D8B84BEF...
     // Unchanged: status Optimal, feasible true, constrained true, genBits "40E32F5E6241BEA7", 74 generators.
-    // Moved 2026-10 (N240, Ruling R1: Mark delegated 2026-10-04; main ruled a fixed, documented tie-break in the DC-OPF
+    // Moved 2026-10 (N240:; main ruled a fixed, documented tie-break in the DC-OPF
     // simplex): a degenerate LP (units of the same fuel cost the same); 21 pivots are decided by the lowest-index tie-break
     // and the simplex stops at another optimal vertex at the same cost bits. costBits and genBits unchanged; 6 of 74 units
     // move: gen 7 (bus 12) 1400 -> 0, gen 20 (bus 50) 0 -> 1000, gen 19 (bus 49) 415.50550535473485 -> 1000, gen 12 (bus 29)
     // 500 -> 315.50550535473417, gen 0 and gen 9 in their last bits (4.5e-13 and 1.6e-12 MW); still 4 binding lines.
     // dispatchHash 89A6C8DD... -> 21F9FCD4...; bindingHash D8B84BEF... -> 54CB6707...
-    // Moved 2.1.144 (B33, Mark's ruling 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
+    // Moved 2.1.144 (B33, the decision 2026-11-24: tapped-case DC results may be re-pinned with a maths proof): the DC model
     // now follows MATPOWER makeBdc (tap ratios, phase shifts, bus Gs as load). Proof (tools/crossval/pf/repin-b33/README.md):
     // balance and binding flows against the NumPy makeBdc transcription (dcpf_repin_check.py dcopf, flows 7.0 eps (dcopf_optimality_check.py; the case is JSON)), and the cost equals
     // the HiGHS optimum of the same makeBdc LP (dcopf_optimality_check.py, |diff| 2.9e-9 within tol 3.9e-3). 2137 taps; degenerate LP. costBits ...32 -> ...20 (602944.9458505847); genBits unchanged;
@@ -527,7 +527,7 @@ public class DcOpfSecuritySimplexParityTests
         {
             Assert.True(r.Feasible);
             Assert.True(Math.Abs(r.TotalGenMw - r.TotalLoadMw) < 1e-6 * Math.Max(1.0, r.TotalLoadMw));
-            // Moved 2026-10 (N109, Ruling R1, Mark delegated 2026-10-04): lines no dispatch can relieve are left out of
+            // Moved 2026-10 (N109): lines no dispatch can relieve are left out of
             // the LP and reported in UnrelievableLines; they stay over their rating at an Optimal dispatch. Before: every
             // binding line within its rating. After: every binding line that the LP kept within its rating.
             var leftOut = r.UnrelievableLines.Select(u => u.Branch).ToHashSet();

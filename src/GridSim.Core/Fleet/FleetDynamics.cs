@@ -31,7 +31,7 @@ public static class FleetDynamics
     /// one centre-of-inertia mass, and the units' fast response is the sum of their independently deadbanded, lagged and
     /// staggered outputs.
     ///
-    /// <para><b>Grid-forming (N291, October 2026 review, stream B5; Ruling R1: Mark delegated EE calls 2026-10-04).</b>
+    /// <para><b>Grid-forming (N291, October 2026, stream B5).</b>
     /// Under <see cref="DynamicsConfig.Forming"/> = Vsm or Droop the fleet runs the SAME grid-forming step as
     /// <see cref="FrequencyDynamics.Simulate"/> (<see cref="FormingKernel"/>): the frequency is formed by the config's
     /// aggregate virtual former (virtual inertia Ev = <see cref="DynamicsConfig.VirtualInertiaMwS"/>, damping

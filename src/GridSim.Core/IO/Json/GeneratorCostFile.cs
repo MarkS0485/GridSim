@@ -108,7 +108,7 @@ public static class GeneratorCostFile
             switch (p.Name)
             {
                 case "index":
-                    // Bug hunt 2026-10-29, finding 34: read like every other integer member of the JSON family
+                    // Defect sweep 2026-10-29, finding 34: read like every other integer member of the JSON family
                     // (JsonWhole), so 1.0, which the schemas accept as an integer, is index 1 and not refused.
                     try { index = JsonWhole.Int(p.Value, "index"); }
                     catch (InvalidDataException ex) { throw new InvalidDataException($"{where}: {ex.Message}", ex); }
@@ -186,7 +186,7 @@ public static class GeneratorCostFile
     /// <see cref="Apply(GridModel, string)"/>); units with no curve are left out. Numbers are written in round-trip form.
     /// Units are addressed by "index", except for a model whose loader dropped generator rows (Apply refuses "index"
     /// there): each costed unit is then addressed by its "name", which must be present and unique, or the write is
-    /// refused naming the unit (bug hunt 2026-10-29, finding 33). A non-finite coefficient or start-up / shut-down cost
+    /// refused naming the unit (defect sweep 2026-10-29, finding 33). A non-finite coefficient or start-up / shut-down cost
     /// is refused by name too (it used to reach Utf8JsonWriter and fail with a bare ArgumentException).</summary>
     public static string Write(GridModel model)
     {
@@ -201,7 +201,7 @@ public static class GeneratorCostFile
                 if (!double.IsFinite(v))
                     throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture,
                         $"Generator cost file: {who} has a non-finite cost value ({v:R}); a cost file holds finite numbers only."));
-            // GPT #827: the curve's model and shape are checked as Apply checks them, so the writer never drops an odd
+            // #827: the curve's model and shape are checked as Apply checks them, so the writer never drops an odd
             // trailing number or emits a curve its own reader refuses.
             GeneratorCostCurve.From(c0, $"Generator cost file: {who}");
             if (byName && (string.IsNullOrEmpty(g.Name) || model.AllGenerators.Count(x => x.Name == g.Name) != 1))

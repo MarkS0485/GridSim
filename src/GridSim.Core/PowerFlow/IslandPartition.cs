@@ -114,7 +114,7 @@ public static class IslandPartition
         {
             bool hasSlack = comp.Any(i => model.Buses[i].Type == BusType.Slack);
             bool hasGen = comp.Any(i => genOnBus.ContainsKey(i) && genOnBus[i].Sum(g => Math.Abs(g.Pg)) > 0);
-            // Bug hunt 2026-10-29, finding 8 (EE decision): an island whose in-service units are all scheduled at 0 MW
+            // Defect sweep 2026-10-29, finding 8 (EE decision): an island whose in-service units are all scheduled at 0 MW
             // but which can produce real power (Pmax > 0) is NOT dead: those units are synchronised and pick the
             // island's load up through their governors. It used to be blacked out (its load booked as lost, its units
             // dropped from the solved model). A unit with no real-power capability (a synchronous condenser, Pmax <= 0)

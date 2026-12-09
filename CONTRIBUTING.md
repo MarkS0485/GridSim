@@ -55,7 +55,7 @@ ch. 35, section Telemetry.
 
 ### Developing with the telemetry guard
 
-The guard is strict everywhere, by Mark's ruling: it has no developer mode and no switch that loosens it, in a Debug
+The guard is strict everywhere, by design: it has no developer mode and no switch that loosens it, in a Debug
 build as in a release. So these make every GridSim app exit with code 78, by design:
 
 - `dotnet watch` and Hot Reload, from the command line or an IDE: they load their change applier through

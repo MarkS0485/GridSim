@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R071 and R096 (October 2026 review): the CPU batched LU copied each system with an int byte offset that overflows
+/// R071 and R096 (October 2026): the CPU batched LU copied each system with an int byte offset that overflows
 /// above about 2 GB, and the cycle runner accepted a pipelining option (and the CLI a --pipeline flag) that nothing
 /// implemented.
 /// </summary>

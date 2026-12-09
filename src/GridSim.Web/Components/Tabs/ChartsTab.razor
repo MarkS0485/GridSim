@@ -29,7 +29,7 @@ else
     [Parameter] public FrameEnvelope? Frame { get; set; }
     private ChartsDto? D => Frame?.Charts;
 
-    // N273 (October 2026, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the frequency chart spans the statutory
+    // N273 (October 2026, stream B2): the frequency chart spans the statutory
     // band about the case's nominal (49.5 - 50.5 Hz at 50 Hz) with its baseline at the nominal, and the speed chart's
     // baseline is a two-pole machine's synchronous speed at it (3,000 rpm at 50 Hz).
     [Parameter] public double NominalHz { get; set; } = GridSim.Core.Dynamics.FrequencyLimits.NominalHz;

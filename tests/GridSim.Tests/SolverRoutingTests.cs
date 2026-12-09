@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R003 / R134 / R135 / R147 (October 2026 review): the dense/sparse crossover was 200 buses in
+/// R003 / R134 / R135 / R147 (October 2026): the dense/sparse crossover was 200 buses in
 /// <see cref="SolverSelector"/> but 1,000, 1,500 or 3,000 in the CLI and the protection cascade, so the same
 /// case ran on different engines depending on the entry point (case1354pegase: dense ~10 s vs sparse ~50 ms).
 /// Every dense/sparse choice now routes through one rule. Since 1.95.001 the two engines are bit-identical on
@@ -36,7 +36,7 @@ public class SolverRoutingTests
         Generators = new[] { new Generator(1, Pg: 0) },
     };
 
-    // Moved 2026-10 (N057, Ruling R1, Mark delegated 2026-10-04): the power-flow routing is now always sparse (MATPOWER
+    // Moved 2026-10 (N057): the power-flow routing is now always sparse (MATPOWER
     // solves every size sparse; re-benched faster at every size and bit-identical, since both engines share the
     // sparse-LU step). The shared threshold moved 200 -> 0, so the 3-, 199- and 200-bus rings that routed dense now
     // route sparse. Before: Assert.Equal(200, SolverSelector.DefaultSparseThreshold) and InlineData(3 | 199 | 200,
@@ -80,7 +80,7 @@ public class SolverRoutingTests
         Assert.NotEqual(SolverKind.DistributionSweep, SolverSelector.ResolveNewton(radial));
     }
 
-    // Moved 2026-10 (N057, Ruling R1, Mark delegated 2026-10-04): always sparse. Before: InlineData(150,
+    // Moved 2026-10 (N057): always sparse. Before: InlineData(150,
     // typeof(NewtonRaphsonPowerFlow)) (150 buses was under the old 200 threshold); after: the sparse engine.
     [Theory]
     [InlineData(150, typeof(SparseNewtonRaphsonPowerFlow))]

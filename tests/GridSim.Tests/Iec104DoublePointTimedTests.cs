@@ -6,7 +6,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R089 (October 2026 review): type 31 (M_DP_TB_1, double point with CP56Time2a, the usual timed breaker status) fell
+/// R089 (October 2026): type 31 (M_DP_TB_1, double point with CP56Time2a, the usual timed breaker status) fell
 /// through as unsupported and was silently discarded, and no pipeline counted unsupported ASDUs.
 /// </summary>
 public class Iec104DoublePointTimedTests
@@ -45,7 +45,7 @@ public class Iec104DoublePointTimedTests
     [InlineData(30, true)]
     [InlineData(3, true)]
     // Moved 2026-10 (END-PASS CF2 row 2, end pass; IEC 60870-5-101 / 104 type ids 5 M_ST_NA_1, 32 M_ST_TB_1, 7 M_BO_NA_1
-    // decoded by N337, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): N337 decodes step position and
+    // decoded by N337): N337 decodes step position and
     // bitstring in the pipeline decoder, so these three types are now reported supported. Before -> after: rows 5, 32,
     // 7: supported false -> true (observed: Expected False, Actual True, 1.95.273-275 runs). Row 100 still pins an
     // unsupported type.
@@ -61,8 +61,8 @@ public class Iec104DoublePointTimedTests
     [Fact]
     public void The_protocol_counts_unsupported_asdus_by_type_id()
     {
-        // Moved 2026-10 (END-PASS CF2 row 3, end pass; IEC 60870-5-101 / 104 type 5 M_ST_NA_1 decoded by N337, Ruling R1
-        // and Mark's go on the end-pass moves 2026-10-11): type 5 is now decoded, so it can no longer carry this test's
+        // Moved 2026-10 (END-PASS CF2 row 3, end pass; IEC 60870-5-101 / 104 type 5 M_ST_NA_1 decoded by N337
+        // and): type 5 is now decoded, so it can no longer carry this test's
         // purpose (counting unsupported ASDUs). The counting behaviour still exists for every type the decoder does not
         // support, so the test is pointed at one: type 21 (M_ME_ND_1, normalised value without quality, a monitor type
         // this decoder does not support), whose one element is exactly the two octets the old frame already carried.

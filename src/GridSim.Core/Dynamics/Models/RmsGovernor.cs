@@ -1,7 +1,7 @@
 namespace GridSim.Core.Dynamics.Models;
 
 /// <summary>
-/// A per-machine turbine-governor for the RMS transient-stability study (R061, governor part; October 2026 review,
+/// A per-machine turbine-governor for the RMS transient-stability study (R061, governor part; October 2026,
 /// stream B3). The study calls <see cref="Initialize"/> once per run with the machine's initial mechanical power (pu on
 /// the MACHINE base), then <see cref="Step"/> once per integration step with the machine's start-of-step rotor speed
 /// deviation (pu), and holds the returned mechanical power (pu, machine base) across the step's swing integration.

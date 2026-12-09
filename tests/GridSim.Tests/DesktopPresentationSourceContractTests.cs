@@ -4,7 +4,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Source-level anti-drift checks for the desktop presentation fixes of the October 2026 review (the test project does
+/// Source-level anti-drift checks for the desktop presentation fixes of the October 2026 (the test project does
 /// not reference the desktop projects, so these read their sources in the style of <see cref="CliExitCodeContractTests"/>).
 /// Each fails if a later edit quietly undoes the fix. (The checks that read the WPF app's sources went with the WPF app,
 /// 2026-11-30.)
@@ -109,7 +109,7 @@ public class DesktopPresentationSourceContractTests
         Assert.DoesNotContain("TransformerInfo.NameOf(m,", tapFleet);
         // The tables keep the FIRST bus per id, the same bus FirstOrDefault returned.
         Assert.Contains("byId.TryAdd(b.Id, b);", src);
-        // Test retargeted 2026-10-20 (ASSETS fix S3, Mark approved): the result-index table moved, unchanged, into the one
+        // Test retargeted 2026-10-20 (ASSETS fix S3): the result-index table moved, unchanged, into the one
         // shared per-frame lookup every ASSETS page now uses (src/GridSim.Ui/Assets/Pages/FrameLookup.cs), so the
         // assertion "idx.TryAdd(r.BusIds[i], i);" in TransformerPages.cs became: ResultIndexById is exactly a call of the
         // shared lookup, and the shared lookup holds the same first-wins TryAdd lines (for the index and for the values).

@@ -7,13 +7,13 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N342 (FB1, final-batch follow-ups, October 2026; Ruling R1, Mark delegated EE calls 2026-10-04). The CIM importer
+/// N342 (FB1, final-batch follow-ups, October 2026). The CIM importer
 /// merges every description of one mRID into one object. That is right for the CGMES pattern (one profile DEFINES the
 /// object with <c>rdf:ID</c>, EQ for equipment, and TP / SSH / SV add to it with <c>rdf:about</c>, in one document or
 /// across several), but it also merged a SECOND <c>rdf:ID</c> of the same mRID without a word, so two different objects
 /// that shared an identifier became one (first value of each property wins). Found through CimEquipmentTests' nonlinear
 /// shunt helper, which writes both "section 1" points under one rdf:ID, so the importer's own duplicate-point check never
-/// saw the second point (row C4 of FINAL-BATCH-MOVES-2026-10-10.md, which main applied at 1.95.260 under Mark's go; that test is not touched here).
+/// saw the second point (row C4 of FINAL-BATCH-MOVES-2026-10-10.md, which main applied at 1.95.260 under; that test is not touched here).
 ///
 /// <para>The rule now (CimImporter.MergeByMrid):</para>
 /// <list type="bullet">

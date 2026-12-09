@@ -9,7 +9,7 @@
              x:Class="GridSim.App.Assets.AuthorView"
              x:DataType="edit:AssetAuthorModel">
   <!-- UI programme Phase 4.1: the ASSETS tab in AUTHOR mode, in the same split layout as RUN (ASSETS plan section 3.2;
-       Mark: "Really really like it": extended, not replaced): an action strip (UNDO, REDO, CHECK, SAVE, SAVE AS..., each
+       extended, not replaced): an action strip (UNDO, REDO, CHECK, SAVE, SAVE AS..., each
        the same action as its Edit or Case menu item), the tree of the CASE FILE's records on the left (Home, the case
        file, one class per role; right-click for the record actions of that kind), and on the right the sub-tabs over the
        page: OVERVIEW (Home: the case summary; a class: its records; a record: the record summary), PROPERTIES (the

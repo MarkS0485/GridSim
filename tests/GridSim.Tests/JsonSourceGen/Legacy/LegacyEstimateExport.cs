@@ -80,7 +80,7 @@ internal static class LegacyEstimateExport
                 count = measurements.Measurements.Count,
                 items = measurements.Measurements.Select(MeasurementDoc),
             },
-            // CF6 (main's ruling on CF6-F1, Ruling R1): a LAV estimate (ChiSquareIsVerdict false) is written with the LAV
+            // CF6 (the decision on CF6-F1): a LAV estimate (ChiSquareIsVerdict false) is written with the LAV
             // shape below: no chi-square verdict anywhere (chiSquarePassed and chiSquareTest null), chiSquareVerdict false
             // and the LAV objective. Every other estimate is written with exactly the shape it always had (the first
             // branch), so its document is byte-for-byte unchanged.
@@ -93,7 +93,7 @@ internal static class LegacyEstimateExport
                 objectiveJ = result.ObjectiveJ,
                 degreesOfFreedom = result.DegreesOfFreedom,
                 chiSquareThreshold = result.ChiSquareThreshold,
-                // N208 (Ruling R1 follow-up, 2026-10-04; a documented wire change): true / false only when the
+                // N208 (2026-10-04; a documented wire change): true / false only when the
                 // chi-square test RAN, null when it did not (no redundancy, detection off, unobservable, non-converged,
                 // non-finite). Before, a test that never ran was written as true (EstimationResult.ChiSquarePassed is
                 // vacuously true then), and the GDA builder stored it as a pass. Written as an explicit JSON null, not

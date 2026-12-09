@@ -330,7 +330,7 @@ reductions of the dq admittance at dq frequency f. The grid impedance paired wit
 grid's dq impedance: for the RL Thevenin `Z_dq = (R + j w L) I + w0 L J` that is `R + j (w + w0) L = Z_th(f + f0)`, and
 for the real network it is the `Zp = Z(f_p + f0)` of the dq form above, so the SISO loop reads the grid at `f + f0` and
 `f - f0`, not at `f`. SISO neglects the off-diagonal (cross-sequence) terms of the 2x2 sequence matrices and equals the
-MIMO verdict when the converter has none (`BugHunt1029Tests.BH14_siso_and_mimo_agree_at_every_scr_for_a_converter_without_cross_sequence_coupling`).
+MIMO verdict when the converter has none (`Regression1029Tests.BH14_siso_and_mimo_agree_at_every_scr_for_a_converter_without_cross_sequence_coupling`).
 On the canonical grid `PRatedPu * Z_th = (1 + j (X/R)(f/f0)) / (SCR sqrt(1 + (X/R)^2))`, so the rating cancels:
 `L` depends on the converter's own-base admittance, the SCR and `f/f0` only.
 

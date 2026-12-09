@@ -1,6 +1,6 @@
 """Check re-pinned DC results of a built GridSim against the NumPy makeBdc transcription (B33 re-pin proof).
 
-Mark's ruling for B33 allows a pre-existing test whose DC result moves on a tapped, shifted or Gs case to be re-pinned only
+Decision B33 allows a pre-existing test whose DC result moves on a tapped, shifted or Gs case to be re-pinned only
 with a maths proof: the new value must match MATPOWER's makeBdc conventions to 4096 eps. This script is that proof for
 values taken from the built CLI's --json output. It imports dcpf_fidelity.py (the transcription) from this folder.
 

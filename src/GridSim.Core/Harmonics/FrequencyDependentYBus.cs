@@ -237,7 +237,7 @@ public static class FrequencyDependentYBus
     /// A machine's harmonic source reactance on the SYSTEM base (pu): X2 (default X''d) plus its unit
     /// transformer, both on MBase, scaled by BaseMva/MBase - the same conversion the fault studies make. Fails
     /// loudly on a non-positive or non-finite reactance (it would be a short circuit to ground, or garbage), naming
-    /// the unit. Bug hunt 2026-11-01 (#166): a machine with no MBase (<c>MBase &lt;= 0</c>, or NaN / infinite) is
+    /// the unit. Defect sweep 2026-11-01 (#166): a machine with no MBase (<c>MBase &lt;= 0</c>, or NaN / infinite) is
     /// refused, naming the unit, as the fault studies (<see cref="GridSim.Core.Protection.FaultAnalysis"/>, IEC 60909 GR-603) and
     /// this class's own active-front-end conversion refuse it. It used to be rated at the system base without a word, so
     /// a 1000 MVA unit stored with MBase 0 had a source reactance ten times too large on a 100 MVA base.

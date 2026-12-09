@@ -101,7 +101,7 @@ public static class OpfRounding
         return (p.MinDeg, p.MaxDeg, p.StepDeg);
     }
 
-    /// <summary>GPT #1001: the rounding numbers grid points min + n step with an int n, so a finite range whose step count
+    /// <summary>#1001: the rounding numbers grid points min + n step with an int n, so a finite range whose step count
     /// cannot be held in an int (a tiny step) is refused before any solve. Non-finite or unordered ranges and steps are
     /// left to <c>AcOpfExtended.Solve</c>, which refuses them with its own messages.</summary>
     private static void CheckGrids(OpfControlSet set)
@@ -135,7 +135,7 @@ public static class OpfRounding
         if (mode == OpfRoundingMode.Flip) return Solve(model, options);
         if (mode != OpfRoundingMode.Neighbours) throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown rounding mode.");
         OpfControlSet set = options.Controls ?? OpfControlSet.None;
-        CheckGrids(set);   // GPT #1001
+        CheckGrids(set);   // #1001
         int discrete = DiscreteCount(set);
         if (discrete > MaxNeighbourControls)
             throw new InvalidDataException(
@@ -218,7 +218,7 @@ public static class OpfRounding
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
-        CheckGrids(options.Controls ?? OpfControlSet.None);   // GPT #1001
+        CheckGrids(options.Controls ?? OpfControlSet.None);   // #1001
         AcOpfExtendedResult cont = AcOpfExtended.Solve(model, options with { FixedControlValues = null });
         OpfControlSet set = options.Controls ?? OpfControlSet.None;
         if (set.Count == 0)

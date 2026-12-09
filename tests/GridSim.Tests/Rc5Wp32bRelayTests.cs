@@ -252,7 +252,7 @@ public sealed class Rc5Wp32bRelayTests : IDisposable
     /// <summary>
     /// A contract 1 model whose factory gives the role number 5 (no contract 1 role; contract 2 later gave it to machine) is held
     /// as no role and refused when bound, by the replay check's injection probe. v2.1.105-RC-5 called its role "load", which it
-    /// is not; the refusal now names the number it gave (a diagnostic, so it follows the coordinator's accuracy ruling). It is
+    /// is not; the refusal now names the number it gave (a diagnostic, so it follows the coordinator's accuracy decision). It is
     /// still not taken as a contract 2 machine (that would say "has role machine ... IUserMachine").
     /// </summary>
     [Fact]
@@ -271,7 +271,7 @@ public sealed class Rc5Wp32bRelayTests : IDisposable
     }
 
     /// <summary>The declarative format's refusals of an unknown role and an unknown block type name every role and block this
-    /// build reads, the relay role and the ontimer and latch blocks included (coordinator ruling: a refusal must be true, so
+    /// build reads, the relay role and the ontimer and latch blocks included (coordinator decision: a refusal must be true, so
     /// diagnostic text follows the build rather than the v2.1.105-RC-5 wording).</summary>
     [Fact]
     public void Unknown_roles_and_block_types_are_refused_with_lists_that_name_every_role_and_block()

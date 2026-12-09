@@ -60,7 +60,7 @@ public sealed class KalmanStateEstimator
         // The Dynamics->Estimation review gate (UnderstandingRestrictions.md invariant #5): a recursive filter
         // with a predict step must be reviewed before it can run.
         RestrictionReview.AssertPermitted(MethodName, usesDynamicsModel: true);
-        // CBH-014 (bug hunt 2026-11-28): a prior variance must be a finite number above 0, as FrequencyRocofFilter requires.
+        // CBH-014 (defect sweep 2026-11-28): a prior variance must be a finite number above 0, as FrequencyRocofFilter requires.
         // A negative one moved the first update away from the measurement and was reported as zero uncertainty; zero made
         // the first update singular.
         if (!(double.IsFinite(initialStateVariance) && initialStateVariance > 0))
@@ -122,7 +122,7 @@ public sealed class KalmanStateEstimator
 
         IProcessModel process = _process ?? new RandomWalkProcessModel(s - _n);
 
-        // R107 (October 2026 review, second part): every s x s matrix of the step lives in a buffer owned by the
+        // R107 (October 2026, second part): every s x s matrix of the step lives in a buffer owned by the
         // filter and reused window after window, instead of about eleven fresh s x s arrays per window (f, q, the
         // congruence copy, the gain, and an n x 2n working matrix plus an n x n result for each of the two inverses;
         // 474,830,376 B over three windows on case588_sdet). Every buffer that a fresh array used to supply is cleared
@@ -262,7 +262,7 @@ public sealed class KalmanStateEstimator
     }
 
     /// <summary>
-    /// Bug hunt 2026-11-01 (#185): the angle (radians) each bus takes when it is not in the state vector, shared by the
+    /// Defect sweep 2026-11-01 (#185): the angle (radians) each bus takes when it is not in the state vector, shared by the
     /// Kalman, unscented and ensemble filters. A slack bus is not a state, and each one is held at its OWN
     /// <see cref="Bus.VaDeg"/>, as the snapshot WLS estimator holds it (WlsStateEstimator: a slack keeps its
     /// <c>bus.VaDeg</c>). The filters used to hold EVERY slack at the FIRST slack's angle, so a second slack at -5 deg
@@ -341,7 +341,7 @@ internal static class DseLinAlg
     /// <summary>
     /// Invert an n x n matrix by Gauss-Jordan elimination with partial pivoting. Throws on singularity.
     ///
-    /// <para>October 2026 review (R107): BIT-IDENTICAL to the original full-width loop, faster. (1) The row
+    /// <para>October 2026 (R107): BIT-IDENTICAL to the original full-width loop, faster. (1) The row
     /// operations (swap, scale, eliminate) run over columns col .. 2n-1 only. Each column evolves only from
     /// its own entries plus the step's pivot row, divisor and factors, and those are read from the pivot
     /// column; so every column at or right of the pivot - including the whole right half, the returned
@@ -544,7 +544,7 @@ internal static class DseLinAlg
     /// <summary>
     /// The congruence transform F P F^T (n x n). For F = I this is a copy of P.
     ///
-    /// <para>October 2026 review (R107): the default persistence process model passes F = I exactly, for which
+    /// <para>October 2026 (R107): the default persistence process model passes F = I exactly, for which
     /// the general loop spends a full O(n^3) triple loop to reproduce P. For that case the result is now formed
     /// directly as p[i,j] + 0.0, which is BIT-IDENTICAL to the general loop: there fp[i,j] = +0 + 1.0*p[i,j]
     /// (= p[i,j] + 0.0), and result[i,j] = +0 plus fp[i,j]*1 plus products fp[i,k]*(+-0) for k != j, which are

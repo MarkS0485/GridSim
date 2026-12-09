@@ -247,7 +247,7 @@ public class Cf5LavLpTests
         Assert.Contains("APPROXIMATE (N331, CF5)", core);
         string cli = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "src", "GridSim.Cli", "Program.cs"));
         // Moved 2026-10 (END-PASS CF6 row 4, end pass; N356, `--method lav` is the exact LP form and the IRLS form is
-        // `--method lav-irls`, Ruling R1 and Mark's go on the end-pass moves 2026-10-11): the IRLS form is still documented
+        // `--method lav-irls`): the IRLS form is still documented
         // as approximate in the output, under its new name, so the check follows it. Before -> after: "NOTE: --method lav
         // is LAV by IRLS, an approximation" -> "NOTE: --method lav-irls is LAV by IRLS, an approximation" (observed: the old
         // text not found, 1.95.273-275 runs; the new text read from Program.cs, the source this test reads).

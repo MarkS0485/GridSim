@@ -173,7 +173,7 @@ public sealed record BetaDistribution : UncertainDistribution
         }
         if (lo == 0.0)
         {
-            // CBH-025 (bug hunt 2026-11-28): the quantile lies below 2^-80, where the fixed bisection stops with the
+            // CBH-025 (defect sweep 2026-11-28): the quantile lies below 2^-80, where the fixed bisection stops with the
             // bracket [0, 2^-80] and its midpoint 2^-81 was returned (Beta(0.01, 1) median 4e-25 for 7.9e-31; its own CDF
             // there 0.57). The bracket is found again on the binary exponent (F(2^e) < p <= F(2^(e+1)), F(0) = 0 < p) and
             // then bisected until it cannot shrink. Only such quantiles take this branch: every quantile at or above 2^-80
@@ -379,7 +379,7 @@ public static class SpecialFunctions
             lastStep = Math.Abs(del - 1.0);
             if (lastStep < 1e-16) { converged = true; break; }
         }
-        // CBH-026 (bug hunt 2026-11-28): the fraction needs about sqrt(max(a, b)) terms, so for shapes from about 1e5 the
+        // CBH-026 (defect sweep 2026-11-28): the fraction needs about sqrt(max(a, b)) terms, so for shapes from about 1e5 the
         // 500 terms ran out and the unconverged value was used as a probability (Beta(1e9, 1e9) at 0.5 gave -0.079).
         // A fraction whose last factor is still more than 1e-14 from 1 after the 500 terms is refused; any other (one that
         // met the 1e-16 test, or stalled at a rounding level just above it) is returned exactly as before.

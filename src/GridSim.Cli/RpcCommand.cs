@@ -174,7 +174,7 @@ internal static partial class RpcCommand
         if (address is null) return Usage($"--listen host '{host}' is not an IP address or localhost");
         if (!IPAddress.IsLoopback(address))
         {
-            // #277 (owner's ruling 2026-11-30): GridSim's endpoint is local only. Beyond loopback it listens only on a private
+            // #277 (decision 2026-11-30): GridSim's endpoint is local only. Beyond loopback it listens only on a private
             // IPv4 address (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), and only with --allow-non-loopback; never on a public
             // address or on every interface (0.0.0.0, ::). Exposure beyond that is the user's own set-up (a proxy), which
             // GridSim does not support or secure.
@@ -363,7 +363,7 @@ internal static partial class RpcCommand
         return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
     }
 
-    /// <summary>#277 (owner's ruling 2026-11-30): the verbs run-verb (and a level 2 study) may run over --listen: an explicit
+    /// <summary>#277 (decision 2026-11-30): the verbs run-verb (and a level 2 study) may run over --listen: an explicit
     /// allow-list of the batch study verbs that read a case and write one result document. Anything not named here is refused
     /// over --listen (it used to be a deny-list: every verb but interpose, licence, rpc and serve). Over stdio the caller is the
     /// local user's own process and the list does not apply.</summary>
@@ -873,7 +873,7 @@ internal static partial class RpcCommand
                     throw new RpcError("bad-argument", "pmu-ingest --live is not run over --listen (it connects out from the host); ingest a recorded capture instead.", CliExit.Usage);
                 if (args.Prepend(verb).Any(arg => Named(arg, "--importLicence")))
                     throw new RpcError("bad-argument", "--importLicence is not accepted over --listen (it changes the host's installed licence).", CliExit.Usage);
-                // #277 (owner's ruling 2026-11-30): over --listen only the allow-listed batch study verbs run; the named
+                // #277 (decision 2026-11-30): over --listen only the allow-listed batch study verbs run; the named
                 // refusals above keep their own reasons.
                 if (!ListenVerbs.Contains(verb))
                     throw new RpcError("bad-argument", $"'{verb}' is not run over --listen: only the batch study verbs on the endpoint's allow-list are (see the rpc chapter of the manual).", CliExit.Usage);

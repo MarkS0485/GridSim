@@ -147,7 +147,7 @@ public class SubtransientMachineTests
         (_, double efdUnsat, _, _, _, _) = SubtransientMachine.Equilibrium(Salient(), delta0, eqp0);
         (_, double efdSat, _, _, double eqppSat, double eddpSat) = SubtransientMachine.Equilibrium(pSat, delta0, eqp0);
 
-        // Moved 2026-10 (Q9, authorised): the PSS/E GENROU convention (ruling Q9, R251). S(1.0), S(1.2) are
+        // Moved 2026-10 (Q9, authorised): the PSS/E GENROU convention (decision Q9, R251). S(1.0), S(1.2) are
         // saturation FACTORS on the open-circuit curve, Ifd = x*(1 + Se(x)) in air-gap-line pu, so the field-current
         // increment at flux x is x*Se(x), not Se(x). The equilibrium field balance is
         // Efd = E'q + (Xd - X'd)*Id + E'q*Se(E'q), and Id depends only on (delta0, E'q0), which are the same for
@@ -155,7 +155,7 @@ public class SubtransientMachineTests
         // k = sqrt(3.6), A = (k - 1.2)/(k - 1) = 0.7771..., B = 0.1/(1 - A)^2 = 2.0131..., Se(1.1) =
         // B*(1.1 - A)^2/1.1 = 0.19078..., so the increment is 1.1*0.19078... = 0.20986... (it was 0.19078...).
         // Was: Assert.Equal(efdUnsat + sat.Se(eqp0), efdSat, 12);
-        // Moved 2026-10 (B3 N045, Ruling R1: Mark delegated EE calls 2026-10-04; source: Siemens PTI PSS/E Model Library,
+        // Moved 2026-10 (B3 N045; source: Siemens PTI PSS/E Model Library,
         // GENROU block diagram, saturation on |psi''| applied to both axes): the d-axis increment is psi''d * Se(|psi''|)
         // = E''q * Se(|E''|), evaluated on the subtransient flux magnitude, not E'q * Se(E'q) on the transient EMF alone.
         // Id still depends only on (delta0, E'q0), so Efd_sat - Efd_unsat is exactly that increment at the saturated

@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N212 (Ruling R1 follow-up, 2026-10-04: make it lossless). GdaModelWriter, used by <c>gridsim synth</c> and
+/// N212 (2026-10-04: make it lossless). GdaModelWriter, used by <c>gridsim synth</c> and
 /// <c>gridsim gda --out</c>, dropped generator fields a JSON case can carry (Pmin, Pmax when not the capacity, the
 /// scheduled Q, converter-interfaced, grid forming, in-service, ...). Now every such field round-trips through the
 /// writer and the v1 loader bit for bit; what v1 cannot hold (X''d, X2, gencost) comes back as a note; and with every

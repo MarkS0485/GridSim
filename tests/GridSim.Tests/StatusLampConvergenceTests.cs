@@ -10,14 +10,14 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R051 (October 2026 review): the web and WPF status lamps never read PowerFlowResult.Converged, so a Newton solve
+/// R051 (October 2026): the web and WPF status lamps never read PowerFlowResult.Converged, so a Newton solve
 /// that stopped at its iteration cap with voltages still inside the band showed SYSTEM NORMAL. The web lamp is now the
 /// pure <see cref="StatusLamp.Evaluate"/>; these tests pin its priority order, with NOT CONVERGED above every verdict
 /// read off the solved state. The WPF twin is checked at source level in <see cref="DesktopPresentationSourceContractTests"/>.
 /// </summary>
 public class StatusLampConvergenceTests
 {
-    // Moved 2026-10 (Q10, authorised by Mark's best-judgement ruling): the VOLTAGE ALERT lamp is now judged on the
+    // Moved 2026-10 (Q10 best-judgement decision): the VOLTAGE ALERT lamp is now judged on the
     // lowest / highest bus voltage, not the average, so HeadlineDto carries MinVoltagePu / MaxVoltagePu. This helper
     // used to set only AvgVoltagePu = v; it now sets all three to v (a flat voltage profile), so every voltage case
     // below keeps its old meaning and expectation. The min / max rule itself is pinned by the new Q10 tests below.
@@ -53,13 +53,13 @@ public class StatusLampConvergenceTests
 
     [Theory]
     [InlineData(50.0, 0.0, 1.00, false, "SYSTEM NORMAL")]
-    // Moved 2026-10 (Q10, authorised by Mark's best-judgement ruling): was "FREQUENCY EVENT" ("exactly on the band
-    // edge: >= 0.2 Hz, as before"). The ruling is the strict WPF rule, |f - 50| > 0.2 Hz, because 0.2 Hz is inside the
+    // Moved 2026-10 (Q10 best-judgement decision): was "FREQUENCY EVENT" ("exactly on the band
+    // edge: >= 0.2 Hz, as before"). The decision is the strict WPF rule, |f - 50| > 0.2 Hz, because 0.2 Hz is inside the
     // operational limit, so 49.8 Hz on the edge is not an event. (StatusLampRules compares f with the 49.8 / 50.2
     // edges: 50 - 49.8 is 0.20000000000000284 in doubles, so the subtraction form would still have fired here.)
     [InlineData(49.8, 0.0, 1.00, false, "SYSTEM NORMAL")]
     [InlineData(50.19, 0.0, 1.00, false, "SYSTEM NORMAL")]
-    // Moved 2026-10 (B4 N041, Ruling R1: Mark delegated EE calls 2026-10-04; source EREC G99 Issue 2 s.10.6.7.1 Table
+    // Moved 2026-10 (B4 N041; source EREC G99 Issue 2 s.10.6.7.1 Table
     // 10.1, LoM (RoCoF) 1 Hz/s, and Ofgem's DC0079 decision, "RoCoF settings changed to 1Hz/s"): the lamp's RoCoF clause is
     // the shared post-ALoMCP setting, strictly above 1 Hz/s, in both shells. Before: 0.125 Hz/s (the legacy setting)
     // gave "FREQUENCY EVENT". After: "SYSTEM NORMAL" (0.125 Hz/s is an ordinary post-trip slope today).

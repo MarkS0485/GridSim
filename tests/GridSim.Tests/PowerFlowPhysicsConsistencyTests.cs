@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS6 power-flow group: the three engines (dense Newton, sparse Newton, backward/forward
+/// October 2026, WS6 power-flow group: the three engines (dense Newton, sparse Newton, backward/forward
 /// sweep) and their consumers must solve the SAME physics from the same model and options.
 /// <list type="bullet">
 /// <item>R036: the auto-selected sweep honoured none of FlatStart / EnforceQLimits / Cancellation / ZIP, dropped

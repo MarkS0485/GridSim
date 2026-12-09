@@ -3,7 +3,7 @@ using GridSim.Core.IO.Telemetry;
 namespace GridSim.Core.Interpose.Protocols;
 
 /// <summary>
-/// N230 (October 2026, main's ruling R1 on question 3): the IEC 60870-5-104 CONTROLLING STATION link behaviour of the
+/// N230 (October 2026, the decision R1 on question 3): the IEC 60870-5-104 CONTROLLING STATION link behaviour of the
 /// interposer. <c>interpose</c> listens and the outstation (the RTU) connects to it, but in IEC 104 terms the
 /// interposer is the controlling station, so it must drive the session: an outstation does not send monitor data until
 /// the controlling station has started data transfer, and it stops sending when its window of unacknowledged I-frames

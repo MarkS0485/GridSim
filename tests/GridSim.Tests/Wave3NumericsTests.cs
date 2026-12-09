@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Regression tests for the numerics/distribution defects from the adversarial review (Wave 3).
+/// Regression tests for the numerics/distribution defects from the review (Wave 3).
 /// </summary>
 public class Wave3NumericsTests
 {

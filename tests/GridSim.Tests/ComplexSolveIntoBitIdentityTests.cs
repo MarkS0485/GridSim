@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N060 / R115 (October 2026 review, S5): the complex sparse factorisation gained a <c>SolveInto</c> that writes the
+/// N060 / R115 (October 2026, S5): the complex sparse factorisation gained a <c>SolveInto</c> that writes the
 /// solution into a caller array and reuses its own real 2n-vectors, so the sparse RMS network's per-solve solution
 /// vector (and the factorisation's three internal vectors) are no longer allocated. These tests prove the values are
 /// bit-identical to <c>Solve</c> (repeated right-hand sides, dirty output buffers, the default interface method, the
@@ -110,7 +110,7 @@ public class ComplexSolveIntoBitIdentityTests
     public void Fault_network_SolveInto_matches_Solve_on_the_dense_and_sparse_paths(bool sparse)
     {
         const int n = 80;
-        // Moved 2026-10 (N233, Mark's determinism rule 2026-10-04): the sparse engine is now the default at every size and
+        // Moved 2026-10 (N233, the determinism rule): the sparse engine is now the default at every size and
         // the dense LU is a test oracle under DenseReferenceScope (it was forceSparse: sparse). Same two systems, same checks.
         FaultNetworkSystem sys;
         if (sparse) sys = FaultNetworkSystem.FromTriplets(n, Triplets(n, 7));

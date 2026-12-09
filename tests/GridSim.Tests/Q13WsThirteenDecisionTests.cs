@@ -14,7 +14,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Q13 (October 2026): the WS13 inconsistencies Mark asked to be decided on evidence. These tests pin the four
+/// Q13 (October 2026): the WS13 inconsistencies to be decided on evidence. These tests pin the four
 /// behaviour changes the decisions made (all fail-loud or reporting changes; no solver number moves):
 /// <list type="bullet">
 /// <item>R179: a JSON bus without baseKv is refused by name (it used to become 400 kV silently).</item>
@@ -195,7 +195,7 @@ public sealed class Q13WsThirteenDecisionTests
         int victim = ms.FindIndex(m => m.Kind == MeasurementKind.PInjMw);
         ms[victim] = ms[victim] with { Value = ms[victim].Value + 30 * ms[victim].Sigma };
         // Moved 2026-10 (END-PASS CF6 row 1, end pass; N356, EstimationMethod.Lav is now the exact LP form and the old IRLS
-        // form is EstimationMethod.LavIrls, the same code bit for bit, Ruling R1 and Mark's go on the end-pass moves
+        // form is EstimationMethod.LavIrls, the same code bit for bit and on the end-pass moves
         // 2026-10-11): this test pins the IRLS cap behaviour, which still exists on LavIrls, so it is pointed there and its
         // old expectations are kept exactly (Lav itself has no IRLS loop: observed IrlsCapReached false, 1.95.273-275 runs).
         // Before -> after: Method = EstimationMethod.Lav -> EstimationMethod.LavIrls; Converged and IrlsCapReached true

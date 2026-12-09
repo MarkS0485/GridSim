@@ -32,8 +32,8 @@ A change that only reorganises orchestration leaves every number unchanged to th
 | FMA | `fastFma: false` at every numerical caller | `D1CrossTierTests.Dense_WLS_gain_is_bit_identical_at_every_tier_and_has_no_fused_multiply_add`, `DeterministicMathGuardTests` |
 | Operating system and C library | `DetMath`, a port of FDLIBM 5.3 | the CI matrix on Linux, Windows and macOS |
 | Dense vs sparse Newton-Raphson | the shared `NewtonShell` step and insertion-order sums | `DenseSparseParityTests` |
-| Culture | the CLI pins the invariant culture; formatting sites pass it explicitly | `BugHunt1101WebTests.B193_*` |
-| Toolchain | exact SDK pin, NuGet lock files, recorded commit and SBOM hash | `BugHunt1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward` |
+| Culture | the CLI pins the invariant culture; formatting sites pass it explicitly | `Regression1101WebTests.B193_*` |
+| Toolchain | exact SDK pin, NuGet lock files, recorded commit and SBOM hash | `Regression1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward` |
 
 ## Mechanism, axis by axis
 
@@ -85,7 +85,7 @@ hwintrinsic-off against the same recorded pins. No leg is advisory
 
 `Program.cs` sets `DefaultThreadCurrentCulture` and `CurrentCulture` to `InvariantCulture` before any verb runs, so a
 comma-decimal machine cannot change how a flag is parsed or a number written. Result CSV is invariant-culture
-([ch. 19](<../manual/0019 CLI reference.md>), "Result files"). The `BugHunt1101WebTests.B193_*` tests run the web
+([ch. 19](<../manual/0019 CLI reference.md>), "Result files"). The `Regression1101WebTests.B193_*` tests run the web
 host's formatting sites under `de-DE`.
 
 ### Toolchain and provenance
@@ -120,8 +120,8 @@ between the recorded version and the current build and its claim covers the fiel
 | No FMA, horizontal reduction or platform transcendental in numerical code | `DeterministicMathGuardTests` | ch. 38 |
 | Insertion-order sums in long rows | `Doc6CsrStableOrderTests` | ch. 4, ch. 8 |
 | GPU gives-up falls back to the exact CPU LU | `GpuFallbackTests.A_backend_that_always_gives_up_falls_back_to_the_exact_cpu_lu_bit_for_bit` | ch. 4, ch. 8 |
-| SDK pinned exactly, restore locked | `BugHunt1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward` | ch. 35 |
-| Formatting independent of machine culture | `BugHunt1101WebTests.B193_*` | this chapter |
+| SDK pinned exactly, restore locked | `Regression1101WebTests.B161_global_json_pins_one_exact_sdk_with_no_roll_forward` | ch. 35 |
+| Formatting independent of machine culture | `Regression1101WebTests.B193_*` | this chapter |
 | Breaking-change map is consistent and its claims hold | `BreakingChangeMapTests`, `BreakingChangeClaimTests`, `BreakingChangeCensusTests` | ch. 42 |
 
 ## Exceptions

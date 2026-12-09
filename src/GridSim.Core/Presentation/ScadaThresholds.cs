@@ -29,7 +29,7 @@ public static class ScadaThresholds
     public const double CorridorWatchPct = 70.0;
 
     // ---- system frequency alarm band (Hz): the NORMAL +/-0.1 Hz band, tighter than the +/-0.2 Hz operational band ----
-    // R139 / R149 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): these were described as "the system
+    // R139 / R149 (B4, October 2026): these were described as "the system
     // frequency operational band" while FrequencyLimits defines the operational band as 49.8-50.2 Hz, so one frequency
     // was "within operational limits" in the assessments and alarming on the consoles. The alarm band is deliberately
     // tighter: it is the NORMAL band (FrequencyLimits.NormalBandLowHz / HighHz, the frequency-quality band NESO measures,
@@ -43,7 +43,7 @@ public static class ScadaThresholds
     /// (50.1 Hz). Historical name.</summary>
     public const double FreqOperationalHighHz = GridSim.Core.Dynamics.FrequencyLimits.NormalBandHighHz;
 
-    // N273 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): the two consoles alarm on the
+    // N273 (October 2026, stream B2): the two consoles alarm on the
     // band about the frame's OWN nominal (the model's FrequencyHz), the GB +/-0.1 Hz moved with the nominal
     // (FrequencyBands.GbEdgeAbout: the constants themselves at 50 Hz). Before, a 60 Hz case alarmed on every frame.
 
@@ -65,8 +65,8 @@ public static class ScadaThresholds
         GridSim.Core.Dynamics.FrequencyBands.Label(FreqAlarmLowHz(nominalHz)) + "-" + GridSim.Core.Dynamics.FrequencyBands.Label(FreqAlarmHighHz(nominalHz));
 
     // ---- event-log priorities (D-DOC-147, October 2026) ----
-    // One rule for both consoles. The web raised a frequency excursion as P1 and the desktop as P2. Ruling (best
-    // judgement, Mark delegated EE calls 2026-10-04): P2. The alarm band is the tight 49.9-50.1 Hz NORMAL band, well
+    // One rule for both consoles. The web raised a frequency excursion as P1 and the desktop as P2. Decision (best
+    // judgement): P2. The alarm band is the tight 49.9-50.1 Hz NORMAL band, well
     // inside the +/-0.2 Hz operational limit (StatusLampRules.FrequencyEventBandHz, the FREQUENCY EVENT lamp) and the
     // +/-0.5 Hz statutory limit; GB frequency leaves 49.9-50.1 Hz many times a day in normal operation, so treating it
     // as top priority beside a bus outside its voltage band would bury the real P1s. It is the same priority as a

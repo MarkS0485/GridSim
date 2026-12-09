@@ -920,7 +920,7 @@ public sealed class GridModel
 
     /// <summary>Total system inertia,  HMBase, in GVAs  -  the headline number for frequency stability.</summary>
     /// <remarks>
-    /// N289 (October 2026 review, stream B3; Ruling R1: Mark delegated EE calls 2026-10-04): only ROTATING mass counts.
+    /// N289 (October 2026, stream B3): only ROTATING mass counts.
     /// A unit whose type the shared technology map classifies explicitly as converter plant (storage / battery / bess,
     /// wind, solar, tidal, interconnector, hvdc, converter: <see cref="Dynamics.Distributed.PoleMap.ForType"/> with a known
     /// type and a non-synchronous kind) contributes nothing, whatever H its data carries: such an H is a converter's
@@ -931,7 +931,7 @@ public sealed class GridModel
     /// treats them as 2-pole machines). No bundled case has a converter type with H &gt; 0 (data/gb-full and
     /// data/gb-synthetic checked by type at R239), so no shipped number moves; for every model without such a unit the
     /// sum runs over exactly the same terms in the same order, bit for bit.
-    /// <para>Bug hunt 2026-10-29, finding 75 (decided, documented): a unit with <c>MBase = 0</c> ("not given") has three
+    /// <para>Defect sweep 2026-10-29, finding 75 (decided, documented): a unit with <c>MBase = 0</c> ("not given") has three
     /// readings in the code. This sum, RotatingInertiaMwS, DomainAssignment, DomainCoupling and PropagationDelay take H x
     /// MBase raw, so it adds no inertia; MachineBase.EffectiveMva (the RMS and classical machine models, ShareLostPower)
     /// reads it as the system base; LiveSim falls back to |Pg|. No shipped case reaches it: the JSON loader sets MBase to

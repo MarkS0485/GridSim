@@ -196,7 +196,7 @@ public sealed class EmtEngine
                                           Tapped = sc.Tap != 1.0, S = capS });
                     break;
                 case BergeronLine ln:
-                    // DYN-18 (ruling 14): a line whose travel time is shorter than the step was stretched to one step (a 45 us
+                    // DYN-18 (decision 14): a line whose travel time is shorter than the step was stretched to one step (a 45 us
                     // line at a 100 us step became 2.2 times its electrical length, inductance and charging alike), then
                     // refused (2.1.161). It is now modelled as a pi branch of the same line, never stretched: the lossless
                     // line's own series L = Zc tau and its charging C = tau / Zc, half at each end (the series R is dropped in
@@ -651,7 +651,7 @@ public sealed class EmtEngine
 
     private readonly List<PiConvertedLine> _piConverted = new();
 
-    /// <summary>DYN-18 (ruling 14): the travelling-wave lines whose travel time is shorter than the step, each modelled as a
+    /// <summary>DYN-18 (decision 14): the travelling-wave lines whose travel time is shorter than the step, each modelled as a
     /// pi branch of the same line (series L = Zc tau, charging C = tau / Zc split between the ends), in element order. Empty
     /// when every line is at least one step long.</summary>
     public IReadOnlyList<PiConvertedLine> PiConvertedLines => _piConverted;

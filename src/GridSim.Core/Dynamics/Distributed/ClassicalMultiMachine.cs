@@ -252,7 +252,7 @@ public static class ClassicalMultiMachine
         // machine i the reduction pe = eq_i * SUM_j!=i (G_ij*eq_j*cos(d_ij) + B_ij*eq_j*sin(d_ij)) becomes
         // a batch SinCos over the angle-difference row, then two vectorised dot products over the
         // contiguous G/B rows (self term excluded by zeroing ecos_i/esin_i, added back explicitly).
-        // D1 (October 2026, Mark's determinism rule 2026-10-04; fixes R113): the batch SinCos is the deterministic
+        // D1 (October 2026, the determinism rule; fixes R113): the batch SinCos is the deterministic
         // fdlibm sin/cos per element (it was a ~1e-13 Cephes polynomial on a width-dependent prefix and the OS libm on
         // the rest), and Dot sums in one fixed order with no fused multiply-add (it summed in a lane-count-dependent
         // order with FMA where present), so the trajectory is the same bits on every CPU tier and operating system.

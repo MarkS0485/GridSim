@@ -161,7 +161,7 @@ public class WeccRegfmTests
         // frequency event: the converter's power change in the first step after it, the centre-of-inertia RoCoF over the first
         // 100 ms and 500 ms, and the nadir over 10 s; machines have no governors here, so the frequency falls to the level the
         // converters' own droop and the loads' voltage dependence leave); (2) a 100 ms bolted fault at bus 9 (the machines'
-        // angle swing). No published reference: these are GridSim's numbers for Mark's inertia question.
+        // angle swing). No published reference: these are GridSim's numbers for the maintainer's inertia question.
         var sb = new StringBuilder();
         foreach (string kind in new[] { "GFL", "GFM", "VSM" })
         {

@@ -97,7 +97,7 @@ public sealed partial class B5ConverterModelsTests
     {
         JsonElement p = KindFileSet.Load("gridFollowingInverter").GetProperty("params").GetProperty("pllBandwidthHz");
         var entries = p.GetProperty("codeDefaults").EnumerateArray().ToList();
-        // Moved 2026-10 (D1, final batch; B5 R138 / D2, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): the kind
+        // Moved 2026-10 (D1, final batch; B5 R138 / D2): the kind
         // file format allows one codeDefaults entry per reference ("one entry per consumer, never repeated"), and three of
         // the four entries named the same ConverterDefaults.PllBandwidthHz, which broke the structure test. They are one
         // entry now that names every consumer of the shared constant, plus the EMT constructor parameter. The rule this
@@ -109,7 +109,7 @@ public sealed partial class B5ConverterModelsTests
             Assert.Null(CodeDefaultRefResolver.Mismatch(c.GetProperty("ref").GetString()!, c.GetProperty("value")));
         }
         JsonElement d = KindFileSet.Load("gridFollowingInverter").GetProperty("params").GetProperty("pllDampingRatio");
-        // Moved 2026-10 (D1, final batch; B5 R138 / D2, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): as above,
+        // Moved 2026-10 (D1, final batch; B5 R138 / D2): as above,
         // the two ConverterDefaults.PllDampingRatio entries are one shared entry. Before -> after: 4 -> 3 entries.
         Assert.Equal(3, d.GetProperty("codeDefaults").GetArrayLength());   // shared PLL default, delay stand-in, CLI
     }

@@ -20,7 +20,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, core batch 9 (2026-12-05): GridSim.Core Qsts, Compliance, Simulation, Diagnostics and Scheduling. Each
+/// defect sweep, core batch 9 (2026-12-05): GridSim.Core Qsts, Compliance, Simulation, Diagnostics and Scheduling. Each
 /// test names its tracker id. Every valid input runs exactly as before; these are malformed inputs that used to be
 /// accepted (undefined enum values, non-finite samples, out-of-range settings), views a caller could cast back to their
 /// backing collections, and finite inputs whose intermediate sums overflowed.

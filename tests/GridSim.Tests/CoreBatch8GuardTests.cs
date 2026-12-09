@@ -18,7 +18,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, core batch 8 (2026-12-05): GridSim.Core Assets, Estimation, Harmonics and Synchrophasor. Each test names
+/// defect sweep, core batch 8 (2026-12-05): GridSim.Core Assets, Estimation, Harmonics and Synchrophasor. Each test names
 /// its tracker id. Every valid input runs exactly as before; these are malformed inputs that used to be accepted, views a
 /// caller could cast back to their backing collections, and finite inputs whose intermediate sums overflowed.
 /// </summary>

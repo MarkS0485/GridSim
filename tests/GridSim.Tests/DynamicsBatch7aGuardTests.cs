@@ -11,7 +11,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, dynamics batch 7a (2026-12-05): the guards of GridSim.Core.Dynamics.Models (machines, exciters, governors,
+/// defect sweep, dynamics batch 7a (2026-12-05): the guards of GridSim.Core.Dynamics.Models (machines, exciters, governors,
 /// control blocks, the RMS network and studies, IEC 61400 data) and the grid-code converter-trace choice. Each test names its
 /// tracker id. Every valid input runs exactly as before; these are malformed inputs that used to be accepted, or results a
 /// caller could change by casting them back to their arrays.

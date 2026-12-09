@@ -37,7 +37,7 @@ public class CliS10ContractTests
     {
         string src = Program();
         Assert.Contains("\"--bus-vlimits\",", src, StringComparison.Ordinal);
-        // Moved 2026-10 (D-DOC-118, docs-session finding, Ruling R1: Mark delegated 2026-10-04): nminus1-sweep now takes the
+        // Moved 2026-10 (D-DOC-118, docs-session finding:): nminus1-sweep now takes the
         // voltage-limit flags too (it judged the band only, so it disagreed with nminus1 on per-bus cases). Before: "error:
         // --bus-vlimits applies to nminus1, nminus2 and n-1-1 only". After: the message names nminus1-sweep as well; the
         // flag is still refused on every other verb.

@@ -1,13 +1,13 @@
 namespace GridSim.Core.Simulation;
 
-// F stream (R095 rest, Ruling R1): internal, no user until the hybrid SCADA + PMU estimator below exists; kept, tested.
+// F stream (R095 rest): internal, no user until the hybrid SCADA + PMU estimator below exists; kept, tested.
 /// <summary>One scheduled estimator update at an instant, tagged SCADA (the slow robust WLS) or PMU (the fast
 /// linear estimator).</summary>
 /// <param name="Time">The update instant.</param>
 /// <param name="IsScada">True for a SCADA-rate robust-WLS update; false for a PMU-rate linear update.</param>
 internal sealed record ScheduledUpdate(DateTime Time, bool IsScada);
 
-// F stream (R095 rest, October 2026; Ruling R1): INTERNAL. A schedule with no estimator to drive has no user, so it is not
+// F stream (R095 rest, October 2026): INTERNAL. A schedule with no estimator to drive has no user, so it is not
 // public Core API; it is kept (with its tests, through InternalsVisibleTo) for the hybrid estimator described below.
 /// <summary>
 /// EXPERIMENTAL (R095). The hybrid multi-rate scheduler for a SCADA + PMU state estimator. SCADA telemetry

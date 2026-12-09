@@ -5,7 +5,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GitHub issue #5 (regression test for bug hunt 2026-10-29 finding 58, fixed then but not pinned): a query whose timeout
+/// GitHub issue #5 (regression test for defect sweep 2026-10-29 finding 58, fixed then but not pinned): a query whose timeout
 /// fires while its request is still being sent must fail with the documented <see cref="TimeoutException"/>, not a bare
 /// <see cref="OperationCanceledException"/>, because the caller cancelled nothing.
 /// <para>Socket back-pressure is not reproducible on demand, so the test blocks the send the same way at the step the

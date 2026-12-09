@@ -112,7 +112,7 @@ public sealed class CliS4FollowUpsProcessTests
     {
         CliProcess.Result r = CliProcess.RunBuilt("pf", "case9", "--prices");
         Assert.Equal(2, r.ExitCode);
-        // Moved 2026-10 (D-DOC-049, docs-session finding, Ruling R1: Mark delegated 2026-10-04; main ruled that the --prices
+        // Moved 2026-10 (D-DOC-049, docs-session finding:; main ruled that the --prices
         // gate no longer blocks chain's price policies): chain with --bess now takes --prices. Before: "error: --prices
         // applies to dcopf and acopf only". After: "error: --prices applies to dcopf, acopf and chain (with --bess) only";
         // pf still exits 2.

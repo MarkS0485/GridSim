@@ -291,8 +291,8 @@ public sealed class PostRc3BatchCRefusalTests
         Assert.Contains(c, p => p.Contains("iq1", StringComparison.Ordinal));
     }
 
-    // Re-pinned (ruling 15, DYN-02): DP-04 refused Se(1.0) = 0 with Se(1.2) > 0 so the 1.2 point was not dropped silently.
-    // Mark's ruling reads it as the curve that starts at 1.0 pu: A = 1, B = 1.2 Se(1.2) / 0.04, so Se(1.2) is the given 0.30
+    // Re-pinned (decision 15, DYN-02): DP-04 refused Se(1.0) = 0 with Se(1.2) > 0 so the 1.2 point was not dropped silently.
+    // the decision reads it as the curve that starts at 1.0 pu: A = 1, B = 1.2 Se(1.2) / 0.04, so Se(1.2) is the given 0.30
     // (Se(x) = B (x - A)^2 / x) and Se is 0 at and below 1.0. The 1.2 point is kept, which was DP-04's concern.
     [Fact]
     public void A_saturation_curve_with_zero_s10_and_positive_s12_starts_at_1_pu()

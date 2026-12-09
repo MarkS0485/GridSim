@@ -8,7 +8,7 @@ namespace GridSim.Core.Licensing;
 /// count toward a tier's bus limit. The CLI (<c>Gated</c>), the WPF shell and the Web case catalogue all ask this
 /// class, so the three front-ends cannot disagree about the same shipped case.
 ///
-/// R002 (October 2026 review): the CLI kept its own list, which lacked <c>data/gb-full</c>, so on the free tier
+/// R002 (October 2026): the CLI kept its own list, which lacked <c>data/gb-full</c>, so on the free tier
 /// every CLI verb refused the shipped 3,539-bus GB case with exit 2 while the Web and WPF apps loaded it.
 ///
 /// What is bundled: the committed MATPOWER test library (IEEE / CIGRE / PEGASE cases under <c>data/matpower</c>),

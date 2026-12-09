@@ -23,8 +23,7 @@ namespace GridSim.Core.Dynamics.Impedance;
 /// (droop <c>D_p</c> from <c>dampingMwPerHz</c>, time constant from the power-loop bandwidth and the labelled
 /// synthetic inertia). The admittance is the 2x2 inverse of the total.</para>
 ///
-/// <para><b>Per-unit power loop (R140, October 2026 review; stream B5; Ruling R1: Mark delegated EE calls
-/// 2026-10-04).</b> Every quantity of the loop is now on the converter's own rating S (MVA), the base the impedance
+/// <para><b>Per-unit power loop (R140, October 2026; stream B5).</b> Every quantity of the loop is now on the converter's own rating S (MVA), the base the impedance
 /// itself is on. The grid-forming law is a P-f droop with a virtual inertia, which in per unit on S reads
 /// <c>2 H_v d(dw)/dt = -dp - k_d dw</c> with the per-unit droop gain <c>k_d = D f0 / S</c> (D the damping in MW/Hz) and
 /// the virtual inertia constant <c>H_v = J f0 / (2 S)</c> (J the labelled synthetic inertia in MW.s/Hz; the same

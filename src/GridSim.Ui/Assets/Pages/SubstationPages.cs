@@ -111,7 +111,7 @@ public class SubstationFleetModel<TChip, TRow> : AssetPageModel, IKvFilteredFlee
 
         // solved voltage by bus id, and the chip set, are derived once per frame (the chip row is rebuilt only when the
         // model's voltage levels change: ASSETS fix S4, see EnsureFilters)
-        // ASSETS fix S3 (2026-10-20, Mark approved fixing the quirks as their own slices): the voltage table is the one
+        // ASSETS fix S3 (2026-10-20): the voltage table is the one
         // shared per-frame lookup every ASSETS page uses (FrameLookup.ByBusId), FIRST-WINS for a repeated bus id. Before
         // this fix this page alone built it LAST-WINS (vmById[r.BusIds[i]] = r.Vm[i], so a later entry with the same id
         // overwrote an earlier one), and its Vm column, Vm colour and OUT OF BAND count then read a different bus's
@@ -194,7 +194,7 @@ public class SubstationFleetModel<TChip, TRow> : AssetPageModel, IKvFilteredFlee
         Showing = ordered.Count > shown ? $"showing {shown:N0} of {ordered.Count:N0}" : $"{shown:N0} substations";
     }
 
-    // ASSETS fix S4 (2026-10-20, Mark approved fixing the quirks as their own slices): the chip row is rebuilt whenever
+    // ASSETS fix S4 (2026-10-20): the chip row is rebuilt whenever
     // the set of voltage levels changes (a model swap), exactly as the circuit page rebuilds its band chips. Before this
     // fix the chips were built ONCE (any chip present returned at once), so after a model swap they still offered the
     // OLD model's levels and a pick of one of them filtered the new model's register by a level it may not have.

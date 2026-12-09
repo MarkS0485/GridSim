@@ -99,7 +99,7 @@ public sealed class PageClippingTests
         return natural;
     }
 
-    // Test changed 2026-10-24 (THE MACHINE rebalance, T4; under Mark's delegation, recorded in the commit and the
+    // Test changed 2026-10-24 (THE MACHINE rebalance, T4, recorded in the commit and the
     // CHANGELOG). The 2.0.107 version pinned the squeezed layout: it REQUIRED the spinning grid to be squeezed at both
     // sizes ("otherwise this would test nothing") and only checked that squeezed parts clip, and the headline was whole
     // only at the default size. The page now scrolls, so this pins the stronger result: at both sizes NOTHING in the

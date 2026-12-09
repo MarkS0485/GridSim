@@ -19,7 +19,7 @@ public class LiveSimTests
     {
         var sim = new LiveSim(IeeeCases.Case9());
         SimFrame f = sim.Step(1);
-        // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 / N017, the WSCC 9-bus case is a
+        // Moved 2026-10 (B2 N273; source: D2 / N017, the WSCC 9-bus case is a
         // 60 Hz system (Anderson and Fouad, ch. 2), and N273, the live loop runs at the model's nominal with the GB bands
         // about it): the live loop used to run case9 at the GB 50 Hz, so this pinned 50 Hz values. Before: InRange(49.7, 50.3);
         // after: the same +/-0.3 Hz about the case's nominal, InRange(59.7, 60.3).
@@ -50,7 +50,7 @@ public class LiveSimTests
         for (int t = 1; t <= 200; t++)
         {
             SimFrame f = sim.Step(t);
-            // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 / N017, the WSCC 9-bus case is a
+            // Moved 2026-10 (B2 N273; source: D2 / N017, the WSCC 9-bus case is a
             // 60 Hz system (Anderson and Fouad, ch. 2), and N273, the live loop runs at the model's nominal with the GB bands
             // about it): the live loop used to run case9 at the GB 50 Hz, so this pinned 50 Hz values. Before:
             // InRange(49.7, 50.3); after: the same +/-0.3 Hz about the case's nominal, InRange(59.7, 60.3).
@@ -65,7 +65,7 @@ public class LiveSimTests
         for (int t = 1; t <= 5; t++) sim.Step(t, stepMinutes: 1.0 / 60.0);   // settle at 1 s steps
 
         sim.TripInfeed(60);   // lose 60 MW of infeed
-        // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 / N017, the WSCC 9-bus case is a
+        // Moved 2026-10 (B2 N273; source: D2 / N017, the WSCC 9-bus case is a
         // 60 Hz system (Anderson and Fouad, ch. 2), and N273, the live loop runs at the model's nominal with the GB bands
         // about it): the live loop used to run case9 at the GB 50 Hz, so this pinned 50 Hz values. Before: nadir started at 50.0 and
         // had to fall below 49.95, and the recovered frequency had to sit in 49.9..50.1; after: the same offsets about the

@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// GPT bug hunt, storage and distribution batch (2026-12-05): the guards and defensive copies of GridSim.Core.Storage and
+/// defect sweep, storage and distribution batch (2026-12-05): the guards and defensive copies of GridSim.Core.Storage and
 /// GridSim.Core.Distribution. Each test names its tracker id. Every valid input is computed exactly as before; these cases
 /// are malformed inputs that used to be accepted (or caller lists that could be changed after validation).
 /// </summary>

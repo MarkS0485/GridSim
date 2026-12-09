@@ -128,7 +128,7 @@ public static class TelemetryGuard
         "OTEL_DOTNET_AUTO_",
     ];
 
-    /// <summary>R3-09 (ruling 18): refused when set to a non-empty value.</summary>
+    /// <summary>R3-09 (decision 18): refused when set to a non-empty value.</summary>
     public const string DiagnosticPortsVariable = "DOTNET_DiagnosticPorts";
 
     /// <summary>R7-01: the same setting under the runtime's legacy prefix, refused the same way. The runtime reads
@@ -155,7 +155,7 @@ public static class TelemetryGuard
 
     /// <summary>
     /// Profiler selection variables: any variable whose name starts with one of these is refused while a profiler switch
-    /// (<see cref="ProfilerSwitches"/>) is on (SEC-08, Mark's ruling; matched ignoring case). They cover <c>CORECLR_PROFILER</c>, <c>CORECLR_PROFILER_PATH</c> and its
+    /// (<see cref="ProfilerSwitches"/>) is on (SEC-08, the decision; matched ignoring case). They cover <c>CORECLR_PROFILER</c>, <c>CORECLR_PROFILER_PATH</c> and its
     /// <c>_32</c>/<c>_64</c>/<c>_ARM32</c>/<c>_ARM64</c> forms, and the notification-profiler list. A profiler is how the
     /// Datadog, New Relic, Dynatrace, AppDynamics, Elastic and Application Insights agents instrument a .NET process.
     /// </summary>
@@ -190,7 +190,7 @@ public static class TelemetryGuard
     public static IReadOnlyList<string> ProfilerSwitches { get; } =
         ["CORECLR_ENABLE_NOTIFICATION_PROFILERS", "CORECLR_ENABLE_PROFILING", "DOTNET_ENABLE_NOTIFICATION_PROFILERS", "DOTNET_ENABLE_PROFILING"];
 
-    /// <summary>SEC-08 (Mark's ruling) and R3-01: a profiler switch is OFF only when it is unset, empty, or reads as 0 the way
+    /// <summary>SEC-08 (the decision) and R3-01: a profiler switch is OFF only when it is unset, empty, or reads as 0 the way
     /// the runtime reads it (a CLRConfig DWORD: leading blanks, an optional sign, an optional 0x, then the leading hex digits,
     /// strtoul-style). Any other value counts as ON, the safe direction whatever the runtime's exact parse: 1, 2, 10, ff,
     /// 0x2, -1 and 1x are on; true reads as 0 (t is not a hex digit) and is off.</summary>
@@ -302,7 +302,7 @@ public static class TelemetryGuard
     {
         ArgumentNullException.ThrowIfNull(variables);
         List<KeyValuePair<string, string?>> ordered = variables.OrderBy(v => v.Key, StringComparer.Ordinal).ToList();
-        // SEC-08 (Mark's ruling): the variables that name a profiler are refused only while a profiler switch is on. A
+        // SEC-08 (the decision): the variables that name a profiler are refused only while a profiler switch is on. A
         // machine that has CORECLR_PROFILER / _PATH_64 set system-wide with profiling off (left by security agents, APM
         // installers, IDE tooling) loads no profiler, and used to be unable to start any GridSim command.
         bool profilingOn = ordered.Any(v => ProfilerSwitches.Any(s => v.Key.Equals(s, StringComparison.OrdinalIgnoreCase)) && ProfilerSwitchOn(v.Value));
@@ -325,7 +325,7 @@ public static class TelemetryGuard
                 return $"environment variable {name} is '{OneLine(value)}', not 1 or true";
             if (DeniedInjectionVariables.Any(d => name.Equals(d, StringComparison.OrdinalIgnoreCase)))
                 return $"environment variable {name} is set (it loads code into the process)";
-            // R3-09 (ruling 18): a diagnostic port named in DOTNET_DiagnosticPorts lets a profiler or tracer attach at
+            // R3-09 (decision 18): a diagnostic port named in DOTNET_DiagnosticPorts lets a profiler or tracer attach at
             // start-up; a non-empty value is refused. Runtime attach through the default port is a local, user-initiated
             // action, not telemetry, so System.Runtime.EnableDiagnostics is left as it is. R7-01: the runtime reads the
             // legacy COMPlus_DiagnosticPorts too, so it is refused the same way.

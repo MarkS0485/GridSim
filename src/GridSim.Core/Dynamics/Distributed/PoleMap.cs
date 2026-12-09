@@ -26,7 +26,7 @@ public enum DomainKind
 public static class PoleMap
 {
     /// <summary>A machine's synchronous speed: pole count, rpm, and whether it is a swing mass.</summary>
-    /// <param name="IsKnownType">R239 (October 2026 review, stream B1): true when the type string names a technology this
+    /// <param name="IsKnownType">R239 (October 2026, stream B1): true when the type string names a technology this
     /// map classifies explicitly (a turbo-alternator, an engine, hydro, storage or a named converter technology); false for
     /// a blank, unknown or catch-all type, which falls to the PLL default. Only an unknown type may be overridden to a
     /// synchronous machine by its inertia constant (<see cref="DomainAssignment.Assign"/>).</param>

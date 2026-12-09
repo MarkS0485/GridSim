@@ -58,7 +58,7 @@ public static class SolveImport
         {
             throw new InvalidDataException($"Solve-export JSON is not valid: {ex.Message}", ex);
         }
-        // Bug hunt 2026-10-29, finding 40: the tag is matched exactly, as every other reader in this folder matches its
+        // Defect sweep 2026-10-29, finding 40: the tag is matched exactly, as every other reader in this folder matches its
         // own. A prefix match read a future "/2" document (or any "gridsim-solve-export/..." text) with /1 semantics and
         // defaults; it is refused, naming the tag this reader knows.
         if (root.Schema is null || !string.Equals(root.Schema, "gridsim-solve-export/1", StringComparison.Ordinal))
@@ -130,7 +130,7 @@ public static class SolveImport
         // with a voltage magnitude and angle; a converged document must not carry non-finite values there.
         if (r.Buses is null)
             throw new InvalidDataException("Solve export result has no 'buses' list, so there is no state to read.");
-        // An empty list is read as before, converged or not (SolveImportTests GR180, Doc8 D067 and BugHunt1029 BH40 pin it);
+        // An empty list is read as before, converged or not (SolveImportTests GR180, Doc8 D067 and Regression1029 BH40 pin it);
         // any rows given must match the model.
         if (rb.Count > 0 && rb.Count != model.Buses.Count)
             throw new InvalidDataException($"Solve export result has {rb.Count.ToString(CultureInfo.InvariantCulture)} bus row(s) but its model has {model.Buses.Count.ToString(CultureInfo.InvariantCulture)} bus(es).");
@@ -146,7 +146,7 @@ public static class SolveImport
             foreach (ResBusDto row in rb)
                 if (!double.IsFinite(row.Vm!.Value) || !double.IsFinite(row.VaDeg!.Value))
                     throw new InvalidDataException($"Solve export is marked converged but result bus {row.Id.ToString(CultureInfo.InvariantCulture)} has a non-finite voltage.");
-            // GPT #595: the rest of a converged state must be finite too (the reader accepts the NaN / Infinity literals):
+            // #595: the rest of a converged state must be finite too (the reader accepts the NaN / Infinity literals):
             // the bus injections, the total losses and every line-flow row's flows, losses and loading.
             foreach (ResBusDto row in rb)
                 if (!double.IsFinite(row.PInjMw) || !double.IsFinite(row.QInjMvar))

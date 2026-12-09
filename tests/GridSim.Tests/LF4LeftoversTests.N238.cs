@@ -3,7 +3,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N238 (LF4, Ruling R1): <c>trip gb-synthetic</c> loaded the in-memory builder (no asset-classes, asset-bindings or
+/// N238 (LF4): <c>trip gb-synthetic</c> loaded the in-memory builder (no asset-classes, asset-bindings or
 /// protections), not the shipped <c>data/gb-synthetic</c> folder, so <c>trip gb-synthetic --asset-dynamics</c> was refused
 /// (exit 1, "needs a case with an asset bundle") and DOC-4's "trip gb-synthetic --asset-dynamics" checks never ran the
 /// bundle. trip now loads the shipped folder for the name, exactly as <c>trip --dir data/gb-synthetic</c>.

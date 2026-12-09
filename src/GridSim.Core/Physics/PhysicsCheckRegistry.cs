@@ -8,7 +8,7 @@ namespace GridSim.Core.Physics;
 ///
 /// The audit itself is <see cref="PhysicsLaws.Audit"/>, which emits the ten laws inline; this registry names
 /// the law set (<see cref="Names"/>, which the audit reads, so a law's label is written once) and the
-/// hard-gate subset. R092 (October 2026 review): the doc used to promise an <c>IPhysicsCheck</c> extraction
+/// hard-gate subset. R092 (October 2026): the doc used to promise an <c>IPhysicsCheck</c> extraction
 /// with an <c>All</c> enumeration that was never built, and <see cref="Names"/> was a hand copy that had drifted
 /// from the audit ("Ampere's law" vs "Ampere's law (passivity)", "Complex power S=VI*" vs "S = V I*").
 /// </summary>

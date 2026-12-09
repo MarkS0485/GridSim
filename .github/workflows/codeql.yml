@@ -3,7 +3,7 @@ name: CodeQL
 # F07: static security analysis of the C# code with GitHub CodeQL, run by hand (see Triggers below). Results appear
 # under the repository's Security tab ("Code scanning").
 # It builds the solution itself (build-mode manual) so the analysed code is exactly what the Release build compiles.
-# Triggers (2026-10-04, N176): the repository is private and Mark keeps the free Actions allowance (no upgrade), so
+# Triggers (2026-10-04, N176): the repository is private and the project keeps the free Actions allowance (no upgrade), so
 # this workflow no longer runs on every push or pull request. It runs only when started by hand
 # (Actions tab or `gh workflow run`). Day-to-day verification is the local three-mode batch run (PLAN.md).
 on:
@@ -16,7 +16,7 @@ concurrency:
 permissions:
   contents: read
 
-# Build telemetry off on every leg (Mark, 2026-10-20): Avalonia's opt-out switch. Directory.Build.targets also
+# Build telemetry off on every leg (2026-10-20): Avalonia's opt-out switch. Directory.Build.targets also
 # replaces Avalonia.BuildServices' AvaloniaStats target with an empty one; AvaloniaTelemetryOptOutTests pins both.
 env:
   AVALONIA_TELEMETRY_OPTOUT: '1'
@@ -39,7 +39,7 @@ jobs:
         with:
           languages: csharp
           build-mode: manual
-          # Security rules only (Mark, 2026-10-31). The security-and-quality suite added about 160 code-style rules
+          # Security rules only (2026-10-31). The security-and-quality suite added about 160 code-style rules
           # (Path.Combine, == on doubles, boolean simplification, catch-all ...) that the compiler and the Recommended
           # analysers do not apply; its first run filled the 5000-result upload limit with notes and no security result.
           queries: security-extended

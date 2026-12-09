@@ -29,11 +29,11 @@ public class Dist3phDeltaSecondaryTransformerTests
     // .{DD,YD} (V*_ref, Theta*_ref; read 2026-10-06; its Y-Y values equal the ones MultiPhaseJsonLoaderTests pins). LL marks a
     // line-to-line reading (ab, bc, ca) where the reference probes a delta; the Y-D node 2 is line to ground (V1 = Vag, the
     // IEEE table note).
-    // Moved 2026-10 (END-PASS VERIFY row 4, end pass; IEEE 4 Node Test Feeder solution tables, revised 2006-09-19, Ruling R1
-    // and Mark's go on the end-pass moves 2026-10-11): comment-only correction. Before -> after: "the Y-D node 2 is line to
+    // Moved 2026-10 (END-PASS VERIFY row 4, end pass; IEEE 4 Node Test Feeder solution tables, revised 2006-09-19
+    // and): comment-only correction. Before -> after: "the Y-D node 2 is line to
     // neutral" -> "line to ground (V1 = Vag, the IEEE table note)".
     // Moved 2026-10 (END-PASS VERIFY rows 1 and 3, end pass; IEEE 4 Node Test Feeder solution tables, revised 2006-09-19,
-    // decoded in review-progress/2026-10/verify-sources, N066 / N336, Ruling R1 and Mark's go on the end-pass moves
+    // decoded in review-progress/2026-10/verify-sources, N066 / N336 and on the end-pass moves
     // 2026-10-11): the D-D and Y-D values below are now checked against the IEEE tables themselves, not only LBL's copy.
     // - D-D step-up balanced node 4 phase b angle: -93.6 -> -93.5 (IEEE prints 23688 / -93.5; the -93.6 is an LBL copying
     //   error in its DD model, whose DY model has -93.5). GridSim 23687.6101 V at -93.53974 deg: residual -0.3899 V,
@@ -63,7 +63,7 @@ public class Dist3phDeltaSecondaryTransformerTests
     // the last printed digit (0.5 V, 0.05 degree). The 11 others are listed with the measured deviation (GridSim minus
     // published) and must stay within 0.01 V and 0.001 degree of it, so a change in the element shows.
     // Moved 2026-10 (END-PASS VERIFY rows 1 and 3, end pass; IEEE 4 Node Test Feeder solution tables, revised 2006-09-19,
-    // N066 / N336, Ruling R1 and Mark's go on the end-pass moves 2026-10-11). Before -> after:
+    // N066 / N336). Before -> after:
     // - row ("ieee4-dD-stepup-balanced.json", 4, 1, -0.390, 0.0603) removed: against the IEEE's -93.5 the value is inside
     //   the half digit (-0.3899 V, -0.03974 deg).
     // - the 8 Y-D rows pinned against the Gr Y-D column (SD-bal (2,a) -1.361 / 0.0022 and (2,b) 0.120 / -0.0503; SD-unb

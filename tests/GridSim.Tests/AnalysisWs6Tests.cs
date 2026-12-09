@@ -7,7 +7,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS6 analysis group: R136 (one voltage-band definition), R224 (zero boundary limit),
+/// October 2026, WS6 analysis group: R136 (one voltage-band definition), R224 (zero boundary limit),
 /// R227 (DC-OPF negative Pmin), R228 (restoration energises stored-open sequenced branches and regulates taps),
 /// R229 (watch-list voltage deviation from the regulated setpoint) and R230 (watch-list thermal loading on the
 /// heavier end).

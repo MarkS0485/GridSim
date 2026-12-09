@@ -29,7 +29,7 @@ public class V1ToV2ProjectionTests
 
     /// <summary>
     /// DATA FINDINGS: bundled v1 content that v2 deliberately refuses, by case, as "document:JSON pointer". They
-    /// are reported to Mark (NOTES-FOR-MAIN.md), never fixed by loosening the schema and never by editing v1 data
+    /// are reported to the maintainer (NOTES-FOR-MAIN.md), never fixed by loosening the schema and never by editing v1 data
     /// here. Each entry is exact: when the data is corrected, the entry goes in the same change (the test fails
     /// until it does, so a stale entry cannot linger).
     /// <list type="bullet">
@@ -40,8 +40,7 @@ public class V1ToV2ProjectionTests
     /// </summary>
     private static readonly Dictionary<string, string[]> KnownDataFindings = new(StringComparer.Ordinal)
     {
-        // intl/continental-europe generators/676 (a single-space name) was fixed in the data in 1.95.084 (Q26, Mark's
-        // best-judgement ruling: fix the data, v2 keeps refusing blank names); its entry left with the fix.
+        // intl/continental-europe generators/676 (a single-space name) was fixed in the data in 1.95.084 (Q26, best-judgement decision: fix the data, v2 keeps refusing blank names); its entry left with the fix.
     };
 
     /// <summary>The bundled v1 cases, as paths relative to data/: the three GB cases and every intl case folder.</summary>
@@ -147,7 +146,7 @@ public class V1ToV2ProjectionTests
             new BusDto { Id = 7, Name = "B7", BaseKv = 132, Type = "slack", Vm = 1.03, VaDeg = -2.5, Gs = 0.01, Bs = -0.02, X = 0.25, Y = 0.75,
                          Zip = new BusZipDto { Ap = 0.2, Bp = 0.3, Cp = 0.5, Aq = 0.1, Bq = 0.2, Cq = 0.7 },
                          VminPu = 0.95, VmaxPu = 1.05 },   // F17 (October 2026): BusDto gained per-bus limits; the guard needs them set
-            // Moved 2026-10 (N065, authorised by Mark's 2026-10-02 best-judgement ruling): JSON v2 Phase 2 requires bus baseKv in
+            // Moved 2026-10 (N065 2026-10-02 best-judgement decision): JSON v2 Phase 2 requires bus baseKv in
             // network.schema.json (as the v1 loader has since R179), so this bus, projected without one, no longer validated.
             // Before: new BusDto { Id = 8, Name = "B8", Type = "pv", Vm = -0.0 }. After: the same with BaseKv = 33.
             new BusDto { Id = 8, Name = "B8", BaseKv = 33, Type = "pv", Vm = -0.0 },   // -0.0 differs from the default 1.0 and must survive by its bits
@@ -262,7 +261,7 @@ public class V1ToV2ProjectionTests
     {
         // The absence rule, checked against the real v1 deserialiser rather than a fresh DTO: a minimal v1 file
         // (required keys only) and the minimal v2 network with the same members give equal DTOs.
-        // Moved 2026-10 (N065, authorised by Mark's 2026-10-02 best-judgement ruling): bus baseKv is required in v2 from Phase 2
+        // Moved 2026-10 (N065 2026-10-02 best-judgement decision): bus baseKv is required in v2 from Phase 2
         // (as in the v1 loader since R179), so the minimal bus carries it, in the v2 text and in the v1 text below alike.
         // Before: "buses": [ { "id": 1 } ] in both. After: [ { "id": 1, "baseKv": 132 } ] in both.
         const string v2Text = """
@@ -327,7 +326,7 @@ public class V1ToV2ProjectionTests
     [Theory]
     [InlineData("""{ "generators": [ { "name": "G", "bus": 1, "subtransientXdPu": 0.2 } ] }""")]
     [InlineData("""{ "generators": [ { "name": "G", "bus": 1, "negativeSeqXPu": 0.2 } ] }""")]
-    // Moved 2026-10 (F16, authorised by Mark's 2026-10-02 best-judgement ruling): an out-of-service v2 generator
+    // Moved 2026-10 (F16 2026-10-02 best-judgement decision): an out-of-service v2 generator
     // ("inService": false) was listed here as having no v1 spelling. F16 gave v1 generation.json an inService member
     // (the loader used to have no generator status at all, release gap F16), so it now maps back; see
     // An_out_of_service_generator_maps_back_to_v1 below. Before: this InlineData expected NotSupportedException.

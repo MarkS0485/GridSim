@@ -29,7 +29,7 @@ public class TransientCliTests
             Assert.True(f.Result.Converged, $"slice {t} did not converge");
             // Slice 1 is a cold start; from slice 2 the warm-start should converge in <=2 iterations.
             Assert.True(f.Result.Iterations <= (t == 1 ? 8 : 2), $"slice {t}: {f.Result.Iterations} iters");
-            // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 / N017, the WSCC 9-bus case is a
+            // Moved 2026-10 (B2 N273; source: D2 / N017, the WSCC 9-bus case is a
             // 60 Hz system (Anderson and Fouad, ch. 2), and N273, the live loop runs at the model's nominal with the GB bands
             // about it): the live loop used to run case9 at the GB 50 Hz, so this pinned 50 Hz values. Before:
             // InRange(49.5, 50.5); after: the same +/-0.5 Hz about the case's nominal, InRange(59.5, 60.5).
@@ -79,7 +79,7 @@ public class TransientCliTests
         var sim = new LiveSim(IeeeCases.Case9(), holdSteady: true);
         for (int t = 1; t <= 50; t++) sim.Step(t, MsStep);   // settle
         sim.TripInfeed(50);                                   // lose 50 MW of infeed
-        // Moved 2026-10 (B2 N273, Ruling R1: Mark delegated EE calls 2026-10-04; source: D2 / N017, the WSCC 9-bus case is a
+        // Moved 2026-10 (B2 N273; source: D2 / N017, the WSCC 9-bus case is a
         // 60 Hz system (Anderson and Fouad, ch. 2), and N273, the live loop runs at the model's nominal with the GB bands
         // about it): the live loop used to run case9 at the GB 50 Hz, so this pinned 50 Hz values. Before: the nadir started at
         // 50.0 and had to fall below 49.9 (with case9 at 60 Hz the old start would have pinned the nadir at 50.0 for good);

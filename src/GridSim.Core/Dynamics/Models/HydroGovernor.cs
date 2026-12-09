@@ -32,7 +32,7 @@ public sealed class HydroGovernor : IRmsGovernor
     /// <param name="transientDroopPu">Transient droop Rt (pu), &gt;= 0.</param>
     /// <param name="resetTimeSeconds">Transient-droop (dashpot) reset time Tr (s); must be &gt; 0.</param>
     /// <param name="gateTimeSeconds">Gate-servo time constant Tg (s), 0 or above; 0 makes the gate instantaneous. A negative
-    /// value is refused (bug hunt 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
+    /// value is refused (defect sweep 2026-10-29, finding 26: the doc used to promise that a negative value was instant too, but the lag has refused negatives since GR-557).</param>
     /// <param name="waterTimeSeconds">Water starting time Tw (s); must be &gt; 0.</param>
     /// <param name="gateMinPu">Gate lower limit (pu).</param>
     /// <param name="gateMaxPu">Gate upper limit (pu).</param>

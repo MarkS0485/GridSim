@@ -32,14 +32,14 @@ namespace GridSim.Core.Physics.Experimental;
 /// </summary>
 public static class ContinuumWaveModel
 {
-    // ---- Named literals (October 2026 review, R185, H hygiene stream). Values unchanged. ----
+    // ---- Named literals (October 2026, R185, H hygiene stream). Values unchanged. ----
 
     /// <summary>Floor (s) on a machine's inertia constant before it becomes the modal mass M = 2H / ws: it keeps the
     /// symmetrised operator finite for a machine with no inertia.</summary>
     public const double MinInertiaConstantS = 1e-9;
 
-    /// <summary>The frequency (Hz) below which a mode USED TO count as zero. N282 (October 2026, stream B1; ruled by main
-    /// under Ruling R1): mode selection no longer uses it. A COI eigenvalue that rounded above it was picked as the
+    /// <summary>The frequency (Hz) below which a mode USED TO count as zero. N282 (October 2026, stream B1; decided
+    /// under): mode selection no longer uses it. A COI eigenvalue that rounded above it was picked as the
     /// "dominant" mode, and a threshold cannot tell an island's rigid-body mode from a slow real one. The number of zero
     /// (rigid-body) modes is now counted exactly as the number of connected components of the synchronising graph
     /// (<see cref="WaveModes.RigidBodyModeCount"/>). Kept as a named value for callers and for the record.</summary>
@@ -94,8 +94,7 @@ public static class ContinuumWaveModel
     /// <paramref name="d"/> (MW/rad-per-s equivalent). Negative couplings (anti-synchronising artefacts at a marginal
     /// point) are clamped to zero to keep the Laplacian positive semi-definite.
     ///
-    /// <para><b>The symmetric part (R035, October 2026 review; stream B5; Ruling R1: Mark delegated EE calls
-    /// 2026-10-04).</b> The coupling of a real network is NOT symmetric: with transfer conductances (always present after
+    /// <para><b>The symmetric part (R035, October 2026; stream B5).</b> The coupling of a real network is NOT symmetric: with transfer conductances (always present after
     /// the Kron reduction with load admittances) k_ij = E_i E_j (B_ij cos d_ij - G_ij sin d_ij) and the G sin term flips
     /// sign between (i, j) and (j, i). The eigen-solver here is the cyclic Jacobi method for SYMMETRIC matrices
     /// (<see cref="SymmetricEigen"/>), which reads only the upper triangle; before R035 the asymmetric Laplacian was
@@ -160,7 +159,7 @@ public static class ContinuumWaveModel
         var freqs = new double[n];
         for (int i = 0; i < n; i++) freqs[i] = Math.Sqrt(Math.Max(0.0, lambda[i])) / (2.0 * Math.PI);
 
-        // N282 (October 2026, stream B1; ruled by main under Ruling R1: Mark delegated EE calls 2026-10-04): the number of
+        // N282 (October 2026, stream B1): the number of
         // zero (rigid-body) modes is the number of connected components of the synchronising graph, one per electrical
         // island of machines (the null space of a graph Laplacian has the dimension of its component count; this is how
         // PSS/E and PowerFactory modal analysis treat the rigid-body modes of an islanded system, and Kundur, Power System
@@ -278,7 +277,7 @@ public static class ContinuumWaveModel
     /// (Im Y_red cos d_ij0 - Re Y_red sin d_ij0) at the equilibrium are formed. Requires per-machine
     /// inertia data (fails loud through <see cref="ClassicalInit"/> for a case with no H).
     ///
-    /// <para>R035 (October 2026 review; stream B5; Ruling R1): the coefficients are asymmetric whenever the reduced
+    /// <para>R035 (October 2026; stream B5): the coefficients are asymmetric whenever the reduced
     /// admittance has a real part and the angles differ, so <see cref="Analyze"/> analyses their symmetric part (see
     /// there) and reports the part set aside. The coefficients are per unit on the case's MVA base (the base the
     /// inertia constants are on, so the eigenvalues are right as they are); the two REPORTED stiffness figures,

@@ -14,7 +14,7 @@ namespace GridSim.Tests.V2;
 /// <item>Every key of every bundled v1 <c>asset-classes.json</c> is known to the v2 kind its class maps to.</item>
 /// </list>
 ///
-/// <para><b>Two findings for Mark are pinned here, not hidden.</b> A failure in this file is a DATA FINDING, never
+/// <para><b>Two findings for the maintainer are pinned here, not hidden.</b> A failure in this file is a DATA FINDING, never
 /// a reason to loosen the test. Two things the plan asks for cannot both hold on today's code and data, and each
 /// is pinned EXACTLY (an entry appearing, disappearing or changing fails the test) so the question stays visible:</para>
 /// <list type="number">
@@ -136,7 +136,7 @@ public sealed class V2KindSpecCoverageTests
     public void AssetParams_still_has_the_58_constants_this_coverage_was_built_on()
     {
         // A new constant must be placed in a kind (or registered) deliberately; this count makes that visible.
-        // Moved 2026-10 (A7, final batch; B4 N297, Ruling R1 and Mark's go on the final-batch moves 2026-10-10): B4 added
+        // Moved 2026-10 (A7, final batch; B4 N297): B4 added
         // the constant settingsNominalHz, placed on the protection kind (every other coverage test passes, so it is placed
         // deliberately); this count is the trip-wire for exactly that. Before -> after: 58 -> 59. The test name keeps its
         // original wording so its history stays traceable.
@@ -197,7 +197,7 @@ public sealed class V2KindSpecCoverageTests
                 JsonElement p = kinds[kind].GetProperty("params").GetProperty(key);
                 Assert.Equal("number", p.GetProperty("type").GetString());
                 Assert.Equal(unit, p.GetProperty("unit").GetString());
-                Assert.DoesNotContain("NOT DECLARED (finding for Mark): the closed unit vocabulary has no unit for " + unit,
+                Assert.DoesNotContain("NOT DECLARED: the closed unit vocabulary has no unit for " + unit,
                     kinds[kind].GetProperty("description").GetString()!, StringComparison.Ordinal);
             }
         }

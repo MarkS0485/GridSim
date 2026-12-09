@@ -106,7 +106,7 @@ public sealed record HarmonicModelOptions
     public bool BalancedHarmonicSequences { get; init; } = false;
 
     /// <summary>
-    /// N149 (CF3, October 2026; Ruling R1): the internal impedance of an ACTIVE-FRONT-END converter, as reactance
+    /// N149 (CF3, October 2026): the internal impedance of an ACTIVE-FRONT-END converter, as reactance
     /// (pu on the unit's own rating, <see cref="Model.Generator.MBase"/>, at the fundamental). Null (the default) keeps every
     /// converter out of <c>Y(h)</c>, an ideal current source, exactly as before.
     ///

@@ -14,7 +14,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N348 + N149 rest + N134 rest (CF4, October 2026; Ruling R1):
+/// N348 + N149 rest + N134 rest (CF4, October 2026):
 ///   - the harmonic export records the active-front-end impedance the study stamped (N149) and
 ///     tools/crossval/crossval_harmonics.py stamps it back, so an --afe-reactance study can be cross-validated;
 ///   - the three-phase harmonic study stamps active-front-end converters as balanced three-wire shunts;

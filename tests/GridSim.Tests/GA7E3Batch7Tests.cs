@@ -125,7 +125,7 @@ public sealed class GA7E3Batch7Tests
             Assert.DoesNotContain("InternalsVisibleTo", File.ReadAllText(Path.Combine(Root(), shared)), StringComparison.Ordinal);
 
         // Core's internals are the case-editing engine, used by the case editor (console and, from 2.1.176, its desktop
-        // front end GridSim.SchemaEditor.Gui; owner's ruling 2026-11-30) and the platform-neutral UI layer (reviewed:
+        // front end GridSim.SchemaEditor.Gui; decision 2026-11-30) and the platform-neutral UI layer (reviewed:
         // they call CaseSession, CaseOps and SaveGate directly) and by the tests. Gpu, Web, the case editor and the UI
         // layer expose internals to the tests only. No other friend is allowed.
         string[] expected =

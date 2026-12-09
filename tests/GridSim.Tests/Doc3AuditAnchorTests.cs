@@ -303,7 +303,7 @@ public sealed class Doc3AuditAnchorTests : IDisposable
             foreach ((string k, string v) in s) b.UseSetting(k, v);
         });
 
-        // 2.1.074 RC-4-Fixes (agreed with Mark): a host with no resident estimator keeps its own access log, so it now starts and
+        // 2.1.074 RC-4-Fixes: a host with no resident estimator keeps its own access log, so it now starts and
         // writes nothing until a denial (AccessDenialAuditOwnLogTests); a log in a folder that does not exist is refused.
         using (WebApplicationFactory<Program> noRealtime = F(("Audit:LogPath", LogPath)))
         {

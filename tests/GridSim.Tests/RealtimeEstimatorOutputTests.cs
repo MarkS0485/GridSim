@@ -9,7 +9,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// R100 and R099 (October 2026 review): the resident real-time estimator's output had no consumer (nothing read
+/// R100 and R099 (October 2026): the resident real-time estimator's output had no consumer (nothing read
 /// LastSummary or subscribed to its frames, and the feed's skipped files were never surfaced), and the web carried
 /// unused gauge DTOs and stale summaries. The service now keeps its latest frame and exposes the feed's skipped files,
 /// read by GET /api/realtime.

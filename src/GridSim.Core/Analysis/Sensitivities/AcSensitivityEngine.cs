@@ -53,14 +53,14 @@ public sealed class AcSensitivityEngine
         _model = model;
         _n = model.BusCount;
         _base = model.BaseMva;
-        BusIds = Array.AsReadOnly(model.Buses.Select(b => b.Id).ToArray());   // GPT #1460: not castable back to the array
+        BusIds = Array.AsReadOnly(model.Buses.Select(b => b.Id).ToArray());   // #1460: not castable back to the array
         _index = new Dictionary<int, int>(_n);
         for (int i = 0; i < _n; i++) _index[model.Buses[i].Id] = i;
 
         var types = new BusType[_n];
         for (int i = 0; i < _n; i++)
             types[i] = solved.SolvedBusTypes is { } st ? st[i] : (model.Buses[i].Type == BusType.Pv && !model.Generators.Any(g => g.Bus == model.Buses[i].Id) ? BusType.Pq : model.Buses[i].Type);
-        Types = Array.AsReadOnly(types);   // GPT #1460: a read-only wrapper, not castable back to the array
+        Types = Array.AsReadOnly(types);   // #1460: a read-only wrapper, not castable back to the array
 
         _theta = new int[_n];
         _volt = new int[_n];

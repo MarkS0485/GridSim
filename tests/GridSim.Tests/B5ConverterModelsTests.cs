@@ -7,8 +7,7 @@ namespace GridSim.Tests;
 /// Stream B5 of the October 2026 inertia re-appraisal (review-progress/2026-10/inertia-reappraisal.md): converter models.
 /// Items: R138 (one PLL default for the three converter representations), R140 (grid-forming impedance in per-unit
 /// quantities), R035 with the R185 remainder (the wave model's synchronising matrix), N291 (the fleet engines run
-/// grid-forming instead of refusing it) and N309 (code defaults for the B3 kind keys). Ruling R1 (Mark delegated EE calls
-/// 2026-10-04) covers every behaviour change. One partial file per item (B5ConverterModelsTests.&lt;item&gt;.cs); where an
+/// grid-forming instead of refusing it) and N309 (code defaults for the B3 kind keys). () covers every behaviour change. One partial file per item (B5ConverterModelsTests.&lt;item&gt;.cs); where an
 /// item is a behaviour fix the region pins the new behaviour and proves that every input the fix does not reach is
 /// unchanged, bit for bit.
 /// </summary>

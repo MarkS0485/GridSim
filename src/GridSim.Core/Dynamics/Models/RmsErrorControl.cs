@@ -178,7 +178,7 @@ public static class RmsErrorControl
                 string? note = !anyOver ? null
                     : !refined ? $"the tolerance is not met: {CountOver(err, options.SafetyFactor)} segment(s) still exceed it at the smallest step ({Num(options.MinStepSeconds)} s)"
                     : $"the tolerance is not met after {passes} passes (the pass cap)";
-                // CBH-016 (bug hunt 2026-11-28): the first levels come from the largest step alone, so a segment can start
+                // CBH-016 (defect sweep 2026-11-28): the first levels come from the largest step alone, so a segment can start
                 // (and, never coarsened, stay) below the smallest step: limits with no power-of-two step between them for
                 // the segment, or a segment shorter than twice the smallest step (two close events). The returned run
                 // uses that step, so it is reported, never a silent success.
@@ -225,7 +225,7 @@ public static class RmsErrorControl
         }
         all.AddRange(events);
         all.Sort();
-        // CBH-017 (bug hunt 2026-11-28): every distinct event time keeps its own boundary. Two events closer than a
+        // CBH-017 (defect sweep 2026-11-28): every distinct event time keeps its own boundary. Two events closer than a
         // millionth of a segment used to be merged on the claim that the kernel lands both on the first one's sample, but
         // the kernel's landing window is a millionth of the STEP, far narrower, so the second event waited a whole step
         // (6.25 ms for events 50 ns apart). Grid points near an event are still dropped above; events are never merged.

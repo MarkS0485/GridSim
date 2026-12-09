@@ -30,8 +30,7 @@ public sealed record DynamicsConfig
 {
     /// <summary>
     /// The nominal frequency f0 (Hz) of the run: the start point, the reference every deviation is taken from, and the
-    /// f0 in RoCoF = f0 * deltaP / (2E). R196 remainder (D2 nominal frequency, October 2026; Ruling R1: Mark delegated EE
-    /// calls 2026-10-04): the default is the GB nominal (<see cref="FrequencyLimits.NominalHz"/>, the same 50.0 the
+    /// f0 in RoCoF = f0 * deltaP / (2E). R196 remainder (D2 nominal frequency, October 2026): the default is the GB nominal (<see cref="FrequencyLimits.NominalHz"/>, the same 50.0 the
     /// literal gave), because this centre-of-inertia model is calibrated for GB (5 % droop, the GB response services,
     /// the GB statutory bands it is scored against) and most callers have no model. A caller studying a specific
     /// <see cref="GridSim.Core.Model.GridModel"/> sets it to that model's <see cref="GridSim.Core.Model.GridModel.FrequencyHz"/>; the CLI's
@@ -163,7 +162,7 @@ public sealed record SystemResponseService(
 /// <param name="AtSeconds">When the step happens (s from the start of the run).</param>
 /// <param name="DeltaPMw">The step (MW; negative = a deficit, a loss of infeed).</param>
 /// <param name="AtBus">Where it happens: the id of the bus the lost (or added) power was injected at, or null when the
-/// study does not say. R060 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): only the
+/// study does not say. R060 (October 2026, stream B1): only the
 /// distributed inertia model reads it, to land the step on the speed domain(s) that actually feel it first (see
 /// <see cref="DistributedInertiaModel"/>); the centre-of-inertia engines have no location by construction and
 /// ignore it, so a located event gives them exactly the numbers an unlocated one does.</param>
@@ -182,7 +181,7 @@ public sealed record FrequencyEvent(double AtSeconds, double DeltaPMw, int? AtBu
 /// the point at t = k dt and then advances f by one step, so SettleHz is the frequency at Duration + dt, one step past
 /// <c>Points[^1]</c> (whose Hz is the frequency at Duration). Every engine of the swing family (the forming branch,
 /// AssetFrequencyDynamics, MultiDomainSwing and the per-domain <see cref="Distributed.DomainTrace"/>) uses the same
-/// convention, and pinned results depend on it, so it is kept and stated here (bug hunt 2026-10-29, finding 11). A caller
+/// convention, and pinned results depend on it, so it is kept and stated here (defect sweep 2026-10-29, finding 11). A caller
 /// that compares the settle value with the trace should read <c>Points[^1].Hz</c> for the frequency at Duration.</param>
 /// <param name="Points">The trajectory on the run's step.</param>
 public sealed record FrequencyResponse(
@@ -209,7 +208,7 @@ public sealed record FrequencyResponse(
 
     /// <summary>
     /// Highest frequency (Hz) on the trajectory: the over-frequency twin of <see cref="NadirHz"/>, over the same points
-    /// (R081, October 2026 review, stream B1). A loss of demand, of an exporting interconnector or any positive event
+    /// (R081, October 2026, stream B1). A loss of demand, of an exporting interconnector or any positive event
     /// drives the frequency UP; before R081 nothing measured that, so an over-frequency excursion was scored "within
     /// limits". Computed from <see cref="Points"/> on each read (a record field would change equality); with no points it
     /// is the nadir (the start), as the nadir is.

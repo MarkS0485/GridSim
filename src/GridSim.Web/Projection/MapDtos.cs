@@ -13,7 +13,7 @@ namespace GridSim.Web.Projection;
 // kvBand string, which TopologyDto does not carry). They are kept, not deleted, because the constitutional test
 // WebProjectionRegressionTests (BuildMap_* / BuildEdgeState_*) calls MapProjection and pins these record shapes.
 // Wiring them in would change the JS-interop payload the map script reads (and its tooltip text), which is a
-// visible change for Mark to decide, so it is left as a reviewed open question rather than done silently.
+// visible change for the maintainer to decide, so it is left as a reviewed open question rather than done silently.
 // MapOverlaysDto IS read by NetworkMap (FrameEnvelope.MapOverlays); since N063 SimSession fills it on a bridge
 // session from the bridge OverlaysBlock (MapProjection.BuildOverlays), and MapHudDto feeds the map's bridge HUD.
 

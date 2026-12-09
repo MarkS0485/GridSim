@@ -281,7 +281,7 @@ cannot both cloak against the WLS residual and match an independently measured P
 never silently rejects. This is a genuine C1/C2 contributing outcome, with both sub-classes now covered. Where several
 meters measure one quantity, the margin uses the tightest meter, for bus quantities and, since 2.1.010, for the flow
 on a single line too (parallel circuits keep the widest circuit's bound), so a loose second meter cannot widen the
-margin enough to hide a rating breach (`BugHunt1101WebTests`, `B189_*`).
+margin enough to hide a rating breach (`Regression1101WebTests`, `B189_*`).
 
 ### 5.4 The Dynamics -> Estimation review gate (defence against capability creep)
 
@@ -460,7 +460,7 @@ sub-horizon data, because the guard consults no role and has no bypass, and it c
 sub-horizon window is still rejected by the guard, and no role reaches sub-169h data. `CafB2RoleGateWebTests` tests
 the product path through the real web host: the band of each surface, an allowed band passes, each denied band on each
 surface is refused with no side effect, exactly one `AccessDenied` entry per denial (while the resident estimator's run
-holds the log and after it has closed it), a host with no audit log still refuses, and the default anonymous role. `BridgeEndpointSettingTests` pins the `ws://` opt-in setting. `BugHunt1101WebTests` pins the host list,
+holds the log and after it has closed it), a host with no audit log still refuses, and the default anonymous role. `BridgeEndpointSettingTests` pins the `ws://` opt-in setting. `Regression1101WebTests` pins the host list,
 the headers and the listener defaults (`B170_*`, `B179_*`, `B173_*`, `B174_*`).
 
 ### 7.3 Supply-chain assurance (CAF A3 Asset management, A4 Supply chain)
@@ -493,7 +493,7 @@ image and no SBOM for the desktop apps or the package (the SBOM coverage is clos
   graph. Since 2.1.008 `global.json` pins the SDK to 10.0.401 with no roll-forward, every workflow and the container
   image build use exactly that SDK, and restores on GitHub Actions and in the image build run in locked mode, so there
   a restore that would change a lock file fails; the SBOM job and the publishing jobs therefore resolve the same
-  committed lock files (`BugHunt1101WebTests`, `B161_*`). A restore on the owner's machine is not in locked mode.
+  committed lock files (`Regression1101WebTests`, `B161_*`). A restore on the owner's machine is not in locked mode.
 - `BuildProvenance` exposes version, commit, toolchain (the .NET SDK version stamped at build time), SBOM hash and
   deterministic build hash at runtime, so an emitted `EstimationResult` / `AuditLogEntry` correlates to the build that
   produced it. The build hash is an identity label over those metadata strings, not an integrity proof: it covers no
@@ -507,7 +507,7 @@ image and no SBOM for the desktop apps or the package (the SBOM coverage is clos
   measurement); `ComplianceAttestation` binds the manifest hash to the build identity. `IsCompliant` needs both a
   release build and every in-scope control recorded Achieved. Since 2.1.008 a release build needs an injected SBOM
   hash (`-p:GridSimSbomSha256`) of exactly 64 hexadecimal digits, a known commit and a source tree recorded clean at
-  build time (`BugHunt1101WebTests`, `B176_*`). That proves form and a clean tree, not that the workflow built the
+  build time (`Regression1101WebTests`, `B176_*`). That proves form and a clean tree, not that the workflow built the
   binary, so the flag implies a green CI matrix only when the workflow set it; the RC-1 binaries (2.1.000, before the
   check) got it from a local build. A build that is not a release build reports `NOT ATTESTED` and
   `gridsim compliance verify` exits 1; the report and the web `/compliance` endpoint show the source-tree state, say
@@ -676,11 +676,11 @@ Every assurance surface must be deterministic so that audit and incident evidenc
 
 - SBOM: built from the restore graph at release, so it cannot go stale relative to the release it describes (7.3);
   the `packages.lock.json` lock files record the graph itself, enforced by a locked-mode restore on GitHub Actions and
-  in the image build, with the SDK pinned by `global.json` (since 2.1.008; `BugHunt1101WebTests`, `B161_*`).
+  in the image build, with the SDK pinned by `global.json` (since 2.1.008; `Regression1101WebTests`, `B161_*`).
 - The release workflow injects the SBOM hash into every shipped build and stops unless each CLI binary reports exactly
   that hash as a release build (`WorkflowReleaseGateTests` pins the steps); a build given no SBOM hash, a malformed
   one, an unknown commit or a dirty or unrecorded tree never attests compliance (`SupplyChainManifestTests`,
-  `ComplianceAttestationTests`, `BugHunt1101WebTests` `B176_*`). For RC-1 the workflow did not run; the owner
+  `ComplianceAttestationTests`, `Regression1101WebTests` `B176_*`). For RC-1 the workflow did not run; the owner
   injected the hash in the local build and checked each CLI binary after signing (`RC1.md`). RC-3 and RC-4 ran it.
 - Zero-warning gate: all analysers/nullable/style warnings are errors; the assurance code must
   compile clean under the same `-warnaserror` the rest of GridSim uses.

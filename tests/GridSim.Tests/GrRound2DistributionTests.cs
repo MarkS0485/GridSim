@@ -8,7 +8,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// Round-two fixes on the three-phase feeder path (October 2026 review): GR-580 (a line code's series r and x must be
+/// Round-two fixes on the three-phase feeder path (October 2026): GR-580 (a line code's series r and x must be
 /// symmetric to rounding) and GR-108 (a branch written with its From end downstream reports its current toward its To
 /// bus, as documented, not the parent-to-child current).
 /// </summary>

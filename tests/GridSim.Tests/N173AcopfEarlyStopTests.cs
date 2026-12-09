@@ -141,12 +141,12 @@ public class N173AcopfEarlyStopTests
         AssertStoppedAtPass0(m, AcOptimalPowerFlow.Solve(m));
     }
 
-    // Moved 2026-10 (N109, Ruling R1, Mark delegated 2026-10-04): gb-synthetic's security LP was Infeasible only because of
+    // Moved 2026-10 (N109): gb-synthetic's security LP was Infeasible only because of
     // 53 rated lines no dispatch can relieve; the DC-OPF now leaves them out and names them, so its LP is Optimal and the
     // loss loop runs. Before: LP Infeasible, acopf stopped at pass 0 (DcDispatchInfeasible), CLI exit 3 with the pass-0
     // message. After: LP Optimal with 53 lines left out at pass 0 (86 at the final, loss-inflated pass), acopf converges
     // in 5 passes (losses 1425.828 MW, cost 686,468 GBP/h in the CLI), CLI exit 0 naming the left-out lines. The pass-0 stop itself stays pinned on case9 above.
-    // Moved 2026-10 (N204, Ruling R1 follow-up, Mark delegated 2026-10-04): the gb-synthetic builder now sizes its radial
+    // Moved 2026-10 (N204): the gb-synthetic builder now sizes its radial
     // ladder to its peak demand, so 51 of the 53 unrelievable lines (radial branches below their own demand) are gone.
     // Before -> after: lines left out at pass 0 53 -> 2 (MID SGT 400/275 1, LDN SGT 400/275 1); acopf passes 5 -> 4;
     // left out at the final pass 86 -> 5; CLI "left out 86" -> "left out 5", "losses 1425.828 MW" -> "losses 1385.085 MW",
@@ -161,7 +161,7 @@ public class N173AcopfEarlyStopTests
         AcOpfResult r = AcOptimalPowerFlow.Solve(m);
         Assert.True(r.Converged);
         Assert.False(r.StoppedAtInfeasibleFirstPass);
-        // Moved 2026-10 (N240, Ruling R1: Mark delegated 2026-10-04; main ruled a fixed, documented tie-break in the DC-OPF
+        // Moved 2026-10 (N240:; main ruled a fixed, documented tie-break in the DC-OPF
         // simplex): gb-synthetic's DC-OPF is degenerate, and each loss pass now stops at the lowest-index optimal vertex (see
         // the gb-synthetic row of DcOpfSecuritySimplexParityTests). A different dispatch has different AC losses, so the loss
         // loop settles in 6 passes instead of 4 (losses 1,385.085 -> 1,235.507 MW, cost 684,072 -> 675,277 GBP/h). Before: 4.
@@ -174,7 +174,7 @@ public class N173AcopfEarlyStopTests
     {
         CliProcess.Result r = CliProcess.RunBuilt("acopf", "gb-synthetic");
         Assert.Equal(0, r.ExitCode);
-        // Moved 2026-10 (LF7 N316, Ruling R1: one name, one case; Mark delegated EE calls 2026-10-04): the CLI name
+        // Moved 2026-10 (LF7 N316: one name, one case): the CLI name
         // gb-synthetic is now the shipped data/gb-synthetic folder for every verb, not the in-memory builder. The folder
         // is the builder's network field for field (R1EGbSyntheticTests) but in another branch order (lines before
         // transformers), and this DC-OPF is degenerate: the N240 lowest-index tie-break picks its optimal vertex by

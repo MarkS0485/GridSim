@@ -22,7 +22,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// October 2026 review, WS13 (R153-R157, R174-R177, R179, R180, R182, R186-R189, R192-R198, R201, R202, R214):
+/// October 2026, WS13 (R153-R157, R174-R177, R179, R180, R182, R186-R189, R192-R198, R201, R202, R214):
 /// bare literals in the analysis, estimation, IO, numerics, physics, power-flow, protection, scenario, simulation,
 /// storage and GPU code were named. The naming must not move a single number, so each test pins a new constant to
 /// EXACTLY the literal it replaced (exact <c>Assert.Equal</c>), and source-level checks make sure the literal did not

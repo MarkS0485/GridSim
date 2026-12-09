@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N230 (main's ruling on question 3): the IEC 60870-5-104 controlling-station link behaviour of the interposer,
+/// N230 (the decision on question 3): the IEC 60870-5-104 controlling-station link behaviour of the interposer,
 /// <see cref="Iec104ControllingStation"/>, driven with a fake millisecond clock so the t2 and t3 timers are exact and
 /// instant. The process-level tests (InterposeLoopbackProcessTests) cover STARTDT, TESTFR con and the w = 8
 /// acknowledgement end to end; these cover the timers, the sequence arithmetic and the edge cases, and one test runs the

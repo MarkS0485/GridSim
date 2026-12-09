@@ -18,7 +18,7 @@ public sealed record FrequencyTraceReport(
     bool RocofLimitExceededModern = false,
     bool RocofLimitExceededActive = false,
     double RocofLimitAppliedHzPerS = FrequencyLimits.RocofLimitModernHzPerS,
-    // ---- over-frequency (R081, October 2026 review, stream B1; defaulted so the older constructors still compile) ----
+    // ---- over-frequency (R081, October 2026, stream B1; defaulted so the older constructors still compile) ----
     int SamplesAboveOperational = 0,
     int SamplesAboveStatutory = 0,
     // ---- DP-26: samples whose frequency is NaN or infinite (a gap in recorded data). A NaN satisfies none of the comparisons
@@ -45,7 +45,7 @@ public sealed record FrequencyAssessment(
     bool RocofExceedsModernLimit = false,
     bool RocofExceedsActiveLimit = false,
     double RocofLimitAppliedHzPerS = FrequencyLimits.RocofLimitModernHzPerS,
-    // ---- over-frequency (R081, October 2026 review, stream B1; defaulted so the older constructors still compile) ----
+    // ---- over-frequency (R081, October 2026, stream B1; defaulted so the older constructors still compile) ----
     double PeakHz = double.NaN,
     bool AboveOperational = false,
     bool AboveStatutory = false);
@@ -80,7 +80,7 @@ public static class FrequencyLimits
     public const double LfddFirstStageHz = 48.8;
 
     /// <summary>
-    /// R139 / R149 (B4, October 2026; Ruling R1: Mark delegated EE calls 2026-10-04): the NORMAL frequency band, low edge
+    /// R139 / R149 (B4, October 2026): the NORMAL frequency band, low edge
     /// (Hz), +/-0.1 Hz about 50 Hz. It is NOT a limit and NOT the operational band (that is
     /// <see cref="OperationalLowHz"/> / <see cref="OperationalHighHz"/>, +/-0.2 Hz): it is the band GB frequency is held in
     /// most of the time, the frequency-quality measure NESO uses and the one the SCADA consoles alarm on. Sources on disk:
@@ -116,7 +116,7 @@ public static class FrequencyLimits
     /// <see cref="AssessTrace(IReadOnlyList{FrequencySample}, double)"/>, <c>RocofScreening.Screen(..., double, ...)</c>).
     /// This does not affect the retained legacy/modern-specific flags, which are always reported.
     ///
-    /// <para>R243 (October 2026 review, H hygiene stream): this used to be a settable process-wide static, so any caller
+    /// <para>R243 (October 2026, H hygiene stream): this used to be a settable process-wide static, so any caller
     /// (a web session, a desktop setting, a test) that changed it changed the verdict of every concurrent and later study
     /// in the process: the same input could score differently depending on what ran before. Nothing in the code base
     /// ever set it, so removing the setter changes no result; the value is the same 1.0 Hz/s it always defaulted to.</para>
@@ -124,7 +124,7 @@ public static class FrequencyLimits
     public static double ActiveRocofLimitHzPerS => RocofLimitModernHzPerS;
 
     /// <summary>Tolerance (Hz/s) on the RoCoF breach test, so a RoCoF that equals a limit up to round-off is not a breach
-    /// (October 2026 review, H hygiene stream: named, value unchanged).</summary>
+    /// (October 2026, H hygiene stream: named, value unchanged).</summary>
     public const double RocofBreachToleranceHzPerS = 1e-9;
 
     /// <summary>True if <paramref name="rocofHzPerS"/> exceeds <paramref name="limitHzPerS"/> by more than
@@ -153,7 +153,7 @@ public static class FrequencyLimits
         => Assess(r, activeRocofLimitHzPerS, FrequencyBands.Gb);
 
     /// <summary>
-    /// N291 / N273 (October 2026 review, stream B2; Ruling R1: Mark delegated EE calls 2026-10-04): assess a response
+    /// N291 / N273 (October 2026, stream B2): assess a response
     /// against the bands of ITS system (<paramref name="bands"/>, e.g. <see cref="FrequencyBands.ForNominal"/> at the
     /// model's nominal), not the fixed GB edges. The band flags and the summary's band numbers come from
     /// <paramref name="bands"/>; the RoCoF settings are GB relay settings in Hz/s and do not depend on the nominal. Before,
@@ -179,7 +179,7 @@ public static class FrequencyLimits
         bool operational = r.NadirHz < bands.OperationalLowHz;
         bool statutory = r.NadirHz < bands.StatutoryLowHz;
         bool lfdd = r.NadirHz <= bands.LfddFirstStageHz;
-        // R081 (October 2026 review, stream B1; Ruling R1: Mark delegated EE calls 2026-10-04): the high side, on the
+        // R081 (October 2026, stream B1): the high side, on the
         // run's peak, with the same strict comparison as the low side (a peak exactly on a band edge is inside it). A
         // loss of demand or of an exporting interconnector drives the frequency up; it used to score "within limits".
         double peak = r.PeakHz;

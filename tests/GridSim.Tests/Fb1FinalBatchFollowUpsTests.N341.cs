@@ -10,7 +10,7 @@ using Xunit;
 namespace GridSim.Tests;
 
 /// <summary>
-/// N341 (FB1, final-batch follow-ups, October 2026; Ruling R1, Mark delegated EE calls 2026-10-04). The undamped classical
+/// N341 (FB1, final-batch follow-ups, October 2026). The undamped classical
 /// CCT depends on the post-clear window each trial runs for (ClassicalInit.CctPostClearWindowSeconds, 5 s), because an
 /// undamped swing keeps every swing it starts and a longer window can catch a later loss of synchronism. The CCT search now
 /// takes an optional <c>postClearWindowSeconds</c> (default 5 s, bit for bit the search it was when omitted).
@@ -24,7 +24,7 @@ namespace GridSim.Tests;
 /// every step count and return the same bracket in steps. The old R238 check (CCT60 = CCT50 / sqrt(1.2) within 3 steps at
 /// the SAME 5 s window) is not this statement: the same 5 s holds more swings at 60 Hz, which is what N341 is about. That
 /// test, D2NominalFrequencyTests.R238_classical_cct_scales_with_the_square_root_of_the_frequency, was row C6 and now
-/// makes the exact comparison below on bus 7 (moved under Mark's go on the final-batch moves, 2026-10-10).</para>
+/// makes the exact comparison below on bus 7 (moved under).</para>
 /// </summary>
 public sealed partial class Fb1FinalBatchFollowUpsTests
 {

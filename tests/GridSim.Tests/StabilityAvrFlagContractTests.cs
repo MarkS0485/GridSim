@@ -31,7 +31,7 @@ public class StabilityAvrFlagContractTests
     public void Every_rms_study_call_receives_the_exciters()
     {
         string src = Program();
-        // Moved 2026-10 (N068, Ruling R1, Mark delegated 2026-10-04): the RMS CCT number and its NON-MONOTONE flag come
+        // Moved 2026-10 (N068): the RMS CCT number and its NON-MONOTONE flag come
         // from ONE bracket search, so the pinned call is now CriticalClearingBracket (whose StableSeconds is exactly what
         // CriticalClearingTimeSeconds returns: that method is the bracket's stable end, same arguments). The intent is
         // unchanged: every RMS study call receives the exciters. Before: the two pins named
